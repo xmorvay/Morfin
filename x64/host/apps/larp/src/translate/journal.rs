@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use super::lock;
 use anyhow::{Context, Result, ensure};
-use larp_loader::{PsoContext, PsoKind, PsoPhase, PsoStage, with_pso_context};
+use morfin_host_loader::{PsoContext, PsoKind, PsoPhase, PsoStage, with_pso_context};
 use larp_shader::HwStage;
 
 const MAX_WORKERS: u32 = 256;

@@ -41,7 +41,7 @@ pub fn fence_wait(blake3_hex: &str, base: usize) {
     // SAFETY: this build's entry and signature are known, and the title
     // has not started yet.
     match unsafe {
-        larp_loader::detour(
+        morfin_host_loader::detour(
             base + f.rva,
             f.entry,
             f.rip_relative,
@@ -89,7 +89,7 @@ mod watchdog_lock {
         }
         // SAFETY: the loader verifies the direct call and its destination.
         // No other call to the semaphore helper is redirected.
-        match unsafe { larp_loader::call_site(base + CALL, &ORIGINAL, wait as *const () as usize) } {
+        match unsafe { morfin_host_loader::call_site(base + CALL, &ORIGINAL, wait as *const () as usize) } {
             Ok(()) => tracing::info!("hook: recursive lock retry backoff enabled"),
             Err(error) => tracing::warn!(%error, "hook: lock retry not installed"),
         }
@@ -221,7 +221,7 @@ pub unsafe fn audio_mix_unlock(blake3_hex: &str, base: usize) {
     };
     // SAFETY: the caller supplies the idle image for this table. The loader
     // checks the original branch bytes before changing its displacement.
-    match unsafe { larp_loader::patch(base + p.rva, p.old, p.new) } {
+    match unsafe { morfin_host_loader::patch(base + p.rva, p.old, p.new) } {
         Ok(()) => tracing::info!("hook: audio mix unlocks when it has no output (title+{:#x})", p.rva),
         Err(e) => tracing::warn!("hook: audio mix unlock at title+{:#x} not patched: {e}", p.rva),
     }
@@ -347,7 +347,7 @@ pub fn constant_uploads(blake3_hex: &str, base: usize) {
         // `base`, and no title code runs yet; `mov r8d, 10h` becomes
         // `mov r8d, 100h`.
         .filter(|&&rva| match unsafe {
-            larp_loader::patch(base + rva, &[0x41, 0xB8, 0x10, 0, 0, 0], &[0x41, 0xB8, 0, 1, 0, 0])
+            morfin_host_loader::patch(base + rva, &[0x41, 0xB8, 0x10, 0, 0, 0], &[0x41, 0xB8, 0, 1, 0, 0])
         } {
             Ok(()) => true,
             Err(e) => {
@@ -449,7 +449,7 @@ fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
             // entries compared above, and no title code runs yet. The alloc's detour goes
             // first: alone it commits pages that are committed already.
             let placed = entries.iter().all(|&(name, f, hook, original)| {
-                match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+                match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
                     Ok(()) => true,
                     Err(e) => {
                         tracing::warn!("hook: {name} at title+{:#x} not placed: {e}", f.rva);
@@ -475,7 +475,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
         .wc_heap
         .iter()
         .filter(|&&(rva, size)| match unsafe {
-            larp_loader::patch(base + rva, &size.to_le_bytes(), &WC_HEAP.to_le_bytes())
+            morfin_host_loader::patch(base + rva, &size.to_le_bytes(), &WC_HEAP.to_le_bytes())
         } {
             Ok(()) => true,
             Err(e) => {
@@ -489,7 +489,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
         c.wc_heap.len()
     );
 
-    let table = match larp_loader::near_data(base + c.alias_page_table, ALIAS_PAGES as usize * 8) {
+    let table = match morfin_host_loader::near_data(base + c.alias_page_table, ALIAS_PAGES as usize * 8) {
         Ok(table) => table,
         Err(e) => {
             tracing::warn!("hook: alias pool not enlarged: {e}");
@@ -508,7 +508,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
     let mut moved = 0;
     for &(rva, head) in &c.alias_page_table_uses {
         let done = match (lea(rva, head, image), lea(rva, head, table)) {
-            (Some(old), Some(new)) => unsafe { larp_loader::patch(base + rva, &old, &new) }.map_err(|e| e.to_string()),
+            (Some(old), Some(new)) => unsafe { morfin_host_loader::patch(base + rva, &old, &new) }.map_err(|e| e.to_string()),
             _ => Err("the table of ours is out of reach".to_owned()),
         };
         if let Err(e) = done {
@@ -522,7 +522,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
         for &(rva, head) in &c.alias_page_table_uses[..moved] {
             if let (Some(old), Some(new)) = (lea(rva, head, image), lea(rva, head, table)) {
                 // SAFETY: as above; the bytes written a moment ago.
-                let _ = unsafe { larp_loader::patch(base + rva, &new, &old) };
+                let _ = unsafe { morfin_host_loader::patch(base + rva, &new, &old) };
             }
         }
         return false;
@@ -536,7 +536,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
                 code[1..].copy_from_slice(&n.to_le_bytes());
                 code
             };
-            match unsafe { larp_loader::patch(base + rva, &code(count), &code(ALIAS_PAGES)) } {
+            match unsafe { morfin_host_loader::patch(base + rva, &code(count), &code(ALIAS_PAGES)) } {
                 Ok(()) => true,
                 Err(e) => {
                     tracing::warn!("hook: alias pool page count at title+{rva:#x} not patched: {e}");
@@ -644,7 +644,7 @@ fn patch_backbuffer_budget(
         // SAFETY: the table is for this exact image, mapped at `base`; the
         // stock bytes are compared before the write; the back buffers'
         // creation, the only code that runs these, has not run yet.
-        match unsafe { larp_loader::patch(base + rva, &code(stock), &code(size)) } {
+        match unsafe { morfin_host_loader::patch(base + rva, &code(stock), &code(size)) } {
             Ok(()) => patched += 1,
             Err(e) => tracing::warn!("hook: back-buffer budget at title+{rva:#x} not patched: {e}"),
         }
@@ -773,7 +773,7 @@ pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
     // SAFETY: whole instructions with no relative operands or branch targets.
     // No title thread runs until after the detour and patch are installed.
     if let Err(error) = unsafe {
-        larp_loader::detour(
+        morfin_host_loader::detour(
             base + f.rva,
             f.entry,
             f.rip_relative,
@@ -785,7 +785,7 @@ pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
         return;
     }
     // SAFETY: same mapped image, same-length compare and conditional branch.
-    match unsafe { larp_loader::patch(base + p.rva, p.old, p.new) } {
+    match unsafe { morfin_host_loader::patch(base + p.rva, p.old, p.new) } {
         Ok(()) => tracing::info!("hook: range allocator slot lock and free-node guard installed"),
         Err(error) => tracing::warn!(%error, "hook: range allocator slot lock installed, free-node guard failed"),
     }
@@ -942,7 +942,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
     for (((name, hook), f), original) in fills.into_iter().zip(&chunks.vertex_copy_fills).zip(&VERTEX_FILLS) {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (streamed chunks)", f.rva),
             Err(e) => tracing::warn!(
                 "hook: {name} at title+{:#x} not placed: {e}; vertex copies it fills keep the bytes \
@@ -960,7 +960,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
     for (name, f, hook, original) in detours {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (streamed chunks)", f.rva),
             Err(e) => {
                 tracing::warn!(
@@ -975,7 +975,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
     let f = &chunks.place;
     // SAFETY: as above; the function is replaced for good (its entry is
     // compared first).
-    match unsafe { larp_loader::replace(base + f.rva, f.entry, chunks_placed as *const () as usize) } {
+    match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, chunks_placed as *const () as usize) } {
         Ok(()) => tracing::debug!(
             "hook: xmem_pager_writeback_ranges_if_unaliased_q at title+{:#x} replaced (streamed chunks)",
             f.rva
@@ -1248,7 +1248,7 @@ pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Resul
     for (name, f, hook) in replacements {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, its entries compared above, and no title code runs yet.
-        match unsafe { larp_loader::replace(base + f.rva, f.entry, hook) } {
+        match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (stream pager)", f.rva),
             // With some replaced and not all, hand-outs and releases would
             // go to two allocators.
@@ -1302,7 +1302,7 @@ pub fn render_phases(blake3_hex: &str, base: usize) {
     let f = phases.invoke;
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, phase_invoke as *const () as usize, &PHASE_INVOKE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, phase_invoke as *const () as usize, &PHASE_INVOKE) } {
         Ok(()) => tracing::info!(priority, "hook: frame_render_phase_invoke at title+{:#x} (render phases)", f.rva),
         Err(e) => tracing::warn!(priority, "hook: frame_render_phase_invoke at title+{:#x} not placed: {e}", f.rva),
     }
@@ -1354,7 +1354,7 @@ pub fn render_phases_create(blake3_hex: &str, base: usize) {
     };
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, phases_created as *const () as usize, &PHASES_CREATE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, phases_created as *const () as usize, &PHASES_CREATE) } {
         Ok(()) => {
             // Only a successfully installed loading barrier can replace the menu input hold.
             morfin_host_gpu::pipeline::render_phase_wait_installed();
@@ -1423,7 +1423,7 @@ pub fn reflex(blake3_hex: &str, base: usize) {
         };
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, replacement, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, replacement, original) } {
             Ok(()) => {
                 tracing::debug!("hook: {name} at title+{:#x} (Reflex)", f.rva);
                 #[cfg(feature = "diagnostics")]
@@ -1649,7 +1649,7 @@ pub fn global_tables(blake3_hex: &str, base: usize) {
     for (((name, hook), f), original) in binds.into_iter().zip(&tables.binds).zip(&GLOBAL_TABLE_BINDS) {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (global tables)", f.rva),
             Err(e) => {
                 complete = false;
@@ -1714,7 +1714,7 @@ pub fn descriptor_tables(blake3_hex: &str, base: usize) {
     for (((name, hook), f), original) in fills.into_iter().zip(&tables.fills).zip(&TABLE_FILLS) {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (descriptor tables)", f.rva),
             Err(e) => tracing::error!("hook: {name} at title+{:#x} not placed: {e}; {WITHOUT}", f.rva),
         }
@@ -1942,7 +1942,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     for (i, (name, f, hook, original)) in detours.into_iter().enumerate() {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (write-combined heap)", f.rva),
             Err(e) => {
                 tracing::warn!(
@@ -1968,7 +1968,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     ];
     for ((f, hook), original) in writes.taken_rings.iter().zip(hooks).zip(&TAKEN_RINGS) {
         // SAFETY: as above.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: a creation of taken rings at title+{:#x} (write-combined heap)", f.rva),
             Err(e) => tracing::warn!(
                 "hook: a creation of taken rings at title+{:#x} not placed: {e}; its rings' members are \
@@ -1983,7 +1983,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     let hooks = [object_rings_made::<0> as *const () as usize];
     for ((f, hook), original) in writes.object_rings.iter().zip(hooks).zip(&OBJECT_RINGS) {
         // SAFETY: as above.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: a creation of object rings at title+{:#x} (write-combined heap)", f.rva),
             Err(e) => tracing::warn!(
                 "hook: a creation of object rings at title+{:#x} not placed: {e}; its rings' members are \
@@ -2001,7 +2001,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
             name.store(rva, Ordering::Relaxed);
         }
         morfin_host_hle::wcheap::watch_rings(morfin_host_hle::wcheap::RingWatch {
-            tls_index: larp_loader::title_tls_index(),
+            tls_index: morfin_host_loader::title_tls_index(),
             flags_at: watched.thread_flags,
             flags_mask: watched.thread_mask,
             live_counter: base + watched.live_counter,
@@ -2010,7 +2010,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
         let f = &writes.ring_lock;
         let hook = ring_locked as *const () as usize;
         // SAFETY: as above.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &RING_LOCK) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &RING_LOCK) } {
             Ok(()) => tracing::debug!("hook: gbuf_ring_lock_write at title+{:#x} (write-combined heap, diagnostics)", f.rva),
             Err(e) => tracing::debug!(
                 "hook: gbuf_ring_lock_write at title+{:#x} not placed: {e}; the watched rings' line is empty \
@@ -2027,7 +2027,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     let f = &writes.buffer_release;
     let hook = buffer_released as *const () as usize;
     // SAFETY: as above.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &BUFFER_RELEASE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &BUFFER_RELEASE) } {
         Ok(()) => {
             morfin_host_hle::wcheap::borrowed_releases_seen();
             tracing::debug!("hook: gbuf_release at title+{:#x} (write-combined heap; a piece's end)", f.rva);
@@ -2078,7 +2078,7 @@ static VIEWPORTS: std::sync::OnceLock<(morfin_host_game::hooks::Viewports, usize
 /// The title's code reads it as slot 0 of the thread's TLS array (it was
 /// built as the process's executable); the loader maps the title as a
 /// library with a TLS index of its own and redirects those loads
-/// (`larp_loader::title_tls_index`), so code of ours that does what a
+/// (`morfin_host_loader::title_tls_index`), so code of ours that does what a
 /// title function does takes the block from that index. Slot 0 is another
 /// module's block: a write at a title offset there lands past its end, in
 /// whatever the heap put behind it.
@@ -2086,7 +2086,7 @@ pub(crate) fn title_tls_block() -> usize {
     let array: usize;
     // SAFETY: reads the TEB's pointer to the calling thread's TLS array.
     unsafe { std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags)) };
-    let index = larp_loader::title_tls_index().unwrap_or(0) as usize;
+    let index = morfin_host_loader::title_tls_index().unwrap_or(0) as usize;
     // SAFETY: the array has a slot for every TLS index of the process.
     unsafe { ((array + index * 8) as *const usize).read() }
 }
@@ -2131,7 +2131,7 @@ pub fn camera_source(blake3_hex: &str, base: usize) -> bool {
     let Some(viewports) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.viewports) else {
         return false;
     };
-    let Some(tls_index) = larp_loader::title_tls_index() else {
+    let Some(tls_index) = morfin_host_loader::title_tls_index() else {
         return false;
     };
     let _ = VIEWPORTS.set((viewports, base, tls_index));
@@ -2216,7 +2216,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
     let entry = fsr_render_size as *const () as usize;
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &FSR_RENDER_SIZE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &FSR_RENDER_SIZE) } {
         Ok(()) => tracing::debug!(
             "hook: frame_upscaler_fsr_render_size at title+{:#x} (LARP_UPSCALER): the settings' part of the output size",
             f.rva
@@ -2231,7 +2231,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
     let entry = upscaler_mode_picked as *const () as usize;
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &PICK_MODE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &PICK_MODE) } {
         Ok(()) => {
             tracing::debug!(
                 "hook: frame_upscaler_pick_mode at title+{:#x} (LARP_UPSCALER): the FidelityFX path, answered by DLSS or FSR",
@@ -2242,7 +2242,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
             let f = &mode.reset_sizes;
             let entry = reset_sizes as *const () as usize;
             // SAFETY: as above.
-            match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &RESET_SIZES) } {
+            match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &RESET_SIZES) } {
                 Ok(()) => {
                     morfin_host_hle::dlss::reset_hooked(base + mode.reset_request);
                     tracing::debug!(
@@ -2276,7 +2276,7 @@ pub fn upscaler_fallback(base: usize, mode: &morfin_host_game::hooks::UpscalerMo
     let entry = upscaler_mode_picked as *const () as usize;
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &PICK_MODE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &PICK_MODE) } {
         Ok(()) => tracing::debug!(
             "hook: frame_upscaler_pick_mode at title+{:#x} (Series S TAAU fallback)",
             f.rva
@@ -2349,7 +2349,7 @@ pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
         // SAFETY: the table is for this exact image (its hash), mapped at `base`, its entry
         // compared above, and no title code runs yet. A detour placed before the other fails
         // runs the function as it was until the imports are hooked, which they then are not.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (host ray tracing)", f.rva),
             Err(e) => {
                 tracing::warn!("hook: {name} at title+{:#x} not placed: {e}", f.rva);
@@ -2391,7 +2391,7 @@ pub fn view_pool_free(blake3_hex: &str, base: usize) {
     };
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet.
-    match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, view_pool_freed as *const () as usize, &VIEW_POOL_FREE) } {
+    match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, view_pool_freed as *const () as usize, &VIEW_POOL_FREE) } {
         Ok(()) => {
             morfin_host_hle::slotfree::placed(VIEW_POOL_FREE.load(Ordering::Acquire));
             tracing::debug!("hook: desc_view_pool_free at title+{:#x} (freed view slots, held back from the pool)", f.rva);
@@ -2444,7 +2444,7 @@ pub fn stream_band_choice(blake3_hex: &str, base: usize) {
     };
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, its entry compared by
     // the call; the replacement has the function's signature and no title code runs yet.
-    match unsafe { larp_loader::replace(base + f.rva, f.entry, stream_band as *const () as usize) } {
+    match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, stream_band as *const () as usize) } {
         Ok(()) => {
             morfin_host_hle::cardmem::texture_drop_placed();
             tracing::debug!("hook: tex_stream_band_from_thresholds at title+{:#x} replaced (texture detail)", f.rva);
@@ -2660,7 +2660,7 @@ mod instance_list {
         // SAFETY: before title threads start, with the layout published before
         // the loader's release store. The loader compares the bytes again.
         match unsafe {
-            larp_loader::detour(layout.add, list.add.entry, list.add.rip_relative, add as *const () as usize, &ORIGINAL)
+            morfin_host_loader::detour(layout.add, list.add.entry, list.add.rip_relative, add as *const () as usize, &ORIGINAL)
         } {
             Ok(()) => tracing::info!("instance list: enabled guard with {PERMITS} reserved records"),
             Err(e) => tracing::warn!("instance list: guard unavailable ({e})"),
@@ -2819,7 +2819,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet.
     match unsafe {
-        larp_loader::detour(base + f.rva, f.entry, f.rip_relative, rain_collision_prepared as *const () as usize, &RAIN_PREPARE)
+        morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, rain_collision_prepared as *const () as usize, &RAIN_PREPARE)
     } {
         Ok(()) => tracing::debug!("hook: pass_rain_collision_render_prepare_q at title+{:#x} (the height range copied with the view)", f.rva),
         Err(e) => {
@@ -2830,7 +2830,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
     for site in &r.reads {
         // SAFETY: a direct call of this exact image, compared above; the hook has the called
         // function's signature; no title code runs yet.
-        match unsafe { larp_loader::call_site(base + site.rva, &site.bytes, rain_height_range_read as *const () as usize) } {
+        match unsafe { morfin_host_loader::call_site(base + site.rva, &site.bytes, rain_height_range_read as *const () as usize) } {
             Ok(()) => tracing::debug!("hook: the height map build's call at title+{:#x} reads the copied height range", site.rva),
             Err(e) => panic!(
                 "the height map build's call at title+{:#x} not changed after it was compared: {e}; its two reads would \
@@ -2856,7 +2856,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet.
     match unsafe {
-        larp_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_applied as *const () as usize, &SETTINGS_APPLY)
+        morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_applied as *const () as usize, &SETTINGS_APPLY)
     } {
         Ok(()) => tracing::debug!("hook: frame_settings_mgr_apply at title+{:#x} (settings)", f.rva),
         Err(e) => {
@@ -2867,7 +2867,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
     let f = &m.needs_update;
     // SAFETY: as above.
     let live = match unsafe {
-        larp_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_asked as *const () as usize, &SETTINGS_ASK)
+        morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_asked as *const () as usize, &SETTINGS_ASK)
     } {
         Ok(()) => {
             tracing::debug!("hook: frame_settings_mgr_needs_update at title+{:#x} (settings changed while the title runs)", f.rva);
@@ -2883,7 +2883,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
         let f = &m.update;
         // SAFETY: as above.
         match unsafe {
-            larp_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_updated as *const () as usize, &SETTINGS_UPDATE)
+            morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, settings_updated as *const () as usize, &SETTINGS_UPDATE)
         } {
             Ok(()) => tracing::debug!("hook: frame_settings_mgr_update at title+{:#x} (counted)", f.rva),
             Err(e) => tracing::debug!("settings: frame_settings_mgr_update at title+{:#x} not placed: {e}; its calls are not counted", f.rva),
@@ -2927,9 +2927,9 @@ pub fn aim_vignette(blake3_hex: &str, base: usize) {
     // compared above, and no title code runs yet; each write is a whole `jne rel8` made a
     // `jmp rel8` with the same displacement, and the second's failure puts the first back.
     let done = unsafe {
-        larp_loader::patch(base + aim, &jne(a), &jmp(a)).and_then(|()| {
-            larp_loader::patch(base + fast, &jne(f), &jmp(f)).inspect_err(|_| {
-                let _ = larp_loader::patch(base + aim, &jmp(a), &jne(a));
+        morfin_host_loader::patch(base + aim, &jne(a), &jmp(a)).and_then(|()| {
+            morfin_host_loader::patch(base + fast, &jne(f), &jmp(f)).inspect_err(|_| {
+                let _ = morfin_host_loader::patch(base + aim, &jmp(a), &jne(a));
             })
         })
     };
@@ -3020,7 +3020,7 @@ pub fn first_person(blake3_hex: &str, base: usize) {
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet; the hook keeps the selector's registers and stack.
     match unsafe {
-        larp_loader::detour(base + f.rva, f.entry, f.rip_relative, first_person_select as *const () as usize, &FIRST_PERSON_SELECT)
+        morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, first_person_select as *const () as usize, &FIRST_PERSON_SELECT)
     } {
         Ok(()) => {
             tracing::debug!("hook: the camera selector at title+{:#x} (first-person view, F7 or the menu)", f.rva);
@@ -3046,7 +3046,7 @@ pub fn turn_limit(blake3_hex: &str, base: usize) {
     }
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet; the bytes are checked before they are changed.
-    match unsafe { larp_loader::patch(base + l.rva, l.old, l.new) } {
+    match unsafe { morfin_host_loader::patch(base + l.rva, l.old, l.new) } {
         Ok(()) => tracing::info!("hook: motion vectors follow the camera through fast turns (title+{:#x})", l.rva),
         Err(e) => tracing::warn!(
             "hook: the turn limit at title+{:#x} not patched: {e}; the motion vectors of fast turns stay short",
@@ -3252,7 +3252,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
     for (i, (name, f, hook)) in detours.into_iter().enumerate() {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &MIP_COUNTS[i]) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &MIP_COUNTS[i]) } {
             Ok(()) if i == 0 && adaptive => {
                 morfin_host_gpu::frame::mip_limits::enable();
                 tracing::info!("hook: adaptive mip limits enabled at title+{:#x}", f.rva);
@@ -3360,7 +3360,7 @@ pub fn video_planes(blake3_hex: &str, base: usize) {
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
     match unsafe {
-        larp_loader::detour(base + f.rva, f.entry, f.rip_relative, planes_written_back as *const () as usize, &WRITEBACK)
+        morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, planes_written_back as *const () as usize, &WRITEBACK)
     } {
         Ok(()) => tracing::debug!("hook: tex_bink_writeback_frame_planes at title+{:#x} (texture events)", f.rva),
         Err(e) => tracing::warn!(
@@ -3486,7 +3486,7 @@ pub fn speech(blake3_hex: &str, base: usize) {
     for (name, f, hook, original) in hooks {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (speech lines)", f.rva),
             Err(e) => tracing::warn!("hook: {name} at title+{:#x} not placed: {e} (speech lines)", f.rva),
         }
@@ -3548,7 +3548,7 @@ pub fn population(blake3_hex: &str, base: usize) {
     };
     let mut place = |name: &str, f: &morfin_host_game::hooks::Function, hook: usize, slot: &AtomicUsize| -> bool {
         // SAFETY: exact verified prologues in mapped image `base` before title execution starts.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, slot) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, slot) } {
             Ok(()) => {
                 tracing::debug!("hook: {name} at title+{:#x}", f.rva);
                 true

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use morfin_host_hle::{HleResolver, HostPolicy};
-use larp_loader::Provenance;
+use morfin_host_loader::Provenance;
 use larp_pe::{ImageInfo, ImportSymbol};
 
 #[derive(Default)]

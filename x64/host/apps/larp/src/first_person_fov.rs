@@ -6,7 +6,7 @@
 //! The director selection and stack call site below come from the local build.
 //! See also larpcity/larp#490 for the horizontal 16:9 convention.
 
-use larp_loader::callhook::{self, Regs};
+use morfin_host_loader::callhook::{self, Regs};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 

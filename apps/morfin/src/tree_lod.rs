@@ -10,7 +10,7 @@ use morfin_game::hooks::TreeLod;
 #[cfg(not(windows))]
 use morfin_loader::detour::{DetourError, call_site, detour};
 #[cfg(windows)]
-use larp_loader::{DetourError,call_site,detour};
+use morfin_host_loader::{DetourError,call_site,detour};
 
 pub const DEFAULT: f32 = 1.0;
 #[path = "tree_distance.rs"]

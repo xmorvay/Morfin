@@ -36,13 +36,13 @@ pub fn run(
     start_pgo_flusher();
     use std::sync::Arc;
     use morfin_host_hle::{HleResolver, HostPolicy};
-    use larp_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
+    use morfin_host_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
     // A title that relaunched itself: the old process must be gone first.
     morfin_host_hle::modules::lifecycle::wait_for_previous();
     let cfg = morfin_host_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
-    let mut prepared = larp_loader::prepare_title(&original)?;
+    let mut prepared = morfin_host_loader::prepare_title(&original)?;
     let morfin_tree=morfin_game::hooks::for_build(prepared.original_hash.to_hex().as_str(),
         &morfin_game::hooks::FileImage::parse(&original)?)
         .map_err(|e|anyhow::anyhow!("title layout: {e:?}"))?.tree_lod;
@@ -80,10 +80,10 @@ pub fn run(
     morfin_host_hle::modules::d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;
     // DirectStorage's decoded results, beside the translations.
     morfin_host_hle::modules::dstorage::use_cache(cfg.cache_subdir("dstorage")?);
-    let image = larp_loader::load(&prepared, &images)?;
+    let image = morfin_host_loader::load(&prepared, &images)?;
     // The title's watchdog is fed while a draw or dispatch waits for its
     // pipeline (`morfin_host_gpu::pipeline`, "wait for every pipeline").
-    if let Some(heartbeat) = larp_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
+    if let Some(heartbeat) = morfin_host_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
         morfin_host_hle::modules::d3d12x::feed_watchdog_at(heartbeat);
     }
     // The program is mapped from the copy `load` wrote: the file's bytes
@@ -129,7 +129,7 @@ pub fn run(
     });
     println!("console        {}", morfin_host_hle::console::current().name());
     morfin_host_hle::cardmem::ask(card_budget.map(|mb| mb << 20));
-    let dlls = larp_loader::load_title_dlls(image.info(), title_dir, &images, &wanted)?;
+    let dlls = morfin_host_loader::load_title_dlls(image.info(), title_dir, &images, &wanted)?;
     for (name, dll) in &dlls {
         println!("title dll      {name} at {:#x}", dll.base());
         morfin_host_hle::runtime::set_image_path(dll.base(), &title_dir.join(name));
@@ -285,20 +285,20 @@ pub fn run(
     let settings = morfin_host_hle::runtime::title().settings_file();
     let evidence = crate::evidence::begin(&settings, false)?;
     morfin_host_hle::settings::load(settings);
-    larp_loader::report_crashes();
+    morfin_host_loader::report_crashes();
     if std::env::var_os("LARP_PARACHUTE_GUARD").is_some_and(|value| value == "1") {
-        if larp_loader::enable_parachute_guard(&hash, image.base()) {
+        if morfin_host_loader::enable_parachute_guard(&hash, image.base()) {
             tracing::info!("parachute mission guard enabled");
         } else {
             tracing::warn!("parachute mission guard unavailable for this title image");
         }
     }
-    larp_loader::log_crashes_to(temp.with_file_name("crashes.log"));
+    morfin_host_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     morfin_host_hle::modules::kernel::report_host_aborts();
     morfin_host_hle::modules::kernel::save_pipelines_on_console_close();
     morfin_host_hle::runtime::use_console_timers();
     // Every thread's stack when the title stops for good (the stall observer).
-    morfin_host_hle::modules::d3d12x::stacks_at_stall(larp_loader::dump_stacks);
+    morfin_host_hle::modules::d3d12x::stacks_at_stall(morfin_host_loader::dump_stacks);
     #[cfg(feature = "diagnostics")]
     diagnostics();
     // Before any hook: it aims the title's instructions at moved arrays, and a detour's copy of some would not follow.
@@ -400,7 +400,7 @@ pub fn run(
 /// layer's buffers (`crate::hooks::bvh_memory`). Only if all four imports are there and both
 /// memory functions are detoured; else no import is touched (a detour placed runs the function
 /// as it was), and nothing builds the title's structures.
-fn bvh_builder(image: &larp_loader::LoadedImage, hash: &str) -> Result<()> {
+fn bvh_builder(image: &morfin_host_loader::LoadedImage, hash: &str) -> Result<()> {
     use morfin_host_hle::bvh;
     const DLL: &str = "xboxbvhbuilder";
     const PREBUILD: &str = "?GetRaytracingAccelerationStructurePrebuildInfo@XboxBvhBuilder@@";
@@ -439,7 +439,7 @@ fn bvh_builder(image: &larp_loader::LoadedImage, hash: &str) -> Result<()> {
 /// detoured to the FidelityFX path. Everything is checked first (the build's
 /// hooks, the imports, NGX and AMD's runtime on the host device); each of
 /// the two missing is said, and with neither the title is left as it is.
-fn dlss(hash: &str, image: &larp_loader::LoadedImage) -> Result<bool> {
+fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
     use morfin_host_hle::dlss;
     let mode = morfin_host_game::hooks::hooks(hash).and_then(|h| h.upscaler_mode);
     if !dlss::wanted() {
@@ -532,7 +532,7 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
     for list in lists {
         for p in *list {
             // SAFETY: checked `expect` bytes inside the mapped title image before title threads start.
-            match unsafe { larp_loader::patch(base + p.rva, p.expect, p.write) } {
+            match unsafe { morfin_host_loader::patch(base + p.rva, p.expect, p.write) } {
                 Ok(()) => patched += 1,
                 Err(e) => tracing::warn!(patch = p.name, rva = format_args!("{:#x}", p.rva), "{why}: denoiser patch skipped: {e}"),
             }
@@ -546,7 +546,7 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
 /// The debugging aids (README): scheduled stack dumps.
 #[cfg(feature = "diagnostics")]
 fn diagnostics() {
-    larp_loader::dump_stacks_on_schedule();
+    morfin_host_loader::dump_stacks_on_schedule();
     morfin_host_hle::modules::audio::timing_probe();
 }
 
@@ -561,9 +561,9 @@ struct LateDlls {
     host: morfin_host_hle::HostPolicy,
     title_dir: std::path::PathBuf,
     cache_dir: std::path::PathBuf,
-    policy: larp_loader::UnimplementedPolicy,
+    policy: morfin_host_loader::UnimplementedPolicy,
     /// Every title DLL mapped so far, to bind new ones against.
-    mapped: std::sync::Mutex<Vec<(String, larp_loader::LoadedImage)>>,
+    mapped: std::sync::Mutex<Vec<(String, morfin_host_loader::LoadedImage)>>,
     lock: LoaderLock,
 }
 
@@ -575,7 +575,7 @@ impl LateDlls {
     fn load(
         &self,
         file: &str,
-        show: impl Fn(&str, larp_loader::BindReport),
+        show: impl Fn(&str, morfin_host_loader::BindReport),
     ) -> Result<Option<usize>> {
         use morfin_host_hle::runtime::{forget_image, image_named, set_image_path};
         // Waits while another thread initialises a DLL; a `DllMain` that
@@ -587,18 +587,18 @@ impl LateDlls {
             let new = {
                 let mut mapped = self.mapped.lock().unwrap_or_else(|e| e.into_inner());
                 let wanted = |dll: &str| title_dll(&self.host, dll) && image_named(dll).is_none();
-                let new = larp_loader::load_title_dll(
+                let new = morfin_host_loader::load_title_dll(
                     file,
                     &self.title_dir,
                     &self.cache_dir,
                     &wanted,
                 )?;
                 let hle = morfin_host_hle::HleResolver::new(self.host.clone());
-                let old = larp_loader::WithTitleDlls {
+                let old = morfin_host_loader::WithTitleDlls {
                     inner: &hle,
                     dlls: &mapped,
                 };
-                let resolver = larp_loader::WithTitleDlls {
+                let resolver = morfin_host_loader::WithTitleDlls {
                     inner: &old,
                     dlls: &new,
                 };

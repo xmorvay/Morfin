@@ -1,7 +1,7 @@
 //! One tracing setup for every binary.
 //!
 //! Filter with `LARP_LOG` (falls back to `RUST_LOG`), e.g.
-//! `LARP_LOG=larp_loader=trace,info`. A plain release build logs info
+//! `LARP_LOG=morfin_host_loader=trace,info`. A plain release build logs info
 //! and above whatever the filter asks for; a build with the `diagnostics`
 //! feature can log every level and by default logs the layer's own debug
 //! lines too. Set `LARP_LOG_FILE` to an absolute path to mirror the same

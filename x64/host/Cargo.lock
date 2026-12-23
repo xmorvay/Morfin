@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-loader",
  "larp-pe",
  "larp-shader",
  "larp-tracy",
@@ -458,25 +457,10 @@ dependencies = [
  "morfin-host-game",
  "morfin-host-gpu",
  "morfin-host-hle",
+ "morfin-host-loader",
  "morfin-text",
  "tracing",
  "walkdir",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "larp-pe",
- "larp-tracy",
- "morfin-host-core",
- "morfin-loader",
- "thiserror",
- "tracing",
  "windows-sys",
 ]
 
@@ -700,10 +684,10 @@ dependencies = [
 name = "morfin-host-game"
 version = "0.1.0"
 dependencies = [
- "larp-loader",
  "memchr",
  "morfin-host-core",
  "morfin-host-formats",
+ "morfin-host-loader",
  "thiserror",
  "tracing",
  "windows-sys",
@@ -737,7 +721,6 @@ name = "morfin-host-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-loader",
  "larp-opus",
  "larp-overlay",
  "larp-pe",
@@ -747,11 +730,28 @@ dependencies = [
  "morfin-host-formats",
  "morfin-host-game",
  "morfin-host-gpu",
+ "morfin-host-loader",
  "opus-pure",
  "tracing",
  "windows",
  "windows-sys",
  "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "iced-x86",
+ "larp-pe",
+ "larp-tracy",
+ "morfin-host-core",
+ "morfin-loader",
+ "thiserror",
+ "tracing",
+ "windows-sys",
 ]
 
 [[package]]

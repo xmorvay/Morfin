@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 morfin-host-core.workspace = true
 morfin-host-gpu.workspace = true
-larp-loader.workspace = true
+morfin-host-loader.workspace = true
 larp-pe.workspace = true
 morfin-host-formats.workspace = true
 morfin-host-game.workspace = true
@@ -59,7 +59,7 @@ windows-sys = { workspace = true, features = [
 
 [features]
 # Debugging switches (scripted keys and the like).
-diagnostics = ["morfin-host-gpu/diagnostics", "larp-loader/diagnostics", "windows-sys/Win32_System_Performance"]
+diagnostics = ["morfin-host-gpu/diagnostics", "morfin-host-loader/diagnostics", "windows-sys/Win32_System_Performance"]
 # NVIDIA's Aftermath (`morfin-host-gpu` `aftermath.rs`).
 aftermath = ["morfin-host-gpu/aftermath"]
 

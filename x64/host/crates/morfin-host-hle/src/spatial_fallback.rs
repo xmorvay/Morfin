@@ -49,11 +49,11 @@ static FORCE_STEREO_ADDR: AtomicUsize = AtomicUsize::new(0);
 pub unsafe fn install(
     base: usize,
     spec: &morfin_host_game::hooks::SpatialAudioInit,
-) -> Result<(), larp_loader::DetourError> {
+) -> Result<(), morfin_host_loader::DetourError> {
     FORCE_STEREO_ADDR.store(base + spec.force_stereo_rva, Ordering::Release);
     // SAFETY: caller guarantees `base` matches `spec` and no title code runs yet.
     unsafe {
-        larp_loader::detour(
+        morfin_host_loader::detour(
             base + spec.init.rva,
             spec.init.entry,
             spec.init.rip_relative,
@@ -305,7 +305,7 @@ unsafe extern "system" fn hook_spatial_init(
     if orig_addr == 0 {
         return 0;
     }
-    // SAFETY: `ORIGINAL` holds the trampoline created by `larp_loader::detour`
+    // SAFETY: `ORIGINAL` holds the trampoline created by `morfin_host_loader::detour`
     // for `SpatialInitFn`.
     let orig: SpatialInitFn = unsafe { std::mem::transmute(orig_addr) };
 

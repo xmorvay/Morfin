@@ -741,7 +741,7 @@ pub(crate) fn install(hash: &str, base: usize, size: usize, weather_hooked: bool
         // SAFETY: exact build, mapped function bounds checked above. The
         // loader checks all displaced bytes before writing the detour.
         if let Err(e) = unsafe {
-            larp_loader::detour(
+            morfin_host_loader::detour(
                 base + f.rva,
                 f.entry,
                 f.rip_relative,

@@ -514,14 +514,14 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, the bytes compared above, the same length; no title code
         // runs yet.
-        if let Err(e) = unsafe { larp_loader::patch(base + l.rva, l.old, l.new) } {
+        if let Err(e) = unsafe { morfin_host_loader::patch(base + l.rva, l.old, l.new) } {
             panic!("the load at title+{:#x} not rewritten after it was compared: {e}", l.rva);
         }
     }
     tracing::debug!("hook: {} loads of a buffer's memory as a root view's address read +0x38 (pieces)", p.loads.len());
     for (name, f, hook) in replacements {
         // SAFETY: as above, the entries compared above.
-        match unsafe { larp_loader::replace(base + f.rva, f.entry, hook) } {
+        match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (pieces)", f.rva),
             Err(e) => panic!(
                 "{name} at title+{:#x} not replaced after its entry was compared: {e}; the pieces would be half placed",

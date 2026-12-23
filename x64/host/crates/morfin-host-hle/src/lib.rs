@@ -64,7 +64,7 @@ pub use morfin_host_gpu::fence::wait_on_address;
 pub use morfin_host_gpu::list::thin_drain;
 pub use morfin_host_gpu::wcheap;
 
-use larp_loader::{ImportResolver, Provenance, Resolution};
+use morfin_host_loader::{ImportResolver, Provenance, Resolution};
 use larp_pe::ImportSymbol;
 
 // Adapted from readmet3xt-lab/Beer-by-Foxhound 9b40356 (GPL-3.0-or-later).
@@ -75,7 +75,7 @@ pub(crate) fn abort_lost_return(site: &str) -> ! {
     let current = std::thread::current();
     let thread = current.name().unwrap_or("unnamed");
     tracing::error!(site, thread, "camera hook lost its return address");
-    larp_loader::log_crash(&format!("camera hook {site} lost its return address on thread {thread:?}"));
+    morfin_host_loader::log_crash(&format!("camera hook {site} lost its return address on thread {thread:?}"));
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     std::process::abort()

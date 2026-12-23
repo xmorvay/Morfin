@@ -725,7 +725,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;
     let crash_log = cache_dir.join("prep-crashes.log");
     if pipelines {
-        larp_loader::log_crashes_to(crash_log.clone());
+        morfin_host_loader::log_crashes_to(crash_log.clone());
     }
     let device = preparation_device(mode, d3d12x::prepare_host_for_cache, morfin_host_gpu::shader_cache::pipeline_host)?
         .map(|h| (h, host::stub_ps()));

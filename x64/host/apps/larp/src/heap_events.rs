@@ -1580,7 +1580,7 @@ pub fn heap_events(blake3_hex: &str, base: usize) {
     for (name, f, hook, row) in detours {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, and no title code runs yet.
-        match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &ORIGINALS[row]) } {
+        match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &ORIGINALS[row]) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (heap events)", f.rva),
             Err(e) => {
                 tracing::warn!(
@@ -1599,7 +1599,7 @@ pub fn heap_events(blake3_hex: &str, base: usize) {
         let f = &e.hit_record;
         // SAFETY: as above.
         match unsafe {
-            larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hit_record_built as *const () as usize, &ORIGINALS[HIT_RECORD])
+            morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hit_record_built as *const () as usize, &ORIGINALS[HIT_RECORD])
         } {
             Ok(()) => tracing::debug!("hook: the hit records' builder at title+{:#x} (material tables' slots)", f.rva),
             Err(e) => tracing::debug!("hook: the hit records' builder at title+{:#x} not placed: {e}", f.rva),

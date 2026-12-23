@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use morfin_host_formats::gfx;
-use larp_loader::{LoadedImage, SlotError};
+use morfin_host_loader::{LoadedImage, SlotError};
 
 use super::{
     Exported, HookOffsets, ICON_CLASS, LIVE_PLATFORM, LOOK_MARKERS, LOOK_PROBE, Refusal, Style,
@@ -289,7 +289,7 @@ pub unsafe fn install(
             // whole instructions with no relative operand; no title thread
             // runs, per the caller.
             unsafe {
-                larp_loader::detour(at, offsets.class_lookup_entry, &[], lookup, &CLASS_LOOKUP)
+                morfin_host_loader::detour(at, offsets.class_lookup_entry, &[], lookup, &CLASS_LOOKUP)
             }
             .map_err(|e| e.to_string())
         });

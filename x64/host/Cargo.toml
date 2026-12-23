@@ -13,7 +13,7 @@ publish = false
 # Internal crates
 morfin-host-core = { path = "crates/morfin-host-core" }
 larp-pe = { path = "crates/larp-pe" }
-larp-loader = { path = "crates/larp-loader" }
+morfin-host-loader = { path = "crates/morfin-host-loader" }
 morfin-host-hle = { path = "crates/morfin-host-hle" }
 morfin-host-gpu = { path = "crates/morfin-host-gpu" }
 larp-shader = { path = "crates/larp-shader" }

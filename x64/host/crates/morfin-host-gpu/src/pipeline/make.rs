@@ -1105,7 +1105,7 @@ fn waits_for_all() -> bool {
 /// The title's watchdog heartbeat (0: not known for this build).
 static HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
 
-/// The title's watchdog heartbeat is at `at` (`larp_loader::watchdog_heartbeat`).
+/// The title's watchdog heartbeat is at `at` (`morfin_host_loader::watchdog_heartbeat`).
 pub(crate) fn feed_watchdog_at(at: usize) {
     HEARTBEAT.store(at, Ordering::Relaxed);
     feeder();
@@ -1411,7 +1411,7 @@ fn feeder() {
                         || feeds_always())
                 {
                     // SAFETY: the heartbeat of this build of the title
-                    // (`larp_loader::watchdog_heartbeat`), an aligned
+                    // (`morfin_host_loader::watchdog_heartbeat`), an aligned
                     // 8-byte value in its mapped data; the title only
                     // stores times there and compares them.
                     unsafe { (*(at as *const AtomicU64)).fetch_add(1, Ordering::Relaxed) };
@@ -1562,7 +1562,7 @@ const LASTING_FRAME: Duration = Duration::from_secs(4);
 /// or dispatch writes would be lost for good: up to [`LASTING_FRAME`] for
 /// all of a frame's such waits together, and what is banked
 /// ([`LASTING_BANK`]), so no frame is held anywhere near the title's watchdog (about 30 s
-/// without its main thread advancing, `larp-loader` `hooks`). A compute
+/// without its main thread advancing, `morfin-host-loader` `hooks`). A compute
 /// pipeline is waited for, not made here: one can take a driver many
 /// seconds, and a wait can end.
 fn wait_lasting(p: &Arc<Pending>, frame: u64) {

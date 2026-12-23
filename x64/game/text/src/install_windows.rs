@@ -20,7 +20,7 @@ impl morfin_game::hooks::Image for Mapped {
 /// process. Install before the first title thread runs.
 pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     #[cfg(windows)]
-    use larp_loader::call_site;
+    use morfin_host_loader::call_site;
     use morfin_text::guest::{self, CALL_BYTES, CALL_RVA, LOOKUP_BYTES, LOOKUP_RVA};
     use morfin_game::hooks::Image;
     #[cfg(not(windows))]

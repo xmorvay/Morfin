@@ -44,7 +44,7 @@ fn at() -> &'static At {
     AT.get().expect("weather hooks installed before title runs")
 }
 
-// Original trampolines populated by `larp_loader::detour`.
+// Original trampolines populated by `morfin_host_loader::detour`.
 static ORIG_CLEAR_WEATHER_PERSIST: AtomicUsize = AtomicUsize::new(0);
 static ORIG_RESET_WEATHER_OVERRIDES: AtomicUsize = AtomicUsize::new(0);
 static ORIG_FIND_WEATHER_IN_SEASON: AtomicUsize = AtomicUsize::new(0);
@@ -1148,10 +1148,10 @@ where
 unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
     let mut current = vec![0u8; orig.len()];
     // SAFETY: mapped code verified readable at `target`; reading current bytes
-    // lets `larp_loader::patch` restore `orig` through `VirtualProtect` + `FlushInstructionCache`.
+    // lets `morfin_host_loader::patch` restore `orig` through `VirtualProtect` + `FlushInstructionCache`.
     unsafe { core::ptr::copy_nonoverlapping(target as *const u8, current.as_mut_ptr(), orig.len()) };
     if current != orig {
-        if let Err(e) = unsafe { larp_loader::patch(target, &current, orig) } {
+        if let Err(e) = unsafe { morfin_host_loader::patch(target, &current, orig) } {
             tracing::error!("weather: rollback at {target:#x} failed: {e}");
         }
     }
@@ -1269,9 +1269,9 @@ pub fn install(blake3_hex: &str, base: usize) {
         base,
         &detours,
         // SAFETY: all 11 sites were verified above before any title thread runs.
-        |addr, old, new| unsafe { larp_loader::patch(addr, old, new) }.map_err(|e| e.to_string()),
+        |addr, old, new| unsafe { morfin_host_loader::patch(addr, old, new) }.map_err(|e| e.to_string()),
         |addr, entry, rip_rel, hook, orig| {
-            unsafe { larp_loader::detour(addr, entry, rip_rel, hook, orig) }.map_err(|e| e.to_string())
+            unsafe { morfin_host_loader::detour(addr, entry, rip_rel, hook, orig) }.map_err(|e| e.to_string())
         },
         |addr, orig| unsafe { restore_code_bytes(addr, orig) },
     ) {

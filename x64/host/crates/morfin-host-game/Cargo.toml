@@ -16,7 +16,7 @@ zlib-rs.workspace = true
 [target.'cfg(windows)'.dependencies]
 thiserror.workspace = true
 tracing.workspace = true
-larp-loader.workspace = true
+morfin-host-loader.workspace = true
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi"] }
 
 [lints]

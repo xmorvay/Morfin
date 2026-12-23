@@ -5,7 +5,7 @@
 //! `look_pull` (`0x140e4e3d0`) fills the `LookInputBlock` both cameras read
 //! (`camOrbitAimRigNode::Update`, `camFirstPersonOrFreeCam::Update`) with
 //! their heading and pitch deltas in radians. Its entry is hooked
-//! (`larp_loader::callhook`) to take its return; when it returns, the raw
+//! (`morfin_host_loader::callhook`) to take its return; when it returns, the raw
 //! mouse counts gathered since (`WM_INPUT`) are scaled by the sensitivity
 //! and the camera's own zoom scale (`+0x30`, `+0x34`) and added to its
 //! heading (`+0x00`) and pitch (`+0x04`).
@@ -25,7 +25,7 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
-use larp_loader::callhook::{self, Regs};
+use morfin_host_loader::callhook::{self, Regs};
 
 /// The build these offsets are of.
 pub const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";

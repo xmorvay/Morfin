@@ -130,14 +130,14 @@ pub fn install(hash: &str, base: usize) {
     }
     // SAFETY: the table names a call in this exact image, whose bytes are compared; the function it names returns;
     // no title code runs yet.
-    if let Err(e) = unsafe { larp_loader::call_after(base + room.laid_out.rva, &room.laid_out.bytes, laid_out, 0) } {
+    if let Err(e) = unsafe { morfin_host_loader::call_after(base + room.laid_out.rva, &room.laid_out.bytes, laid_out, 0) } {
         tracing::warn!("record pool: the title's size kept ({e})");
     }
     let stub = taken_stub(full as *const () as usize, base + room.none);
     // SAFETY: two whole instructions of this exact image, whose bytes are compared, entered by no branch but at the
     // first; the stub does the same and leaves what the allocator's last lines need (rsi and rdi are its own, and it
     // sets rcx, rdx and xmm0 again or not at all); the stack is aligned there; no title code runs yet.
-    if let Err(e) = unsafe { larp_loader::call_stub(base + room.taken.rva, room.taken.entry, &stub) } {
+    if let Err(e) = unsafe { morfin_host_loader::call_stub(base + room.taken.rva, room.taken.entry, &stub) } {
         tracing::warn!("record pool: its end not caught ({e})");
     }
 }

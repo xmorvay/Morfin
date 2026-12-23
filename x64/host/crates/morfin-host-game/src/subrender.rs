@@ -160,7 +160,7 @@ pub struct Subrender {
     pub wait_semaphores: usize,
     pub semaphore_create: usize,
     /// Functions that change every slot when called off a recording thread
-    /// (`larp_loader` `replay`), each with 0 (it is run again for an
+    /// (`morfin_host_loader` `replay`), each with 0 (it is run again for an
     /// added slot) or the dirty bits it sets in every slot while it stores
     /// to the first only (they are set in the added slots' words). And the
     /// table of the dirty words among `tables`: three rows of a word per

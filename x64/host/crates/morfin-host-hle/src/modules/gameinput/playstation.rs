@@ -222,8 +222,8 @@ pub(super) fn enabled() -> bool {
 #[cfg(windows)]
 fn sync_active_hooks() {
     let active = enabled();
-    larp_loader::vehicle_notch::set_active(active);
-    larp_loader::ps5_rumble::set_active(active);
+    morfin_host_loader::vehicle_notch::set_active(active);
+    morfin_host_loader::ps5_rumble::set_active(active);
 }
 
 pub(super) fn clear_triggers() {
@@ -652,8 +652,8 @@ pub(super) fn install_hook() {
     // SAFETY: `base` is the mapped title image (`size` bytes) and title
     // code is not running yet.
     unsafe {
-        larp_loader::vehicle_notch::install(base, size, log, active);
-        larp_loader::ps5_rumble::install(base, size, active);
+        morfin_host_loader::vehicle_notch::install(base, size, log, active);
+        morfin_host_loader::ps5_rumble::install(base, size, active);
     }
 }
 
@@ -666,7 +666,7 @@ unsafe extern "system" fn apply_hook(
     list: *const std::ffi::c_void,
 ) -> u8 {
     use std::sync::atomic::Ordering;
-    larp_loader::vehicle_notch::set_pad(pad as usize);
+    morfin_host_loader::vehicle_notch::set_pad(pad as usize);
     let original = ORIGINAL.load(Ordering::Acquire);
     if original == 0 {
         return 0;

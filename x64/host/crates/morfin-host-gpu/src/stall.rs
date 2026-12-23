@@ -290,7 +290,7 @@ pub(crate) fn start() {
     });
 }
 
-/// What prints every thread's stack (`larp_loader::dump_stacks`,
+/// What prints every thread's stack (`morfin_host_loader::dump_stacks`,
 /// [`stacks_with`]).
 static STACKS: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
 

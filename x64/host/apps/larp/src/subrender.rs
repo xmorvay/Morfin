@@ -20,14 +20,14 @@
 //!
 //! 1. Every such array is moved to memory near the image with room behind
 //!    it, and every instruction that addresses it is aimed there
-//!    (`larp_loader::move_data`, which finds them itself and refuses on
+//!    (`morfin_host_loader::move_data`, which finds them itself and refuses on
 //!    a count the build's table does not give). The first elements stay as
 //!    they are laid out, so the title's code for its own five is unchanged.
 //! 2. An added thread gets an index byte the build never used
 //!    (`morfin_host_game::subrender`, `added`), so its elements lie in that
 //!    room, and the title's indexed code serves it as written.
 //! 3. The setters that change "all six" are detoured to a thunk that runs
-//!    each again for every added element (`larp_loader`, `replay`), from
+//!    each again for every added element (`morfin_host_loader`, `replay`), from
 //!    the first start of the recording threads on.
 //! 4. What the title counts or encodes by thread: the count itself, the
 //!    index byte a thread is given, the waiter's tag in a task's budget
@@ -41,7 +41,7 @@
 //!    longer and the added elements lie behind its end, or the array is
 //!    used at its end. Where the title builds or rewrites an array element
 //!    by element, with code written out for five, the added elements are
-//!    done right after its last (`larp_loader::call_after`): the same
+//!    done right after its last (`morfin_host_loader::call_after`): the same
 //!    call, or a copy of the last element where the title makes them alike.
 //!
 //! Async compute is turned off by the title's own switch: each recording
@@ -912,7 +912,7 @@ mod tests {
         let mut image = vec![0xCCu8; 0x80];
         image[0x10..0x16].copy_from_slice(check.prefix);
         image[0x16..0x1F].copy_from_slice(&original);
-        // Valid `larp_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
+        // Valid `morfin_host_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
         let mut rcx_thunk = [0u8; TLS_RCX_THUNK_LEN];
         rcx_thunk[..TLS_LOAD_LEN].copy_from_slice(&TLS_RCX_LOAD);
         rcx_thunk[TLS_LOAD_LEN..TLS_LOAD_LEN + 3].copy_from_slice(&TLS_RCX_THUNK_LEA);
@@ -925,7 +925,7 @@ mod tests {
         // SAFETY: `image` covers offsets 0..0x80 in every call below.
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Relocated exactly as `larp_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
+        // Relocated exactly as `morfin_host_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
         let rel = ((0x40isize - (0x16isize + 5)) as i32).to_le_bytes();
         image[0x16] = 0xE8;
         image[0x17..0x1B].copy_from_slice(&rel);
@@ -1701,7 +1701,7 @@ extern "system" fn run_phases(list: usize, b: usize, c: usize, d: usize) -> u64 
         // thread; the table of handles is ours, 16 long.
         let create: extern "system" fn(u32) -> usize = unsafe { std::mem::transmute(live.base + s.semaphore_create) };
         live.added_elements(s.wait_semaphores, |element, _| unsafe { (element as *mut usize).write(create(0)) });
-        larp_loader::replay_for(live.added);
+        morfin_host_loader::replay_for(live.added);
     });
     // SAFETY: the address the detour stored, of the function's moved start.
     let original: extern "system" fn(usize, usize, usize, usize) -> u64 = unsafe { std::mem::transmute(RUN_PHASES.load(Ordering::Acquire)) };
@@ -1927,7 +1927,7 @@ const LIGHT_2WAY_TARGET_CHECKS: [ByteCheck; 7] = [
     ByteCheck { name: "lighting epilog", rva: 0x015B_6D84, expected: &[0xE8, 0xF7, 0x65, 0xA7, 0x00, 0xE8, 0xD2, 0xD3, 0xA4, 0x03] },
 ];
 /// `0x15b5c3c`: `mov eax, [rip + 0x5852eea]` (strict), then the title's TLS
-/// array load at `0x15b5c42`, which `larp_loader::tls` rewrites when the
+/// array load at `0x15b5c42`, which `morfin_host_loader::tls` rewrites when the
 /// image's TLS index is not 0.
 const LIGHT_49_TARGET_CHECK: TlsLoadCheck =
     TlsLoadCheck { name: "lighting 0x49 target", rva: 0x015B_5C3C, prefix: &[0x8B, 0x05, 0xEA, 0x2E, 0x85, 0x05] };
@@ -1944,9 +1944,9 @@ struct TlsLoadCheck {
 const TLS_LOAD_LEN: usize = 9;
 /// Exact retail `mov rcx, gs:[0x58]` at `0x15b5c42`.
 const TLS_RCX_LOAD: [u8; TLS_LOAD_LEN] = [0x65, 0x48, 0x8B, 0x0C, 0x25, 0x58, 0x00, 0x00, 0x00];
-/// What `larp_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
+/// What `morfin_host_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
 const TLS_LOAD_RELOCATED_TAIL: [u8; 4] = [0x0F, 0x1F, 0x40, 0x00];
-/// `lea rcx, [rcx + disp32]` emitted by `larp_loader::tls::thunks` for `rcx` (`reg = 1`).
+/// `lea rcx, [rcx + disp32]` emitted by `morfin_host_loader::tls::thunks` for `rcx` (`reg = 1`).
 const TLS_RCX_THUNK_LEA: [u8; 3] = [0x48, 0x8D, 0x89];
 /// Exact length of the `rcx` thunk: `mov rcx, gs:[0x58]` (9) + `lea rcx, [rcx + disp32]` (7) + `ret` (1).
 const TLS_RCX_THUNK_LEN: usize = 17;
@@ -1990,7 +1990,7 @@ fn is_readable_range(_addr: usize, _len: usize) -> bool {
     false
 }
 
-/// True when `bytes` is the exact `rcx` thunk generated by `larp_loader::tls::thunks`:
+/// True when `bytes` is the exact `rcx` thunk generated by `morfin_host_loader::tls::thunks`:
 /// `mov rcx, gs:[0x58]; lea rcx, [rcx + index*8]; ret` (`index >= 1`).
 fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_RCX_THUNK_LEN]>::try_from(bytes) else {
@@ -2004,7 +2004,7 @@ fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
         && bytes[16] == 0xC3
 }
 
-/// True for the exact retail `mov rcx, gs:[0x58]` or for `larp_loader::tls::patch`'s
+/// True for the exact retail `mov rcx, gs:[0x58]` or for `morfin_host_loader::tls::patch`'s
 /// `call thunks[rcx]; nop4` pointing to a validated `rcx` TLS thunk.
 fn is_tls_rcx_load_at(load_addr: usize, bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_LOAD_LEN]>::try_from(bytes) else {
@@ -3551,7 +3551,7 @@ extern "system" fn safe_free_phase(mgr: usize, phase: usize) -> u64 {
         }
         return 0;
     }
-    // SAFETY: original trampoline stored by `larp_loader::detour`.
+    // SAFETY: original trampoline stored by `morfin_host_loader::detour`.
     let orig: extern "system" fn(usize, usize) -> u64 = unsafe { std::mem::transmute(ORIG_FREE_PHASE.load(Ordering::Acquire)) };
     orig(mgr, phase)
 }
@@ -4741,7 +4741,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
 
     LPT_THREADS.store(threads as u32, Ordering::Relaxed);
     LPT_BASE.store(base, Ordering::Release);
-    let tls_ok = match larp_loader::title_tls_index() {
+    let tls_ok = match morfin_host_loader::title_tls_index() {
         Some(tls_idx) => {
             TITLE_TLS_INDEX.store(tls_idx as usize, Ordering::Release);
             true
@@ -4806,7 +4806,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
         let splits_eligible = exec_ok && tls_ok && RUN_PHASES.load(Ordering::Acquire) != 0;
         let free_ok = if splits_eligible && (want_light_split || want_p11_split) {
             match verify_byte_checks(base, &FREE_PHASE_CHECKS) {
-                Ok(()) => match larp_loader::detour(
+                Ok(()) => match morfin_host_loader::detour(
                     base + FREE_PHASE_RVA,
                     &FREE_PHASE_ENTRY,
                     &[],
@@ -4937,18 +4937,18 @@ enum SiteHook {
 ///
 /// # Safety
 /// As [`install_sites`].
-unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Result<(), larp_loader::DetourError> {
+unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Result<(), morfin_host_loader::DetourError> {
     let at = base + site.rva;
     match hook {
         // SAFETY: as this function's contract.
-        SiteHook::Call(f) => unsafe { larp_loader::call_site(at, &site.expected, f) },
+        SiteHook::Call(f) => unsafe { morfin_host_loader::call_site(at, &site.expected, f) },
         // `replace` writes `jmp rel32` (through a relay of its own when the
         // stub is out of reach) over exactly these five bytes after
         // comparing them: one whole instruction that no branch enters but at
         // its first byte, never run again, which is all it needs. The
         // jumped-to stub replays the call.
         // SAFETY: as this function's contract.
-        SiteHook::Jump(f) => unsafe { larp_loader::replace(at, &site.expected, f) },
+        SiteHook::Jump(f) => unsafe { morfin_host_loader::replace(at, &site.expected, f) },
     }
 }
 
@@ -4956,12 +4956,12 @@ unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Resul
 ///
 /// # Safety
 /// As [`install_sites`]; the site holds what `place_site` wrote.
-unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), larp_loader::DetourError> {
+unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), morfin_host_loader::DetourError> {
     let at = base + site.rva;
     // SAFETY: the five bytes `place_site` wrote, in mapped code.
     let now: [u8; 5] = unsafe { std::ptr::read_unaligned(at as *const [u8; 5]) };
     // SAFETY: as this function's contract.
-    unsafe { larp_loader::patch(at, &now, &site.expected) }
+    unsafe { morfin_host_loader::patch(at, &now, &site.expected) }
 }
 
 /// Places every hook of one feature tier, or none: all its call sites are
@@ -5237,26 +5237,26 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
         return;
     };
     // Eight at most: a recording thread's context takes a bit of a byte.
-    let Some(threads) = asked((BUILT + s.added.len().min(larp_loader::MAX_ADDED)).min(8)) else {
+    let Some(threads) = asked((BUILT + s.added.len().min(morfin_host_loader::MAX_ADDED)).min(8)) else {
         install_lpt_scheduler(blake3_hex, s, base, BUILT);
         return;
     };
     let added = &s.added[..threads - BUILT];
-    let Some(tls) = larp_loader::title_tls_index() else {
+    let Some(tls) = morfin_host_loader::title_tls_index() else {
         tracing::warn!("recording threads: the title's TLS index is not known; the title keeps its {BUILT}");
         return;
     };
     let highest = *s.added.iter().max().unwrap_or(&0);
 
     // 1. The arrays.
-    let moved: Vec<larp_loader::Moved> = s
+    let moved: Vec<morfin_host_loader::Moved> = s
         .tables
         .iter()
-        .map(|t| larp_loader::Moved { rva: t.rva as u32, len: t.len as u32, room: room(t, highest) as u32, sites: t.sites, extra: t.extra, fields: t.fields })
+        .map(|t| morfin_host_loader::Moved { rva: t.rva as u32, len: t.len as u32, room: room(t, highest) as u32, sites: t.sites, extra: t.extra, fields: t.fields })
         .collect();
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`; no title code has run and no hook is placed.
-    let homes = match unsafe { larp_loader::move_data(base, &moved) } {
+    let homes = match unsafe { morfin_host_loader::move_data(base, &moved) } {
         Ok(homes) => homes,
         Err(e) => {
             tracing::warn!("recording threads: the title's arrays not moved: {e}; the title keeps its {BUILT}");
@@ -5292,11 +5292,11 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     // each detour decodes the function it is placed in, and no title code
     // runs yet.
     let patch = |what: &str, rva: usize, old: &[u8], new: &[u8]| unsafe {
-        larp_loader::patch(base + rva, old, new).map_err(|e| format!("{what} at title+{rva:#x} not patched: {e}"))
+        morfin_host_loader::patch(base + rva, old, new).map_err(|e| format!("{what} at title+{rva:#x} not patched: {e}"))
     };
     let ends = |starts: &[usize]| -> Result<Vec<(usize, usize)>, String> {
         let rvas: Vec<u32> = starts.iter().map(|&f| f as u32).collect();
-        unsafe { larp_loader::function_ends(base, &rvas) }
+        unsafe { morfin_host_loader::function_ends(base, &rvas) }
             .iter()
             .zip(starts)
             .map(|(end, &start)| end.map(|end| (base + start, base + end as usize)).ok_or(format!("title+{start:#x} is no function of the image")))
@@ -5304,7 +5304,7 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     };
     let detour = |what: &str, rva: usize, hook: usize, original: &AtomicUsize| -> Result<(), String> {
         let (start, end) = ends(&[rva])?[0];
-        unsafe { larp_loader::detour_found(start, end, hook, original) }.map_err(|e| format!("{what} at title+{rva:#x} not placed: {e}"))
+        unsafe { morfin_host_loader::detour_found(start, end, hook, original) }.map_err(|e| format!("{what} at title+{rva:#x} not placed: {e}"))
     };
     let with_last = |site: &morfin_host_game::subrender::Site, last: &[u8]| -> Vec<u8> {
         let mut new = site.old.to_vec();
@@ -5314,12 +5314,12 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     };
 
     // 3. The setters.
-    larp_loader::replay_bytes(tls, s.flag_at, s.index_at);
+    morfin_host_loader::replay_bytes(tls, s.flag_at, s.index_at);
     let dirty = LIVE.get().map_or(0, |live| live.homes[s.dirty_words]);
-    larp_loader::replay_dirty(std::array::from_fn(|row| dirty + s.tables[s.dirty_words].rows[row]));
+    morfin_host_loader::replay_dirty(std::array::from_fn(|row| dirty + s.tables[s.dirty_words].rows[row]));
     let starts: Vec<usize> = s.replay.iter().map(|&(start, _)| start).collect();
     let functions: Vec<(usize, usize, u32)> = ends(&starts)?.iter().zip(s.replay).map(|(&(start, end), &(_, dirty))| (start, end, dirty)).collect();
-    let failed = unsafe { larp_loader::replay_install(&functions) };
+    let failed = unsafe { morfin_host_loader::replay_install(&functions) };
     if let Some((at, e)) = failed.first() {
         return Err(format!("{} of {} setters not detoured, the first at {at:#x}: {e}", failed.len(), s.replay.len()));
     }
@@ -5337,10 +5337,10 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     let size = (async_queue_size(s) as u32).to_le_bytes();
     patch("the async queue's size", q.alloc.rva, q.alloc.old, &with_last(&q.alloc, &size))?;
     patch("the async queue's size", q.free.rva, q.free.old, &with_last(&q.free, &size))?;
-    unsafe { larp_loader::call_site(base + q.construct.rva, &q.construct.bytes, async_queue as *const () as usize) }
+    unsafe { morfin_host_loader::call_site(base + q.construct.rva, &q.construct.bytes, async_queue as *const () as usize) }
         .map_err(|e| format!("the async queue's constructor call not replaced: {e}"))?;
     for (k, b) in s.built.iter().enumerate() {
-        unsafe { larp_loader::call_after(base + b.call.rva, &b.call.bytes, built, k) }
+        unsafe { morfin_host_loader::call_after(base + b.call.rva, &b.call.bytes, built, k) }
             .map_err(|e| format!("the call at title+{:#x} not replaced: {e}", b.call.rva))?;
     }
     for (site, size) in s.grown {
@@ -5351,9 +5351,9 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     detour("the reset of an array", s.reset.0, reset as *const () as usize, &RESET)?;
 
     // 4. Counted or encoded by thread.
-    unsafe { larp_loader::call_stub(base + s.tag_index.rva, s.tag_index.old, &tag_stub(s)) }
+    unsafe { morfin_host_loader::call_stub(base + s.tag_index.rva, s.tag_index.old, &tag_stub(s)) }
         .map_err(|e| format!("the waiter's tag at title+{:#x} not patched: {e}", s.tag_index.rva))?;
-    unsafe { larp_loader::call_stub(base + s.index_store.rva, s.index_store.old, &index_store_stub(s)) }
+    unsafe { morfin_host_loader::call_stub(base + s.index_store.rva, s.index_store.old, &index_store_stub(s)) }
         .map_err(|e| format!("the index byte's store at title+{:#x} not patched: {e}", s.index_store.rva))?;
     // Every rank the table of ours has an entry for; the title fills as
     // many as it has threads and the rest stay 0, which is what a rank
@@ -5374,17 +5374,17 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         // stub goes on into the routine, which returns to the title.
         let mut stub = vec![0xFF, 0x25, 0, 0, 0, 0];
         stub.extend((routine as usize as u64).to_le_bytes());
-        unsafe { larp_loader::call_stub(base + site.rva, site.old, &stub) }
+        unsafe { morfin_host_loader::call_stub(base + site.rva, site.old, &stub) }
             .map_err(|e| format!("a state record's slot at title+{:#x} not patched: {e}", site.rva))?;
     }
     let views: [unsafe extern "C" fn(); 2] = [larp_shadow_view_r12, larp_shadow_view_r15];
     for (site, routine) in s.shadow_views.iter().zip(views) {
         let mut stub = vec![0xFF, 0x25, 0, 0, 0, 0];
         stub.extend((routine as usize as u64).to_le_bytes());
-        unsafe { larp_loader::call_stub(base + site.rva, site.old, &stub) }
+        unsafe { morfin_host_loader::call_stub(base + site.rva, site.old, &stub) }
             .map_err(|e| format!("a shadow map's view at title+{:#x} not patched: {e}", site.rva))?;
     }
-    unsafe { larp_loader::call_after(base + s.track_made.rva, &s.track_made.bytes, track_made, 0) }
+    unsafe { morfin_host_loader::call_after(base + s.track_made.rva, &s.track_made.bytes, track_made, 0) }
         .map_err(|e| format!("the state record's clearing at title+{:#x} not replaced: {e}", s.track_made.rva))?;
     patch("the contexts' slot mask", s.context_slots.rva, s.context_slots.old, &with_last(&s.context_slots, &[((1u32 << threads) - 1) as u8]))?;
     detour("frame_run_render_phases", s.run_phases, run_phases as *const () as usize, &RUN_PHASES)?;

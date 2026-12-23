@@ -474,7 +474,7 @@ pub fn buffer_releasing(resource: Resource) {
 #[derive(Clone, Copy, Debug)]
 pub struct RingWatch {
     /// The slot of the thread's TLS array holding the title's static TLS
-    /// block (`larp_loader::title_tls_index`).
+    /// block (`morfin_host_loader::title_tls_index`).
     pub tls_index: Option<u32>,
     /// The thread's flags byte in that block (+0x12D8) and the bits the
     /// ring functions test (6: the snapshot count, else the live one).

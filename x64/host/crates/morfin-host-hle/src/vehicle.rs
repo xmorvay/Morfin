@@ -19,7 +19,7 @@ use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
-use larp_loader::callhook::{self, Regs};
+use morfin_host_loader::callhook::{self, Regs};
 
 const BUILD_1_0_2_1: &str = "b99f876b74d4a77f";
 

@@ -636,7 +636,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
     let _ = AT.set(At { c, base });
     // SAFETY: a direct call of this exact image, compared above; the hook
     // has the called function's signature; no title code runs yet.
-    match unsafe { larp_loader::call_site(base + site.rva, &site.bytes, query_target as *const () as usize) } {
+    match unsafe { morfin_host_loader::call_site(base + site.rva, &site.bytes, query_target as *const () as usize) } {
         Ok(()) => tracing::debug!(
             "hook: the water query step's call of tex_cpu_address_of_q at title+{:#x} calls the layer (copies back)",
             site.rva
@@ -646,7 +646,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
     for (name, f, hook) in replacements {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, its entries compared above, and no title code runs yet.
-        match unsafe { larp_loader::replace(base + f.rva, f.entry, hook) } {
+        match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (copies back)", f.rva),
             Err(e) => panic!(
                 "{name} at title+{:#x} not replaced after its entry was compared: {e}; the copies back would be half \
@@ -665,7 +665,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
         ];
         for (name, f, hook, original) in detours {
             // SAFETY: as above.
-            match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
+            match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
                 Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (copies back checked)", f.rva),
                 Err(e) => tracing::debug!("hook: {name} at title+{:#x} not placed: {e} (copies back checked)", f.rva),
             }
@@ -678,7 +678,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
         // SAFETY: all three calls matched, the image is not running yet,
         // and the replacement has the original initializer's signature.
         |site| unsafe {
-            larp_loader::call_site(base + site.rva, &site.bytes, linear_layout_init as *const () as usize)
+            morfin_host_loader::call_site(base + site.rva, &site.bytes, linear_layout_init as *const () as usize)
         },
         &PHOTO_LAYOUTS,
     );

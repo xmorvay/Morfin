@@ -417,7 +417,7 @@ fn main() -> Result<()> {
                 morfin_host_hle::translate_as_host(n);
             }
             if pipelines {
-                larp_loader::report_unhandled_crashes();
+                morfin_host_loader::report_unhandled_crashes();
             }
             translate::run(paths, validate, pipelines, list, jobs)
         }
@@ -450,7 +450,7 @@ fn main() -> Result<()> {
         } => {
             use translate::PrepareMode;
             // Include the faulting module in the launcher's current-run diagnostics.
-            larp_loader::report_unhandled_crashes();
+            morfin_host_loader::report_unhandled_crashes();
             let mode = prepare_mode.unwrap_or(if pipelines { PrepareMode::Full } else { PrepareMode::Fast });
             if matches!(console, Console::SeriesS) {
                 morfin_host_gpu::console::set(morfin_host_gpu::console::Console::SeriesS);

@@ -1456,7 +1456,7 @@ pub(crate) fn removal_note() -> String {
     blobs::removal_note()
 }
 
-/// `dump` prints every thread's stack (`larp_loader::dump_stacks`); the
+/// `dump` prints every thread's stack (`morfin_host_loader::dump_stacks`); the
 /// stall observer calls it once a run, at its second report of a stall
 /// (`crate::stall`).
 pub fn stacks_at_stall(dump: fn()) {
@@ -1469,7 +1469,7 @@ pub fn use_pipeline_cache(dir: std::path::PathBuf) {
     blobs::use_pipeline_cache(dir);
 }
 
-/// The title's watchdog heartbeat is at `at` (`larp_loader::watchdog_heartbeat`):
+/// The title's watchdog heartbeat is at `at` (`morfin_host_loader::watchdog_heartbeat`):
 /// while the title's threads wait for pipelines it is fed ([`make`]).
 pub fn feed_watchdog_at(at: usize) {
     make::feed_watchdog_at(at);
