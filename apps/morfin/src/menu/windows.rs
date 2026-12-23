@@ -1,4 +1,4 @@
-//! the Windows backend uses the native SettingsVM and the PengVIn pause menu.
+//! the Windows backend uses the native SettingsVM and the PengVIn pause menu
 #![allow(dead_code)]
 #[path = "hook.rs"]
 mod hook;
@@ -22,7 +22,7 @@ mod sys {
         let mut bytes = vec![0; n];
         let mut read = 0;
         // only the running title's UI nodes. they can already have been
-        // released by the time the pause view is detached.
+        // released by the time the pause view is detached
         let ok = unsafe {
             windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory(
                 GetCurrentProcess(),
