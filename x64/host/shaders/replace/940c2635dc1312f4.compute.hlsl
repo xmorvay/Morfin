@@ -601,12 +601,23 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     shB.b7 = (0.429042757f * (shDir.x * shDir.x - shDir.y * shDir.y)) * z2;
     shB.b8 = mad(shDir.z * shDir.z, 0.743123889f, -0.247707963f) * z2;
 
+#if MORFIN_GATHER_LIVE_RANGES
+    // PengVIn final_gather.comp projects the bent normal before the SH loop.
+    // The fifth sample is only evaluated if all four weights were discarded,
+    // so the fallback can overwrite the empty accumulator.
+    float bentDotN = saturate(1.17647052f * dot(shDir * bentLen, N));
+#endif
+
     // 8. Unified L2 SH evaluation across top-4 probes (plus single-probe fallback if sum == 0).
     const uint shBase = tsrv_bias(1u);
 
     float3 shAcc      = 0.0f;
     float  shWSum     = 0.0f;
+#if MORFIN_GATHER_LIVE_RANGES
+#define fallbackSh shAcc
+#else
     float3 fallbackSh = 0.0f;
+#endif
 
     [loop]
     for (uint k = 0u; k < 5u; ++k)
@@ -650,6 +661,7 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     {
         diffIrr = (fallbackSh * INV_PI) * expCur.x;
     }
+#undef fallbackSh
 
     // 9. Translucent back-lit RGB9E5 probe radiance (only when hasTrans && non-zero transTint).
     [branch]
@@ -657,7 +669,11 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     {
         float3 transAcc  = 0.0f;
         float  transWSum = 0.0f;
+#if MORFIN_GATHER_LIVE_RANGES
+#define transFb transAcc
+#else
         float3 transFb   = 0.0f;
+#endif
 
         [loop]
         for (uint k = 0u; k < 5u; ++k)
@@ -688,6 +704,7 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
         }
 
         float3 transIrr = (transWSum > 0.0f) ? (transAcc / transWSum) : transFb;
+#undef transFb
         diffIrr = mad(transIrr * transTint, expCur.x, diffIrr);
     }
 
@@ -753,7 +770,9 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     float agePow  = asfloat(cbMain_d[8].x);
     float ageVal  = exp2(agePow * log2(mad(-0.00392156886f, (float)ageByte, 1.0f)));
 
+#if !MORFIN_GATHER_LIVE_RANGES
     float bentDotN = saturate(1.17647052f * dot(shDir * bentLen, N));
+#endif
     uint  metaWord = select(noProbeFound, 128u, 0u) | ((uint)(7.0f * bentDotN) << 4u) | (uint)(15.0f * ageVal);
     RWTexture2D<float4> outMetaTex = uavTab1_352;
     outMetaTex[pix] = float4(asfloat(metaWord), 0.0f, 0.0f, 0.0f);
