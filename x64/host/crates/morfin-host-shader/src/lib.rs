@@ -193,7 +193,7 @@ pub const SWITCHES: &[&str] = &[
 ];
 
 /// Keep the paired-code allocator fallback and the three paired shadow routes
-/// independently reversible via `LARP_PAIRED_SHADOWS=0` (adapted from
+/// independently reversible via `MORFIN_PAIRED_SHADOWS=0` (adapted from
 /// @frizzynero / nerofrizzy/Whiskey v0.1.1).
 pub(crate) fn paired_shadows() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

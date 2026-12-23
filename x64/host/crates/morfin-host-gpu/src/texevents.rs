@@ -2392,7 +2392,7 @@ fn first_complete(shape: &Shape, mapped: impl Fn(u64, u64) -> bool) -> u32 {
         .unwrap_or(NONE_THERE)
 }
 
-/// `LARP_FILLED_LEVELS` (on; `=0` or `=off` disables it), ported from DILIH's
+/// `MORFIN_FILLED_LEVELS` (on; `=0` or `=off` disables it), ported from DILIH's
 /// `DILIH_FILLED_LEVELS` and `DILIH_FILLED_WATCH`: a placed texture whose read
 /// found pages of its finer levels not there (zeros, black) is shown from the
 /// first level whose bytes were all there ([`find`], [`shown_from`]); its slots

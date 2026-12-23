@@ -222,7 +222,7 @@ fn content(canvas: (f32, f32), extent: VkExtent2D) -> ((f32, f32), (f32, f32)) {
     (origin, size)
 }
 
-/// From morfin's `planes::place` (GIMZZY's build, after Darner; GPL-3.0-or-later).
+/// From larp's `planes::place` (GIMZZY's build, after Darner; GPL-3.0-or-later).
 fn spot_on(plane: &Shape, canvas: (f32, f32)) -> [f32; 4] {
     let spot = plane.spot();
     let [sx0, sy0, sx1, sy1] = plane.rect();

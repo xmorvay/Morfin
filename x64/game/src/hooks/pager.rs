@@ -71,7 +71,7 @@ impl StreamedChunks {
         map: &[u8],
         arena: std::ops::Range<usize>,
     ) -> Option<Box<[std::ops::Range<usize>]>> {
-        // Vesuvite apps/larp/src/hooks/pager.rs (896443e): physical entries
+        // Vesuvite apps/morfin-host/src/hooks/pager.rs (896443e): physical entries
         // follow virtual entries; the source field does not describe placement.
         let virtuals = usize::from(*map.first()?);
         let physicals = usize::from(*map.get(1)?);

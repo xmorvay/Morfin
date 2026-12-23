@@ -4,7 +4,7 @@
 //! title's `ExecuteCommandLists` return as soon as host-side command lists are
 //! detached.
 //!
-//! Ported from LarpCity PR #5706 (`LARP_SUBMIT_AHEAD`, GPL-3.0-or-later) and
+//! Ported from LarpCity PR #5706 (`MORFIN_SUBMIT_AHEAD`, GPL-3.0-or-later) and
 //! adapted to VODKA's queue (`VecDeque<Held>`, `WAITING_LEN` mirror,
 //! `Releaser::Queue` pass accounting).
 //!

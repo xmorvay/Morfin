@@ -44,7 +44,7 @@ const POPS_NOTHING_TO_WAIT_FOR: &[u32] = &[
     0x8100_0481, // +0x88 s_add_i32 s0, 1, s4 (src_pops_exiting_wave_id for the 1)
 ];
 &[
-    // CS_TemporalResolve2_Water (9a33a94e28209a2f). Nerr/morfin-nerr
+    // CS_TemporalResolve2_Water (9a33a94e28209a2f). Nerr/larp-nerr
     // f73e22b, via aqu1nex (VODKA #533). Full resolution dispatches
     // four groups per tile. Half resolution still doubles coordinates.
     Code {
@@ -1704,7 +1704,7 @@ const POPS_NOTHING_TO_WAIT_FOR: &[u32] = &[
     },
     // geektechniquestudios (larpcity/larp #2998), via rinsrevenge (VODKA #404).
     // CS_GenerateRayCoords (022eb4531da1421b), the atmospheric fog's classifier (issue #271,
-    // morfin #2998): rectangular patches of the previous frame's sky while panning past a bright
+    // larp #2998): rectangular patches of the previous frame's sky while panning past a bright
     // sky. Each group emits a 2x2 block of fog reconstruction tiles into one of two compacted
     // lists (an atomic reservation, then a store of the packed x:y). The final group can extend
     // one tile past the visible grid on either axis; a padded lane then takes a list slot, and

@@ -972,7 +972,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         }
         stats::finished(&job.request, *result.as_ref().unwrap_or(&Served::Failed));
         // Release the file handle before taking the scheduler lock and before
-        // `Lanes::finish` publishes status completion (morfin #5461).
+        // `Lanes::finish` publishes status completion (larp #5461).
         job.request.release_file();
         lanes = scheduler.lock();
         lanes.finish(&job, result.map(drop));
@@ -1382,7 +1382,7 @@ impl Request {
     }
 
     /// Our file object for a file-backed request (`None` for memory sources,
-    /// unsupported options that never dereference `source`, or null; morfin #5461).
+    /// unsupported options that never dereference `source`, or null; larp #5461).
     fn file_source(&self) -> Option<*mut Instance<File>> {
         (self.options & !(ZLIB | BCPACK) == 0 && !self.source.is_null())
             .then(|| self.source.cast_mut().cast())
@@ -1391,7 +1391,7 @@ impl Request {
 
 /// A queued read request, holding a reference on its file source (if any) so
 /// releasing an `IDStorageFile` after enqueueing cannot free it while the
-/// request is still queued or running (morfin #5461).
+/// request is still queued or running (larp #5461).
 struct QueuedRequest {
     request: Request,
 }

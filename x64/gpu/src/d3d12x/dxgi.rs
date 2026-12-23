@@ -213,7 +213,7 @@ struct Mode {
 }
 const _: () = assert!(size_of::<Mode>() == 32);
 
-/// 3840x2160, or the wide output the loader listed in its place. From morfin's `display_size` (GPL-3.0-or-later).
+/// 3840x2160, or the wide output the loader listed in its place. From larp's `display_size` (GPL-3.0-or-later).
 fn display_size() -> (u32, u32) {
     static SIZE: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
     *SIZE.get_or_init(|| {

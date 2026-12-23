@@ -1,6 +1,6 @@
 //! Native mods: every `.dll` and `.asi` in the `mods` folder beside
 //! `vodka.exe` (and in `MORFIN_MODS_DIR`, when set) is loaded before the title
-//! starts. Ported from LarpCity's `apps/larp/src/mods.rs` (the `mods\`
+//! starts. Ported from LarpCity's `apps/morfin-host/src/mods.rs` (the `mods\`
 //! loader; its MFG Unlocker, `winmm.dll` and host-name parts are not part of
 //! this port). `MORFIN_NO_MODS=1` turns it off.
 //!

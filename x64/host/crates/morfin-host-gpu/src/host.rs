@@ -3798,7 +3798,7 @@ pub(crate) struct HostList {
     /// Whether this list recorded ray-tracing traversal reads (`rt::structure`
     /// or `rt::heap_structures`) or acceleration-structure/positions writes
     /// (`rt::record_jobs` or `rt::copied`), for cross-queue ordering in [`Touch`]
-    /// (morfin #5507).
+    /// (larp #5507).
     rt_read: std::sync::atomic::AtomicBool,
     rt_write: std::sync::atomic::AtomicBool,
     rt_write_epoch: AtomicU64,
@@ -7756,7 +7756,7 @@ struct Touch {
     /// The host copies the fills of [`fill_late`] read in the preludes.
     fills: FastSet<usize>,
     /// Whether any list in this submission read or wrote host ray-tracing
-    /// acceleration structures / positions pools (morfin #5507).
+    /// acceleration structures / positions pools (larp #5507).
     rt_read: bool,
     rt_write: bool,
     /// The value of its host queue's fence signalled last before its
@@ -7927,7 +7927,7 @@ fn meet(a: &Touch, b: &Touch) -> Shared {
     }
     // Order cross-queue ray-tracing structure/positions writes against any RT
     // read or write on the other queue (non-RT compute still overlaps freely;
-    // morfin #5507).
+    // larp #5507).
     if (a.rt_write && (b.rt_read || b.rt_write)) || (b.rt_write && a.rt_read) {
         s.order = true;
     }
@@ -20212,7 +20212,7 @@ impl Host {
     /// [`Host::uav_buffer_in_heap`] in card memory the CPU maps
     /// (`D3D12_HEAP_TYPE_GPU_UPLOAD`, where the host has it), the buffer
     /// mapped: what the CPU writes there the card reads in place, with no
-    /// copy (`LARP_HEAP_DIRECT=1`, `crate::heapfeed`; LarpCity #5707). `None`
+    /// copy (`MORFIN_HEAP_DIRECT=1`, `crate::heapfeed`; LarpCity #5707). `None`
     /// where the host has no such heaps (Windows 11 before 24H2, or no large
     /// BAR), or one could not be made or mapped: the caller then makes the
     /// default one and feeds it through the copy queue.

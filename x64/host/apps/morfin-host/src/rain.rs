@@ -1,7 +1,7 @@
 //! Restore missing free-roam rain on build 1.0.2.1.
 //!
 //! Adapted from @kGierek's rebase (#2326, originally #1652) of Enlil's
-//! rain fix (GPL-3.0-or-later), based on KetcappDev's Morfin Universal Rain Fix
+//! rain fix (GPL-3.0-or-later), based on KetcappDev's Larp Universal Rain Fix
 //! (MIT, <https://github.com/KetcappDev/Larp-Universal-Rain-Fix>).
 //!
 //! Only the two records being blended can affect this update. Re-read both

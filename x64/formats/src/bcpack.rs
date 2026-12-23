@@ -148,7 +148,7 @@ impl Reader<'_> {
 }
 
 /// What decides this decoder's output: its sources and tables. A store of decoded results is
-/// valid only for the decoder that filled it (as morfin's, GPL-3.0-or-later).
+/// valid only for the decoder that filled it (as larp's, GPL-3.0-or-later).
 pub fn identity() -> [&'static [u8]; 5] {
     [
         include_bytes!("bcpack.rs"),

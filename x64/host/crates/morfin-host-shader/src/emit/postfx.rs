@@ -3,7 +3,7 @@
 //! (`victory-shader`'s `emit`), the vignette from a VIctory-MTrv0-Ultra build (2026-11-29), per
 //! Darner's notes, and the gradient after ZiZc3's VI-Patch "No Dark Edges". The matchers are
 //! Darner's, shape for shape and constant for constant; its whole-screen overlay strip is not
-//! ported. morfin's own additions: a program a code rule by hash applies to ([`super::by_hash`])
+//! ported. larp's own additions: a program a code rule by hash applies to ([`super::by_hash`])
 //! is left as it is (the rule is keyed by the code as stored, which a strip would change), and
 //! the strips are put back when the translation unwinds.
 //!

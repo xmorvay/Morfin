@@ -1,5 +1,5 @@
 //! The title's culling on the card never runs without its pipelines
-//! (`LARP_CULL_FIRST`, on; `=0` or `=off` disables it). Ported from DILIH's
+//! (`MORFIN_CULL_FIRST`, on; `=0` or `=off` disables it). Ported from DILIH's
 //! `DILIH_CULL_FIRST` (`cullwatch`).
 //!
 //! Each frame the title builds a depth pyramid (`CS_InitDepthPyramid3x3`,

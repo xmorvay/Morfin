@@ -8198,7 +8198,7 @@ impl State {
     }
 
     /// Settle while this part is still open. A previous owner may have
-    /// unwound, or finished only an earlier frame's pass (morfin #5504).
+    /// unwound, or finished only an earlier frame's pass (larp #5504).
     pub(crate) fn settle_before_close(&mut self, list: &HostList) {
         self.flush_kept(list);
         let owed = std::mem::take(&mut self.heap_pass_owed);

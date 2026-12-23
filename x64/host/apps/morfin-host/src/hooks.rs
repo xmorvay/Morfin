@@ -22,7 +22,7 @@ fn opt_fence_wait_enabled() -> bool {
 }
 
 /// Installs the native WaitOnAddress fence wait on the supported retail build
-/// unless disabled via `LARP_OPT_FENCE_WAIT=0` (`larpcity/larp#4477`).
+/// unless disabled via `MORFIN_OPT_FENCE_WAIT=0` (`larpcity/larp#4477`).
 pub fn fence_wait(blake3_hex: &str, base: usize) {
     // The title's recursive locks also wait when GPU fence detours are off.
     watchdog_lock::install(blake3_hex, base);

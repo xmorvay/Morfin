@@ -491,7 +491,7 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
     drain_held(all);
 }
 
-/// `LARP_OPT_RELEASE_HELD` (ported from the newer source tree): set by a
+/// `MORFIN_OPT_RELEASE_HELD` (ported from the newer source tree): set by a
 /// pass that found [`RELEASING`] held and left; the holder, having let the
 /// lock go, finds it and runs one more pass (not forced).
 ///

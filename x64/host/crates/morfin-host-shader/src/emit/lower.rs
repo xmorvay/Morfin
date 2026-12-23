@@ -589,7 +589,7 @@ enum Stop {
 /// subset of its enabled rows (e.g. the mask enables rows 0 and 2 but only
 /// `mrt0` is written) deliberately keeps the direct mapping: such slots fit
 /// either numbering, and the direct one is what every program used before,
-/// so an ambiguous program translates as it always did. (morfin #3260, #3259)
+/// so an ambiguous program translates as it always did. (larp #3260, #3259)
 fn color_outputs(stage: &StageIo, outputs: &[SigElement], exports: &[Export]) -> [Option<usize>; 8] {
     let mut direct = [None; 8];
     let StageIo::Ps { cb_shader_mask, .. } = stage else {
@@ -3222,7 +3222,7 @@ pub fn plain_ints_enabled() -> bool {
     amd_switch("MORFIN_PLAIN_INTS")
 }
 
-/// `MORFIN_COHERENT_VIEWS` (morfin #1119): the UAVs of a compute program that hands data between
+/// `MORFIN_COHERENT_VIEWS` (larp #1119): the UAVs of a compute program that hands data between
 /// its threads over group barriers are globally coherent. The console runs a group on one
 /// CU; an AMD host runs it on a WGP, two CUs with separate vector caches.
 pub fn coherent_views_enabled() -> bool {
@@ -3445,7 +3445,7 @@ thread_local! {
     static KILLS_GO_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// [from morfin #3535] Runs `f` with every lane of a pixel program going on past its kills
+/// [from larp #3535] Runs `f` with every lane of a pixel program going on past its kills
 /// ([`Lower::quad_live`] taken as true everywhere): no lane asks its quad and none leaves at
 /// the kill, the killed ones run on until the export, which discards them. The lanes that go
 /// on keep their quad partners, so what they sample past the kill has its derivatives; the

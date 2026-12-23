@@ -3272,7 +3272,7 @@ fn hold_workers_for(logical: usize, ram_gib: Option<u64>) -> usize {
 }
 
 // AMD's driver compiler can crash with more than eight jobs in flight
-// (morfin #208). Keep explicit overrides and the lower memory caps.
+// (larp #208). Keep explicit overrides and the lower memory caps.
 fn worker_limits(logical: usize, ram_gib: Option<u64>, asked: Option<usize>, cap: Option<usize>) -> (usize, usize) {
     if let Some(n) = asked {
         return (n, n);
@@ -3373,7 +3373,7 @@ const WARM_UNCACHED_LIMIT: u64 = 8;
 
 /// The most workers a warm start may run: one per logical processor, at
 /// most 24. `None` keeps the pool as planned: the count was asked for, the
-/// vendor policy caps it (morfin #208), or the opt-in recovery grows it.
+/// vendor policy caps it (larp #208), or the opt-in recovery grows it.
 fn warm_ceiling(logical: usize, asked: Option<usize>, cap: Option<usize>, recover: bool) -> Option<usize> {
     (asked.is_none() && cap.is_none() && !recover).then(|| logical.clamp(2, 24))
 }

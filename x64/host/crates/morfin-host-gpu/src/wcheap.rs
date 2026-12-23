@@ -758,7 +758,7 @@ pub fn unlocking(lock: Lock) {
     }
     // Read locks never open an entry in `OPEN` (`locked` returns early for
     // `mode == 1`), so unlocking one must not decrement or remove an active
-    // write lock at the same pointer (morfin #5466).
+    // write lock at the same pointer (larp #5466).
     if lock.mode == 1 {
         return;
     }

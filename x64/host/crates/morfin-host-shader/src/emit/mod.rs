@@ -830,7 +830,7 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
 }
 
 /// Whether killed pixels leave at the kill rather than go on with their quad: on AMD hosts,
-/// where the other form lost the device seconds into the world (morfin #353, #430; why AMD's
+/// where the other form lost the device seconds into the world (larp #353, #430; why AMD's
 /// driver faults on it is not known). `MORFIN_NO_LIVE_QUADS`: `1` on, `0` off.
 pub fn no_live_quads() -> bool {
     match std::env::var("MORFIN_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
@@ -840,7 +840,7 @@ pub fn no_live_quads() -> bool {
     }
 }
 
-/// [from morfin #3535] `MORFIN_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
+/// [from larp #3535] `MORFIN_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
 /// translated with every lane going on past the kill, the killed ones until the export
 /// ([`lower::with_kills_going_on`]), instead of with the killed lanes leaving at the kill.
 /// `0`, `all`, `rdna-exclusions` or a list of program hashes ([`read_kills_go_on`]). Unset, it takes every such
@@ -850,10 +850,10 @@ pub fn no_live_quads() -> bool {
 ///
 /// With the killed lanes leaving at the kill, the lanes beside them lose their quad partners:
 /// the level of detail of a texture sampled past the kill is undefined there, which shows as
-/// thin stair-stepped outlines above tree canopies (morfin #3027). In this form a lane that goes
+/// thin stair-stepped outlines above tree canopies (larp #3027). In this form a lane that goes
 /// on keeps its partners, and as in the other form no lane reads the live bits of its quad
 /// (`isHelperLane`, quad reads) and none leaves at the kill: the two things the first form
-/// does where AMD's Windows driver removed the device (morfin #353).
+/// does where AMD's Windows driver removed the device (larp #353).
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum KillsGoOn {
     /// Not set, or not readable: host default minus its program exclusions.

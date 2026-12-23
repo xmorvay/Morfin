@@ -147,7 +147,7 @@ impl Figures {
         }
     }
 
-    // Morfin More Better 82a3657, cardmem::pressure_near_target.
+    // Larp More Better 82a3657, cardmem::pressure_near_target.
     // Use DXGI's system limit, not the user's optional lower budget.
     fn hold_recovery(self) -> bool {
         self.system != 0 && self.system < 12 << 30

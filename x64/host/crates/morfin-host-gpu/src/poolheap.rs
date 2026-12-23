@@ -1097,7 +1097,7 @@ fn try_layout(
         // (about 0.5 GiB) is the first thing the system moves to PC memory when a new heap
         // needs room, and the wait for the card then stays at ~100 ms a frame (#4650:
         // 25.9 -> 7.7 fps without it, 26.5 -> 18-20 fps with it). Keep it at HIGH, as
-        // LarpCity does since v1.3.1-rc.2 (`LARP_RESIDENCY_ALIAS_POOL`, default on, `0`
+        // LarpCity does since v1.3.1-rc.2 (`MORFIN_RESIDENCY_ALIAS_POOL`, default on, `0`
         // turns it off).
         if alias_pool_high()
             && let Ok(dev1) = host.device.cast::<ID3D12Device1>()
@@ -1302,7 +1302,7 @@ fn layout_respects(
 }
 
 /// Placed alias-pool packing in several orders (`MORFIN_POOL_PACK`, up to
-/// 256 members; `LARP_UHD_PACK`, up to 1024; ported from VODKA v0.7.1),
+/// 256 members; `MORFIN_UHD_PACK`, up to 1024; ported from VODKA v0.7.1),
 /// each member at the lowest aligned offset where it overlaps everything
 /// placed by no more than `allow` and only what it `shares` a page with
 /// ([`pack_offset`]). The layout whose heaps come to the fewest bytes is
@@ -1516,7 +1516,7 @@ fn alias_pool_high() -> bool {
 }
 
 /// Whether alias-pool host overlaps are bounded to each pair's common console bytes
-/// (`LARP_ALIAS_OVERLAP_LIMIT`: unset or anything but `0` is on; issue #215 / larpcity #1816).
+/// (`MORFIN_ALIAS_OVERLAP_LIMIT`: unset or anything but `0` is on; issue #215 / larpcity #1816).
 fn alias_overlap_limit() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {

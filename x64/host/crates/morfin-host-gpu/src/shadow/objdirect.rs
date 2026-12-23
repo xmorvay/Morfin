@@ -1,4 +1,4 @@
-//! `LARP_OBJECT_DIRECT=1` (opt-in, default off; LarpCity #5707, after Nipeno's
+//! `MORFIN_OBJECT_DIRECT=1` (opt-in, default off; LarpCity #5707, after Nipeno's
 //! `RicerBoy/DropItLikeItsHot#289` design): a buffer object's copy in card
 //! memory the CPU maps (`Shadow::uploaded_copy`), and the whole object
 //! written there in place at first use and at a write lock's close, where

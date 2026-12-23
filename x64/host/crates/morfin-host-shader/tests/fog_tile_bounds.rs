@@ -1,4 +1,4 @@
-//! Issue #271 (morfin #2998): CS_GenerateRayCoords (022eb4531da1421b), the
+//! Issue #271 (larp #2998): CS_GenerateRayCoords (022eb4531da1421b), the
 //! atmospheric fog's classifier, must not let a padded lane of a partial 2x2
 //! group reserve a tile-list slot. The rule's decoded bounds guard is run on a
 //! synthetic fog dispatch.
