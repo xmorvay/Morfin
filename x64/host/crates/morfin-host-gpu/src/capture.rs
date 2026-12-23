@@ -1,7 +1,7 @@
-//! Presented frames written to PNG files, to see what reaches the screen:
+//! presented frames written to PNG files, to see what reaches the screen:
 //! with `MORFIN_CAPTURE=<folder>`, every frame whose number is a power of
 //! two (the frames the log reports) is saved as `frame-<n>.png`, at half
-//! size. The target dumps, the operations, cells and bytes are in builds
+//! size. the target dumps, the operations, cells and bytes are in builds
 //! with diagnostics only: for the frames `MORFIN_CAPTURE_FRAMES` lists with
 //! `MORFIN_DUMP_TARGETS` set, and for a frame asked for on demand
 //! ([`key`], F7; or a file named `now` in the folder).
@@ -14,7 +14,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 
 pub mod photo;
 
-/// The folder frames go to, if capturing.
+/// the folder frames go to, if capturing.
 pub(crate) fn folder() -> Option<&'static PathBuf> {
     static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     FOLDER
@@ -22,7 +22,7 @@ pub(crate) fn folder() -> Option<&'static PathBuf> {
         .as_ref()
 }
 
-/// With `MORFIN_CAPTURE_SCENE=1`, read back the rendered scene plane directly
+/// with `MORFIN_CAPTURE_SCENE=1`, read back the rendered scene plane directly
 /// instead of the swap-chain back buffer (avoids occluded swap-chain reads).
 pub(crate) fn scene_only() -> bool {
     static SCENE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -34,11 +34,11 @@ fn full_res() -> bool {
     *FULL.get_or_init(|| std::env::var_os("MORFIN_CAPTURE_FULLRES").is_some_and(|v| v != "0" && !v.is_empty()))
 }
 
-/// The frame asked for on demand ([`listed`]), `u64::MAX` for none.
+/// the frame asked for on demand ([`listed`]), `u64::MAX` for none.
 static NOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// Whether `frame` is one asked for on demand: the frame of [`NOW`] and,
-/// with `MORFIN_CAPTURE_FRAMES=<n>`, the `n - 1` after it. For an event
+/// whether `frame` is one asked for on demand: the frame of [`NOW`] and,
+/// with `MORFIN_CAPTURE_FRAMES=<n>`, the `n - 1` after it. for an event
 /// no key press can be timed to (the first frames after a screen closes):
 /// the key is pressed ahead of it and the event falls inside the run of
 /// frames.
@@ -51,16 +51,16 @@ fn on_demand(frame: u64) -> bool {
     now != u64::MAX && frame >= now && frame - now < frames
 }
 
-/// The capture key was pressed (`morfin_host_hle`'s input: F7, in builds with
+/// the capture key was pressed (`morfin_host_hle`'s input: F7, in builds with
 /// diagnostics): a frame is captured whole: its picture, its operations
 /// and every target it writes ([`dump_targets`]; some thousand files,
 /// during which the title stands).
 ///
-/// The capture is of two presents' stretches, dumped at the second
+/// the capture is of two presents' stretches, dumped at the second
 /// ([`recorded`]): the title records a frame's lists up to a whole present
 /// ahead of the one that shows them (of the 142 lists a world frame sent
 /// between two presents, 93 were recorded before the first), so one
-/// stretch holds from a tenth of a frame's operations to nearly all. The
+/// stretch holds from a tenth of a frame's operations to nearly all. the
 /// stretch in hand is not taken: part of it is over.
 pub fn key() {
     if folder().is_none() {
@@ -72,7 +72,7 @@ pub fn key() {
     tracing::debug!(frame, "capture key: this frame is captured with its targets");
 }
 
-/// The capture that what is recorded now belongs to, `window` being the
+/// the capture that what is recorded now belongs to, `window` being the
 /// frame the next present shows: that frame if it is captured
 /// ([`listed`]), or the one after it when that one was asked for on demand
 /// ([`key`]: its capture begins a present early).
@@ -85,7 +85,7 @@ fn recorded(window: u64) -> Option<u64> {
     }
 }
 
-/// Frames listed in `MORFIN_CAPTURE_FRAMES` (comma-separated): saved
+/// frames listed in `MORFIN_CAPTURE_FRAMES` (comma-separated): saved
 /// too, and their draws traced at debug level.
 pub(crate) fn listed(n: u64) -> bool {
     static LIST: std::sync::OnceLock<Vec<u64>> = std::sync::OnceLock::new();
@@ -102,7 +102,7 @@ pub(crate) fn listed(n: u64) -> bool {
     // numbers depend on how long the menus were shown), and the 30th and
     // the 80th (the title opens with a cutscene made in the
     // engine: later shots of it, in case the first is dark by design).
-    // A file named `now` in the capture folder: a frame is captured (and
+    // a file named `now` in the capture folder: a frame is captured (and
     // the file removed), as at the capture key ([`key`]).
     static CHECKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
     use std::sync::atomic::Ordering::Relaxed;
@@ -118,10 +118,10 @@ pub(crate) fn listed(n: u64) -> bool {
     named || on_demand || first != u64::MAX && [2, 6, 30, 80].contains(&after)
 }
 
-/// With a capture folder, for the frames [`listed`]: `what` is added to
+/// with a capture folder, for the frames [`listed`]: `what` is added to
 /// the frame's `frame-<n>-ops.txt`, one line per draw, dispatch, copy,
 /// clear or drop in the order recorded (the title records on several threads, so
-/// lines of different lists interleave; each names its list). The file
+/// lines of different lists interleave; each names its list). the file
 /// says which pass writes which target, to find the pass whose output
 /// stays empty.
 #[cfg(feature = "diagnostics")]
@@ -130,12 +130,12 @@ pub(crate) fn op(list: usize, what: impl FnOnce() -> String) {
     let window = crate::queue::presented() + 1;
     let frame = recorded(window).unwrap_or(window);
     if recorded(window).is_none() {
-        // Before the world: the last lines are kept, and written out when
+        // before the world: the last lines are kept, and written out when
         // it starts (`before-world-ops.txt`): what the title drew just
         // before (the title shows a title card there, whose text
         // did not show).
         if world_on() && WORLD.load(std::sync::atomic::Ordering::Relaxed) == u64::MAX {
-            // At most 300 lines of a frame: the world's first frame alone
+            // at most 300 lines of a frame: the world's first frame alone
             // (thousands of operations, recorded before it is known to be
             // the world's) pushed everything before it out.
             static IN_FRAME: std::sync::Mutex<(u64, u32)> = std::sync::Mutex::new((0, 0));
@@ -161,10 +161,10 @@ pub(crate) fn op(list: usize, what: impl FnOnce() -> String) {
     let Some(folder) = folder() else {
         return;
     };
-    // The newest frames' files, each with its count of lines. More than one
+    // the newest frames' files, each with its count of lines. more than one
     // stays open: the title records on several threads, and one that took
     // its frame before a present adds its line after another has begun the
-    // next frame's file. With one file, made anew whenever the frame
+    // next frame's file. with one file, made anew whenever the frame
     // changed, that late line emptied the file of the frame before: of
     // frames captured in a row, every one but the first and the last kept
     // a dozen lines.
@@ -174,7 +174,7 @@ pub(crate) fn op(list: usize, what: impl FnOnce() -> String) {
     let mut files = FILES.lock().unwrap_or_else(|e| e.into_inner());
     let at = match files.iter().position(|f| f.0 == frame) {
         Some(at) => at,
-        // A frame older than every open one: its file is closed and is not made anew.
+        // a frame older than every open one: its file is closed and is not made anew.
         None if files.iter().any(|f| f.0 > frame) => return,
         None => {
             let Ok(made) = std::fs::File::create(folder.join(format!("frame-{frame}-ops.txt"))) else {
@@ -195,18 +195,18 @@ pub(crate) fn op(list: usize, what: impl FnOnce() -> String) {
 
 #[cfg(feature = "diagnostics")]
 thread_local! {
-    /// The number of the last line this thread added with [`op`].
+    /// the number of the last line this thread added with [`op`].
     static LAST_OP: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-/// The number, in the frame's `frame-<n>-ops.txt`, of the last line this
+/// the number, in the frame's `frame-<n>-ops.txt`, of the last line this
 /// thread added.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn last_op() -> u64 {
     LAST_OP.with(std::cell::Cell::get)
 }
 
-/// Runs `f`, whose lines [`last_op`] does not name: the number stays the
+/// runs `f`, whose lines [`last_op`] does not name: the number stays the
 /// line before them (a wait recorded for a draw already noted).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn keep_last_op<R>(f: impl FnOnce() -> R) -> R {
@@ -216,23 +216,23 @@ pub(crate) fn keep_last_op<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// The last lines of [`op`] before the world.
+/// the last lines of [`op`] before the world.
 #[cfg(feature = "diagnostics")]
 static RING: std::sync::Mutex<std::collections::VecDeque<String>> =
     std::sync::Mutex::new(std::collections::VecDeque::new());
 #[cfg(feature = "diagnostics")]
 const RING_LINES: usize = 6000;
 
-/// Whether `MORFIN_CAPTURE_WORLD` is set.
+/// whether `MORFIN_CAPTURE_WORLD` is set.
 fn world_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MORFIN_CAPTURE_WORLD").is_some())
 }
 
-/// The first frame that ran 500 draws or more (`MORFIN_CAPTURE_WORLD`).
+/// the first frame that ran 500 draws or more (`MORFIN_CAPTURE_WORLD`).
 static WORLD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// Share the present thread's world-frame classification with HDR startup.
+/// share the present thread's world-frame classification with HDR startup.
 pub(crate) fn frame_drew(frame: u64, world: bool) {
     use std::sync::atomic::Ordering::Relaxed;
     if world_on()
@@ -249,11 +249,11 @@ pub(crate) fn frame_drew(frame: u64, world: bool) {
     }
 }
 
-// Mesh diagnostics request only the next present. Do not turn on target
+// mesh diagnostics request only the next present. do not turn on target
 // dumps or force the more expensive operation trace via listed().
 static MESH_PRESENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
 
-/// Record where a submitted batch changed the first color target. The
+/// record where a submitted batch changed the first color target. the
 /// mask describes this pass, before later geometry, lighting and scaling.
 pub(crate) fn mesh_mask(
     key: &str,
@@ -310,12 +310,12 @@ fn morfin_mesh_coverage_tracks_rgba_and_exclusive_bounds() {
     assert!(changed_cells(u32::MAX, u32::MAX, &a, &b).is_none());
 }
 
-/// Whether frame `n` is saved.
+/// whether frame `n` is saved.
 pub(crate) fn wanted(n: u64) -> bool {
-    // Before the world, with `MORFIN_CAPTURE_WORLD`: every 16th frame too
+    // before the world, with `MORFIN_CAPTURE_WORLD`: every 16th frame too
     // (small pictures of menus, loading screens and title cards).
     let before_world = world_on() && n.is_multiple_of(16) && WORLD.load(std::sync::atomic::Ordering::Relaxed) == u64::MAX;
-    // In the world: every 8th frame's picture, a timeline of the opening
+    // in the world: every 8th frame's picture, a timeline of the opening
     // cutscene (its shots do not fall on the same frame numbers from run to
     // run, so single frames cannot be compared between runs).
     // `MORFIN_CAPTURE_WORLD_EVERY=<n>`: every nth instead (a fault that
@@ -332,12 +332,12 @@ pub(crate) fn wanted(n: u64) -> bool {
             || MESH_PRESENT.load(std::sync::atomic::Ordering::Acquire) == n)
 }
 
-/// Saves 8-bit RGBA or BGRA rows (`pitch` bytes apart) as frame `n`.
+/// saves 8-bit RGBA or BGRA rows (`pitch` bytes apart) as frame `n`.
 pub(crate) fn save(n: u64, width: u32, height: u32, pitch: usize, bgra: bool, rows: &[u8]) {
     save_as(&format!("frame-{n}"), width, height, pitch, bgra, rows);
 }
 
-/// Saves 8-bit RGBA or BGRA rows as `<name>.png`, at half size by default. The rows
+/// saves 8-bit RGBA or BGRA rows as `<name>.png`, at half size by default. the rows
 /// are taken here; the picture is compressed and written by a thread of
 /// its own (on the submitting thread that was 18% of its time with every
 /// 8th frame saved: a run's profile).
@@ -471,7 +471,7 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-/// Records a copy of `texture` (in the copy-source state) into a
+/// records a copy of `texture` (in the copy-source state) into a
 /// readback buffer.
 pub(crate) fn read_back(
     device: &ID3D12Device,
@@ -481,7 +481,7 @@ pub(crate) fn read_back(
     read_back_of(device, list, texture, 0)
 }
 
-/// As [`read_back`], of subresource `sub` (the stencil plane of a
+/// as [`read_back`], of subresource `sub` (the stencil plane of a
 /// one-level, one-slice depth-stencil texture is subresource 1).
 pub(crate) fn read_back_of(
     device: &ID3D12Device,
@@ -572,7 +572,7 @@ fn with_read_back<T>(
         .filter(|&n| n <= isize::MAX as usize)
         .context("capture readback range overflow")?;
 
-    // SAFETY: callers wait for the copy to finish. The checked footprint
+    // SAFETY: callers wait for the copy to finish. the checked footprint
     // fits the mapped buffer and the borrow ends before Unmap.
     unsafe {
         ensure!(
@@ -599,7 +599,7 @@ fn with_read_back<T>(
     }
 }
 
-/// Saves a frame read back by [`read_back`] (8-bit color only).
+/// saves a frame read back by [`read_back`] (8-bit color only).
 pub(crate) fn save_read_back(
     frame: u64,
     buffer: &ID3D12Resource,
@@ -623,17 +623,17 @@ pub(crate) fn save_read_back(
 }
 
 #[cfg(feature = "diagnostics")]
-/// Title textures a dumped frame ([`dumped`]) renders to or writes, in
+/// title textures a dumped frame ([`dumped`]) renders to or writes, in
 /// first-use order, saved
 /// at that frame's present as `frame-<n>-<i>-<resource>-<w>x<h>-f<format>.png`
 /// (what each holds at the end of the frame; formats normalized to show
 /// structure: floats scaled by their largest value, depth by its range).
-/// The host copies are held: the title may release a target before the
+/// the host copies are held: the title may release a target before the
 /// frame is presented.
 static TARGETS: std::sync::Mutex<Vec<(usize, std::sync::Arc<crate::resource::HostTexture>)>> =
     std::sync::Mutex::new(Vec::new());
 
-/// Whether the targets, cells and bytes of what is recorded now (`window`:
+/// whether the targets, cells and bytes of what is recorded now (`window`:
 /// the frame the next present shows) are dumped: a capture asked for on
 /// demand ([`key`], the file `now`), or with `MORFIN_DUMP_TARGETS` set
 /// every captured frame ([`recorded`]).
@@ -649,7 +649,7 @@ fn dumped(window: u64) -> bool {
 }
 
 #[cfg(feature = "diagnostics")]
-/// Notes a title texture the frame being built renders to or writes.
+/// notes a title texture the frame being built renders to or writes.
 pub(crate) fn note_target(resource: crate::object::This) {
     if resource.is_null() || !dumped(crate::queue::presented() + 1) {
         return;
@@ -663,7 +663,7 @@ pub(crate) fn note_target(resource: crate::object::This) {
 }
 
 #[cfg(feature = "diagnostics")]
-/// At the present of frame `frame`: saves the noted targets.
+/// at the present of frame `frame`: saves the noted targets.
 pub(crate) fn dump_targets(frame: u64) {
     let targets = std::mem::take(&mut *TARGETS.lock().unwrap_or_else(|e| e.into_inner()));
     let Some(host) = crate::host::host() else { return };
@@ -682,7 +682,7 @@ pub(crate) fn dump_targets(frame: u64) {
     dump_bytes(frame);
 }
 
-/// One entry of `MORFIN_DUMP_DRAW_BYTES`: a shader hash (a prefix of it)
+/// one entry of `MORFIN_DUMP_DRAW_BYTES`: a shader hash (a prefix of it)
 /// and the views to read at an offset another view's word gives.
 #[cfg(feature = "diagnostics")]
 pub(crate) struct BytesWanted {
@@ -693,17 +693,17 @@ pub(crate) struct BytesWanted {
 /// `target@source.word[>>shift][&mask][*scale][#len][^count/stride]`: `len`
 /// bytes (64 unless given) of view `target` from byte `((value >> shift) &
 /// mask) * scale`, `value` being the 32-bit word number `word` of view
-/// `source` in title memory when the draw is recorded. Views are named as
-/// in the op record (`s1+8`, `root3`, `u8`). With `^count/stride`, the same
+/// `source` in title memory when the draw is recorded. views are named as
+/// in the op record (`s1+8`, `root3`, `u8`). with `^count/stride`, the same
 /// for each of `count` elements of `source`, `stride` bytes apart (element
 /// `e`'s word at byte `e * stride + word * 4`).
 ///
-/// Target `slot` (`slot@source.word...`, `#len` unused): instead of bytes,
+/// target `slot` (`slot@source.word...`, `#len` unused): instead of bytes,
 /// what the view heap's slot at that index holds on the host
 /// (`HostHeap::describe_pick`), each distinct index once with the elements
 /// that name it.
 ///
-/// With `pick`, written `heap@u<index>&<slot mask>>><shift>&<element
+/// with `pick`, written `heap@u<index>&<slot mask>>><shift>&<element
 /// mask>*scale#len`: the buffer view at the view heap's slot `value & slot
 /// mask`, `value` being user data `index`, from byte `((value >> shift) &
 /// element mask) * scale` (a list a program picks from the heap by a
@@ -717,17 +717,17 @@ pub(crate) struct Follow {
     pub(crate) mask: u64,
     pub(crate) scale: u64,
     pub(crate) len: u64,
-    /// Elements of `source` and the bytes between them (1, 0 unless given).
+    /// elements of `source` and the bytes between them (1, 0 unless given).
     pub(crate) count: u64,
     pub(crate) stride: u64,
     pub(crate) pick: Option<Pick>,
 }
 
-/// The most elements one follow repeats over.
+/// the most elements one follow repeats over.
 #[cfg(feature = "diagnostics")]
 pub(crate) const FOLLOW_ELEMENTS: u64 = 1 << 16;
 
-/// The heap pick of a [`Follow`]: the user data's index, the mask that
+/// the heap pick of a [`Follow`]: the user data's index, the mask that
 /// gives the heap slot, and the shift and mask that give the element.
 #[cfg(feature = "diagnostics")]
 pub(crate) struct Pick {
@@ -737,7 +737,7 @@ pub(crate) struct Pick {
     pub(crate) element_mask: u64,
 }
 
-/// The most bytes one follow reads, over all its elements (a ring of
+/// the most bytes one follow reads, over all its elements (a ring of
 /// records: the sea's patch records are 361,200 bytes, its 496-byte
 /// entries at s1+32 719,200).
 #[cfg(feature = "diagnostics")]
@@ -851,7 +851,7 @@ fn bytes_switch() -> &'static [BytesWanted] {
     })
 }
 
-/// The entries of `MORFIN_DUMP_DRAW_BYTES`, in a frame whose targets are
+/// the entries of `MORFIN_DUMP_DRAW_BYTES`, in a frame whose targets are
 /// dumped; `None` otherwise (and always with the switch unset).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn bytes_wanted() -> Option<&'static [BytesWanted]> {
@@ -859,15 +859,15 @@ pub(crate) fn bytes_wanted() -> Option<&'static [BytesWanted]> {
     (!wanted.is_empty() && dumped(crate::queue::presented() + 1)).then_some(wanted)
 }
 
-/// Bytes read of a view, at most: a pass's whole block of constants (the
+/// bytes read of a view, at most: a pass's whole block of constants (the
 /// exposure programs' is 1392 bytes, its switches from byte 0x3f0 on).
 #[cfg(feature = "diagnostics")]
 pub(crate) const BYTES_SLOT: u64 = 2048;
-/// Slots of the readback buffer of [`draw_bytes`] (8 MiB).
+/// slots of the readback buffer of [`draw_bytes`] (8 MiB).
 #[cfg(feature = "diagnostics")]
 const BYTES_SLOTS: u64 = 1 << 12;
 
-/// A view [`draw_bytes`] is to read: its name and kind (`s1+8 srv`), the
+/// a view [`draw_bytes`] is to read: its name and kind (`s1+8 srv`), the
 /// title address and the bytes to read there (at most [`BYTES_SLOT`]),
 /// what else to say of it, and where the host holds the bytes (buffer,
 /// offset, what the buffer is, the bytes of the view's memory it holds
@@ -881,7 +881,7 @@ pub(crate) struct ByteView {
     pub(crate) host: Result<(ID3D12Resource, u64, String, u64), String>,
 }
 
-/// A view as read: the title's bytes (none: unreadable), and the host's
+/// a view as read: the title's bytes (none: unreadable), and the host's
 /// slot and bytes copied there with what the buffer is, or why not.
 #[cfg(feature = "diagnostics")]
 struct ByteRead {
@@ -893,23 +893,23 @@ struct ByteRead {
     host: Result<(u64, u64, String), String>,
 }
 
-/// The draws of the named programs in the dumped frames.
+/// the draws of the named programs in the dumped frames.
 #[cfg(feature = "diagnostics")]
 struct Bytes {
     buffer: ID3D12Resource,
-    /// Slots handed out.
+    /// slots handed out.
     next: u64,
-    /// Per draw: frame, its line in the frame's operations, the stage,
+    /// per draw: frame, its line in the frame's operations, the stage,
     /// lines that are not views, its views.
     draws: Vec<(u64, u64, String, Vec<String>, Vec<ByteRead>)>,
-    /// Views whose host bytes were not read for want of slots.
+    /// views whose host bytes were not read for want of slots.
     full: u64,
 }
 
 #[cfg(feature = "diagnostics")]
 static BYTE_READS: std::sync::Mutex<Option<Bytes>> = std::sync::Mutex::new(None);
 
-/// With `MORFIN_DUMP_DRAW_BYTES`, before a draw (line `op` of the frame's
+/// with `MORFIN_DUMP_DRAW_BYTES`, before a draw (line `op` of the frame's
 /// operations) of `stage`: reads each of `views` in title memory now, and
 /// records on `list` copies of the host's bytes into the readback buffer,
 /// for `frame-<n>-bytes.txt` ([`dump_bytes`]). `notes`: lines to print
@@ -967,7 +967,7 @@ pub(crate) fn draw_bytes(
         let host = v.host.and_then(|(buffer, offset, what, held)| {
             // SAFETY: a live resource.
             let width = unsafe { buffer.GetDesc() }.Width;
-            // No further than the buffer, nor than what it holds of the
+            // no further than the buffer, nor than what it holds of the
             // view's memory (past that are another copy's bytes).
             let n = len.min(width.saturating_sub(offset)).min(held);
             if n == 0 {
@@ -979,7 +979,7 @@ pub(crate) fn draw_bytes(
             }
             let slot = bytes.next;
             bytes.next += 1;
-            // What shaders of the list wrote before, first.
+            // what shaders of the list wrote before, first.
             if !barrier {
                 crate::barriers::wait(list, crate::barriers::Wait::Dump);
                 barrier = true;
@@ -994,7 +994,7 @@ pub(crate) fn draw_bytes(
     bytes.draws.push((frame, op, stage, notes, reads));
 }
 
-/// At the present of frame `frame`, every submission having run: writes
+/// at the present of frame `frame`, every submission having run: writes
 /// `frame-<n>-bytes.txt`, per draw [`draw_bytes`] noted (by its line in
 /// `frame-<n>-ops.txt`) each view's bytes in title memory and in the host's
 /// copy, marked where the two differ, and logs the counts.
@@ -1125,34 +1125,34 @@ fn dump_bytes(frame: u64) {
     let _ = file.write_all(text.as_bytes());
 }
 
-/// The grid [`probe_cells`] reads: cells across and down. Cell `i` is the
+/// the grid [`probe_cells`] reads: cells across and down. cell `i` is the
 /// pixel at ((2 (i mod 8) + 1) width / 16, (2 (i / 8) + 1) height / 12).
 #[cfg(feature = "diagnostics")]
 const CELLS: (u32, u32) = (8, 6);
-/// Pixels the readback buffer of [`probe_cells`] holds (512 bytes each).
+/// pixels the readback buffer of [`probe_cells`] holds (512 bytes each).
 #[cfg(feature = "diagnostics")]
 const CELL_SLOTS: u64 = 1 << 20;
 
-/// What the draws of the dumped frames did to a grid of pixels of their
+/// what the draws of the dumped frames did to a grid of pixels of their
 /// first target.
 #[cfg(feature = "diagnostics")]
 struct Cells {
     buffer: ID3D12Resource,
-    /// Slots handed out.
+    /// slots handed out.
     next: u64,
-    /// Per draw: frame, its line in the frame's operations, the target,
+    /// per draw: frame, its line in the frame's operations, the target,
     /// the grid's first slot before the draw and after it.
     draws: Vec<(u64, u64, usize, u64, u64)>,
-    /// Draws not read for want of slots.
+    /// draws not read for want of slots.
     full: u64,
 }
 
 #[cfg(feature = "diagnostics")]
 static CELL_READS: std::sync::Mutex<Option<Cells>> = std::sync::Mutex::new(None);
 
-/// With `MORFIN_DUMP_TARGETS`, in a listed frame: records copies of a grid
+/// with `MORFIN_DUMP_TARGETS`, in a listed frame: records copies of a grid
 /// of pixels of `texture` (a bound render target of 8-bit colour, level 0)
-/// into the readback buffer, and gives the grid's first slot. Called before
+/// into the readback buffer, and gives the grid's first slot. called before
 /// and after a draw, the two say which of the grid's pixels the draw
 /// changed ([`cells_of_draw`]): the draw that put something where nothing
 /// should be is then named in `frame-<n>-cells.txt`.
@@ -1213,7 +1213,7 @@ pub(crate) fn probe_cells(list: &ID3D12GraphicsCommandList, texture: &ID3D12Reso
         (cells.buffer.clone(), cells.next - n)
     };
     const RENDER_TARGET: u32 = 0x4;
-    // The target is bound, so in the render target layout.
+    // the target is bound, so in the render target layout.
     let [read, back] = crate::barriers::read_first(texture, RENDER_TARGET, false)?;
     // SAFETY: an open list; locations naming live resources.
     unsafe {
@@ -1252,7 +1252,7 @@ pub(crate) fn probe_cells(list: &ID3D12GraphicsCommandList, texture: &ID3D12Reso
     Some(base)
 }
 
-/// Notes a draw (line `op` of the frame's operations) into `target` whose
+/// notes a draw (line `op` of the frame's operations) into `target` whose
 /// grid was read into the slots from `before` and, after it, from `after`.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn cells_of_draw(op: u64, target: usize, before: u64, after: u64) {
@@ -1263,7 +1263,7 @@ pub(crate) fn cells_of_draw(op: u64, target: usize, before: u64, after: u64) {
     }
 }
 
-/// At the present of frame `frame`, every submission having run: writes
+/// at the present of frame `frame`, every submission having run: writes
 /// `frame-<n>-cells.txt`, one line per draw that changed a pixel of the
 /// grid (its line in `frame-<n>-ops.txt`, the target, each changed cell as
 /// `cell:before>after`, bytes in memory order).
@@ -1326,13 +1326,13 @@ fn dump_one(
 ) {
     let Ok(list) = host.new_list() else { return };
     let texture = &copy.texture;
-    // Every submission has run: the texture is in the layouts they left,
+    // every submission has run: the texture is in the layouts they left,
     // and the dump's list takes it to where a copy reads it and back.
     let (there, back) = crate::barriers::bracket(copy, crate::barriers::ACCESS_COPY_SOURCE);
     let read = {
         crate::barriers::record_textures(&list.list, &there);
         let read = read_back(&host.device, &list.list, texture);
-        // The stencil plane of a depth-stencil target, which the title's
+        // the stencil plane of a depth-stencil target, which the title's
         // lighting reads (material class in the low bits; 0x08 "inside a
         // room", which the lamps of a room are multiplied by): the plane
         // after the depth plane of a one-level, one-slice texture.
@@ -1361,7 +1361,7 @@ fn dump_one(
         }
         let pitch = f.RowPitch as usize;
         let rows = std::slice::from_raw_parts(data.cast::<u8>(), pitch * f.Height as usize);
-        // A 24-bit depth plane comes back as 32-bit words: which depth values
+        // a 24-bit depth plane comes back as 32-bit words: which depth values
         // (low 24 bits) and which top bytes it holds, the most common first.
         if matches!(d.Format.0, 44..=47) {
             let mut depths = std::collections::HashMap::<u32, u32>::new();
@@ -1395,7 +1395,7 @@ fn dump_one(
 }
 
 #[cfg(feature = "diagnostics")]
-/// Logs which values a stencil plane read back by [`read_back_of`] holds
+/// logs which values a stencil plane read back by [`read_back_of`] holds
 /// (the most common first), how many texels have each of its bits, and the
 /// box of the texels with bit 3 (0x08).
 fn stencil_values(
@@ -1416,7 +1416,7 @@ fn stencil_values(
         let rows = std::slice::from_raw_parts(data.cast::<u8>(), pitch * (h - 1) + w);
         let mut values = [0u32; 256];
         let mut bits = [0u32; 8];
-        // Left, top, right, bottom of the texels with bit 3.
+        // left, top, right, bottom of the texels with bit 3.
         let mut inside = [u32::MAX, u32::MAX, 0, 0];
         for y in 0..h {
             for (x, &v) in rows[y * pitch..y * pitch + w].iter().enumerate() {
@@ -1469,7 +1469,7 @@ fn half(h: u16) -> f32 {
 }
 
 #[cfg(any(test, feature = "diagnostics"))]
-/// A float packed in `bits` with a 5-bit exponent and `man` mantissa bits
+/// a float packed in `bits` with a 5-bit exponent and `man` mantissa bits
 /// (the 11- and 10-bit floats of R11G11B10).
 fn small_float(bits: u32, man: u32) -> f32 {
     let (exp, m) = ((bits >> man) & 0x1f, (bits & ((1 << man) - 1)) as f32);
@@ -1482,7 +1482,7 @@ fn small_float(bits: u32, man: u32) -> f32 {
 }
 
 #[cfg(any(test, feature = "diagnostics"))]
-/// Rows of a host format as 8-bit RGBA: 8-bit and packed BGR colors at full UNORM scale,
+/// rows of a host format as 8-bit RGBA: 8-bit and packed BGR colors at full UNORM scale,
 /// other channels scaled so the largest finite one is white (single
 /// channels: lowest black, highest white, as grey). `None` for formats not
 /// handled.
@@ -1491,7 +1491,7 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
     let px = |x: usize, y: usize, n: usize| &rows[y * pitch + x * n..][..n];
     let u16_at = |b: &[u8], i: usize| u16::from_le_bytes([b[2 * i], b[2 * i + 1]]);
     let u32_at = |b: &[u8], i: usize| u32::from_le_bytes(b[4 * i..4 * i + 4].try_into().unwrap_or([0; 4]));
-    // Channel values as floats, then scaled.
+    // channel values as floats, then scaled.
     type Decode = Box<dyn Fn(&[u8]) -> [f32; 3]>;
     let (n, decode): (usize, Decode) = match format {
         27..=32 => {
@@ -1554,7 +1554,7 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
         15..=16 => (8, Box::new(move |b| [f32::from_bits(u32_at(b, 0)), f32::from_bits(u32_at(b, 1)), 0.0])),
         35..=38 => (4, Box::new(move |b| [f32::from(u16_at(b, 0)), f32::from(u16_at(b, 1)), 0.0])),
         48..=52 => (2, Box::new(move |b| [f32::from(b[0]), f32::from(b[1]), 0.0])),
-        // Single channels (and depth planes): shown as grey.
+        // single channels (and depth planes): shown as grey.
         39..=43 => (4, Box::new(move |b| [f32::from_bits(u32_at(b, 0)); 3])),
         19..=22 => (8, Box::new(move |b| [f32::from_bits(u32_at(b, 0)); 3])),
         44..=47 => (4, Box::new(move |b| [(u32_at(b, 0) & 0xff_ffff) as f32; 3])),
@@ -1575,11 +1575,11 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
         (0.0, finite.fold(0.0f32, f32::max))
     };
     let range = (high - low).max(1e-20);
-    // How much of the target holds anything: a lit scene and one bright
+    // how much of the target holds anything: a lit scene and one bright
     // lamp on black have the same highest value.
     let above = values.iter().filter(|v| v.iter().any(|c| c.is_finite() && *c > low)).count();
     let nonzero_percent = above as f32 * 100.0 / values.len().max(1) as f32;
-    // Texels with a channel that is no number, and with an infinite one:
+    // texels with a channel that is no number, and with an infinite one:
     // the range and the share above leave them out, and the picture shows
     // them white.
     let share = |of: fn(&f32) -> bool| {
@@ -1587,8 +1587,8 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
     };
     let (nan_percent, infinite_percent) = (share(|c| c.is_nan()), share(|c| c.is_infinite()));
     tracing::debug!(format, low, high, nonzero_percent, nan_percent, infinite_percent, "capture: a target's values");
-    // Small float colour targets (the 1x1 luminance and exposure targets):
-    // every texel's four channels as numbers. The picture has no alpha and
+    // small float colour targets (the 1x1 luminance and exposure targets):
+    // every texel's four channels as numbers. the picture has no alpha and
     // eight bits a channel.
     if matches!(format, 1..=2 | 9..=10) && w * h <= 16 {
         for y in 0..h {
@@ -1605,7 +1605,7 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
     }
     // R32_UINT targets hold packed light (the title reads them back as
     // R9G9B9E5): as floats their low, high and share above the lowest say
-    // nothing. How many texels hold any bit, and the highest channel value
+    // nothing. how many texels hold any bit, and the highest channel value
     // of the packed reading.
     if format == 42 {
         let (mut set, mut packed_high) = (0usize, 0f32);
@@ -1621,7 +1621,7 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
         }
         let nonzero_bits_percent = set as f32 * 100.0 / (w * h).max(1) as f32;
         tracing::debug!(format, nonzero_bits_percent, packed_high, "capture: a target's values as packed light");
-        // The same words as plain numbers, by class. Tables of indices and
+        // the same words as plain numbers, by class. tables of indices and
         // masks say nothing as floats or as packed light: in the title's
         // shadow-mask table 0 is a block in full shadow, a word up to 255
         // one value for the block, above that a block of the atlas, and all
@@ -1658,11 +1658,11 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
             "capture: a target's values as words"
         );
     }
-    // Float colours (scene light) go through a cube root: scaled linearly,
+    // float colours (scene light) go through a cube root: scaled linearly,
     // a night scene under one lamp of 50 units came out all black.
     let curved = matches!(format, 1..=2 | 9..=10 | 26);
     for v in values {
-        // What is no number is shown in a colour no scaled value takes
+        // what is no number is shown in a colour no scaled value takes
         // beside its neighbours: magenta for a texel with a NaN, cyan for
         // one with an infinity.
         if v.iter().any(|c| c.is_nan()) {
@@ -1683,15 +1683,15 @@ fn to_rgba(format: u32, w: usize, h: usize, pitch: usize, rows: &[u8]) -> Option
 }
 
 #[cfg(feature = "diagnostics")]
-/// Pixels per side of the grid [`probe`] reads.
+/// pixels per side of the grid [`probe`] reads.
 const GRID: u32 = 4;
 #[cfg(feature = "diagnostics")]
-/// Bytes between the grid's pixels in the readback buffer (placement
+/// bytes between the grid's pixels in the readback buffer (placement
 /// alignment).
 const SLOT: u64 = 512;
 
 #[cfg(feature = "diagnostics")]
-/// Records copies of a grid of pixels of `texture` (8-bit color, in the
+/// records copies of a grid of pixels of `texture` (8-bit color, in the
 /// copy-source state) into a readback buffer, to tell black frames.
 pub(crate) fn probe(
     device: &ID3D12Device,
@@ -1778,7 +1778,7 @@ pub(crate) fn probe(
 }
 
 #[cfg(feature = "diagnostics")]
-/// Whether every pixel [`probe`] read is (near) black.
+/// whether every pixel [`probe`] read is (near) black.
 pub(crate) fn black(buffer: &ID3D12Resource) -> bool {
     let mut data = std::ptr::null_mut();
     // SAFETY: the copies finished (every submission is waited for).
@@ -1804,7 +1804,7 @@ pub(crate) fn black(buffer: &ID3D12Resource) -> bool {
 }
 
 #[cfg(feature = "diagnostics")]
-/// The brightest probed channel of the last frames, oldest first: a fade
+/// the brightest probed channel of the last frames, oldest first: a fade
 /// darkens over several, a glitch drops at once.
 static LEVELS: std::sync::Mutex<std::collections::VecDeque<u8>> =
     std::sync::Mutex::new(std::collections::VecDeque::new());
@@ -1819,7 +1819,7 @@ pub(crate) fn recent_levels() -> Vec<u8> {
 mod packed_bgr_tests {
     #[test]
     fn packed_bgr_targets_preserve_color_and_skip_row_padding() {
-        // Each 2x2 target has red, green, blue and a mixed color. The first
+        // each 2x2 target has red, green, blue and a mixed color. the first
         // row has a padding word, and alpha bits do not affect the RGB dump.
         for (format, words, mixed) in [
             (85, [0xf800u16, 0x07e0, 0x001f, 0x8408], [132, 130, 66, 255]),

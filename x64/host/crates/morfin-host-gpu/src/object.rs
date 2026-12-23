@@ -1,6 +1,6 @@
-//! What every console graphics object starts with: a function table
-//! pointer, bookkeeping bits and a reference count. Tables begin with
-//! IUnknown's three slots. Our objects are static and never destroyed.
+//! what every console graphics object starts with: a function table
+//! pointer, bookkeeping bits and a reference count. tables begin with
+//! IUnknown's three slots. our objects are static and never destroyed.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use std::collections::BTreeMap;
@@ -15,14 +15,14 @@ pub(crate) const E_NOINTERFACE: HRESULT = 0x8000_4002_u32 as i32;
 pub(crate) const E_POINTER: HRESULT = 0x8000_4003_u32 as i32;
 pub(crate) const E_INVALIDARG: HRESULT = 0x8007_0057_u32 as i32;
 pub(crate) const E_OUTOFMEMORY: HRESULT = 0x8007_000E_u32 as i32;
-/// What D3D and DXGI return for a missing item (adapter, output, private
+/// what D3D and DXGI return for a missing item (adapter, output, private
 /// data).
 pub(crate) const NOT_FOUND: HRESULT = 0x887A_0002_u32 as i32;
 pub(crate) const MORE_DATA: HRESULT = 0x887A_0003_u32 as i32;
 
 pub type Iid = [u8; 16];
 
-/// An interface id from its text form's fields, in memory order.
+/// an interface id from its text form's fields, in memory order.
 pub const fn guid(a: u32, b: u16, c: u16, d: [u8; 8]) -> Iid {
     let (a, b, c) = (a.to_le_bytes(), b.to_le_bytes(), c.to_le_bytes());
     [
@@ -42,7 +42,7 @@ pub fn guid_text(g: &Iid) -> String {
 #[repr(C)]
 pub struct Object {
     functions: *const *const (),
-    /// Device index (bits 0-2) and bookkeeping bits; all zero.
+    /// device index (bits 0-2) and bookkeeping bits; all zero.
     bits: u32,
     refs: AtomicU32,
 }
@@ -58,7 +58,7 @@ impl Object {
         }
     }
 
-    /// The object's function table: which kind of object it is.
+    /// the object's function table: which kind of object it is.
     pub(crate) fn table(&self) -> *const *const () {
         self.functions
     }
@@ -76,10 +76,10 @@ pub(crate) extern "system" fn add_ref(this: This) -> u32 {
     unsafe { &*this }.refs.fetch_add(1, Ordering::Relaxed) + 1
 }
 
-/// Increments the reference count only if at least one reference remains.
+/// increments the reference count only if at least one reference remains.
 ///
 /// # Safety
-/// The object must stay allocated throughout the call, even if its count reaches zero.
+/// the object must stay allocated throughout the call, even if its count reaches zero.
 pub(crate) unsafe fn add_ref_alive(this: This) -> bool {
     // SAFETY: `this` is a boxed object protected by a lookup table lock across release.
     unsafe { &*this }
@@ -95,7 +95,7 @@ pub(crate) extern "system" fn release(this: This) -> u32 {
     refs.load(Ordering::Relaxed)
 }
 
-/// Answers an interface query (or any call handing out an object): a new
+/// answers an interface query (or any call handing out an object): a new
 /// reference to `found`, or null and `E_NOINTERFACE`.
 pub(crate) fn answer(kind: usize, iid: *const Iid, found: Option<This>, out: *mut This) -> HRESULT {
     if out.is_null() {
@@ -118,13 +118,13 @@ pub(crate) fn answer(kind: usize, iid: *const Iid, found: Option<This>, out: *mu
     hr
 }
 
-/// Whether `iid` is one of `known`.
+/// whether `iid` is one of `known`.
 pub(crate) fn is(iid: *const Iid, known: &[Iid]) -> bool {
     // SAFETY: the title passes an interface id (null is tolerated).
     unsafe { iid.as_ref() }.is_some_and(|i| known.contains(i))
 }
 
-/// Hands a new object to the title as one of `known`, or drops it. `T`
+/// hands a new object to the title as one of `known`, or drops it. `T`
 /// starts with its `Object`; its table's release slot is
 /// [`release_boxed::<T>`].
 pub(crate) fn hand_out<T>(
@@ -138,13 +138,13 @@ pub(crate) fn hand_out<T>(
         return answer(kind, iid, None, out);
     }
     if out.is_null() {
-        // Asked only whether creation would succeed.
+        // asked only whether creation would succeed.
         return S_FALSE;
     }
     answer(kind, iid, Some(Box::into_raw(object).cast()), out)
 }
 
-/// Release for objects made by [`hand_out`]: the last reference frees it.
+/// release for objects made by [`hand_out`]: the last reference frees it.
 pub(crate) fn release_boxed<T>(this: This) -> u32 {
     release_boxed_held::<T, ()>(this, || ())
 }
@@ -171,7 +171,7 @@ pub(crate) fn release_boxed_held<T, G>(this: This, hold: impl FnOnce() -> G) -> 
     }
 }
 
-/// Private data of every object, by object address and id.
+/// private data of every object, by object address and id.
 static PRIVATE: Mutex<BTreeMap<(usize, Iid), Vec<u8>>> = Mutex::new(BTreeMap::new());
 
 fn private_data() -> std::sync::MutexGuard<'static, BTreeMap<(usize, Iid), Vec<u8>>> {
@@ -206,7 +206,7 @@ extern "system" fn get_private_data(
     S_OK
 }
 
-/// Null data removes the entry.
+/// null data removes the entry.
 extern "system" fn set_private_data(
     this: This,
     id: *const Iid,
@@ -228,7 +228,7 @@ extern "system" fn set_private_data(
     S_OK
 }
 
-/// Fills a D3D12 table's object methods: private data and name (setting
+/// fills a D3D12 table's object methods: private data and name (setting
 /// an interface as private data stays unwritten).
 pub(crate) const fn d3d12_object<const N: usize>(mut f: [*const (); N]) -> [*const (); N] {
     f[3] = get_private_data as *const (); // 0x18
@@ -237,19 +237,19 @@ pub(crate) const fn d3d12_object<const N: usize>(mut f: [*const (); N]) -> [*con
     f
 }
 
-/// The names the title gave its objects, by object, while host objects are
+/// the names the title gave its objects, by object, while host objects are
 /// named (`crate::host::names_on`): each is taken by the naming of the
 /// object's host copy ([`title_name`]).
 static NAMED: std::sync::Mutex<Option<std::collections::HashMap<usize, String>>> = std::sync::Mutex::new(None);
 
-/// The name the title gave object `this`, once: for the name of its host
+/// the name the title gave object `this`, once: for the name of its host
 /// copy. (Taken, not read: an object that ends with its name still here
 /// would hand it to the next one made at its address.)
 pub(crate) fn title_name(this: This) -> Option<String> {
     NAMED.lock().unwrap_or_else(|e| e.into_inner()).as_mut()?.remove(&(this as usize))
 }
 
-/// The object methods' name setter: names reach our log, and the host copy
+/// the object methods' name setter: names reach our log, and the host copy
 /// made after it where host objects are named.
 pub(crate) extern "system" fn set_name(this: This, name: *const u16) -> HRESULT {
     let name = if name.is_null() {
@@ -272,7 +272,7 @@ pub(crate) extern "system" fn set_name(this: This, name: *const u16) -> HRESULT 
     S_OK
 }
 
-/// The device-child method: the device that made the object, as any of
+/// the device-child method: the device that made the object, as any of
 /// the interfaces the device itself answers to.
 pub(crate) extern "system" fn parent_device(_: This, iid: *const Iid, out: *mut This) -> HRESULT {
     let device = crate::device::device();
@@ -321,12 +321,12 @@ const KINDS: [&str; 16] = [
 
 const MAX_SLOTS: usize = 160;
 
-/// Which unwritten slots have been reported; each is logged once.
+/// which unwritten slots have been reported; each is logged once.
 static REPORTED: [[AtomicBool; MAX_SLOTS]; KINDS.len()] =
     [const { [const { AtomicBool::new(false) }; MAX_SLOTS] }; KINDS.len()];
 
-/// Logged once per slot, with the caller's offset in its module (the title
-/// image for title calls). Wrong for a slot that returns a value instead of
+/// logged once per slot, with the caller's offset in its module (the title
+/// image for title calls). wrong for a slot that returns a value instead of
 /// an `HRESULT`.
 extern "system" fn missing<const KIND: usize, const SLOT: usize>() -> HRESULT {
     if !REPORTED[KIND][SLOT].swap(true, Ordering::Relaxed) {
@@ -340,7 +340,7 @@ extern "system" fn missing<const KIND: usize, const SLOT: usize>() -> HRESULT {
     E_NOTIMPL
 }
 
-/// The return address of whoever called our caller, as `+offset` into its
+/// the return address of whoever called our caller, as `+offset` into its
 /// module.
 #[inline(never)]
 fn caller() -> String {
@@ -370,7 +370,7 @@ fn caller() -> String {
     String::new()
 }
 
-/// Accepts and ignores (debug-only settings).
+/// accepts and ignores (debug-only settings).
 pub(crate) extern "system" fn ignore() -> HRESULT {
     S_OK
 }
@@ -379,8 +379,8 @@ macro_rules! missing {
     ($kind:ident; $($slot:literal)*) => { [$(missing::<$kind, $slot> as *const ()),*] };
 }
 
-/// A table of `N` slots that log and fail; callers fill in what they have.
-/// Tables are made longer than the interfaces we know, so that a method a
+/// a table of `N` slots that log and fail; callers fill in what they have.
+/// tables are made longer than the interfaces we know, so that a method a
 /// newer title adds logs instead of jumping into whatever follows the table.
 pub(crate) const fn missing_table<const KIND: usize, const N: usize>() -> [*const (); N] {
     let all = missing!(KIND;

@@ -1,4 +1,4 @@
-//! Compare independent GPU changes on one continuous camera. Disabled in normal runs.
+//! compare independent GPU changes on one continuous camera. disabled in normal runs.
 use std::sync::{OnceLock, atomic::{AtomicU8, AtomicU64, Ordering::Relaxed}};
 
 pub(crate) const MESH: u8 = 1;

@@ -1,5 +1,5 @@
-//! Adapted from @Git-Uzair and @morphberry, larpcity/larp#3157 (31cad6e).
-//! Only the verified openNR image sees the alias, only on the thread inside
+//! adapted from @Git-Uzair and @morphberry, larpcity/larp#3157 (31cad6e).
+//! only the verified openNR image sees the alias, only on the thread inside
 //! a direct call, and only for an explicit query about the host executable.
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -108,7 +108,7 @@ impl Slot {
         let prior = protect(PAGE_READWRITE).ok_or(INVALID)?;
         let exchange = |expected, desired| {
             // SAFETY: the aligned slot is live and writable until protection
-            // is restored. Never overwrite a concurrent change.
+            // is restored. never overwrite a concurrent change.
             unsafe { AtomicUsize::from_ptr(self.address as *mut usize) }
                 .compare_exchange(expected, desired, Ordering::SeqCst, Ordering::SeqCst)
                 .is_ok()
@@ -118,13 +118,13 @@ impl Slot {
             return changed.then_some(()).ok_or(INVALID);
         }
 
-        // The page is still writable. Undo only our own install, never an
-        // uninstall. Reopening the page here would lose the original flags.
+        // the page is still writable. undo only our own install, never an
+        // uninstall. reopening the page here would lose the original flags.
         if changed && to == self.replacement {
             exchange(to, self.original);
         }
         if protect(prior).is_none() {
-            // Continuing with a writable IAT is unsafe even if FreeLibrary
+            // continuing with a writable IAT is unsafe even if FreeLibrary
             // runs, since another reference can keep the DLL mapped.
             tracing::error!("DLSS neural rendering: {RESTORE_FAILED} after retry");
             std::process::abort();
@@ -133,7 +133,7 @@ impl Slot {
     }
 }
 
-/// Must be dropped before FreeLibrary, including on partial initialization.
+/// must be dropped before FreeLibrary, including on partial initialization.
 pub(super) struct Imports(Vec<Slot>);
 
 impl Drop for Imports {
@@ -150,7 +150,7 @@ impl Drop for Imports {
 }
 
 impl Imports {
-    /// The caller owns a live, hash-verified PE32+ DLL until this guard drops.
+    /// the caller owns a live, hash-verified PE32+ DLL until this guard drops.
     pub(super) unsafe fn install(module: HMODULE) -> Result<Self, &'static str> {
         let mut info = MODULEINFO::default();
         // SAFETY: the current process owns the loaded module and output buffer.
@@ -170,7 +170,7 @@ impl Imports {
         let base = module.cast::<u8>();
         let size = info.SizeOfImage as usize;
         // SAFETY: the Windows loader mapped this verified DLL's DOS and NT
-        // headers. Read only headers and the IAT, never form a slice over
+        // headers. read only headers and the IAT, never form a slice over
         // the entire image (which can include inaccessible or mutable pages).
         let offset = unsafe { base.add(0x3c).cast::<u32>().read_unaligned() } as usize;
         if offset + size_of::<IMAGE_NT_HEADERS64>() > size {
@@ -195,7 +195,7 @@ impl Imports {
         if start == 0 || end > size || !start.is_multiple_of(step) || !end.is_multiple_of(step) {
             return Err(INVALID);
         }
-        // Match resolved kernel32 addresses instead of trusting arbitrary
+        // match resolved kernel32 addresses instead of trusting arbitrary
         // import names or forwarding through an already intercepted slot.
         // SAFETY: kernel32 is loaded for the lifetime of this process.
         let kernel = unsafe { GetModuleHandleW(windows_sys::w!("kernel32.dll")) };

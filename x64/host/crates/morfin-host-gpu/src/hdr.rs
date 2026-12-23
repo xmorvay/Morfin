@@ -3,7 +3,7 @@
 //! `XDisplayTryEnableHdrMode` and configures the swap chain color space
 //! (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
 //!
-//! Ported from Darner / bandaid (`hdr.rs`, GPL-3.0-or-later).
+//! ported from Darner / bandaid (`hdr.rs`, GPL-3.0-or-later).
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
@@ -19,15 +19,15 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::core::Interface;
 
 static HDR_ACTIVE: AtomicBool = AtomicBool::new(false);
-/// Setting override from `settings.ini` (`0` = unset, `1` = off, `2` = on).
+/// setting override from `settings.ini` (`0` = unset, `1` = off, `2` = on).
 static HDR_ASKED: AtomicU8 = AtomicU8::new(0);
 
-/// Sets the HDR10 preference from `settings.ini` (before the first HDR query).
+/// sets the HDR10 preference from `settings.ini` (before the first HDR query).
 pub fn ask_hdr(on: bool) {
     HDR_ASKED.store(if on { 2 } else { 1 }, Ordering::Release);
 }
 
-/// Whether HDR10 output was opted in via `MORFIN_HDR=1` or `settings.ini` (`hdr = on`).
+/// whether HDR10 output was opted in via `MORFIN_HDR=1` or `settings.ini` (`hdr = on`).
 pub fn hdr_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
@@ -45,12 +45,12 @@ fn asked_on(value: &str) -> bool {
     matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
 }
 
-/// Whether the swap chain is currently presenting in HDR10 (PQ / BT.2020).
+/// whether the swap chain is currently presenting in HDR10 (PQ / BT.2020).
 pub fn hdr_active() -> bool {
     HDR_ACTIVE.load(Ordering::Relaxed)
 }
 
-/// Status string for the in-game F10 settings menu.
+/// status string for the in-game F10 settings menu.
 pub fn status() -> String {
     if hdr_active() {
         format!("Active: HDR10 (paper white {:.0} nits).", paper_white())
@@ -63,7 +63,7 @@ pub fn status() -> String {
 
 /// SDR UI paper white brightness in nits on an HDR10 output, 80..=500:
 /// `MORFIN_HDR_PAPER_WHITE`, else the `hdr_paper_white` setting, else
-/// `DARNER_HDR_PAPER_WHITE`, else 150. Read at every use, so a change from
+/// `DARNER_HDR_PAPER_WHITE`, else 150. read at every use, so a change from
 /// the F10 menu shows from the next frame.
 pub fn paper_white() -> f32 {
     let (morfin, darner) = paper_white_env();
@@ -82,25 +82,25 @@ fn paper_white_env() -> (Option<f32>, Option<f32>) {
     })
 }
 
-/// Preserve the model's pre-slider exposure for the whole run. A live HUD
+/// preserve the model's pre-slider exposure for the whole run. a live HUD
 /// adjustment must not change the neural renderer's input or its history.
 pub(crate) fn scene_paper_white() -> f32 {
     let (morfin, darner) = paper_white_env();
     morfin.or(darner).unwrap_or(150.0)
 }
 
-/// The paper white asked for by `settings.ini` or the F10 menu, as `f32`
+/// the paper white asked for by `settings.ini` or the F10 menu, as `f32`
 /// bits (`0`: none).
 static PAPER_WHITE_ASKED: AtomicU32 = AtomicU32::new(0);
 
-/// Sets the paper white from `settings.ini` or the F10 menu (`None`: the
+/// sets the paper white from `settings.ini` or the F10 menu (`None`: the
 /// default). `MORFIN_HDR_PAPER_WHITE` wins over it.
 pub fn ask_paper_white(nits: Option<f32>) {
     let bits = nits.and_then(held_paper_white).map_or(0, f32::to_bits);
     PAPER_WHITE_ASKED.store(bits, Ordering::Relaxed);
 }
 
-/// A paper white given as text: a finite number of nits, held to 80..=500.
+/// a paper white given as text: a finite number of nits, held to 80..=500.
 pub fn parse_paper_white(text: &str) -> Option<f32> {
     text.trim().parse::<f32>().ok().and_then(held_paper_white)
 }
@@ -116,7 +116,7 @@ const PQ_C1: f64 = 3424.0 / 4096.0;
 const PQ_C2: f64 = 2413.0 / 4096.0 * 32.0;
 const PQ_C3: f64 = 2392.0 / 4096.0 * 32.0;
 
-/// Linear BT.709 to linear BT.2020 (rows applied to a column r, g, b).
+/// linear BT.709 to linear BT.2020 (rows applied to a column r, g, b).
 const P709_TO_P2020: [[f64; 3]; 3] = [
     [0.6274039, 0.3292830, 0.0433131],
     [0.0690973, 0.9195404, 0.0113623],
@@ -130,7 +130,7 @@ pub(crate) fn pq_encode(nits: f64) -> f64 {
     ((PQ_C1 + PQ_C2 * p) / (1.0 + PQ_C3 * p)).powf(PQ_M2)
 }
 
-/// An SDR colour (8-bit, gamma 2.2, BT.709) as an R10G10B10A2 word on an
+/// an SDR colour (8-bit, gamma 2.2, BT.709) as an R10G10B10A2 word on an
 /// HDR10 output: BT.2020 in PQ, its white at `white` nits.
 pub(crate) fn pq_word([r, g, b]: [u8; 3], white: f32) -> u32 {
     let lin = [r, g, b].map(|c| (f64::from(c) / 255.0).powf(2.2));
@@ -142,7 +142,7 @@ pub(crate) fn pq_word([r, g, b]: [u8; 3], white: f32) -> u32 {
     cr | cg << 10 | cb << 20 | 3 << 30
 }
 
-/// The display to go by: the first output (of any card) in HDR, else the first.
+/// the display to go by: the first output (of any card) in HDR, else the first.
 fn output_desc() -> Option<DXGI_OUTPUT_DESC1> {
     let mut all = Vec::new();
     // SAFETY: DXGI calls on interfaces we own.
@@ -179,7 +179,7 @@ fn metadata([min, max, max_full]: [f32; 3]) -> DXGI_HDR_METADATA_HDR10 {
     }
 }
 
-/// Host display HDR luminance `[min, max, max_full_frame]` in nits when
+/// host display HDR luminance `[min, max, max_full_frame]` in nits when
 /// HDR10 is opted in and the Windows display is in HDR mode.
 pub fn display_info() -> Option<[f32; 3]> {
     static INFO: OnceLock<Option<[f32; 3]>> = OnceLock::new();
@@ -233,7 +233,7 @@ pub fn display_info() -> Option<[f32; 3]> {
     })
 }
 
-/// Configures the swap chain color space for HDR10 when HDR10 is active
+/// configures the swap chain color space for HDR10 when HDR10 is active
 /// and the back buffer is 10-bit (`DXGI_FORMAT_R10G10B10A2_UNORM`).
 pub(crate) fn apply_swap_chain(swap_chain: &IDXGISwapChain3, format: DXGI_FORMAT) {
     let want_hdr = display_info().is_some() && format == DXGI_FORMAT_R10G10B10A2_UNORM;

@@ -4,11 +4,11 @@
 //! from the folder `MORFIN_FSR_PATH` names. FSR upscaling ([`crate::dlss`])
 //! and FSR frame generation ([`crate::dlssfg`]) call it through [`api`].
 //!
-//! The runtime is loaded and called by function pointer, not linked:
-//! nothing of AMD's is part of this program. Its API is the public one of
+//! the runtime is loaded and called by function pointer, not linked:
+//! nothing of AMD's is part of this program. its API is the public one of
 //! the SDK's headers (`ffx_api.h`, `dx12/ffx_api_dx12.h`, `ffx_upscale.h`,
 //! `ffx_framegeneration.h`): five calls taking chains of descriptions, each
-//! headed by its type and the next in the chain. The loader picks, for each
+//! headed by its type and the next in the chain. the loader picks, for each
 //! effect, the newest version the device has (FSR 4 on the AMD cards that
 //! have it, else FSR 3.1); [`prepare`] says which versions it offers.
 
@@ -23,7 +23,7 @@ pub const ERROR: u32 = 1;
 pub const UNKNOWN_DESCTYPE: u32 = 2;
 pub const PARAMETER: u32 = 6;
 
-/// Description types (`ffx_api.h`, `ffx_api_dx12.h`, `ffx_upscale.h`,
+/// description types (`ffx_api.h`, `ffx_api_dx12.h`, `ffx_upscale.h`,
 /// `ffx_framegeneration.h`).
 pub const QUERY_GET_VERSIONS: u64 = 4;
 pub const QUERY_GET_PROVIDER_VERSION: u64 = 6;
@@ -51,7 +51,7 @@ pub const STATE_PIXEL_COMPUTE_READ: u32 = (1 << 3) | (1 << 2);
 
 /// `FfxApiResourceState` bits as the legacy D3D12 states the runtime's
 /// barriers give them (`ffxGetDX12StateFromResourceState`). FSR historically
-/// uses the known bits. Optional inputs need a checked source layout.
+/// uses the known bits. optional inputs need a checked source layout.
 pub(crate) fn legacy_state(state: u32) -> u32 {
     const MAP: [(u32, u32); 9] = [
         (STATE_UNORDERED_ACCESS, 0x8),
@@ -67,8 +67,8 @@ pub(crate) fn legacy_state(state: u32) -> u32 {
     MAP.iter().filter(|(bit, _)| state & bit != 0).fold(0, |s, (_, legacy)| s | legacy)
 }
 
-/// A texture may combine read states, but a write layout stands alone.
-/// Neither an unsupported bit nor an empty state means COMMON (bit 0).
+/// a texture may combine read states, but a write layout stands alone.
+/// neither an unsupported bit nor an empty state means COMMON (bit 0).
 pub(crate) fn texture_legacy_state(state: u32) -> Option<u32> {
     const READS: u32 = STATE_PIXEL_COMPUTE_READ | (1 << 4);
     const SINGLE: u32 = (1 << 0) | STATE_UNORDERED_ACCESS | (1 << 5) | (1 << 8) | (1 << 9);
@@ -100,7 +100,7 @@ pub struct Resource {
 }
 
 impl Resource {
-    /// None named.
+    /// none named.
     pub const NONE: Resource = Resource {
         resource: std::ptr::null_mut(),
         description: ResourceDescription { kind: 0, format: 0, width: 0, height: 0, depth: 0, mip_count: 0, flags: 0, usage: 0 },
@@ -253,7 +253,7 @@ type Configure = unsafe extern "C" fn(*mut Context, *const Header) -> u32;
 type Query = unsafe extern "C" fn(*mut Context, *mut Header) -> u32;
 type Dispatch = unsafe extern "C" fn(*mut Context, *const Header) -> u32;
 
-/// The runtime's five calls. A context is not thread-safe
+/// the runtime's five calls. a context is not thread-safe
 /// (`frame-interpolation-api.md`, "Thread safety"): each is used under a
 /// lock of its own.
 pub struct Api {
@@ -266,12 +266,12 @@ pub struct Api {
 
 static API: OnceLock<Api> = OnceLock::new();
 
-/// The runtime, once [`prepare`] loaded it.
+/// the runtime, once [`prepare`] loaded it.
 pub fn api() -> Option<&'static Api> {
     API.get()
 }
 
-/// Whether the host device is removed. The runtime is then not called: its
+/// whether the host device is removed. the runtime is then not called: its
 /// frame generation makes objects of the device, which a removed device
 /// does not make, and calls them through the null it was given (an access
 /// violation reading 0 in `amd_fidelityfx_framegeneration_dx12.dll`, with
@@ -280,7 +280,7 @@ pub fn device_removed() -> bool {
     crate::descriptor::host::device_removed().is_some()
 }
 
-/// A [`BackendDx12`] for the host device; `None` before the device is made.
+/// a [`BackendDx12`] for the host device; `None` before the device is made.
 pub fn backend() -> Option<BackendDx12> {
     let host = crate::host::host()?;
     Some(BackendDx12 { header: Header::new(CREATE_BACKEND_DX12), device: host.device.as_raw() })
@@ -299,11 +299,11 @@ fn export(module: usize, name: &std::ffi::CStr) -> Result<usize, String> {
     }
 }
 
-/// The versions the runtime offers on the host device for an effect,
+/// the versions the runtime offers on the host device for an effect,
 /// newest first as the runtime lists them: (id, name).
 pub fn versions(create_desc_type: u64) -> Vec<(u64, String)> {
     let (Some(api), Some(host)) = (api(), crate::host::host()) else { return Vec::new() };
-    // Discovery enters the provider twice. Device loss can occur between queries.
+    // discovery enters the provider twice. device loss can occur between queries.
     if device_removed() { return Vec::new() }
     let mut count = 0u64;
     let mut q = GetVersions {
@@ -341,7 +341,7 @@ pub fn versions(create_desc_type: u64) -> Vec<(u64, String)> {
         .collect()
 }
 
-/// The version a made context runs, as the runtime names it.
+/// the version a made context runs, as the runtime names it.
 pub fn provider(context: &mut Context) -> Option<String> {
     let api = api()?;
     let mut q = ProviderVersion { header: Header::new(QUERY_GET_PROVIDER_VERSION), id: 0, name: std::ptr::null() };
@@ -353,9 +353,9 @@ pub fn provider(context: &mut Context) -> Option<String> {
     Some(unsafe { std::ffi::CStr::from_ptr(q.name.cast()) }.to_string_lossy().into_owned())
 }
 
-/// Loads the runtime from `MORFIN_FSR_PATH` once the host device is made.
+/// loads the runtime from `MORFIN_FSR_PATH` once the host device is made.
 /// Ok: the line to print, with the versions offered on this device; Err:
-/// why FSR is not there. Calling again returns the first answer.
+/// why FSR is not there. calling again returns the first answer.
 pub fn prepare() -> Result<String, String> {
     static ANSWER: OnceLock<Result<String, String>> = OnceLock::new();
     ANSWER.get_or_init(load).clone()
@@ -370,7 +370,7 @@ fn load() -> Result<String, String> {
         .ok_or("MORFIN_FSR_PATH unset (the folder of amd_fidelityfx_loader_dx12.dll)")?;
     let path = format!(r"{}\amd_fidelityfx_loader_dx12.dll", folder.trim_end_matches(['\\', '/']));
     let w = wide(&path);
-    // SAFETY: a terminated path. The altered search finds the effect
+    // SAFETY: a terminated path. the altered search finds the effect
     // libraries the loader loads from its own folder.
     let module = unsafe { LoadLibraryExW(w.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
     if module.is_null() {

@@ -1,7 +1,7 @@
 //! DLSS-G bidirectional distortion field for a rotation about the camera center.
-//! Adapted from tomk134/vodka-fw, fw4 (02792df2492a711c77b4903384f251dcb30741f6).
-//! With no translation, the two clip transforms give both mappings directly at
-//! any depth. There is no depth SRV, inverse search or per-frame descriptor edit.
+//! adapted from tomk134/vodka-fw, fw4 (02792df2492a711c77b4903384f251dcb30741f6).
+//! with no translation, the two clip transforms give both mappings directly at
+//! any depth. there is no depth SRV, inverse search or per-frame descriptor edit.
 
 use std::mem::ManuallyDrop;
 
@@ -16,8 +16,8 @@ pub(crate) const REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_NON_PIXEL_SH
 const FORMAT: DXGI_FORMAT = DXGI_FORMAT_R16G16B16A16_FLOAT;
 
 // Streamline v2.14.16 ProgrammingGuideDLSS_G sections 5.1 and 5.4 specify
-// signed offsets in normalized UV space. Follow the SDK's UV example directly.
-// Whether the plugin also applies mvecScale to this input at non-unit scales is
+// signed offsets in normalized UV space. follow the SDK's UV example directly.
+// whether the plugin also applies mvecScale to this input at non-unit scales is
 // an open question in NVIDIA-RTX/Streamline#63.
 const SOURCE: &str = r#"
 cbuffer Constants : register(b0) {
@@ -64,8 +64,8 @@ fn projection(from: &View, to: &View) -> Option<[f32; 16]> {
     if !m.iter().all(|v| v.is_finite()) {
         return None;
     }
-    // w is affine over the screen. With positive w the extrema of x/w
-    // and y/w also lie at corners. Reject a pole or an FP16 overflow for
+    // w is affine over the screen. with positive w the extrema of x/w
+    // and y/w also lie at corners. reject a pole or an FP16 overflow for
     // the entire frame instead of making individual texels inconsistent.
     for x in [-1.0_f32, 1.0] {
         for y in [-1.0_f32, 1.0] {
@@ -113,8 +113,8 @@ fn field_size(window: [u32; 2]) -> Option<[u32; 2]> {
         .then(|| window.map(|n| n.div_ceil(2)))
 }
 
-/// Each presenter owns a texture and its immutable descriptor. The same
-/// graphics queue writes it each frame after the preceding Present. Each
+/// each presenter owns a texture and its immutable descriptor. the same
+/// graphics queue writes it each frame after the preceding Present. each
 /// recorded list keeps a clone until its fence passes, including on resize.
 #[derive(Clone)]
 pub(crate) struct Field {
@@ -220,7 +220,7 @@ impl Field {
         };
         let mut texture: Option<ID3D12Resource> = None;
         // SAFETY: a single-sampled, typed texture and a private shader-visible
-        // heap. The one descriptor matches the texture and is written only here.
+        // heap. the one descriptor matches the texture and is written only here.
         unsafe {
             device
                 .CreateCommittedResource(
@@ -264,7 +264,7 @@ impl Field {
         }
     }
 
-    /// Only tag a field when this returns true. Invalid input records no commands.
+    /// only tag a field when this returns true. invalid input records no commands.
     pub(crate) fn record(
         &self,
         list: &ID3D12GraphicsCommandList,
@@ -276,8 +276,8 @@ impl Field {
             return false;
         };
         let uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-        // SAFETY: the presenter's open list and live, immutable views. Root
-        // constants are copied by value. The resource returns to its tagged state.
+        // SAFETY: the presenter's open list and live, immutable views. root
+        // constants are copied by value. the resource returns to its tagged state.
         unsafe {
             list.ResourceBarrier(&[transition(&self.texture, REST, uav)]);
             list.SetDescriptorHeaps(&[Some(self.heap.clone())]);

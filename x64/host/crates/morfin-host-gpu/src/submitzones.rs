@@ -1,35 +1,35 @@
-//! The submit path's zones in the profiler (builds that are its client,
+//! the submit path's zones in the profiler (builds that are its client,
 //! `morfin_host_tracy::ON`; nothing otherwise): the title's queue calls and
 //! present, the frame event wait, the layer's places around a submission
 //! ([`enter`]), the stages of a submission one after another inside it
 //! ([`submission`], [`to`]), and the waits and host calls inside those
 //! ([`within`], [`host`]).
 //!
-//! A place entered is a zone until its guard goes; a stage is a zone from
-//! its [`to`] until the next one or the end of the place it is in. A place
+//! a place entered is a zone until its guard goes; a stage is a zone from
+//! its [`to`] until the next one or the end of the place it is in. a place
 //! entered inside a stage is a zone inside the stage's, its own stages end
 //! with it, and the stage goes on after it: zones end in the order they
 //! began.
-//! A reader of the trace finds the frames by "the title's present".
+//! a reader of the trace finds the frames by "the title's present".
 
 use std::cell::RefCell;
 use morfin_host_tracy::Zone;
 
-/// A place or stage that has a zone.
+/// a place or stage that has a zone.
 #[derive(Clone, Copy)]
 pub(crate) enum Place {
     // `Host::submit`, stage by stage.
-    /// Waiting for the submission lock.
+    /// waiting for the submission lock.
     Lock,
     /// `plan_card_order`.
     Plan,
     /// `late_blocked` and the settle or wait it asks for.
     Blocked,
-    /// The sweep, with the settle made for it.
+    /// the sweep, with the settle made for it.
     Sweep,
     /// `make_waiting`, `shadow::preparing`.
     Begin,
-    /// The one write-watch asking, its rechecks and the settles they ask for.
+    /// the one write-watch asking, its rechecks and the settles they ask for.
     AskOnce,
     /// `run_deferred` of each list (with its planned fills' wait).
     Steps,
@@ -43,15 +43,15 @@ pub(crate) enum Place {
     TextureSend,
     SmallSend,
     CardBefore,
-    /// The host's `ExecuteCommandLists` of the lists, its `Signal`, the
+    /// the host's `ExecuteCommandLists` of the lists, its `Signal`, the
     /// card clock's signal.
     Execute,
-    /// After the send: the ranges the flight declares, until the return.
+    /// after the send: the ranges the flight declares, until the return.
     After,
-    /// A submission that is waited for: from its execute to the return.
+    /// a submission that is waited for: from its execute to the return.
     Sync,
-    // Outside `Host::submit`.
-    /// The title's `ExecuteCommandLists`, outside what is below.
+    // outside `Host::submit`.
+    /// the title's `ExecuteCommandLists`, outside what is below.
     Queue,
     /// `execute_late` around its submission: joining the line of flights.
     Join,
@@ -62,30 +62,30 @@ pub(crate) enum Place {
     Land,
     /// `queue::release_held`, outside the submissions it makes.
     Release,
-    /// The title's present, outside the above.
+    /// the title's present, outside the above.
     Present,
-    /// The title's queue `Signal`.
+    /// the title's queue `Signal`.
     Signal,
-    /// The title's queue `Wait`.
+    /// the title's queue `Wait`.
     Wait,
-    /// The frame event wait (`frame::wait`, sleeping to the tick).
+    /// the frame event wait (`frame::wait`, sleeping to the tick).
     FrameWait,
 }
 
-/// A wait or host call inside a place ([`within`]).
+/// a wait or host call inside a place ([`within`]).
 #[derive(Clone, Copy)]
 pub(crate) enum Kind {
-    /// Waiting for flights to land, or for the card.
+    /// waiting for flights to land, or for the card.
     Landings,
-    /// Waiting for the submission lock outside a submission.
+    /// waiting for the submission lock outside a submission.
     Lock,
-    /// A host call of the layer's own: list resets and closes,
+    /// a host call of the layer's own: list resets and closes,
     /// `ExecuteCommandLists`, `UpdateTileMappings`, signals.
     Host,
 }
 
 thread_local! {
-    /// The zone of the stage this thread is in.
+    /// the zone of the stage this thread is in.
     static STAGE: RefCell<Option<Zone>> = const { RefCell::new(None) };
 }
 
@@ -124,14 +124,14 @@ fn of(place: Place) -> Zone {
     })
 }
 
-/// A place's zone and the stage it interrupts, until the guard goes.
+/// a place's zone and the stage it interrupts, until the guard goes.
 #[must_use]
 pub(crate) struct Opened {
     zone: Option<Zone>,
     outer: Option<Zone>,
 }
 
-/// In `place` until the guard goes.
+/// in `place` until the guard goes.
 pub(crate) fn enter(place: Place) -> Opened {
     if !morfin_host_tracy::ON {
         return Opened { zone: None, outer: None };
@@ -156,7 +156,7 @@ impl Drop for Opened {
         if !morfin_host_tracy::ON {
             return;
         }
-        // Its last stage, then itself, then the stage it interrupted
+        // its last stage, then itself, then the stage it interrupted
         // goes on: zones end in the order they began.
         drop(STAGE.with(|s| s.take()));
         drop(self.zone.take());
@@ -165,7 +165,7 @@ impl Drop for Opened {
     }
 }
 
-/// The next stage of a submission (or the next part of a place).
+/// the next stage of a submission (or the next part of a place).
 pub(crate) fn to(place: Place) {
     if !morfin_host_tracy::ON {
         return;
@@ -175,7 +175,7 @@ pub(crate) fn to(place: Place) {
     STAGE.with(|s| *s.borrow_mut() = Some(next));
 }
 
-/// A wait or host call, a zone until it goes.
+/// a wait or host call, a zone until it goes.
 pub(crate) fn within(kind: Kind) -> Zone {
     use morfin_host_tracy::location as at;
     if !morfin_host_tracy::connected() {

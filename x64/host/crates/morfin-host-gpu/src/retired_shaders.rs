@@ -1,14 +1,14 @@
-/// Replacements that shipped broken and are no longer shipped. A launcher
+/// replacements that shipped broken and are no longer shipped. a launcher
 /// update only adds and overwrites files, so their `.dxil` can still be in
 /// an installed folder; skipping them by name keeps the translation in use.
-/// Take a name out of this list when a fixed replacement comes back.
+/// take a name out of this list when a fixed replacement comes back.
 const RETIRED: &[&str] = &[
-    // Issue #16: vertex explosions on palms, plants and ground cover (v0.4.6–v0.4.8).
+    // issue #16: vertex explosions on palms, plants and ground cover (v0.4.6–v0.4.8).
     "adc5c689b0552cc2.mesh",
     "89a622617919c92a.mesh",
     "a6a6702e5c2a8ba9.mesh",
     "b7a81f5b96f4ca93.mesh",
-    // Issue #109 / #123 / #31 / #63 / #80: orphaned foliage pixel replacements (paired with the
+    // issue #109 / #123 / #31 / #63 / #80: orphaned foliage pixel replacements (paired with the
     // retired mesh shaders above) plus hand-written graphics-stage replacements whose constant-row
     // user-data cbuffer reads bypass the #2811 NVIDIA USER_ZERO fix (black objects, red foliage
     // flicker, and tree model swapping on NVIDIA).

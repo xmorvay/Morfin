@@ -1,9 +1,9 @@
-//! Compute pass that converts the title's G-buffer targets into the linear guides
+//! compute pass that converts the title's G-buffer targets into the linear guides
 //! expected by DLSS Ray Reconstruction (`NVSDK_NGX_Feature_SuperSamplingDenoising`):
-//! - Diffuse albedo (`RGBA16F`, linearized via sRGB SRV when the backing is typeless)
-//! - Specular albedo (`RGBA16F`, integrated with `EnvBRDFApprox2` from F0 and N·V)
-//! - Normals + packed roughness (`RGBA16F`, `oct24` decoded + normalized, `1 - gloss`)
-//! - Optional hit distance (`R16F`, resampled from half-res reflection hit distance)
+//! - diffuse albedo (`RGBA16F`, linearized via sRGB SRV when the backing is typeless)
+//! - specular albedo (`RGBA16F`, integrated with `EnvBRDFApprox2` from F0 and N·V)
+//! - normals + packed roughness (`RGBA16F`, `oct24` decoded + normalized, `1 - gloss`)
+//! - optional hit distance (`R16F`, resampled from half-res reflection hit distance)
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -57,7 +57,7 @@ impl Kinds {
     }
 }
 
-// The root signature is made in code ([`root_signature`]), not embedded with
+// the root signature is made in code ([`root_signature`]), not embedded with
 // `[RootSignature(...)]`: Wine's `vkd3d-shader` compiler drops that
 // attribute, and `CreateRootSignature` on its blob fails.
 const SOURCE: &str = r#"
@@ -173,14 +173,14 @@ void main(uint3 id : SV_DispatchThreadID) {
 }
 "#;
 
-/// The 32-bit root constants at `b0`.
+/// the 32-bit root constants at `b0`.
 const CONSTANTS: u32 = 16;
-/// The table's shader resource views, `t0..t5`, from its start.
+/// the table's shader resource views, `t0..t5`, from its start.
 const SRVS: u32 = 6;
-/// The table's unordered access views, `u0..u4`, after the SRVs.
+/// the table's unordered access views, `u0..u4`, after the SRVs.
 const UAVS: u32 = 5;
 
-/// The root table's ranges, in the order [`make_views`] fills a slot.
+/// the root table's ranges, in the order [`make_views`] fills a slot.
 fn ranges() -> [D3D12_DESCRIPTOR_RANGE; 2] {
     let range = |kind, count, at| D3D12_DESCRIPTOR_RANGE {
         RangeType: kind,
@@ -195,7 +195,7 @@ fn ranges() -> [D3D12_DESCRIPTOR_RANGE; 2] {
     ]
 }
 
-/// Root parameter 0: the constants; 1: the table over `ranges`.
+/// root parameter 0: the constants; 1: the table over `ranges`.
 fn params(ranges: &[D3D12_DESCRIPTOR_RANGE; 2]) -> [D3D12_ROOT_PARAMETER; 2] {
     [
         crate::host::root_param_constants(0, CONSTANTS),
@@ -273,17 +273,17 @@ pub(super) fn view_format(input: &Input<'_>) -> DXGI_FORMAT {
     if super::typeless(own.0 as u32) { DXGI_FORMAT(input.view_format as i32) } else { own }
 }
 
-/// The views of one conversion: the six inputs' and the five outputs'.
+/// the views of one conversion: the six inputs' and the five outputs'.
 const VIEWS: u32 = 11;
-/// The slots of views the ring starts with: a slot is taken each
+/// the slots of views the ring starts with: a slot is taken each
 /// conversion and free again once the list that named it has run, so a
 /// slot per frame the card may still be on, with room to spare.
 const RING_SLOTS: usize = 6;
-/// The most slots a ring grows to; past it a conversion's views take a
+/// the most slots a ring grows to; past it a conversion's views take a
 /// heap of their own, as each frame's did before the ring.
 const RING_MOST: usize = 48;
 
-/// A shader-visible heap of views kept for the run, in slots of [`VIEWS`]:
+/// a shader-visible heap of views kept for the run, in slots of [`VIEWS`]:
 /// a slot's token is held by the list that names its views
 /// ([`HostList::hold`]) until the list has run and is reset, so a slot whose
 /// token the ring alone holds is read by nothing on the card and may be
@@ -299,12 +299,12 @@ impl<H> Ring<H> {
         Ring { heap, tokens: (0..slots).map(|_| Arc::new(())).collect(), next: 0 }
     }
 
-    /// The next slot no list holds, in turn from the one after the last
+    /// the next slot no list holds, in turn from the one after the last
     /// taken, with its token.
     fn take(&mut self) -> Option<(usize, Arc<()>)> {
         let len = self.tokens.len();
         let slot = (0..len).map(|i| (self.next + i) % len).find(|&s| Arc::strong_count(&self.tokens[s]) == 1)?;
-        // The list's release of the token (after its run) before our
+        // the list's release of the token (after its run) before our
         // writes to the slot's views.
         std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
         self.next = (slot + 1) % len;
@@ -312,18 +312,18 @@ impl<H> Ring<H> {
     }
 }
 
-/// The descriptors of a ring of `slots` slots.
+/// the descriptors of a ring of `slots` slots.
 fn ring_descriptors(slots: usize) -> u32 {
     VIEWS * slots as u32
 }
 
-/// Where slot `slot`'s views start in the heap, for descriptors `step`
+/// where slot `slot`'s views start in the heap, for descriptors `step`
 /// bytes apart.
 fn slot_offset(slot: usize, step: usize) -> usize {
     slot * VIEWS as usize * step
 }
 
-/// A slot of `ring`: its heap, its index and its token. With every slot
+/// a slot of `ring`: its heap, its index and its token. with every slot
 /// held the ring grows to twice its slots in a new heap made by `make`
 /// (the lists holding the old heap's slots keep that heap alive); `None`
 /// past [`RING_MOST`].
@@ -361,7 +361,7 @@ fn view_heap(device: &ID3D12Device, descriptors: u32) -> windows::core::Result<I
     }
 }
 
-/// The heap and slot this conversion writes its views to: a slot of the
+/// the heap and slot this conversion writes its views to: a slot of the
 /// ring, held by `list` until it has run.
 fn views_slot(list: &HostList, device: &ID3D12Device) -> windows::core::Result<(ID3D12DescriptorHeap, usize)> {
     let mut ring = RING.lock().unwrap_or_else(|e| e.into_inner());
@@ -384,7 +384,7 @@ fn views_slot(list: &HostList, device: &ID3D12Device) -> windows::core::Result<(
     Ok((view_heap(device, VIEWS)?, 0))
 }
 
-/// The conversion's outputs.
+/// the conversion's outputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Guide {
     Albedo,
@@ -404,7 +404,7 @@ impl Guide {
     }
 }
 
-/// The targets made for one render size: the three guides always, the hit
+/// the targets made for one render size: the three guides always, the hit
 /// distance and the reactive mask from the first frame that has their
 /// input, then kept while the size holds (an input that comes and goes
 /// makes nothing again).
@@ -415,7 +415,7 @@ struct Targets<T> {
     reactive: Option<T>,
 }
 
-/// A conversion's outputs: the hit distance and the reactive mask only
+/// a conversion's outputs: the hit distance and the reactive mask only
 /// where their input is.
 pub(super) struct Outputs<T = ID3D12Resource> {
     pub albedo: T,
@@ -425,7 +425,7 @@ pub(super) struct Outputs<T = ID3D12Resource> {
     pub reactive: Option<T>,
 }
 
-/// This frame's targets from `held`, made with `make` where the size
+/// this frame's targets from `held`, made with `make` where the size
 /// changed or an output `want`ed (hit distance, reactive mask) has none.
 fn fill<T: Clone, E>(
     held: &mut Option<Targets<T>>,
@@ -433,7 +433,7 @@ fn fill<T: Clone, E>(
     want: [bool; 2],
     mut make: impl FnMut(Guide) -> Result<T, E>,
 ) -> Result<Outputs<T>, E> {
-    // The old size's go first: the card need not hold both sizes at once.
+    // the old size's go first: the card need not hold both sizes at once.
     let t = match held.take().filter(|t| t.size == size) {
         Some(t) => held.insert(t),
         None => {
@@ -465,7 +465,7 @@ static TARGETS: Mutex<HeldTargets> = Mutex::new(HeldTargets(None));
 pub(super) fn release_targets() {
     let targets = TARGETS.lock().unwrap_or_else(|e| e.into_inner()).0.take();
     drop(targets);
-    // Lists that still name the ring's heap keep it.
+    // lists that still name the ring's heap keep it.
     let ring = RING.lock().unwrap_or_else(|e| e.into_inner()).0.take();
     drop(ring);
 }
@@ -478,7 +478,7 @@ const DEFAULT_HEAP: D3D12_HEAP_PROPERTIES = D3D12_HEAP_PROPERTIES {
     VisibleNodeMask: 0,
 };
 
-/// A guide texture, counted in the memory account until it is destroyed.
+/// a guide texture, counted in the memory account until it is destroyed.
 fn create_texture(device: &ID3D12Device, size: [u32; 2], format: DXGI_FORMAT) -> windows::core::Result<ID3D12Resource> {
     let mut texture: Option<ID3D12Resource> = None;
     // SAFETY: committed texture created in `D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE` (`LAYOUT_SHADER_RESOURCE`).
@@ -519,7 +519,7 @@ fn targets(device: &ID3D12Device, size: [u32; 2], want: [bool; 2]) -> Result<Out
     .map_err(|e| format!("failed creating {}x{} RR guide textures: {e}", size[0], size[1]))
 }
 
-/// Writes the conversion's views into slot `slot` of `heap`, a null view
+/// writes the conversion's views into slot `slot` of `heap`, a null view
 /// for an output not made this frame (the shader's writes to it go
 /// nowhere); the slot's start for the root table.
 fn make_views(
@@ -562,7 +562,7 @@ fn make_views(
     }
 }
 
-/// The outputs in the order of the shader's `u0..u4`.
+/// the outputs in the order of the shader's `u0..u4`.
 const GUIDES: [Guide; 5] = [Guide::Albedo, Guide::Specular, Guide::Normals, Guide::Hit, Guide::Reactive];
 
 fn constants(render: [u32; 2], view: Option<super::View>, hit: bool, reactive: bool) -> [u32; CONSTANTS as usize] {
@@ -578,7 +578,7 @@ fn constants(render: [u32; 2], view: Option<super::View>, hit: bool, reactive: b
     words
 }
 
-/// The barriers around the dispatch, for the outputs made this frame only.
+/// the barriers around the dispatch, for the outputs made this frame only.
 fn barriers_for(outputs: &[Option<&ID3D12Resource>; 5]) -> (SmallVec<[Texture; 5]>, SmallVec<[Texture; 5]>) {
     outputs.iter().flatten().map(|t| srv_to_uav_around(t)).map(|[to_uav, to_srv]| (to_uav, to_srv)).unzip()
 }
@@ -638,7 +638,7 @@ mod tests {
 
     #[test]
     fn root_signature_is_made_in_code_and_matches_the_shader() {
-        // Wine's vkd3d-shader compiler drops an embedded root signature, so
+        // wine's vkd3d-shader compiler drops an embedded root signature, so
         // the shader must not depend on one.
         assert!(!SOURCE.contains("RootSignature"));
         for t in 0..SRVS {
@@ -651,7 +651,7 @@ mod tests {
         assert!(!SOURCE.contains(&format!("register(u{UAVS})")));
         assert_eq!(GUIDES.len(), UAVS as usize);
 
-        // The table as `make_views` fills a slot: the SRVs, then the UAVs.
+        // the table as `make_views` fills a slot: the SRVs, then the UAVs.
         let ranges = ranges();
         let laid = |r: &D3D12_DESCRIPTOR_RANGE| (r.RangeType, r.NumDescriptors, r.OffsetInDescriptorsFromTableStart);
         assert_eq!(laid(&ranges[0]), (D3D12_DESCRIPTOR_RANGE_TYPE_SRV, SRVS, 0));
@@ -671,7 +671,7 @@ mod tests {
         assert!(blob.is_some());
     }
 
-    /// The body of the first block in [`SOURCE`] opened by `header`, braces matched.
+    /// the body of the first block in [`SOURCE`] opened by `header`, braces matched.
     fn block_after(header: &str) -> &'static str {
         let start = SOURCE.find(header).unwrap_or_else(|| panic!("no `{header}` in the shader")) + header.len();
         let mut depth = 1;
@@ -688,7 +688,7 @@ mod tests {
 
     #[test]
     fn optional_guides_are_written_only_when_their_input_is_there() {
-        // A frame without the input binds a null view for the optional target:
+        // a frame without the input binds a null view for the optional target:
         // the shader writes it only under its flag.
         for (flag, write) in [("if ((flags & 1u) != 0u) {", "hit_out[id.xy] ="), ("if ((flags & 2u) != 0u) {", "reactive_out[id.xy] =")] {
             assert_eq!(SOURCE.matches(write).count(), 1, "`{write}` once in the shader");
@@ -718,7 +718,7 @@ mod tests {
         assert!(n[0] > 0.4 && n[1] < -0.4 && n[2] < 0.1);
     }
 
-    /// A ring slot from `ring`, its heap a count of the heaps `made` so far
+    /// a ring slot from `ring`, its heap a count of the heaps `made` so far
     /// with the slots it was made for.
     fn slot(ring: &mut Option<Ring<(u32, usize)>>, made: &mut u32) -> Option<((u32, usize), usize, Arc<()>)> {
         ring_slot(ring, |slots| {
@@ -751,7 +751,7 @@ mod tests {
             let (heap, at, token) = slot(&mut ring, &mut made).expect("a slot");
             assert_eq!(heap, (1, RING_SLOTS), "the ring's one heap, never another");
             slots.push(at);
-            // The list ran and was reset: its hold on the slot goes.
+            // the list ran and was reset: its hold on the slot goes.
             drop(token);
         }
         assert_eq!(made, 1);
@@ -767,7 +767,7 @@ mod tests {
             let (_, at, token) = slot(&mut ring, &mut made).expect("a slot");
             assert!(flying.iter().all(|(s, _)| *s != at), "slot {at} handed out while a list holds it");
             flying.push((at, token));
-            // Three lists in flight: the oldest finishes as the next records.
+            // three lists in flight: the oldest finishes as the next records.
             if flying.len() > 3 {
                 flying.remove(0);
             }
@@ -783,7 +783,7 @@ mod tests {
         let (heap, at, _token) = slot(&mut ring, &mut made).expect("a slot of a grown ring");
         assert_eq!(heap, (2, 2 * RING_SLOTS));
         assert_eq!(at, 0);
-        // The old heap's slots stay held by their lists, untouched.
+        // the old heap's slots stay held by their lists, untouched.
         assert!(held.iter().all(|(_, _, token)| Arc::strong_count(token) == 1));
     }
 

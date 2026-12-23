@@ -1,7 +1,7 @@
 use super::*;
 
 fn runtime() -> std::mem::ManuallyDrop<Runtime> {
-    // This stub owns no SDK context to destroy.
+    // this stub owns no SDK context to destroy.
     std::mem::ManuallyDrop::new(Runtime {
         context: Mutex::new(Upscaler {
             handle: std::ptr::null_mut(),
@@ -120,7 +120,7 @@ fn native_aa_recovers_from_a_missed_dispatch() {
             let motion = make(DXGI_FORMAT_R16G16_FLOAT, false);
             let out = make(DXGI_FORMAT_R8G8B8A8_UNORM, true);
             let fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
-            // These raw D3D12 textures bypass HostTexture::drop. Never feed their
+            // these raw D3D12 textures bypass HostTexture::drop. never feed their
             // recyclable COM addresses to the host's persistent RTV cache.
             let heap: ID3D12DescriptorHeap = device
                 .CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
@@ -159,7 +159,7 @@ fn native_aa_recovers_from_a_missed_dispatch() {
                 ] {
                     list.ClearRenderTargetView(rtv(slot), &value, None);
                     if slot == 0 {
-                        // A one-pixel edge change across the missing frame, no motion vectors.
+                        // a one-pixel edge change across the missing frame, no motion vectors.
                         let rect = RECT {
                             left: 0,
                             top: 0,

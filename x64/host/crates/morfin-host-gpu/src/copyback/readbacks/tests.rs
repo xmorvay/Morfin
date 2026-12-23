@@ -18,7 +18,7 @@ struct Guest(*mut [u8]);
 impl Guest {
     fn new() -> Self {
         let guest = Self(Box::into_raw(vec![0; SIZE].into_boxed_slice()));
-        // Model the coherent heap's reservation without marking the simulated
+        // model the coherent heap's reservation without marking the simulated
         // heap as permanently committed memory in the process-wide copier.
         regions::reserved(guest.address(), SIZE, 0x2000, 0x183, 0x22004, false);
         guest
@@ -108,7 +108,7 @@ fn upload(host: &Host, bytes: &[u8]) -> ID3D12Resource {
 
 fn gpu_finished(host: &Host, queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
     // SAFETY: all lists are closed; the caller holds the lists and their
-    // resources through the wait. The fence and event stay live for the wait.
+    // resources through the wait. the fence and event stay live for the wait.
     unsafe {
         let fence: ID3D12Fence = host.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
         let event = CreateEventW(None, false, false, None).unwrap();
@@ -131,7 +131,7 @@ fn run_writes(
     number: u64,
     after_gpu: impl FnOnce(),
 ) {
-    // The test fixture initializes the GPU gap but declares only the
+    // the test fixture initializes the GPU gap but declares only the
     // subsequent GPU writes as part of the production readback submission.
     let seed = upload(host, &[0x11; SIZE]);
     let init = host.new_list().unwrap();
@@ -231,7 +231,7 @@ fn compare_full_object(
     equal: bool,
 ) {
     // SAFETY: the live guest object holds SIZE bytes and delivery happens on
-    // this thread. Save its contents before recording the diagnostic work.
+    // this thread. save its contents before recording the diagnostic work.
     let before = unsafe { std::slice::from_raw_parts(ptr, SIZE) }.to_vec();
     let counters = [
         VERIFY_COPIES,

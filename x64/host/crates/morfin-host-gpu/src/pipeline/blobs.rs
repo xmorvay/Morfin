@@ -1,46 +1,46 @@
-//! Compiled host pipelines kept on disk, one cached blob each.
+//! compiled host pipelines kept on disk, one cached blob each.
 //!
-//! Each host pipeline's own cache, `GetCachedBlob`, is kept in a file of
+//! each host pipeline's own cache, `GetCachedBlob`, is kept in a file of
 //! its own, named by a hash of all that its host description holds
 //! ([`name`]: kind, root signature, the translated shaders' code, which
 //! changes when a translation does, and the graphics state), and handed
-//! back at creation as `D3D12_CACHED_PIPELINE_STATE`. A pipeline is
+//! back at creation as `D3D12_CACHED_PIPELINE_STATE`. a pipeline is
 //! written once, when it is made, and nothing written is written again.
 //!
-//! The host's pipeline library, which this replaced, is written whole at
+//! the host's pipeline library, which this replaced, is written whole at
 //! every save: 5.35 GB with the pipelines of earlier translations in it,
 //! over 79 s under Proton, and a run that ended before a save did lost all
 //! it had compiled (two runs compiled the same 2,500 one after
 //! the other).
 //!
-//! - An entry is `blobs/<first two hex digits>/<the rest>` beside the
+//! - an entry is `blobs/<first two hex digits>/<the rest>` beside the
 //!   library's file: a header of ours (a tag, the blob's length and a hash
-//!   of it), then the host's blob. A file that is short, of another tag or
+//!   of it), then the host's blob. a file that is short, of another tag or
 //!   whose hash does not match is counted as damaged and taken as absent.
-//! - Entries are written by sharded workers (at the compiling workers'
+//! - entries are written by sharded workers (at the compiling workers'
 //!   priority while the title is held for its pipelines, below normal in
 //!   play), to a temporary name and renamed when complete: a
-//!   file under an entry's name is always whole. The locks shared with
+//!   file under an entry's name is always whole. the locks shared with
 //!   creation are the map of blobs still queued, held for a lookup, an
 //!   insert or a removal and never over a disk call, and the count of
 //!   bytes queued ([`ByteGate`]), which a pipeline worker waits on, before
 //!   it takes the map, while the queue is full (at most 256 MiB, or an
 //!   eighth of the commit headroom); a title thread does not wait, and its
-//!   blob is then not kept. What the queue holds
+//!   blob is then not kept. what the queue holds
 //!   when the process is killed is lost and compiled again by the next run.
-//! - The host refuses a blob of another adapter, driver or vkd3d-proton
+//! - the host refuses a blob of another adapter, driver or vkd3d-proton
 //!   build (`D3D12_ERROR_ADAPTER_NOT_FOUND`, `D3D12_ERROR_DRIVER_VERSION_MISMATCH`,
 //!   also for a blob it finds damaged) or of another description
 //!   (`E_INVALIDARG`): vkd3d-proton's `d3d12_cached_pipeline_state_validate`.
-//!   The pipeline is then created without it, the code counted, and the
+//!   the pipeline is then created without it, the code counted, and the
 //!   entry replaced.
-//!   Under vkd3d-proton each such host has a folder of its own
+//!   under vkd3d-proton each such host has a folder of its own
 //!   ([`vkd3d_host`]), so only a blob it finds damaged is refused there.
-//! - Under vkd3d-proton a pipeline made without a library has a
+//! - under vkd3d-proton a pipeline made without a library has a
 //!   `VkPipelineCache` of its own, and its blob holds that cache's data and
 //!   the pipeline's SPIR-V, while vkd3d-proton keeps no cache of its own
 //!   ([`prepare_host`]); with its own cache a blob holds no driver data.
-//! - The list of the title's creations (`created`) is appended to by the
+//! - the list of the title's creations (`created`) is appended to by the
 //!   writer (at most every 20 s, from the sweep), and at the end.
 
 use std::cell::RefCell;
@@ -56,22 +56,22 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
-/// The cache's folder for pipelines: the entries in `blobs/` under it, the
+/// the cache's folder for pipelines: the entries in `blobs/` under it, the
 /// lists of the title's creations (`super::created`) beside them.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
 
-/// Keeps compiled pipelines and the lists of the title's creations in
+/// keeps compiled pipelines and the lists of the title's creations in
 /// `dir` from now on.
 pub fn use_pipeline_cache(dir: PathBuf) {
     let _ = DIR.set(dir);
 }
 
-/// The folder they are kept in, if any.
+/// the folder they are kept in, if any.
 pub(crate) fn dir() -> Option<&'static PathBuf> {
     DIR.get()
 }
 
-/// The entries' folder: one of its own with the GPU capture library in
+/// the entries' folder: one of its own with the GPU capture library in
 /// the process, which the host takes no other run's pipelines with
 /// (`crate::pix`), and under vkd3d-proton one for each host the blobs are
 /// made for ([`vkd3d_host`]).
@@ -93,7 +93,7 @@ fn entries() -> Option<&'static Path> {
     )
 }
 
-/// Under vkd3d-proton, what it takes a cached blob by, as 16 hex digits:
+/// under vkd3d-proton, what it takes a cached blob by, as 16 hex digits:
 /// a hash of the blob header's version, vendor and device, its build, its
 /// shader interface key and the driver's cache UUID
 /// (`struct vkd3d_pipeline_blob`, `d3d12_cached_pipeline_state_validate`:
@@ -102,11 +102,11 @@ fn entries() -> Option<&'static Path> {
 /// Windows, where a blob's layout is the driver's own, and if that
 /// pipeline or its blob is not to be had.
 ///
-/// The entries of each such host are in a folder of their own, so a run
+/// the entries of each such host are in a folder of their own, so a run
 /// of one neither is refused the other's nor writes its own over them:
 /// the interface key differs by `VKD3D_CONFIG` (`fault`,
 /// `descriptor_qa_checks`) and by the extensions left to vkd3d-proton
-/// (`VKD3D_DISABLE_EXTENSIONS`), the UUID by driver version. In one folder,
+/// (`VKD3D_DISABLE_EXTENSIONS`), the UUID by driver version. in one folder,
 /// 818 compute pipelines of one run were refused the blobs an earlier run
 /// of another interface key had written under their names, and compiled
 /// for 5 s each at the load.
@@ -125,7 +125,7 @@ fn vkd3d_host() -> Option<&'static str> {
             // SAFETY: the blob's own bytes, alive until it is released.
             let bytes =
                 unsafe { std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize()) };
-            // Version, vendor, device (12 bytes), a checksum of the
+            // version, vendor, device (12 bytes), a checksum of the
             // contents (4), then build, interface key and UUID (32).
             (bytes.len() >= 48).then(|| [&bytes[..12], &bytes[16..48]].concat())
         });
@@ -149,7 +149,7 @@ fn vkd3d_host() -> Option<&'static str> {
     .as_deref()
 }
 
-/// Appends the title's creations the list on disk lacks
+/// appends the title's creations the list on disk lacks
 /// (`super::created::save`), and says so.
 pub(crate) fn save_created() {
     static CREATED_SAVE_LOCK: Mutex<()> = Mutex::new(());
@@ -168,11 +168,11 @@ pub(crate) fn save_created() {
     }
 }
 
-/// The option of vkd3d-proton's `VKD3D_CONFIG` that has it keep compiled
+/// the option of vkd3d-proton's `VKD3D_CONFIG` that has it keep compiled
 /// pipelines in the application's library.
 const APP_CACHE: &str = "pipeline_library_app_cache";
 
-/// Called before the host device is made: under Wine (vkd3d-proton), with
+/// called before the host device is made: under Wine (vkd3d-proton), with
 /// pipelines kept on disk, asks vkd3d-proton to keep no cache of its own,
 /// so that a pipeline's cached blob holds what it is made from.
 ///
@@ -181,15 +181,15 @@ const APP_CACHE: &str = "pipeline_library_app_cache";
 /// only: it enforces `global_pipeline_cache` (`device_workarounds.c`,
 /// "shader_cache is used, global_pipeline_cache is enforced"), with which
 /// `CreatePipelineLibrary` stores neither the SPIR-V nor the driver's
-/// compiled pipeline (`d3d12_device_CreatePipelineLibrary`). Its own cache
+/// compiled pipeline (`d3d12_device_CreatePipelineLibrary`). its own cache
 /// on an NVIDIA card holds shader module identifiers only (2,407 entries of
 /// 200 bytes in one), which answer only while the driver's cache
 /// still has the pipeline; else the DXIL is converted and compiled again.
-/// Measured offline under Proton on the RTX 5090 with the driver's cache
+/// measured offline under Proton on the RTX 5090 with the driver's cache
 /// off, 11 compute pipelines, made by one process and loaded by the next:
 /// as before, a library of 1,816 bytes and every load as slow as a compile
 /// (1.7-2.6 s for the 300 KB programs); with this option, 4.2 MB and each
-/// load 1-23 ms. A pipeline made without a library then has a
+/// load 1-23 ms. a pipeline made without a library then has a
 /// `VkPipelineCache` of its own, and its cached blob holds that cache's
 /// data and the pipeline's SPIR-V (`vkd3d_serialize_pipeline_state`).
 /// vkd3d-proton reads `VKD3D_CONFIG` once, when the first
@@ -213,33 +213,33 @@ pub(crate) fn prepare_host() {
     );
 }
 
-/// Host pipelines made, and created from their blobs, since the start.
+/// host pipelines made, and created from their blobs, since the start.
 pub(crate) static MADE: AtomicU64 = AtomicU64::new(0);
 pub(crate) static LOADED: AtomicU64 = AtomicU64::new(0);
-/// The subset of successful loads that read a validated blob from disk.
+/// the subset of successful loads that read a validated blob from disk.
 pub(super) static DISK_LOADED: AtomicU64 = AtomicU64::new(0);
 
-/// The pipeline creations running now: thread, what (load, make), the
+/// the pipeline creations running now: thread, what (load, make), the
 /// pipeline, and since when (`crate::host::now_us`).
 type DriverCall = (u32, &'static str, String, u64);
 static CALLS: Mutex<Vec<DriverCall>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// The pipeline this thread is making (its shaders), for [`CALLS`].
+    /// the pipeline this thread is making (its shaders), for [`CALLS`].
     static LABEL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-/// Names the pipeline this thread makes next: its shaders.
+/// names the pipeline this thread makes next: its shaders.
 pub(crate) fn label(text: String) {
     LABEL.with(|l| *l.borrow_mut() = text);
 }
 
-/// The pipeline this thread is making ([`label`]).
+/// the pipeline this thread is making ([`label`]).
 pub(super) fn label_now() -> String {
     LABEL.with(|l| l.borrow().clone())
 }
 
-/// A creation of this thread, listed in [`CALLS`] until dropped.
+/// a creation of this thread, listed in [`CALLS`] until dropped.
 struct Call(u32, u64, #[allow(dead_code)] morfin_host_tracy::Zone);
 
 fn call(what: &'static str, name: &str) -> Call {
@@ -266,13 +266,13 @@ impl Drop for Call {
     }
 }
 
-/// For the report when the host device is removed: the pipeline creations
+/// for the report when the host device is removed: the pipeline creations
 /// running at that moment.
 pub(crate) fn removal_note() -> String {
     stall_snapshot(&CALLS)
 }
 
-/// The progress thread must not wait on a worker or format under its lock.
+/// the progress thread must not wait on a worker or format under its lock.
 pub(super) fn stall_note() -> String {
     stall_snapshot(&CALLS)
 }
@@ -309,7 +309,7 @@ fn describe_calls(calls: &[DriverCall], omitted: usize) -> String {
     text
 }
 
-/// A pipeline's name on disk: the hash of what its host
+/// a pipeline's name on disk: the hash of what its host
 /// description holds.
 pub(crate) fn name(kind: &str, root: &[u8], code: &[&[u8]], state: &str) -> String {
     let mut h = blake3::Hasher::new();
@@ -320,14 +320,14 @@ pub(crate) fn name(kind: &str, root: &[u8], code: &[&[u8]], state: &str) -> Stri
     h.finalize().to_hex()[..32].to_owned()
 }
 
-/// The entry's file for the pipeline named `name` ([`name`], 32 hex
+/// the entry's file for the pipeline named `name` ([`name`], 32 hex
 /// digits).
 fn path_of(dir: &Path, name: &str) -> PathBuf {
     let split = name.len().min(2);
     dir.join(&name[..split]).join(&name[split..])
 }
 
-/// An entry's header: [`TAG`], the blob's length (u64, little-endian) and
+/// an entry's header: [`TAG`], the blob's length (u64, little-endian) and
 /// the first 16 bytes of its blake3 hash; the blob follows.
 const TAG: &[u8; 8] = b"VICBLOB1";
 const HEADER: usize = 8 + 8 + 16;
@@ -368,7 +368,7 @@ fn parse_hex<const N: usize>(hex: &str) -> Option<[u8; N]> {
     Some(bytes)
 }
 
-/// The 256 pipeline key prefixes. The scan records candidate files from
+/// the 256 pipeline key prefixes. the scan records candidate files from
 /// directory metadata; a normal load verifies the header and payload hash.
 struct DiskIndex([RwLock<HashSet<[u8; 16]>>; 256]);
 
@@ -462,21 +462,21 @@ fn invalidate_indexed(name: &str) {
 }
 
 thread_local! {
-    /// This thread makes a pipeline only for its blob ([`unless_on_disk`]),
+    /// this thread makes a pipeline only for its blob ([`unless_on_disk`]),
     /// and whether [`pipeline`] passed one over because it had one.
     static WARMING: std::cell::Cell<(bool, bool)> = const { std::cell::Cell::new((false, false)) };
-    /// The last graphics or mesh pipeline name for the warm manifest
+    /// the last graphics or mesh pipeline name for the warm manifest
     /// on this thread ([`take_last_name`]).
     static LAST_NAME: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Takes the graphics or mesh pipeline name recorded for the warm manifest
+/// takes the graphics or mesh pipeline name recorded for the warm manifest
 /// on this thread, whether made, loaded or passed over.
 pub(crate) fn take_last_name() -> Option<String> {
     LAST_NAME.with(|name| name.borrow_mut().take())
 }
 
-/// The folder this run's blobs are kept in, if a cache folder is configured.
+/// the folder this run's blobs are kept in, if a cache folder is configured.
 pub(crate) fn entries_dir() -> Option<&'static Path> {
     entries()
 }
@@ -485,7 +485,7 @@ pub(crate) fn entries_dir() -> Option<&'static Path> {
 /// graphics or mesh pipeline [`pipeline`] is asked for on this thread
 /// meanwhile is not created if its entry is on disk or queued for the
 /// writer ([`on_disk`]); `make` then sees the creation fail, and says
-/// nothing of it ([`passed_over`]). For a pipeline made at the menu for
+/// nothing of it ([`passed_over`]). for a pipeline made at the menu for
 /// its blob alone (`super::make`): at a start after the first, every one.
 pub(crate) fn unless_on_disk<T>(warming: bool, make: impl FnOnce() -> T) -> (T, bool) {
     WARMING.set((warming, false));
@@ -494,15 +494,15 @@ pub(crate) fn unless_on_disk<T>(warming: bool, make: impl FnOnce() -> T) -> (T, 
     (made, passed)
 }
 
-/// Whether [`pipeline`] passed over the creation it was last asked for on
+/// whether [`pipeline`] passed over the creation it was last asked for on
 /// this thread ([`unless_on_disk`]): not a failure, and not to be tried
 /// another way.
 pub(crate) fn passed_over() -> bool {
     WARMING.get().1
 }
 
-/// Record the name once for the manifest and check the cache when warming.
-/// A compute pipeline always needs its host object and never uses the manifest.
+/// record the name once for the manifest and check the cache when warming.
+/// a compute pipeline always needs its host object and never uses the manifest.
 fn pass_over_if_on_disk(kind: &str, name: &str) -> bool {
     if kind == "compute" {
         return false;
@@ -515,7 +515,7 @@ fn pass_over_if_on_disk(kind: &str, name: &str) -> bool {
     false
 }
 
-/// Whether the entry named `name` is queued for the writer or on disk at
+/// whether the entry named `name` is queued for the writer or on disk at
 /// its full header's length (a damaged one is found when it is read).
 pub(crate) fn on_disk(name: &str) -> bool {
     if QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|q| q.contains_key(name)) {
@@ -543,17 +543,17 @@ impl BlobSource {
     }
 }
 
-/// What [`read`] found for a pipeline.
+/// what [`read`] found for a pipeline.
 enum Found {
-    /// The host's blob.
+    /// the host's blob.
     Blob(Arc<[u8]>, BlobSource),
-    /// No entry.
+    /// no entry.
     Absent,
-    /// An entry that is short, of another tag or whose hash does not match.
+    /// an entry that is short, of another tag or whose hash does not match.
     Damaged,
 }
 
-/// The entry named `name`: still in the writer's queue, or on disk.
+/// the entry named `name`: still in the writer's queue, or on disk.
 fn read(name: &str) -> Found {
     if let Some(blob) = QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|q| q.get(name)) {
         return Found::Blob(blob.clone(), BlobSource::Queued);
@@ -572,10 +572,10 @@ fn read(name: &str) -> Found {
     found
 }
 
-/// The offline preparation hint needs a valid payload, not just a filename.
-/// Never use this as a substitute for driver validation when loading a PSO.
+/// the offline preparation hint needs a valid payload, not just a filename.
+/// never use this as a substitute for driver validation when loading a PSO.
 pub(super) fn valid_payload(name: &str) -> bool {
-    // Check the file in place without building a second, resident PSO.
+    // check the file in place without building a second, resident PSO.
     use std::io::Read;
     let Some(dir) = entries() else { return false };
     let Ok(mut file) = std::fs::File::open(path_of(dir, name)) else { return false };
@@ -591,7 +591,7 @@ pub(super) fn valid_payload(name: &str) -> bool {
     hash.update_reader(file).is_ok() && hash.count() == len && header[16..] == hash.finalize().as_bytes()[..16]
 }
 
-/// A time measured many times: how many, the total and the longest, in
+/// a time measured many times: how many, the total and the longest, in
 /// microseconds.
 struct Timed([AtomicU64; 3]);
 
@@ -618,24 +618,24 @@ impl Timed {
     }
 }
 
-/// The kinds of pipeline [`pipeline`] is given.
+/// the kinds of pipeline [`pipeline`] is given.
 const KINDS: [&str; 3] = ["compute", "graphics", "mesh"];
 
 struct Counts {
-    /// Pipelines whose entry was not on disk, was damaged, or was refused
+    /// pipelines whose entry was not on disk, was damaged, or was refused
     /// by the host (and created without it).
     absent: AtomicU64,
     damaged: AtomicU64,
-    /// Entries written, and their bytes (header included); writes that
+    /// entries written, and their bytes (header included); writes that
     /// failed; `GetCachedBlob` calls that failed.
     written: AtomicU64,
     written_bytes: AtomicU64,
     write_failed: AtomicU64,
     blob_failed: AtomicU64,
-    /// Entries in the writer's queue now, and the most at once.
+    /// entries in the writer's queue now, and the most at once.
     queue: AtomicU64,
     queue_peak: AtomicU64,
-    /// The most bytes queued at once ([`QUEUED_BYTES`]); blobs not kept
+    /// the most bytes queued at once ([`QUEUED_BYTES`]); blobs not kept
     /// for want of room; the workers' waits for room (of a millisecond or
     /// more).
     queue_bytes_peak: AtomicU64,
@@ -644,10 +644,10 @@ struct Counts {
     write: Timed,
     get_blob: Timed,
     read: Timed,
-    /// Creation by kind ([`KINDS`]): with a blob (accepted), and without.
+    /// creation by kind ([`KINDS`]): with a blob (accepted), and without.
     with_blob: [Timed; 3],
     without: [Timed; 3],
-    /// The bytes of the blobs pipelines were created with, by kind: what a
+    /// the bytes of the blobs pipelines were created with, by kind: what a
     /// pipeline kept alive holds on the host's side is about its blob.
     blob_bytes: [AtomicU64; 3],
 }
@@ -703,18 +703,18 @@ impl Counts {
 
 static COUNTS: Counts = Counts::new();
 
-/// Blobs the host refused at creation, by result code.
+/// blobs the host refused at creation, by result code.
 static REFUSED: Mutex<BTreeMap<i32, u64>> = Mutex::new(BTreeMap::new());
 
-/// Pipelines not created because their entry was there ([`unless_on_disk`]).
+/// pipelines not created because their entry was there ([`unless_on_disk`]).
 pub(crate) static PASSED_OVER: AtomicU64 = AtomicU64::new(0);
 
-/// Blobs handed to the writer and not on disk yet, by name: a second
+/// blobs handed to the writer and not on disk yet, by name: a second
 /// pipeline of the same name meanwhile is given this one.
 static QUEUED: Mutex<Option<HashMap<String, Arc<[u8]>>>> = Mutex::new(None);
 
-/// Both a cached load and a fresh compilation can enter the driver compiler.
-/// Keep the guard inside the attempt so a refused load still takes the usual
+/// both a cached load and a fresh compilation can enter the driver compiler.
+/// keep the guard inside the attempt so a refused load still takes the usual
 /// fresh path and only a successful creation can replace its blob.
 pub(super) struct Attempt<'a> {
     name: &'a str,
@@ -722,7 +722,7 @@ pub(super) struct Attempt<'a> {
 }
 
 impl Attempt<'_> {
-    /// The descriptor and everything it references must outlive this call.
+    /// the descriptor and everything it references must outlive this call.
     pub(super) unsafe fn create(
         &self,
         desc: morfin_host_shader::emit::host::PipelineDesc<'_>,
@@ -733,9 +733,9 @@ impl Attempt<'_> {
     }
 }
 
-/// The pipeline named `name`, of `kind`: by `create` with its cached blob
+/// the pipeline named `name`, of `kind`: by `create` with its cached blob
 /// if there is one, else (or if the host refuses it) by a fresh attempt,
-/// its blob then queued for the writer. Returned once made; queuing waits
+/// its blob then queued for the writer. returned once made; queuing waits
 /// only on a pipeline worker while the writers' queue is full ([`queue`]),
 /// at most [`ROOM_PATIENCE`], and never on a title thread.
 pub(super) fn pipeline(
@@ -844,20 +844,20 @@ pub(super) fn pipeline(
     Ok(pso)
 }
 
-/// What the writer is given.
+/// what the writer is given.
 enum Job {
-    /// An entry: written unless one is there already, or over it
+    /// an entry: written unless one is there already, or over it
     /// (`replace`: the one there was refused or damaged).
     Entry { name: String, blob: Arc<[u8]>, replace: bool },
-    /// Wakes a writer to save the list of the title's creations, and say
+    /// wakes a writer to save the list of the title's creations, and say
     /// the counts' line after it ([`CREATED_WANTED`], [`run_writer`]).
     Created,
 }
 
-/// The bytes of the blobs handed to the writers and not written yet, and
+/// the bytes of the blobs handed to the writers and not written yet, and
 /// the creating threads waiting for room among them ([`queue`]).
 ///
-/// Unbounded, the queue outgrew the writers: up to 24 compiling workers at
+/// unbounded, the queue outgrew the writers: up to 24 compiling workers at
 /// normal priority against 2 to 4 writers below it, each blob held in
 /// memory until written, and the commit charge rose with them (issue #129).
 struct ByteGate {
@@ -870,8 +870,8 @@ impl ByteGate {
         ByteGate { bytes: Mutex::new(0), room: Condvar::new() }
     }
 
-    /// Counts `len` bytes in once they fit under `cap`, waiting up to
-    /// `patience` for the writers to make room: whether they were. A blob
+    /// counts `len` bytes in once they fit under `cap`, waiting up to
+    /// `patience` for the writers to make room: whether they were. a blob
     /// larger than `cap` goes when nothing else is queued, so no blob waits
     /// for room that can never be.
     fn acquire(&self, len: u64, cap: u64, patience: Duration) -> bool {
@@ -902,55 +902,55 @@ impl ByteGate {
     }
 }
 
-/// The blobs' bytes queued for the writers ([`ByteGate`]).
+/// the blobs' bytes queued for the writers ([`ByteGate`]).
 static QUEUED_BYTES: ByteGate = ByteGate::new();
 
-/// The most bytes queued for the writers at once, and at least what an
+/// the most bytes queued for the writers at once, and at least what an
 /// eighth of the commit headroom allows ([`queue_cap`]).
 const QUEUE_CAP: u64 = 256 << 20;
 const QUEUE_FLOOR: u64 = 16 << 20;
 
-/// How long a pipeline worker (`super::make`) waits for room before its
-/// blob is not kept. Bounds the wait where a writer has stopped or the
-/// disk does not answer. A blob not kept is compiled again: by the next
+/// how long a pipeline worker (`super::make`) waits for room before its
+/// blob is not kept. bounds the wait where a writer has stopped or the
+/// disk does not answer. a blob not kept is compiled again: by the next
 /// run, and in this one too for a graphics pipeline made only for its
 /// blob and released (`super::make`), at its first draw.
 const ROOM_PATIENCE: Duration = Duration::from_secs(5);
 
 thread_local! {
-    /// This thread is a pipeline worker, which waits for room ([`waits_for_room`]).
+    /// this thread is a pipeline worker, which waits for room ([`waits_for_room`]).
     static WAITS_FOR_ROOM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Called by each pipeline worker as it starts: its blobs wait up to
-/// [`ROOM_PATIENCE`] for room in the writers' queue. Every other thread
+/// called by each pipeline worker as it starts: its blobs wait up to
+/// [`ROOM_PATIENCE`] for room in the writers' queue. every other thread
 /// (the title's, making a pipeline a draw waits for) waits for none: with
 /// the queue full, its blob is not kept.
 pub(crate) fn waits_for_room() {
     WAITS_FOR_ROOM.set(true);
 }
 
-/// How long this thread's blobs wait for room ([`waits_for_room`]).
+/// how long this thread's blobs wait for room ([`waits_for_room`]).
 fn room_patience() -> Duration {
     if WAITS_FOR_ROOM.get() { ROOM_PATIENCE } else { Duration::ZERO }
 }
 
-/// What the writers' queue may hold: an eighth of the commit headroom
+/// what the writers' queue may hold: an eighth of the commit headroom
 /// (`crate::host::available_commit_headroom`), between [`QUEUE_FLOOR`] and
 /// [`QUEUE_CAP`]; the cap if the headroom is not known.
 fn queue_cap(headroom: Option<u64>) -> u64 {
     headroom.map_or(QUEUE_CAP, |h| (h / 8).clamp(QUEUE_FLOOR, QUEUE_CAP))
 }
 
-/// Set by [`save_soon`]: the next writer to take a job appends the list of
+/// set by [`save_soon`]: the next writer to take a job appends the list of
 /// the title's creations first, ahead of the entries queued before it.
 static CREATED_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// A writer's loop: each job, and before it the list's save if one is
-/// wanted (`created`), once for all writers. On shard 0's channel the save
+/// a writer's loop: each job, and before it the list's save if one is
+/// wanted (`created`), once for all writers. on shard 0's channel the save
 /// waited behind every entry queued there before it, and the title's
 /// creations noted meanwhile stayed in memory (`super::created`); a
-/// [`Job::Created`] now only wakes an idle writer. Ends when the channel's
+/// [`Job::Created`] now only wakes an idle writer. ends when the channel's
 /// senders are gone.
 fn run_writer(
     jobs: std::sync::mpsc::Receiver<Job>,
@@ -1003,9 +1003,9 @@ fn ensure_parent_dir(parent: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Hands `blob` to the writer, once the writers' queue has room for it
+/// hands `blob` to the writer, once the writers' queue has room for it
 /// ([`QUEUED_BYTES`]): waited for here, before [`QUEUED`] is taken, so the
-/// lookups of other creating threads go on meanwhile. A blob that finds no
+/// lookups of other creating threads go on meanwhile. a blob that finds no
 /// room in this thread's patience ([`room_patience`]: a worker's
 /// [`ROOM_PATIENCE`], none for a title thread) is not kept.
 fn queue(name: &str, blob: Arc<[u8]>, replace: bool) {
@@ -1038,7 +1038,7 @@ fn queue(name: &str, blob: Arc<[u8]>, replace: bool) {
     COUNTS
         .queue_peak
         .fetch_max(COUNTS.queue.fetch_add(1, Relaxed) + 1, Relaxed);
-    // Keep insertion and submission in the same order for jobs sharing a key.
+    // keep insertion and submission in the same order for jobs sharing a key.
     let sent = send(Job::Entry {
         name: name.to_owned(),
         blob: Arc::clone(&blob),
@@ -1050,7 +1050,7 @@ fn queue(name: &str, blob: Arc<[u8]>, replace: bool) {
     }
 }
 
-/// Removes a finished job's entry if a later job has not replaced it, and
+/// removes a finished job's entry if a later job has not replaced it, and
 /// gives its bytes back to the queue ([`QUEUED_BYTES`]): by its own blob,
 /// which a replacement under the same name does not change.
 fn forget(name: &str, blob: &Arc<[u8]>) {
@@ -1069,7 +1069,7 @@ fn forget(name: &str, blob: &Arc<[u8]>) {
     }
 }
 
-/// Sends `job` to a writer shard, starting the pool on first use.
+/// sends `job` to a writer shard, starting the pool on first use.
 fn send(job: Job) -> bool {
     static WRITERS: OnceLock<Vec<Sender<Job>>> = OnceLock::new();
     let writers = WRITERS.get_or_init(|| {
@@ -1079,7 +1079,7 @@ fn send(job: Job) -> bool {
         for i in 0..count {
             let (sender, jobs) = channel();
             let worker = std::thread::Builder::new().name(format!("morfin-host-pipeline-blobs-{i}")).spawn(move || {
-                // At the compiling workers' priority while the title is held
+                // at the compiling workers' priority while the title is held
                 // for its pipelines, so the queue they fill is written as
                 // fast; below the title's threads in play
                 // (`super::make::sync_worker_priority`).
@@ -1118,7 +1118,7 @@ fn send(job: Job) -> bool {
     writers[index].send(job).is_ok()
 }
 
-/// Writes to a unique temporary path beside the entry, then renames it when whole.
+/// writes to a unique temporary path beside the entry, then renames it when whole.
 fn write(dir: &Path, index: &DiskIndex, name: &str, blob: &[u8], replace: bool) {
     let _zone = morfin_host_tracy::zone!("pipeline blob: write");
     let path = path_of(dir, name);
@@ -1183,7 +1183,7 @@ fn write(dir: &Path, index: &DiskIndex, name: &str, blob: &[u8], replace: bool) 
     }
 }
 
-/// The host's sweep checks once per second. Start a save at most every
+/// the host's sweep checks once per second. start a save at most every
 /// 20 s here, including a rebuilt manifest that only reused existing blobs.
 pub(crate) fn save_soon() {
     static LAST: AtomicU64 = AtomicU64::new(0);
@@ -1205,8 +1205,8 @@ fn metadata_pending() -> bool {
     super::created::waiting() || super::manifest::waiting()
 }
 
-/// Cumulative shader-translation and pipeline-blob cache counts since start
-/// (`pending_writes` is the live writer queue depth). Non-destructive.
+/// cumulative shader-translation and pipeline-blob cache counts since start
+/// (`pending_writes` is the live writer queue depth). non-destructive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct CacheSummary {
     pub(super) shader_hits: u64,
@@ -1238,14 +1238,14 @@ pub(super) fn cache_summary() -> CacheSummary {
     )
 }
 
-/// The first drain may occur either before or after the render-phase fence.
-/// Report cumulative totals at both, without draining counters or flushing the writer.
+/// the first drain may occur either before or after the render-phase fence.
+/// report cumulative totals at both, without draining counters or flushing the writer.
 pub(super) fn report_cache_reuse(checkpoint: &'static str) {
     let summary = cache_summary();
     if let Some(session) = super::evidence::session() {
         session.checkpoint(checkpoint);
     }
-    // Normal launcher logs use info. Distinguish a manifest refresh
+    // normal launcher logs use info. distinguish a manifest refresh
     // from driver refusals or a cache that cannot be persisted.
     tracing::info!(
         checkpoint,
@@ -1266,8 +1266,8 @@ pub(super) fn report_cache_reuse(checkpoint: &'static str) {
     );
 }
 
-/// Checkpoint a short startup even if the next sweep or normal exit
-/// never happens. The progress thread never waits for disk I/O.
+/// checkpoint a short startup even if the next sweep or normal exit
+/// never happens. the progress thread never waits for disk I/O.
 pub(super) fn startup_drained() {
     if metadata_pending() {
         request_save();
@@ -1276,13 +1276,13 @@ pub(super) fn startup_drained() {
 }
 
 fn request_save() {
-    // The flag has the next writer to take a job save first
+    // the flag has the next writer to take a job save first
     // ([`run_writer`]); the job wakes one if all are idle.
     CREATED_WANTED.store(true, Release);
     send(Job::Created);
 }
 
-/// At the end (`end_title`): waits up to 2 s for the
+/// at the end (`end_title`): waits up to 2 s for the
 /// writer's queue to be written, then says the counts.
 pub(crate) fn end() {
     let (lock, done) = &FLUSH;
@@ -1296,7 +1296,7 @@ pub(crate) fn end() {
     say("the end");
 }
 
-/// The counts' line, said `at` a save of the list, the end, or the
+/// the counts' line, said `at` a save of the list, the end, or the
 /// diagnostics report.
 fn say(at: &str) {
     let refused = {
@@ -1346,7 +1346,7 @@ fn say(at: &str) {
     );
 }
 
-/// The diagnostics report's line (`copystat`).
+/// the diagnostics report's line (`copystat`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report() {
     say("the diagnostics report");
@@ -1527,7 +1527,7 @@ mod tests {
             assert!(on_disk(name));
             assert!(valid_payload(name));
             if name == last {
-                // A stale index entry or a file with the right length is not enough.
+                // a stale index entry or a file with the right length is not enough.
                 let mut damaged = bytes;
                 damaged[HEADER] ^= 1;
                 std::fs::write(&path, damaged)?;
@@ -1544,7 +1544,7 @@ mod tests {
     const MIB: u64 = 1 << 20;
     const GIB: u64 = 1 << 30;
 
-    /// Whether `f`, run on a thread of its own, returns within `within`.
+    /// whether `f`, run on a thread of its own, returns within `within`.
     fn returns_within<T: Send + 'static>(
         f: impl FnOnce() -> T + Send + 'static,
         within: Duration,
@@ -1582,9 +1582,9 @@ mod tests {
     #[test]
     fn a_blob_over_the_cap_goes_alone_and_a_wait_is_bounded() {
         let gate = ByteGate::new();
-        // Larger than the cap, into an empty queue: never a deadlock.
+        // larger than the cap, into an empty queue: never a deadlock.
         assert!(gate.acquire(500, 100, Duration::from_millis(50)));
-        // Nothing else fits beside it; the wait ends and the blob is not kept.
+        // nothing else fits beside it; the wait ends and the blob is not kept.
         let began = Instant::now();
         assert!(!gate.acquire(1, 100, Duration::from_millis(50)));
         assert!(began.elapsed() < Duration::from_secs(5));
@@ -1595,14 +1595,14 @@ mod tests {
 
     #[test]
     fn only_pipeline_workers_wait_for_room() {
-        // A title thread (any thread not marked) never waits.
+        // a title thread (any thread not marked) never waits.
         assert_eq!(room_patience(), Duration::ZERO);
         let gate = ByteGate::new();
         assert!(gate.acquire(90, 100, room_patience()));
         let began = Instant::now();
         assert!(!gate.acquire(20, 100, room_patience()));
         assert!(began.elapsed() < Duration::from_secs(1));
-        // A pipeline worker does, up to its patience.
+        // a pipeline worker does, up to its patience.
         let worker = std::thread::spawn(|| {
             waits_for_room();
             room_patience()

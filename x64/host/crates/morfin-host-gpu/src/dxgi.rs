@@ -1,5 +1,5 @@
-//! The DXGI side of the device: one adapter with one output, reached from
-//! the device by interface query. Tables follow the PC interfaces' order
+//! the DXGI side of the device: one adapter with one output, reached from
+//! the device by interface query. tables follow the PC interfaces' order
 //! (IUnknown, the object methods, then each interface's methods).
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -8,7 +8,7 @@ use crate::object::{
     Object, S_OK, Table, This, guid,
 };
 
-/// The DXGI device interfaces, base first (as on PC).
+/// the DXGI device interfaces, base first (as on PC).
 pub(crate) const DEVICE_IIDS: [Iid; 3] = [
     guid(
         0x54ec77fa,
@@ -90,7 +90,7 @@ fn query(kind: usize, iid: *const Iid, known: &[Iid], found: This, out: *mut Thi
     object::answer(kind, iid, object::is(iid, known).then_some(found), out)
 }
 
-/// The DXGI device also answers for the D3D12 device.
+/// the DXGI device also answers for the D3D12 device.
 extern "system" fn device_query(this: This, iid: *const Iid, out: *mut This) -> HRESULT {
     if crate::device::is_device(iid) {
         return object::answer(DXGI_DEVICE, iid, Some(crate::device::device()), out);
@@ -203,7 +203,7 @@ static FACTORY_FUNCTIONS: Table<32> = {
     Table(f)
 };
 
-/// A display mode as the console lists it: size, refresh rate (numerator,
+/// a display mode as the console lists it: size, refresh rate (numerator,
 /// denominator), format, scanline order, scaling, flags.
 #[repr(C)]
 struct Mode {
@@ -217,7 +217,7 @@ struct Mode {
 }
 const _: () = assert!(size_of::<Mode>() == 32);
 
-/// The size of the display the console reports: 3840x2160 (a console
+/// the size of the display the console reports: 3840x2160 (a console
 /// reports the television it is plugged into: a Series X on a 1080p set
 /// lists a 1080p mode).
 /// shortcut: not yet the host display's own size; make it so once a title
@@ -231,7 +231,7 @@ fn display_size() -> (u32, u32) {
     })
 }
 
-/// The console's mode list: one 4K mode at 60 Hz (the title looks
+/// the console's mode list: one 4K mode at 60 Hz (the title looks
 /// for a 120 Hz one to allow 120 Hz frame intervals).
 /// shortcut: fixed mode, not the host display's; report the host's rates if
 /// a title paces by them.

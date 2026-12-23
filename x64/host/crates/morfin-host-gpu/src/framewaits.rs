@@ -1,31 +1,31 @@
-//! Where the title's frame stands in the layer, with the card's time
+//! where the title's frame stands in the layer, with the card's time
 //! summed (`MORFIN_CARD_TIMES`; nothing otherwise): what the frame line
 //! cannot say when no thread and not the card is at its limit.
 //!
-//! The title's frame is a chain of its own threads:
+//! the title's frame is a chain of its own threads:
 //! its update thread
 //! waits for its render thread, which waits for its submit thread's
 //! present and for the card's fence to reach the frame before's value,
 //! while the submit thread runs the calls it is posted and waits for the
-//! flip event before each present. The layer answers three of those: how
+//! flip event before each present. the layer answers three of those: how
 //! long each call of the title's takes ([`call`]), how long the wait for a
 //! frame event sleeps ([`slept`]), and how long after the title's signal
 //! of a fence the fence has its value ([`signalled`], [`reached`]), which
 //! is what the render thread reads from the fence's memory.
 //!
-//! The title's own waits are semaphores between its threads, and polls
+//! the title's own waits are semaphores between its threads, and polls
 //! with `Sleep`: a spin with `Sleep(0)` on the fence's memory where its
 //! render thread ends a frame, and `Sleep(1)` loops where a pool has run
 //! out (its transient pages, its command lists, its job slots).
-//! The `Sleep` calls are counted by the place in the
+//! the `Sleep` calls are counted by the place in the
 //! title that made them ([`title_sleep`]), with the time of the loop
 //! around each: how long the render thread stands at the fence, and
 //! whether a pool runs out in a frame at all.
 //!
-//! When in the frame its threads work is told by what they call: the draws
+//! when in the frame its threads work is told by what they call: the draws
 //! they record and the submissions they make, by the millisecond since the
-//! present before ([`happened`]). A stretch of the frame with neither is
-//! one in which the title records nothing and submits nothing. What its
+//! present before ([`happened`]). a stretch of the frame with neither is
+//! one in which the title records nothing and submits nothing. what its
 //! threads do otherwise is theirs, and is in the sampled profile's shares
 //! of a processor by thread.
 
@@ -34,22 +34,22 @@ use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-/// A call of the title's into the layer that its frame's threads make.
+/// a call of the title's into the layer that its frame's threads make.
 #[derive(Clone, Copy)]
 #[repr(usize)]
 pub(crate) enum Call {
     /// `ExecuteCommandLists` of a queue.
     Execute,
-    /// A queue's `Signal` of a fence.
+    /// a queue's `Signal` of a fence.
     Signal,
-    /// A queue's `Wait` for a fence.
+    /// a queue's `Wait` for a fence.
     Wait,
-    /// The present.
+    /// the present.
     Present,
-    /// A wait for a frame event that may not block for a whole interval
+    /// a wait for a frame event that may not block for a whole interval
     /// (the poll of the origin event that takes the frame's token).
     EventPoll,
-    /// A wait for a frame event that blocks (the flip event before each
+    /// a wait for a frame event that blocks (the flip event before each
     /// present).
     EventWait,
 }
@@ -64,29 +64,29 @@ const NAMES: [&str; CALLS] = [
     "blocking waits for a frame event",
 ];
 
-/// Something the title's threads do in a frame, placed in the frame by
+/// something the title's threads do in a frame, placed in the frame by
 /// when it happens ([`happened`]).
 #[derive(Clone, Copy)]
 #[repr(usize)]
 pub(crate) enum Then {
-    /// A draw or dispatch recorded.
+    /// a draw or dispatch recorded.
     Draw,
-    /// An `ExecuteCommandLists` begun.
+    /// an `ExecuteCommandLists` begun.
     Execute,
 }
 
-/// The milliseconds after a present that have a count of their own; what
+/// the milliseconds after a present that have a count of their own; what
 /// happens later is counted in the last.
 const SLICES: usize = 48;
 
-/// Per [`Then`] and per millisecond since the present before: how many
+/// per [`Then`] and per millisecond since the present before: how many
 /// since the last report.
 static AFTER_PRESENT: [[AtomicU64; SLICES]; 2] = [const { [const { AtomicU64::new(0) }; SLICES] }; 2];
 
-/// When the title's last present began, in [`now`]'s nanoseconds.
+/// when the title's last present began, in [`now`]'s nanoseconds.
 static PRESENT_AT: AtomicU64 = AtomicU64::new(0);
 
-/// Nanoseconds since the first look at the clock here.
+/// nanoseconds since the first look at the clock here.
 fn now() -> u64 {
     static FIRST: OnceLock<Instant> = OnceLock::new();
     FIRST.get_or_init(Instant::now).elapsed().as_nanos() as u64
@@ -101,25 +101,25 @@ pub(crate) fn happened(what: Then) {
     AFTER_PRESENT[what as usize][(ms as usize).min(SLICES - 1)].fetch_add(1, Relaxed);
 }
 
-/// Per [`Call`] since the last report: calls, their microseconds, the
+/// per [`Call`] since the last report: calls, their microseconds, the
 /// longest one's.
 static IN: [[AtomicU64; 3]; CALLS] = [const { [const { AtomicU64::new(0) }; 3] }; CALLS];
 
-/// Since the last report: waits for a frame event that slept, and their
+/// since the last report: waits for a frame event that slept, and their
 /// microseconds asleep.
 static SLEPT: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
 thread_local! {
-    /// Whether this thread is inside a call counted here: a call of the
+    /// whether this thread is inside a call counted here: a call of the
     /// title's that another one makes (the extended form of one) counts
     /// once.
     static INSIDE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// A call being timed ([`call`]).
+/// a call being timed ([`call`]).
 pub(crate) struct Timed(Option<(Call, Instant)>);
 
-/// The title made the call `what` on this thread: timed until what this
+/// the title made the call `what` on this thread: timed until what this
 /// returns is dropped.
 pub(crate) fn call(what: Call) -> Timed {
     if !crate::cardzones::times() || INSIDE.replace(true) {
@@ -145,7 +145,7 @@ impl Drop for Timed {
     }
 }
 
-/// A wait for a frame event slept `us` microseconds.
+/// a wait for a frame event slept `us` microseconds.
 pub(crate) fn slept(us: u64) {
     if us > 0 && crate::cardzones::times() {
         SLEPT[0].fetch_add(1, Relaxed);
@@ -153,7 +153,7 @@ pub(crate) fn slept(us: u64) {
     }
 }
 
-/// The title's signals of fences that have not reached their value, and
+/// the title's signals of fences that have not reached their value, and
 /// per fence (its address) since the last report: signals that reached
 /// theirs, the microseconds from the signal's call to the value, the
 /// longest.
@@ -164,12 +164,12 @@ struct Fences {
 
 static FENCES: Mutex<Fences> = Mutex::new(Fences { pending: Vec::new(), sums: Vec::new() });
 
-/// Signals kept at most: a fence that never takes a value signalled (one
+/// signals kept at most: a fence that never takes a value signalled (one
 /// released, or moved only by a list's write into its memory) is dropped
 /// from the pending ones here.
 const PENDING_MOST: usize = 4096;
 
-/// The title called a queue's `Signal` of `fence` to `value`.
+/// the title called a queue's `Signal` of `fence` to `value`.
 pub(crate) fn signalled(fence: usize, value: u64) {
     if !crate::cardzones::times() {
         return;
@@ -204,11 +204,11 @@ pub(crate) fn reached(fence: usize, value: u64) {
     });
 }
 
-/// The places in the title that call `Sleep`, at most, and one more that
+/// the places in the title that call `Sleep`, at most, and one more that
 /// sums the calls of any further place (its `at` stays 0).
 const PLACES: usize = 256;
 
-/// A place in the title that calls `Sleep` (its offset in the title's
+/// a place in the title that calls `Sleep` (its offset in the title's
 /// image plus one; 0: none yet), and since the last report: its calls,
 /// their nanoseconds asleep, the nanoseconds between one call's return
 /// and the next from the same place where that was a loop ([`LOOP_GAP`]),
@@ -221,7 +221,7 @@ struct Place {
 static SLEEPS: [Place; PLACES + 1] =
     [const { Place { at: AtomicUsize::new(0), sums: [const { AtomicU64::new(0) }; 4] } }; PLACES + 1];
 
-/// The sums of the place `key`, which takes a free one the first time.
+/// the sums of the place `key`, which takes a free one the first time.
 fn place(key: usize) -> &'static [AtomicU64; 4] {
     for place in &SLEEPS[..PLACES] {
         let at = match place.at.load(Relaxed) {
@@ -235,17 +235,17 @@ fn place(key: usize) -> &'static [AtomicU64; 4] {
     &SLEEPS[PLACES].sums
 }
 
-/// Two `Sleep` calls from one place on one thread are passes of one loop
+/// two `Sleep` calls from one place on one thread are passes of one loop
 /// when the second comes this soon after the first returned: the title's
 /// polls test a word and sleep again.
 const LOOP_GAP: Duration = Duration::from_micros(100);
 
 thread_local! {
-    /// This thread's last `Sleep` counted: the place, and when it returned.
+    /// this thread's last `Sleep` counted: the place, and when it returned.
     static LAST_SLEEP: Cell<Option<(usize, Instant)>> = const { Cell::new(None) };
 }
 
-/// The title called `Sleep(ms)` from `at` (the return address's offset in
+/// the title called `Sleep(ms)` from `at` (the return address's offset in
 /// its image; 0: from below it), and `sleep` makes the call.
 pub fn title_sleep(at: usize, ms: u32, sleep: impl FnOnce()) {
     if !crate::cardzones::times() {
@@ -270,7 +270,7 @@ pub fn title_sleep(at: usize, ms: u32, sleep: impl FnOnce()) {
     LAST_SLEEP.set(Some((key, returned)));
 }
 
-/// The report's line for the title's `Sleep` calls.
+/// the report's line for the title's `Sleep` calls.
 fn sleeps(frames: f64) {
     let mut places: Vec<(usize, [u64; 4])> = SLEEPS
         .iter()
@@ -310,11 +310,11 @@ fn sleeps(frames: f64) {
     );
 }
 
-/// Behind the report of the card's time: the sums here since the last
+/// behind the report of the card's time: the sums here since the last
 /// report, `frames` being the frames of that time.
 pub(crate) fn report(frames: f64) {
     sleeps(frames);
-    // A frame's count in each millisecond, as far as the last that has one.
+    // a frame's count in each millisecond, as far as the last that has one.
     let by_ms = |what: Then, decimals: usize| {
         let mut counts: Vec<u64> = AFTER_PRESENT[what as usize].iter().map(|c| c.swap(0, Relaxed)).collect();
         counts.truncate(counts.iter().rposition(|&n| n > 0).map_or(0, |last| last + 1));

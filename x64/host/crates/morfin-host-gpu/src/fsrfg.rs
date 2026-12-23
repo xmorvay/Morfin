@@ -1,28 +1,28 @@
 //! AMD FSR frame generation: the second of [`crate::dlssfg`]'s two
 //! generators, through AMD's runtime ([`crate::ffx`]), which runs the newest
 //! version the card has (FSR 4's frame generation on the cards that have
-//! it, else FSR 3.1's frame interpolation). It generates one frame to each
+//! it, else FSR 3.1's frame interpolation). it generates one frame to each
 //! of the title's.
 //!
-//! It is driven by hand (`frame-interpolation-api.md`, "Dispatch frame
+//! it is driven by hand (`frame-interpolation-api.md`, "Dispatch frame
 //! generation"): AMD's replacement swap chain is not made, since
-//! [`crate::dlssfg`] shows and paces the pictures itself. The configuration
+//! [`crate::dlssfg`] shows and paces the pictures itself. the configuration
 //! and the preparation name `FFX_FRAMEGENERATION_FLAG_NO_SWAPCHAIN_CONTEXT_NOTIFY`
 //! (the generation has no flags), which keeps the
 //! context off the swap chain, as AMD's sample does where it has no
 //! replacement swap chain (`fsrapirendermodule.cpp`).
 //!
-//! A frame of the title's is given to it by three calls, in the order FSR 4
+//! a frame of the title's is given to it by three calls, in the order FSR 4
 //! requires (`frame-interpolation-ml.md`, "Call order"), all recorded at the
 //! title's present on [`crate::dlssfg`]'s list, on the graphics queue
 //! (no asynchronous work): the configuration; the preparation, with the
 //! frame's depth, motion vectors, jitter and camera, as the title gives
 //! them to its own FidelityFX upscaler; and the generation, with the
-//! title's picture in and the frame before it out. The three name one
+//! title's picture in and the frame before it out. the three name one
 //! frame number, one more than the last frame's: any other step, or a
 //! reset, starts the generation anew.
 //!
-//! The context is not thread-safe (`frame-interpolation-api.md`, "Thread
+//! the context is not thread-safe (`frame-interpolation-api.md`, "Thread
 //! safety"): it is made, used and destroyed under [`crate::dlssfg`]'s lock
 //! of its presenting side.
 
@@ -143,7 +143,7 @@ struct MemoryQuery {
     usage: *mut MemoryUsage,
 }
 
-// The headers' layouts on x64.
+// the headers' layouts on x64.
 const _: () = {
     assert!(std::mem::size_of::<Resource>() == 48);
     assert!(std::mem::size_of::<CreateDesc>() == 40);
@@ -152,7 +152,7 @@ const _: () = {
     assert!(std::mem::size_of::<Generate>() == 312);
 };
 
-/// The context's creation flags for these inputs and pictures; a context
+/// the context's creation flags for these inputs and pictures; a context
 /// is made again when they change.
 pub(crate) fn flags(depth_inverted: bool, vectors_jittered: bool, vectors_at_output: bool, picture: DXGI_FORMAT) -> u32 {
     let mut flags = 0;
@@ -169,7 +169,7 @@ pub(crate) fn flags(depth_inverted: bool, vectors_jittered: bool, vectors_at_out
     flags
 }
 
-/// The swap chain's colour space is left at DXGI's default, which for a
+/// the swap chain's colour space is left at DXGI's default, which for a
 /// half-float picture is linear scRGB: the one picture format of ours that
 /// is high dynamic range.
 fn hdr(picture: DXGI_FORMAT) -> bool {
@@ -187,10 +187,10 @@ fn transfer_and_luminance(picture: DXGI_FORMAT) -> (u32, [f32; 2]) {
     }
 }
 
-/// Why a context for pictures of `size` in the runtime's surface format
+/// why a context for pictures of `size` in the runtime's surface format
 /// `format`, from inputs of `render` at most, is not asked of the runtime,
 /// if it is not: a size of nothing, inputs larger than the pictures or a
-/// format the runtime has no name for (0). What it would make of such a
+/// format the runtime has no name for (0). what it would make of such a
 /// description it does not always return as an error.
 fn unfit_context(size: [u32; 2], render: [u32; 2], format: u32) -> Option<String> {
     let [w, h] = size;
@@ -207,7 +207,7 @@ fn unfit_context(size: [u32; 2], render: [u32; 2], format: u32) -> Option<String
     None
 }
 
-/// Why a frame is not given to a context made for pictures of `size` and
+/// why a frame is not given to a context made for pictures of `size` and
 /// inputs of `max_render` at most, if it is not: its pictures and inputs
 /// are not of the sizes the context was made for, or its depth or motion
 /// vector texture is smaller than the part of it the frame uses (the
@@ -247,24 +247,24 @@ fn unfit_frame(
     None
 }
 
-/// The width and height of a texture.
+/// the width and height of a texture.
 fn dims(texture: &ID3D12Resource) -> [u32; 2] {
     // SAFETY: a live resource.
     let desc = unsafe { texture.GetDesc() };
     [u32::try_from(desc.Width).unwrap_or(u32::MAX), desc.Height]
 }
 
-/// A frame generation context of the runtime's.
+/// a frame generation context of the runtime's.
 pub(crate) struct Context {
     handle: ffx::Context,
-    /// The pictures' size and the largest inputs it was made for.
+    /// the pictures' size and the largest inputs it was made for.
     size: [u32; 2],
     max_render: [u32; 2],
-    /// The number of the next frame given to it.
+    /// the number of the next frame given to it.
     next: AtomicU64,
-    /// The version the runtime runs for it, as it names it.
+    /// the version the runtime runs for it, as it names it.
     pub(crate) provider: String,
-    /// The card memory it took, in bytes (0: not said).
+    /// the card memory it took, in bytes (0: not said).
     pub(crate) memory: u64,
 }
 
@@ -276,8 +276,8 @@ unsafe impl Sync for Context {}
 impl Drop for Context {
     fn drop(&mut self) {
         let Some(api) = ffx::api() else { return };
-        // Every list of ours that named the context has run (as for NGX's
-        // feature, `crate::dlssfg`). The SDK's shutdown configures the
+        // every list of ours that named the context has run (as for NGX's
+        // feature, `crate::dlssfg`). the SDK's shutdown configures the
         // context off first to flush its replacement swap chain's work,
         // which there is none of here.
         // SAFETY: a context the runtime made.
@@ -288,22 +288,22 @@ impl Drop for Context {
     }
 }
 
-/// What one generation is given.
+/// what one generation is given.
 pub(crate) struct Frame<'a> {
-    /// The swap chain the pictures are shown on.
+    /// the swap chain the pictures are shown on.
     pub swap_chain: *mut c_void,
-    /// Our copies of the frame's depth and motion vectors, in the state of
+    /// our copies of the frame's depth and motion vectors, in the state of
     /// a shader's read outside the pixel stage.
     pub depth: &'a ID3D12Resource,
     pub vectors: &'a ID3D12Resource,
-    /// The title's picture, in the same state; and the generated one's
-    /// texture, in the state of unordered access. Each is left as it was.
+    /// the title's picture, in the same state; and the generated one's
+    /// texture, in the state of unordered access. each is left as it was.
     pub picture: &'a ID3D12Resource,
     pub output: &'a ID3D12Resource,
     pub size: [u32; 2],
     pub format: DXGI_FORMAT,
     pub render: [u32; 2],
-    /// As the title gives them to its upscaler: jitter in render pixels,
+    /// as the title gives them to its upscaler: jitter in render pixels,
     /// the motion vectors' scale to pixels, the two plane distances in its
     /// order and the vertical field of view in radians.
     pub jitter: [f32; 2],
@@ -312,7 +312,7 @@ pub(crate) struct Frame<'a> {
     pub fov: f32,
     pub frame_ms: f32,
     pub reset: bool,
-    /// The camera in the world: its position and its unit axes.
+    /// the camera in the world: its position and its unit axes.
     pub position: [f32; 3],
     pub up: [f32; 3],
     pub right: [f32; 3],
@@ -320,7 +320,7 @@ pub(crate) struct Frame<'a> {
 }
 
 impl Context {
-    /// A context for pictures of `size` and `format`, from inputs of
+    /// a context for pictures of `size` and `format`, from inputs of
     /// `render` at most, with creation `flags` ([`flags`]).
     pub(crate) fn make(size: [u32; 2], format: DXGI_FORMAT, render: [u32; 2], flags: u32) -> Result<Context, String> {
         let api = ffx::api().ok_or("no FidelityFX runtime")?;
@@ -355,7 +355,7 @@ impl Context {
         Ok(Context { handle, size, max_render: render, next: AtomicU64::new(0), provider, memory })
     }
 
-    /// Records the generation of the frame before `f`'s picture on `list`;
+    /// records the generation of the frame before `f`'s picture on `list`;
     /// Err: the call that failed and its code.
     pub(crate) fn generate(&self, list: &ID3D12GraphicsCommandList, f: &Frame) -> Result<(), String> {
         let api = ffx::api().ok_or("no FidelityFX runtime")?;
@@ -412,7 +412,7 @@ impl Context {
             near: f.planes[0],
             far: f.planes[1],
             fov: f.fov,
-            // As AMD's sample: the runtime's own unit.
+            // as AMD's sample: the runtime's own unit.
             meters: 0.0,
             depth: ffx::resource(f.depth, ffx::STATE_COMPUTE_READ),
             vectors: ffx::resource(f.vectors, ffx::STATE_COMPUTE_READ),
@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn a_context_is_asked_only_for_sizes_and_a_format_it_can_take() {
-        // The run that crashed: 2560x1440 pictures (R8G8B8A8_UNORM, 10 to
+        // the run that crashed: 2560x1440 pictures (R8G8B8A8_UNORM, 10 to
         // the runtime) from FSR Quality's 1712x960.
         assert_eq!(unfit_context([2560, 1440], [1712, 960], 10), None);
         assert_eq!(unfit_context([2560, 1440], [2560, 1440], 10), None);
@@ -469,19 +469,19 @@ mod tests {
     #[test]
     fn a_frame_is_given_only_as_the_context_was_made() {
         let (size, render) = ([2560, 1440], [1712, 960]);
-        // Inputs in textures of the render size or larger (the part the
+        // inputs in textures of the render size or larger (the part the
         // frame uses at their top left), motion vectors at either size.
         assert_eq!(unfit_frame(size, render, size, render, render, render, size, size), None);
         assert_eq!(unfit_frame(size, render, size, render, size, size, size, size), None);
         assert_eq!(unfit_frame(size, render, size, [1280, 720], render, render, size, size), None);
-        // Pictures of another size than the context's, or ours not of it.
+        // pictures of another size than the context's, or ours not of it.
         assert!(unfit_frame(size, render, [3840, 2160], render, render, render, size, size).is_some());
         assert!(unfit_frame(size, render, size, render, render, render, [3840, 2160], size).is_some());
         assert!(unfit_frame(size, render, size, render, render, render, size, render).is_some());
-        // Inputs past the most the context was made for, or of nothing.
+        // inputs past the most the context was made for, or of nothing.
         assert!(unfit_frame(size, render, size, [1968, 1104], size, size, size, size).is_some());
         assert!(unfit_frame(size, render, size, [0, 960], render, render, size, size).is_some());
-        // A depth or motion vector texture smaller than the part used.
+        // a depth or motion vector texture smaller than the part used.
         assert!(unfit_frame(size, render, size, render, [1280, 720], render, size, size).is_some());
         assert!(unfit_frame(size, render, size, render, render, [1712, 720], size, size).is_some());
     }

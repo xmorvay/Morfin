@@ -1,20 +1,20 @@
-//! The title's reservations of memory, with the labels the title gave them.
+//! the title's reservations of memory, with the labels the title gave them.
 //!
-//! On the console every reservation says who may touch the memory:
+//! on the console every reservation says who may touch the memory:
 //! `XMemVirtualAlloc`'s flags name the processors that reach it (CPU, GPU or
 //! both) and its protection carries, above the host's bits, the GPU's access
-//! (none, read-only, read-write), write-combining and coherence. The host has
+//! (none, read-only, read-write), write-combining and coherence. the host has
 //! no such bits and `morfin_host_hle` drops them when it makes the reservation;
 //! this table keeps them, by address.
 //!
-//! In diagnostics builds it also counts, per reservation, what this crate
+//! in diagnostics builds it also counts, per reservation, what this crate
 //! does with the memory: the refreshes asked of its host copies of buffers,
 //! the bytes read from it into them, the bytes read from it for any purpose
 //! (textures, compares and diagnostics too), and the bytes fetched back and
-//! compared after submissions. That is the title's own classification of memory set against
+//! compared after submissions. that is the title's own classification of memory set against
 //! our copying, logged with the copy statistics.
 
-// Only diagnostics builds count and log.
+// only diagnostics builds count and log.
 #![cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 
 use std::collections::BTreeMap;
@@ -22,47 +22,47 @@ use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, fence};
 use std::sync::{Mutex, OnceLock, RwLock};
 
-/// What is counted per reservation.
+/// what is counted per reservation.
 #[derive(Clone, Copy)]
 enum Count {
-    /// Refreshes of a host copy whose range starts here.
+    /// refreshes of a host copy whose range starts here.
     Refreshes,
-    /// The bytes those refreshes were asked about.
+    /// the bytes those refreshes were asked about.
     Asked,
-    /// Their time in microseconds.
+    /// their time in microseconds.
     RefreshUs,
-    /// Reads of title memory into a buffer's host copy that start here.
+    /// reads of title memory into a buffer's host copy that start here.
     Reads,
-    /// Bytes read from here into buffers' host copies.
+    /// bytes read from here into buffers' host copies.
     Read,
-    /// Reads of title memory for any purpose that start here.
+    /// reads of title memory for any purpose that start here.
     AllReads,
-    /// Bytes read from here for any purpose.
+    /// bytes read from here for any purpose.
     AllRead,
-    /// Ranges compared after a submission that start here.
+    /// ranges compared after a submission that start here.
     Compares,
-    /// Bytes of here compared after submissions.
+    /// bytes of here compared after submissions.
     Compared,
-    /// Bytes of those written back into title memory.
+    /// bytes of those written back into title memory.
     WrittenBack,
-    /// Microseconds refreshes that start here spent asking the write watch
+    /// microseconds refreshes that start here spent asking the write watch
     /// or the guards which pages were written.
     AskUs,
-    /// Bytes read into buffers' host copies, by [`Why`] ([`WHYS`] counts).
+    /// bytes read into buffers' host copies, by [`Why`] ([`WHYS`] counts).
     Why,
-    /// In memory the GPU owns ([`owned`]): refreshes of
+    /// in memory the GPU owns ([`owned`]): refreshes of
     /// its host copies asked for and not made, and their bytes.
     Kept = 16,
     KeptBytes,
-    /// Shader writes declared on its host copies and not compared or put
+    /// shader writes declared on its host copies and not compared or put
     /// back, and their bytes.
     Unbacked,
     UnbackedBytes,
-    /// The title's GPU copies with a side here, done on the card between
+    /// the title's GPU copies with a side here, done on the card between
     /// host copies instead of in title memory, and their bytes.
     OnCard,
     OnCardBytes,
-    /// Bytes written into title memory here by copies done in title memory
+    /// bytes written into title memory here by copies done in title memory
     /// (`crate::host::copy_mapped`), counted only in memory the GPU owns
     /// (copy-backs are [`Count::WrittenBack`]).
     Into,
@@ -70,18 +70,18 @@ enum Count {
 
 const COUNTS: usize = 23;
 
-/// Why a buffer's host copy read title memory.
+/// why a buffer's host copy read title memory.
 #[derive(Clone, Copy)]
 pub(crate) enum Why {
-    /// The page was never copied before.
+    /// the page was never copied before.
     First,
-    /// The write watch or the guards said the page was written since.
+    /// the write watch or the guards said the page was written since.
     Written,
-    /// The memory is not watched: copied whole at every refresh.
+    /// the memory is not watched: copied whole at every refresh.
     Unwatched,
-    /// A root view read by the engine's size: copied whole, nothing asked.
+    /// a root view read by the engine's size: copied whole, nothing asked.
     BySize,
-    /// A final range, copied once per generation (`crate::finals`).
+    /// a final range, copied once per generation (`crate::finals`).
     Final,
 }
 
@@ -92,7 +92,7 @@ const WHY_WORDS: [&str; WHYS] =
 struct Region {
     base: usize,
     len: usize,
-    /// The allocation type, XMem flags and protection as the title passed
+    /// the allocation type, XMem flags and protection as the title passed
     /// them.
     kind: u32,
     flags: u64,
@@ -101,50 +101,50 @@ struct Region {
 }
 
 static REGIONS: RwLock<Vec<Region>> = RwLock::new(Vec::new());
-/// The same counts for memory in no reservation.
+/// the same counts for memory in no reservation.
 static OUTSIDE: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 
-/// The title's alias pool is owned by the GPU: its host copies are the
+/// the title's alias pool is owned by the GPU: its host copies are the
 /// only holders of its bytes.
 ///
-/// The pool is the reservation `xmem_aliaspool_reserve_va` makes for the
+/// the pool is the reservation `xmem_aliaspool_reserve_va` makes for the
 /// render targets and pass-lifetime buffers of the alias groups; the
 /// placer maps the same physical pages under resources whose pass ranges
-/// do not overlap. No CPU write or read of a pool resource's bytes is in
+/// do not overlap. no CPU write or read of a pool resource's bytes is in
 /// the title's code, and no resource there gets initial data.
-/// Mirrored like other title memory, every
+/// mirrored like other title memory, every
 /// copy-back into one resource's range marked the pages of every resource
 /// sharing them as written, and the next refresh of each read them again
 /// (128 MB a frame, with no write of the title's there).
 ///
-/// A host copy of a range wholly in the pool is a buffer in the card's
+/// a host copy of a range wholly in the pool is a buffer in the card's
 /// memory with no CPU side: it is never refreshed from title memory,
 /// shader writes to it are not snapshotted, compared or put back, and the
 /// title's GPU copies to or from it are done on the card between host
-/// copies (`crate::list`). What still reads or writes pool bytes in title
+/// copies (`crate::list`). what still reads or writes pool bytes in title
 /// memory is counted per reservation ([`log`]).
 ///
-/// How the title reserves its alias pool: `XMemVirtualAlloc(0, size,
+/// how the title reserves its alias pool: `XMemVirtualAlloc(0, size,
 /// MEM_RESERVE | 64 KiB pages, 0x23, 0x2404)` (`xmem_aliaspool_reserve_va`
-/// 0x145EB1FA0, its only call). Of the title's 23 calls of
+/// 0x145EB1FA0, its only call). of the title's 23 calls of
 /// `XMemVirtualAlloc` no other passes these three: the pager's pool view
 /// reserves with 0x23 and 0x2004 (GPU read-write, not write-combined), the
 /// write-combined heap and the graphics heap's region 3 commit, and the
-/// latter with flags 0x27. Write-combined, GPU read-write memory that only
+/// latter with flags 0x27. write-combined, GPU read-write memory that only
 /// physical pages ever back.
 const POOL: (u32, u64, u32) = (0x2040_2000, 0x23, 0x2404);
 
-/// Who made a range of [`OWNED`] the GPU's.
+/// who made a range of [`OWNED`] the GPU's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Owner {
-    /// An alias pool reservation.
+    /// an alias pool reservation.
     Pool,
-    /// A buffer of the write-combined heap taken from its creation to its
+    /// a buffer of the write-combined heap taken from its creation to its
     /// release (`crate::wcheap`).
     Taken,
 }
 
-/// The ranges the GPU owns, by start: (end, who made it the GPU's), paired
+/// the ranges the GPU owns, by start: (end, who made it the GPU's), paired
 /// with O(1)-maintained per-owner bounds published through a seqlock.
 struct OwnedTable {
     disjoint: bool,
@@ -196,7 +196,7 @@ impl OwnedTable {
             self.taken_min = usize::MAX;
             self.taken_max = 0;
         } else {
-            // Ranges in `map` are strictly disjoint (`start < end`), so both
+            // ranges in `map` are strictly disjoint (`start < end`), so both
             // starts and ends increase monotonically in key order.
             if start == self.taken_min {
                 self.taken_min = self
@@ -256,12 +256,12 @@ struct OwnedSnapshot {
     taken_max: usize,
 }
 
-/// Cache-line-isolated seqlock summary of [`OwnedTable`].
+/// cache-line-isolated seqlock summary of [`OwnedTable`].
 ///
-/// Writers hold `OwnedIndex::table.write()`, so publishers are strictly
-/// serialized. Readers take zero locks and zero atomic RMWs for the common
+/// writers hold `OwnedIndex::table.write()`, so publishers are strictly
+/// serialized. readers take zero locks and zero atomic RMWs for the common
 /// cases (single alias pool, zero/single taken buffer, or any query outside
-/// the live pool/taken bounding boxes). An address inside a multi-entry
+/// the live pool/taken bounding boxes). an address inside a multi-entry
 /// span, an overlapping table, or a concurrent publish can require the
 /// exact `table.read()` lookup.
 #[repr(align(64))]
@@ -323,7 +323,7 @@ impl OwnedFast {
             taken_min: self.taken_min.load(Relaxed),
             taken_max: self.taken_max.load(Relaxed),
         };
-        // Boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
+        // boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
         // after the odd `seq` store so relaxed payload loads cannot sink past the
         // re-check; `Acquire` on the final `seq` load strengthens the check cleanly.
         fence(Acquire);
@@ -334,10 +334,10 @@ impl OwnedFast {
     }
 }
 
-// In a disjoint table the last range starting before the query end
-// answers both containment and overlap. It stays the predecessor for
+// in a disjoint table the last range starting before the query end
+// answers both containment and overlap. it stays the predecessor for
 // any end in (start, max(range_end, queried_end)], including the gap
-// already searched above it. No table references escape the read lock.
+// already searched above it. no table references escape the read lock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Predecessor {
     seq: u64,
@@ -374,7 +374,7 @@ impl OwnedIndex {
 
     #[inline]
     fn predecessor(&self, seq: u64, end: usize) -> Option<Predecessor> {
-        // Only the process-wide table shares this TLS slot. Independent
+        // only the process-wide table shares this TLS slot. independent
         // indexes can have the same generation, even at a reused address.
         if std::ptr::eq(self, &OWNED) {
             LAST_OWNED.with(|last| self.predecessor_with(seq, end, last))
@@ -391,8 +391,8 @@ impl OwnedIndex {
             return Some(p);
         }
         let table = self.read();
-        // A writer could have published a non-disjoint table after the
-        // snapshot. Let the original exact lookup handle a changed epoch.
+        // a writer could have published a non-disjoint table after the
+        // snapshot. let the original exact lookup handle a changed epoch.
         if self.fast.seq.load(Relaxed) != seq {
             return None;
         }
@@ -460,7 +460,7 @@ impl OwnedIndex {
                 if p.owner == Owner::Taken {
                     return at < p.end;
                 }
-                // A query starting below the pool may also touch a taken range.
+                // a query starting below the pool may also touch a taken range.
                 if p.start <= at {
                     return false;
                 }
@@ -506,7 +506,7 @@ impl OwnedIndex {
             .collect()
     }
 
-    /// The taken buffers sharing a byte with `[at, at + len)`, (start, end)
+    /// the taken buffers sharing a byte with `[at, at + len)`, (start, end)
     /// each in order: the bounds a mirror of title memory must avoid
     /// (issue #266: windows over them show title memory's stale bytes).
     fn taken_ranges(&self, at: usize, len: usize) -> Vec<(usize, usize)> {
@@ -527,7 +527,7 @@ impl OwnedIndex {
         out
     }
 
-    /// The taken-free gap holding `[address, address + len)`: `(lo, hi)` with
+    /// the taken-free gap holding `[address, address + len)`: `(lo, hi)` with
     /// `lo <= address` and `address + len <= hi`, bounded by the taken
     /// buffers around it (`0` below the first, `usize::MAX` above the last).
     /// `None` if the range itself touches a taken buffer: no faithful
@@ -552,8 +552,8 @@ impl OwnedIndex {
         Some((lo, hi))
     }
 
-    // Placement changes and cuts both happen under the table's write lock.
-    // Read the counter under the same guard as the range, even on a fast hit.
+    // placement changes and cuts both happen under the table's write lock.
+    // read the counter under the same guard as the range, even on a fast hit.
     fn pool_at(&self, address: usize, placements: &AtomicU64) -> Option<(u64, (usize, usize))> {
         if let Some(snap) = self.fast.snapshot()
             && (snap.pool_count == 0 || !(snap.pool_min <= address && address < snap.pool_max))
@@ -603,26 +603,26 @@ impl OwnedIndex {
     }
 }
 
-/// The ranges the GPU owns, by start: (end, who made it the GPU's). They do
+/// the ranges the GPU owns, by start: (end, who made it the GPU's). they do
 /// not overlap, so the range an address lies in is the last one starting
 /// at or below it: a lookup by address, however many buffers are taken.
-/// The alias pool's reservation alive: the title gives a pool back with
+/// the alias pool's reservation alive: the title gives a pool back with
 /// `VirtualFree`, which we do not see; its next pool's reservation, or
 /// another reservation over its addresses, is what says it is gone
-/// ([`reserved`]). Taken buffers come and
+/// ([`reserved`]). taken buffers come and
 /// go with the title's creation and release ([`take`], [`untake`]).
 static OWNED: OwnedIndex = OwnedIndex::new();
-/// Whether a buffer has ever been taken, for diagnostics.
+/// whether a buffer has ever been taken, for diagnostics.
 static EVER_TAKEN: AtomicBool = AtomicBool::new(false);
-/// Taken buffers now, and their bytes.
+/// taken buffers now, and their bytes.
 static TAKEN_NOW: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
-/// The frame each taken buffer was taken in, by start: said with what met
-/// the buffer ([`taken_met`]). Locked after [`OWNED`], never before it.
+/// the frame each taken buffer was taken in, by start: said with what met
+/// the buffer ([`taken_met`]). locked after [`OWNED`], never before it.
 static TAKEN_FRAME: std::sync::Mutex<BTreeMap<usize, u64>> = std::sync::Mutex::new(BTreeMap::new());
 
-/// The taken buffers sharing a byte with `[at, at + len)`, for a log line:
+/// the taken buffers sharing a byte with `[at, at + len)`, for a log line:
 /// of each its start, its length and the frame it was taken in.
-/// Capped at 8 entries to avoid formatting multi-kilobyte strings while holding
+/// capped at 8 entries to avoid formatting multi-kilobyte strings while holding
 /// `OWNED` + `TAKEN_FRAME` locks during gameplay.
 fn taken_met(at: usize, len: usize) -> String {
     const MAX_SHOWN: usize = 8;
@@ -648,7 +648,7 @@ fn taken_met(at: usize, len: usize) -> String {
     met.join(", ")
 }
 
-/// How many of a kind of read of bytes the GPU does not keep in title
+/// how many of a kind of read of bytes the GPU does not keep in title
 /// memory are said one by one ([`stale_read`], [`window_over_taken`]);
 /// after them, each one that doubles the count.
 const SAID_EACH: u64 = 16;
@@ -657,15 +657,15 @@ fn owned_map() -> std::sync::RwLockReadGuard<'static, OwnedTable> {
     OWNED.read()
 }
 
-/// The ranges of `map` sharing a byte with `[at, end)`, highest first.
+/// the ranges of `map` sharing a byte with `[at, end)`, highest first.
 fn meeting(map: &BTreeMap<usize, (usize, Owner)>, at: usize, end: usize) -> impl Iterator<Item = (usize, usize, Owner)> + '_ {
     map.range(..end).rev().take_while(move |(_, v)| v.0 > at).map(|(&s, &(e, o))| (s, e, o))
 }
 
-/// How the title reserves its write-combined heap: `XMemVirtualAlloc(0,
+/// how the title reserves its write-combined heap: `XMemVirtualAlloc(0,
 /// size, MEM_COMMIT | MEM_RESERVE | 2 MiB pages, 0x283, 0x2404)` (memtype
 /// 2, 0x141E1D4D6, its only call; `xmem_alloc_from_wc_heap` allocates from
-/// it). Of the title's 23 calls of `XMemVirtualAlloc` no other passes these
+/// it). of the title's 23 calls of `XMemVirtualAlloc` no other passes these
 /// three: the coherent heaps pass 0x183 and 0x22004, the nocache arena 64
 /// KiB pages and 0x42404, the depth targets' private allocations 0x2004,
 /// the alias pool 64 KiB pages and 0x23. CPU write-combined, GPU
@@ -673,17 +673,17 @@ fn meeting(map: &BTreeMap<usize, (usize, Owner)>, at: usize, end: usize) -> impl
 /// allocated from (`crate::wcheap`).
 const WC_HEAP: (u32, u64, u32) = (0x2000_3000, 0x283, 0x2404);
 
-/// Inline capacity of the reservation summaries.
+/// inline capacity of the reservation summaries.
 const HEAP_INLINE: usize = 8;
 
-/// Inline capacity for [`WC_HEAPS`], [`COHERENT`], [`COMMITTED`],
+/// inline capacity for [`WC_HEAPS`], [`COHERENT`], [`COMMITTED`],
 /// [`EXEC_READ_FAST`] and [`GRAPHICS_HEAP_FAST`].
-/// Lock-free seqlock snapshot of up to `INLINE` `[start, end)` ranges,
+/// lock-free seqlock snapshot of up to `INLINE` `[start, end)` ranges,
 /// published under `REGIONS.write()` whenever [`reserved`] mutates the table.
 ///
-/// A stable snapshot lets all three readers skip the region lock.
+/// a stable snapshot lets all three readers skip the region lock.
 /// `in_execute_read` and `in_graphics_heap` also avoid allocations.
-/// Overflow or a shadowed execute-read reservation sets `count` to
+/// overflow or a shadowed execute-read reservation sets `count` to
 /// `usize::MAX` and sends readers to `REGIONS.read()`.
 #[repr(align(64))]
 struct RangeSnapshot<const INLINE: usize> {
@@ -701,8 +701,8 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
         }
     }
 
-    /// Publishes `ranges`, or marks overflow (`None` or `len > INLINE`) so
-    /// readers take the slow path. Caller MUST serialize writers (`REGIONS.write()`).
+    /// publishes `ranges`, or marks overflow (`None` or `len > INLINE`) so
+    /// readers take the slow path. caller MUST serialize writers (`REGIONS.write()`).
     fn publish(&self, ranges: Option<&[(usize, usize)]>) {
         let s = self.seq.load(Relaxed);
         debug_assert_eq!(s & 1, 0);
@@ -723,7 +723,7 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
         self.seq.store(s.wrapping_add(2), Release);
     }
 
-    /// Whether `[at, end)` lies inside one published range, or `None` if a
+    /// whether `[at, end)` lies inside one published range, or `None` if a
     /// concurrent publish or overflow requires the `REGIONS.read()` fallback.
     #[inline]
     fn contains_range(&self, at: usize, end: usize, require_at_lt_end: bool) -> Option<bool> {
@@ -744,7 +744,7 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
                 break;
             }
         }
-        // Boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
+        // boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
         // after the odd `seq` store so relaxed payload loads cannot sink past the
         // re-check; `Acquire` on the final `seq` load strengthens the check cleanly.
         fence(Acquire);
@@ -754,7 +754,7 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
         Some(hit)
     }
 
-    /// Copies the published ranges as `(u64, u64)`, or `None` on overflow /
+    /// copies the published ranges as `(u64, u64)`, or `None` on overflow /
     /// concurrent publish.
     fn copy_u64(&self) -> Option<Vec<(u64, u64)>> {
         let s1 = self.seq.load(Acquire);
@@ -769,7 +769,7 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
         for (i, dst) in out.iter_mut().take(count).enumerate() {
             *dst = (self.slots[i].0.load(Relaxed) as u64, self.slots[i].1.load(Relaxed) as u64);
         }
-        // Boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
+        // boehm (2012) §4: `fence(Acquire)` pairs with the writer's `fence(Release)`
         // after the odd `seq` store so relaxed payload loads cannot sink past the
         // re-check; `Acquire` on the final `seq` load strengthens the check cleanly.
         fence(Acquire);
@@ -780,10 +780,10 @@ impl<const INLINE: usize> RangeSnapshot<INLINE> {
     }
 }
 
-/// Lock-free snapshot of unshadowed [`GPU_EXECUTE_READ`] reservations.
+/// lock-free snapshot of unshadowed [`GPU_EXECUTE_READ`] reservations.
 static EXEC_READ_FAST: RangeSnapshot<HEAP_INLINE> = RangeSnapshot::new();
 
-/// Lock-free snapshot of merged [`GRAPHICS_HEAP`] address runs.
+/// lock-free snapshot of merged [`GRAPHICS_HEAP`] address runs.
 static GRAPHICS_HEAP_FAST: RangeSnapshot<HEAP_INLINE> = RangeSnapshot::new();
 
 struct Page<const N: usize> {
@@ -805,7 +805,7 @@ impl<const N: usize> Page<N> {
     }
 }
 
-/// Historical reservation labels only. Published slots and links never change,
+/// historical reservation labels only. published slots and links never change,
 /// even if a later reservation in REGIONS relabels the same memory.
 struct RangeSet<const N: usize> {
     writer: Mutex<()>,
@@ -818,9 +818,9 @@ impl<const N: usize> RangeSet<N> {
         Self { writer: Mutex::new(()), published: AtomicUsize::new(0), first: Page::new() }
     }
 
-    /// Writers inherit the entire prefix through the mutex. Acquiring their
+    /// writers inherit the entire prefix through the mutex. acquiring their
     /// release count makes both endpoints and all links in that prefix visible.
-    /// A reader never visits a slot that a writer could still be filling.
+    /// a reader never visits a slot that a writer could still be filling.
     #[inline]
     fn ranges(&self) -> impl ExactSizeIterator<Item = (usize, usize)> + '_ {
         let count = self.published.load(Acquire);
@@ -857,7 +857,7 @@ impl<const N: usize> RangeSet<N> {
         if index == 0 && count != 0 {
             page = page.next.get_or_init(|| Box::new(Page::new()));
         }
-        // After an interrupted append we reuse the unpublished slot and
+        // after an interrupted append we reuse the unpublished slot and
         // overwrite both words before allowing readers to see either.
         let slot = &page.slots[index];
         slot.0.store(base, Relaxed);
@@ -893,33 +893,33 @@ impl<const N: usize> RangeSet<N> {
     }
 }
 
-/// The write-combined heap's reservations.
+/// the write-combined heap's reservations.
 static WC_HEAPS: RangeSet<HEAP_INLINE> = RangeSet::new();
 
-/// Whether all of `[at, at + len)` lies in the write-combined heap's
+/// whether all of `[at, at + len)` lies in the write-combined heap's
 /// reservation; a `len` of 0 asks about the byte at `at`.
 pub(crate) fn in_wc_heap(at: usize, len: usize) -> bool {
     WC_HEAPS.contains(at, len)
 }
 
-/// Whether any of `[at, at + len)` lies in the write-combined heap.
+/// whether any of `[at, at + len)` lies in the write-combined heap.
 pub(crate) fn meets_wc_heap(at: usize, len: usize) -> bool {
     WC_HEAPS.meets(at, len)
 }
 
-/// The parts of `[from, to)` in the write-combined heap, in order.
+/// the parts of `[from, to)` in the write-combined heap, in order.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn wc_heap_parts(from: usize, to: usize) -> Vec<(usize, usize)> {
     WC_HEAPS.parts(from, to)
 }
 
-/// Whether these arguments of `XMemVirtualAlloc` are the write-combined
+/// whether these arguments of `XMemVirtualAlloc` are the write-combined
 /// heap's ([`WC_HEAP`]).
 pub(crate) fn is_wc_heap(kind: u32, flags: u64, protect: u32) -> bool {
     (kind, flags, protect) == WC_HEAP
 }
 
-/// A reservation of `[base, base + len)` with these arguments: noted if it
+/// a reservation of `[base, base + len)` with these arguments: noted if it
 /// is the write-combined heap's.
 fn wc_heap(base: usize, len: usize, kind: u32, flags: u64, protect: u32) {
     if !is_wc_heap(kind, flags, protect) || !WC_HEAPS.add(base, len) {
@@ -932,16 +932,16 @@ fn wc_heap(base: usize, len: usize, kind: u32, flags: u64, protect: u32) {
     );
 }
 
-/// The console's "GPU coherent" label in a reservation's protection. The
+/// the console's "GPU coherent" label in a reservation's protection. the
 /// title's coherent heaps (memtypes 0, 4 and 5, its general heap) are made
 /// with flags 0x183 and protection 0x22004; buffers with cpu_kind 2 or 3
 /// are allocated from them.
 const GPU_COHERENT: u32 = 0x2_0000;
 
-/// The reservations whose protection carries [`GPU_COHERENT`].
+/// the reservations whose protection carries [`GPU_COHERENT`].
 static COHERENT: RangeSet<HEAP_INLINE> = RangeSet::new();
 
-/// Whether all of `[at, at + len)` lies in one reservation labelled GPU
+/// whether all of `[at, at + len)` lies in one reservation labelled GPU
 /// coherent; a `len` of 0 asks about the byte at `at`.
 pub(crate) fn in_coherent(at: usize, len: usize) -> bool {
     COHERENT.contains(at, len)
@@ -951,7 +951,7 @@ fn is_coherent(protect: u32) -> bool {
     protect & GPU_COHERENT != 0
 }
 
-/// A reservation of `[base, base + len)` with protection `protect`: noted
+/// a reservation of `[base, base + len)` with protection `protect`: noted
 /// if it is labelled GPU coherent.
 fn coherent(base: usize, len: usize, protect: u32) {
     if is_coherent(protect) {
@@ -959,24 +959,24 @@ fn coherent(base: usize, len: usize, protect: u32) {
     }
 }
 
-/// The title's heaps committed at their reservation: the write-combined
+/// the title's heaps committed at their reservation: the write-combined
 /// heap and the coherent heaps, each made by one call that reserves and
 /// commits it read-write (memtype 2,
-/// and memtypes 0, 4 and 5, "commit 2 MB"). The runtime answers such a call
+/// and memtypes 0, 4 and 5, "commit 2 MB"). the runtime answers such a call
 /// with plain committed memory and maps no view into it, the title has no
 /// call that changes a protection, and it frees them only as it ends: their
-/// bytes are readable for the run (`crate::safecopy::read`). The
+/// bytes are readable for the run (`crate::safecopy::read`). the
 /// write-combined heap committed as it is used (`crate::wcdemand`) stays
 /// one of them: a read outside a live allocation commits its page.
 static COMMITTED: RwLock<Vec<(usize, usize)>> = RwLock::new(Vec::new());
-/// Lock-free cache for the first 16 committed heaps (avoids RwLock contention
+/// lock-free cache for the first 16 committed heaps (avoids RwLock contention
 /// across translator threads on every `safecopy::read`).
 const COMMITTED_FAST_CAP: usize = 16;
 static COMMITTED_FAST: [(std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicUsize); COMMITTED_FAST_CAP] =
     [const { (std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0)) }; COMMITTED_FAST_CAP];
 static COMMITTED_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Whether all of `[at, at + len)` lies in one of the title's heaps
+/// whether all of `[at, at + len)` lies in one of the title's heaps
 /// committed at their reservation; a `len` of 0 asks about the byte at
 /// `at`.
 #[inline]
@@ -1005,7 +1005,7 @@ pub(crate) fn in_committed_heap(at: usize, len: usize) -> bool {
         .any(|&(base, n)| base <= at && end <= base + n)
 }
 
-/// A reservation of `[base, base + len)` with these arguments: noted if it
+/// a reservation of `[base, base + len)` with these arguments: noted if it
 /// is the write-combined heap's or one labelled GPU coherent, and the call
 /// commits it readable and writable.
 fn committed_heap(base: usize, len: usize, kind: u32, flags: u64, protect: u32) {
@@ -1028,63 +1028,63 @@ fn committed_heap(base: usize, len: usize, kind: u32, flags: u64, protect: u32) 
     COMMITTED_COUNT.store(all.len(), std::sync::atomic::Ordering::Release);
 }
 
-/// Whether all of `[at, at + len)` is memory the GPU owns;
+/// whether all of `[at, at + len)` is memory the GPU owns;
 /// a `len` of 0 asks about the byte at `at`.
 #[inline]
 pub(crate) fn owned(at: usize, len: usize) -> bool {
     OWNED.owned(at, len)
 }
 
-/// Whether any of `[at, at + len)` is memory the GPU owns.
+/// whether any of `[at, at + len)` is memory the GPU owns.
 #[inline]
 pub(crate) fn touches_owned(at: usize, len: usize) -> bool {
     OWNED.touches_owned(at, len)
 }
 
-/// Whether any of `[at, at + len)` lies in a taken buffer
+/// whether any of `[at, at + len)` lies in a taken buffer
 /// (`crate::wcheap`): a read of title memory there reads bytes the GPU no
-/// longer keeps in it. Lock-free when no buffer is taken or `[at, at + len)`
+/// longer keeps in it. lock-free when no buffer is taken or `[at, at + len)`
 /// lies outside the live taken-buffer span.
 #[inline]
 pub(crate) fn touches_taken(at: usize, len: usize) -> bool {
     OWNED.touches_taken(at, len)
 }
 
-/// Whether all of `[at, at + len)` lies in one taken buffer.
+/// whether all of `[at, at + len)` lies in one taken buffer.
 #[inline]
 pub(crate) fn in_taken(at: usize, len: usize) -> bool {
     OWNED.in_taken(at, len)
 }
 
-/// The starts of the taken buffers sharing a byte with `[at, at + len)`.
+/// the starts of the taken buffers sharing a byte with `[at, at + len)`.
 pub(crate) fn taken_meeting(at: usize, len: usize) -> Vec<usize> {
     OWNED.taken_meeting(at, len)
 }
 
-/// The taken buffers sharing a byte with `[at, at + len)`, (start, end)
+/// the taken buffers sharing a byte with `[at, at + len)`, (start, end)
 /// each in order.
 pub(crate) fn taken_ranges(at: usize, len: usize) -> Vec<(usize, usize)> {
     OWNED.taken_ranges(at, len)
 }
 
-/// Sample before looking up a [`taken_gap`], then compare on each reuse.
-/// Sampling only after lookup could tag an old gap with a newer generation.
-/// Every ownership change publishes through the same seqlock, including
+/// sample before looking up a [`taken_gap`], then compare on each reuse.
+/// sampling only after lookup could tag an old gap with a newer generation.
+/// every ownership change publishes through the same seqlock, including
 /// pool changes, which conservatively invalidate cached gaps too.
 #[inline]
 pub(crate) fn taken_epoch() -> u64 {
     OWNED.fast.seq.load(Acquire)
 }
 
-/// The taken-free gap holding `[address, address + len)`, bounded by the
+/// the taken-free gap holding `[address, address + len)`, bounded by the
 /// taken buffers around it: `None` if the range itself touches a taken
 /// buffer.
 pub(crate) fn taken_gap(address: usize, len: usize) -> Option<(usize, usize)> {
     OWNED.taken_gap(address, len)
 }
 
-/// The buffer at `[start, start + len)` of the write-combined heap is the
-/// GPU's from now on (`crate::wcheap`). False, and nothing changes, if any
+/// the buffer at `[start, start + len)` of the write-combined heap is the
+/// GPU's from now on (`crate::wcheap`). false, and nothing changes, if any
 /// of it is the GPU's already.
 pub(crate) fn take(start: usize, len: usize) -> bool {
     let Some(end) = start.checked_add(len).filter(|_| len > 0) else { return false };
@@ -1100,8 +1100,8 @@ pub(crate) fn take(start: usize, len: usize) -> bool {
     true
 }
 
-/// The taken buffer at `start` is no longer the GPU's (its release, or a
-/// creation that failed). False if none was taken there.
+/// the taken buffer at `start` is no longer the GPU's (its release, or a
+/// creation that failed). false if none was taken there.
 pub(crate) fn untake(start: usize) -> bool {
     let mut owned = OWNED.write();
     let Some(end) = owned.remove_taken(start) else { return false };
@@ -1112,31 +1112,31 @@ pub(crate) fn untake(start: usize) -> bool {
     true
 }
 
-/// Taken buffers now and their bytes.
+/// taken buffers now and their bytes.
 pub(crate) fn taken_now() -> [u64; 2] {
     std::array::from_fn(|i| TAKEN_NOW[i].load(Relaxed))
 }
 
-/// The alias pool's reservations now: (start, end).
+/// the alias pool's reservations now: (start, end).
 pub(crate) fn pool_ranges() -> Vec<(usize, usize)> {
     OWNED.pool_ranges()
 }
 
-/// The alias pool's reservations the title has made ([`own`]): one for each
+/// the alias pool's reservations the title has made ([`own`]): one for each
 /// time it places the pool, the first and at every frame reset.
 static POOL_PLACEMENTS: AtomicU64 = AtomicU64::new(0);
 
-/// The reservation containing this address and the placement it belongs to.
+/// the reservation containing this address and the placement it belongs to.
 pub(crate) fn pool_at(address: usize) -> Option<(u64, (usize, usize))> {
     OWNED.pool_at(address, &POOL_PLACEMENTS)
 }
 
-/// All remaining reservations of one placement, including fragments after cuts.
+/// all remaining reservations of one placement, including fragments after cuts.
 pub(crate) fn pool_snapshot() -> (u64, Vec<(usize, usize)>) {
     OWNED.pool_snapshot(&POOL_PLACEMENTS)
 }
 
-/// The pages of title memory in `[from, to)` that show a physical page now,
+/// the pages of title memory in `[from, to)` that show a physical page now,
 /// in address order, each with that page's name ([`MappedPages`]). `None`
 /// where `morfin_host_hle` cannot say without waiting, or gave no way to ask.
 pub(crate) fn pool_pages(from: usize, to: usize) -> Option<Vec<(usize, [usize; 2])>> {
@@ -1144,7 +1144,7 @@ pub(crate) fn pool_pages(from: usize, to: usize) -> Option<Vec<(usize, [usize; 2
     MAPPED_PAGES.get()?(from, to, &mut pages).then_some(pages)
 }
 
-/// What `morfin_host_hle`, which maps the title's physical pages
+/// what `morfin_host_hle`, which maps the title's physical pages
 /// (`XMemMapPhysicalPages`), says is mapped in `[from, to)` now: for each
 /// 64 KiB page of title memory there that shows a physical page, its
 /// address and that page as two numbers, the same for one physical page
@@ -1162,13 +1162,13 @@ pub fn mapped_pages_from(pages: MappedPages) {
     let _ = MAPPED_PAGES.set(pages);
 }
 
-/// Logs what the alias pool's reservation holds on the card and in
+/// logs what the alias pool's reservation holds on the card and in
 /// physical pages: the host copies of buffers in it (`crate::shadow`), of
 /// textures in it (`textures`: each one's title memory, start and end, and
 /// its host copy's bytes, from `crate::resource::census`), and the
 /// physical pages the title mapped under it ([`MappedPages`]): how many
 /// distinct ones, how many of its addresses show one, and which of them
-/// lie under a host copy. The title maps one physical page under several
+/// lie under a host copy. the title maps one physical page under several
 /// resources whose passes do not overlap; a host copy is memory of its own
 /// per resource.
 ///
@@ -1188,7 +1188,7 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
         return;
     }
     let reserved: usize = pool.iter().map(|&(s, e)| e - s).sum();
-    // The ranges of each kind of host copy, by start, each with the
+    // the ranges of each kind of host copy, by start, each with the
     // highest end up to it (windows may overlap): an address page lies
     // under one of them if the highest end among those starting before the
     // page's end is past the page's start.
@@ -1205,7 +1205,7 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
         let i = ranges.partition_point(|&(s, _)| s < at + PAGE);
         i > 0 && ranges[i - 1].1 > at
     }
-    // Buffers' copies and windows', each as `crate::shadow` makes it in
+    // buffers' copies and windows', each as `crate::shadow` makes it in
     // the card's memory (64 KiB steps).
     let mut buffers = [0u64; 4];
     let mut buffer_ranges = Vec::new();
@@ -1229,12 +1229,12 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
     let pages = match MAPPED_PAGES.get() {
         None => "physical pages not known: morfin_host_hle gave no way to ask".to_owned(),
         Some(ask) => {
-            // Asked with no lock of ours held: `morfin_host_hle` calls into
+            // asked with no lock of ours held: `morfin_host_hle` calls into
             // this crate under its own lock.
             let mut mapped = Vec::new();
             let known = pool.iter().all(|&(from, to)| ask(from, to, &mut mapped));
             if known && *DUMP {
-                // The physical pages by a number of this dump's, in the
+                // the physical pages by a number of this dump's, in the
                 // order of their own names.
                 let mut names: Vec<[usize; 2]> = mapped.iter().map(|m| m.1).collect();
                 names.sort_unstable();
@@ -1274,8 +1274,8 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
                 }
                 tracing::debug!("alias pool dump: ends");
             }
-            // Per address page: under a buffer's copy (1), a texture's (2),
-            // a window's (4). Per physical page: how many address pages
+            // per address page: under a buffer's copy (1), a texture's (2),
+            // a window's (4). per physical page: how many address pages
             // show it, and the kinds of copy any of them lies under.
             let mut by_address = [0u64; 4];
             let mut physical: std::collections::HashMap<[usize; 2], (u64, u8)> =
@@ -1294,7 +1294,7 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
             }
             let shared: u64 = physical.values().filter(|p| p.0 > 1).map(|p| p.0).sum();
             let most = physical.values().map(|p| p.0).max().unwrap_or(0);
-            // Distinct physical pages any of whose address pages lies under
+            // distinct physical pages any of whose address pages lies under
             // a buffer's copy, a texture's, either, a window's, none of
             // these at any address.
             let mut distinct = [0u64; 5];
@@ -1351,10 +1351,10 @@ pub(crate) fn log_pool(textures: &[(usize, usize, u64)], all: &[(usize, usize, u
     );
 }
 
-/// The owned ranges as they change with a reservation of `[base, base +
+/// the owned ranges as they change with a reservation of `[base, base +
 /// len)`: added if it is the pool's, else, where we chose the address (not
 /// a part of a reservation the title placed itself), cut out of the pool's
-/// ranges: the pool that held those addresses was given back. Taken buffers
+/// ranges: the pool that held those addresses was given back. taken buffers
 /// lie in the write-combined heap, which is never given back.
 fn own(base: usize, len: usize, kind: u32, flags: u64, protect: u32, title_placed: bool) {
     if title_placed && (kind, flags, protect) != POOL {
@@ -1367,7 +1367,7 @@ fn own(base: usize, len: usize, kind: u32, flags: u64, protect: u32, title_place
         POOL_PLACEMENTS.fetch_add(1, Relaxed);
         let held = owned.map.range(..=base).next_back().is_some_and(|(_, v)| end <= v.0);
         if !held {
-            // One pool at a time: the title releases the whole pool before
+            // one pool at a time: the title releases the whole pool before
             // it reserves the next (a frame reset, a rebuild), so the
             // ranges of an earlier one are free addresses by now.
             let gone: Vec<(usize, usize)> =
@@ -1414,7 +1414,7 @@ fn own(base: usize, len: usize, kind: u32, flags: u64, protect: u32, title_place
     }
 }
 
-/// Rebuilds `snapshot` from `regions` for [`in_execute_read`].
+/// rebuilds `snapshot` from `regions` for [`in_execute_read`].
 fn publish_exec_read<const INLINE: usize>(snapshot: &RangeSnapshot<INLINE>, regions: &[Region]) {
     let mut out = [(0usize, 0usize); INLINE];
     let mut n = 0usize;
@@ -1426,7 +1426,7 @@ fn publish_exec_read<const INLINE: usize>(snapshot: &RangeSnapshot<INLINE>, regi
             snapshot.publish(None);
             return;
         };
-        // Fast path is exact when no other reservation of smaller or equal
+        // fast path is exact when no other reservation of smaller or equal
         // length overlaps `h`; otherwise fall back to the full `REGIONS` scan.
         let shadowed = regions.iter().enumerate().any(|(j, r)| {
             j != idx
@@ -1444,7 +1444,7 @@ fn publish_exec_read<const INLINE: usize>(snapshot: &RangeSnapshot<INLINE>, regi
     snapshot.publish(Some(&out[..n]));
 }
 
-/// Rebuilds `snapshot` from `regions` for [`in_graphics_heap`] and [`graphics_heap`].
+/// rebuilds `snapshot` from `regions` for [`in_graphics_heap`] and [`graphics_heap`].
 fn publish_graphics_heap<const INLINE: usize>(snapshot: &RangeSnapshot<INLINE>, regions: &[Region]) {
     let mut raw: Vec<(usize, usize)> = regions
         .iter()
@@ -1468,8 +1468,8 @@ fn publish_graphics_heap<const INLINE: usize>(snapshot: &RangeSnapshot<INLINE>, 
     snapshot.publish(Some(&runs[..n]));
 }
 
-/// The title reserved `[base, base + len)` with these arguments of
-/// `XMemVirtualAlloc`. A reservation inside an earlier one (the parts of a
+/// the title reserved `[base, base + len)` with these arguments of
+/// `XMemVirtualAlloc`. a reservation inside an earlier one (the parts of a
 /// placeholder the title split, each with its own protection) is kept beside
 /// it: an address belongs to the smallest reservation that holds it.
 /// `title_placed`: the title gave the address (a part of a reservation of
@@ -1504,7 +1504,7 @@ fn smallest(regions: &[Region], at: usize) -> Option<&Region> {
     regions.iter().filter(|r| r.base <= at && at - r.base < r.len).min_by_key(|r| r.len)
 }
 
-/// The counters of the reservation `at` lies in, and where the next border
+/// the counters of the reservation `at` lies in, and where the next border
 /// of any reservation above `at` is.
 fn counters(regions: &[Region], at: usize) -> (&[AtomicU64; COUNTS], usize) {
     let border = regions
@@ -1516,7 +1516,7 @@ fn counters(regions: &[Region], at: usize) -> (&[AtomicU64; COUNTS], usize) {
     (smallest(regions, at).map_or(&OUTSIDE, |r| &r.counts), border)
 }
 
-/// One event at `from` with `bytes[from..to)` split at the borders of the
+/// one event at `from` with `bytes[from..to)` split at the borders of the
 /// reservations.
 fn count(from: usize, to: usize, event: Count, bytes: Count) {
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
@@ -1532,14 +1532,14 @@ fn count(from: usize, to: usize, event: Count, bytes: Count) {
     }
 }
 
-/// The console's "GPU execute-read" label in a reservation's protection:
+/// the console's "GPU execute-read" label in a reservation's protection:
 /// on the graphics heap only the transient pool carries it (R2;
 /// the census line of reservation
-/// 0xce90000+0x1b00000, protection 0x8404). The GPU never writes such
+/// 0xce90000+0x1b00000, protection 0x8404). the GPU never writes such
 /// memory.
 const GPU_EXECUTE_READ: u32 = 0x8000;
 
-/// Whether all of `[at, at + len)` lies in one reservation labelled GPU
+/// whether all of `[at, at + len)` lies in one reservation labelled GPU
 /// execute-read that is the smallest holding each of its bytes (no
 /// reservation with labels of its own inside it meets the range).
 #[inline]
@@ -1560,7 +1560,7 @@ fn in_execute_read_slow(regions: &[Region], at: usize, end: usize) -> bool {
         && !regions.iter().any(|r| r.base > at && r.base < end && r.len < holder.len)
 }
 
-/// The base of the smallest reservation that holds `address`, 0 if none does.
+/// the base of the smallest reservation that holds `address`, 0 if none does.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn base_of(address: usize) -> usize {
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
@@ -1571,7 +1571,7 @@ pub(crate) fn base_of(address: usize) -> usize {
         .map_or(0, |r| r.base)
 }
 
-/// The reservation at `base` (as [`base_of`] gives it) in words: its range
+/// the reservation at `base` (as [`base_of`] gives it) in words: its range
 /// and what it is, by the class the layer knows it as, else by its labels.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn describe(base: usize) -> String {
@@ -1589,20 +1589,20 @@ pub(crate) fn describe(base: usize) -> String {
     format!("reservation {:#x}+{:#x} ({class})", r.base, r.len)
 }
 
-/// A refresh of a host copy was asked about title memory `[from, from + len)`
-/// and took `us`. The time goes to the reservation the range starts in.
+/// a refresh of a host copy was asked about title memory `[from, from + len)`
+/// and took `us`. the time goes to the reservation the range starts in.
 pub(crate) fn refreshed(from: usize, len: usize, us: u64) {
     count(from, from + len, Count::Refreshes, Count::Asked);
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
     counters(&regions, from).0[Count::RefreshUs as usize].fetch_add(us, Relaxed);
 }
 
-/// Title memory `[from, to)` was read into a buffer's host copy.
+/// title memory `[from, to)` was read into a buffer's host copy.
 pub(crate) fn read(from: usize, to: usize) {
     count(from, to, Count::Reads, Count::Read);
 }
 
-/// Title memory `[from, to)` is read into a buffer's host copy for this
+/// title memory `[from, to)` is read into a buffer's host copy for this
 /// reason (counted beside [`read`]; what no caller gives a reason for shows
 /// as the difference).
 pub(crate) fn why(from: usize, to: usize, why: Why) {
@@ -1622,32 +1622,32 @@ pub(crate) fn why(from: usize, to: usize, why: Why) {
     }
 }
 
-/// A refresh that starts at `from` spent `us` asking which pages were
+/// a refresh that starts at `from` spent `us` asking which pages were
 /// written.
 pub(crate) fn asked(from: usize, us: u64) {
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
     counters(&regions, from).0[Count::AskUs as usize].fetch_add(us, Relaxed);
 }
 
-/// Reservations told since the start ([`reserved`]): what a list taken
+/// reservations told since the start ([`reserved`]): what a list taken
 /// from [`with_flags`] is as old as.
 static RESERVED: AtomicU64 = AtomicU64::new(0);
 
-/// The count of reservations told so far.
+/// the count of reservations told so far.
 pub(crate) fn told() -> u64 {
     RESERVED.load(Relaxed)
 }
 
-/// The reservations made with these XMem flags, as (base, bytes).
+/// the reservations made with these XMem flags, as (base, bytes).
 pub(crate) fn with_flags(flags: u64) -> Vec<(usize, usize)> {
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
     regions.iter().filter(|r| r.flags == flags).map(|r| (r.base, r.len)).collect()
 }
 
-/// The flags of the title's reservations that make up its graphics heap.
+/// the flags of the title's reservations that make up its graphics heap.
 const GRAPHICS_HEAP: u64 = 0x27;
 
-/// Whether `[at, end)` lies in the title's graphics heap.
+/// whether `[at, end)` lies in the title's graphics heap.
 #[inline]
 pub(crate) fn in_graphics_heap(at: usize, end: usize) -> bool {
     if at >= end {
@@ -1668,10 +1668,10 @@ pub(crate) fn in_graphics_heap(at: usize, end: usize) -> bool {
     reached >= end
 }
 
-/// The title's graphics heap as runs of addresses `[start, end)`, in
+/// the title's graphics heap as runs of addresses `[start, end)`, in
 /// order, reservations that touch joined: its transient pool and its frame
 /// heaps, with the pools and record regions beside them.
-/// The title hands memory there out anew
+/// the title hands memory there out anew
 /// every frame; the reservations themselves stand for the run.
 pub(crate) fn graphics_heap() -> Vec<(u64, u64)> {
     if let Some(runs) = GRAPHICS_HEAP_FAST.copy_u64() {
@@ -1698,7 +1698,7 @@ pub(crate) fn read_any(from: usize, len: usize) {
     crate::finals::read(from, len);
 }
 
-/// Title memory `[from, from + len)` was compared with what shaders left in
+/// title memory `[from, from + len)` was compared with what shaders left in
 /// its host copy after a submission, and `written` bytes of it put back.
 pub(crate) fn compared(from: usize, len: usize, written: usize) {
     count(from, from + len, Count::Compares, Count::Compared);
@@ -1706,20 +1706,20 @@ pub(crate) fn compared(from: usize, len: usize, written: usize) {
     counters(&regions, from).0[Count::WrittenBack as usize].fetch_add(written as u64, Relaxed);
 }
 
-/// A refresh of a host copy of memory the GPU owns was
+/// a refresh of a host copy of memory the GPU owns was
 /// asked for `[from, from + len)` and not made.
 pub(crate) fn kept(from: usize, len: usize) {
     count(from, from + len, Count::Kept, Count::KeptBytes);
 }
 
-/// Shaders of a list may write `[from, from + len)` of
+/// shaders of a list may write `[from, from + len)` of
 /// a host copy of memory the GPU owns; nothing is snapshotted, compared or
 /// put back.
 pub(crate) fn unbacked(from: usize, len: usize) {
     count(from, from + len, Count::Unbacked, Count::UnbackedBytes);
 }
 
-/// A GPU copy of the title's of `len` bytes from `src`
+/// a GPU copy of the title's of `len` bytes from `src`
 /// to `dst` was done on the card between host copies; counted where the
 /// side the GPU owns is (the destination if both are).
 pub(crate) fn on_card(dst: usize, src: usize, len: usize) {
@@ -1727,7 +1727,7 @@ pub(crate) fn on_card(dst: usize, src: usize, len: usize) {
     count(at, at + len, Count::OnCard, Count::OnCardBytes);
 }
 
-/// A copy done in title memory writes `[to, to + len)`.
+/// a copy done in title memory writes `[to, to + len)`.
 pub(crate) fn into(to: usize, len: usize) {
     if !touches_owned(to, len) {
         return;
@@ -1745,9 +1745,9 @@ pub(crate) fn into(to: usize, len: usize) {
     }
 }
 
-/// What still went through title memory where the GPU
+/// what still went through title memory where the GPU
 /// owns it, by kind ([`REFUSED_WORDS`]): left undone, or done as before
-/// where nothing else can be. Counted in every build, said once each.
+/// where nothing else can be. counted in every build, said once each.
 pub(crate) static REFUSED: [AtomicU64; 9] = [const { AtomicU64::new(0) }; 9];
 
 const REFUSED_WORDS: [&str; 9] = [
@@ -1762,7 +1762,7 @@ const REFUSED_WORDS: [&str; 9] = [
     "title copies partly over it made in title memory (a side neither wholly the GPU's nor wholly not)",
 ];
 
-/// Kinds of [`REFUSED`].
+/// kinds of [`REFUSED`].
 #[derive(Clone, Copy)]
 pub(crate) enum Refused {
     Rects,
@@ -1771,15 +1771,15 @@ pub(crate) enum Refused {
     Constants,
     Copy,
     Window,
-    /// A window outside buffers made partly over a taken buffer.
+    /// a window outside buffers made partly over a taken buffer.
     WindowPart,
-    /// A window outside buffers that lay over a buffer when it was taken.
+    /// a window outside buffers that lay over a buffer when it was taken.
     WindowBefore,
-    /// A title copy with a side partly in memory the GPU owns.
+    /// a title copy with a side partly in memory the GPU owns.
     CopyPart,
 }
 
-/// Something of kind `kind` at `[at, at + len)` went through title memory
+/// something of kind `kind` at `[at, at + len)` went through title memory
 /// that the GPU owns ([`REFUSED`]); said once per kind.
 pub(crate) fn refused(kind: Refused, at: usize, len: usize) {
     if REFUSED[kind as usize].fetch_add(1, Relaxed) == 0 {
@@ -1792,11 +1792,11 @@ pub(crate) fn refused(kind: Refused, at: usize, len: usize) {
     }
 }
 
-/// A window of title memory outside buffers, `[start, start + bytes)` for
+/// a window of title memory outside buffers, `[start, start + bytes)` for
 /// an ask of `[at, at + len)` made at `asker`, lies partly over a taken
 /// buffer: it is mirrored as any window, so on the card it shows title
 /// memory's bytes there and not what the GPU wrote into the buffer.
-/// Counted with [`REFUSED`] and said as an error, the first [`SAID_EACH`]
+/// counted with [`REFUSED`] and said as an error, the first [`SAID_EACH`]
 /// one by one with the buffers met and the frame.
 #[cold]
 pub(crate) fn window_over_taken(at: usize, len: usize, start: usize, bytes: usize, asker: &'static std::panic::Location<'static>) {
@@ -1817,9 +1817,9 @@ pub(crate) fn window_over_taken(at: usize, len: usize, start: usize, bytes: usiz
     }
 }
 
-/// Reads of title memory inside taken buffers by the layer
+/// reads of title memory inside taken buffers by the layer
 /// (`crate::host::copy_mapped`, `read_into`): bytes the GPU no longer keeps
-/// there, read all the same by a reader with no path to the card. Since the
+/// there, read all the same by a reader with no path to the card. since the
 /// start: reads, bytes; and per frame (taken by the frame lines).
 pub(crate) static STALE: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
@@ -1827,7 +1827,7 @@ pub(crate) static STALE: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static STALE_AT: std::sync::Mutex<Vec<(&'static std::panic::Location<'static>, u64, u64)>> =
     std::sync::Mutex::new(Vec::new());
 
-/// A read of title memory `[at, at + len)` made at `from` met a taken
+/// a read of title memory `[at, at + len)` made at `from` met a taken
 /// buffer ([`touches_taken`]): counted, and said as an error, a reader's
 /// first [`SAID_EACH`] one by one with the buffers met and the frame: what
 /// was read is not what the GPU holds, and whatever is made of it (a
@@ -1868,7 +1868,7 @@ pub(crate) fn stale_read(at: usize, len: usize, from: &'static std::panic::Locat
     }
 }
 
-/// The stale reads by reader since the start, most bytes first.
+/// the stale reads by reader since the start, most bytes first.
 pub(crate) fn stale_readers() -> Vec<(String, u64, u64)> {
     let by = STALE_AT.lock().unwrap_or_else(|e| e.into_inner());
     let mut out: Vec<(String, u64, u64)> = by.iter().map(|e| (e.0.to_string(), e.1, e.2)).collect();
@@ -1876,7 +1876,7 @@ pub(crate) fn stale_readers() -> Vec<(String, u64, u64)> {
     out
 }
 
-/// The console's protection bits in words.
+/// the console's protection bits in words.
 fn words(flags: u64, protect: u32) -> String {
     let mut w = Vec::new();
     w.push(match flags & 3 {
@@ -1909,7 +1909,7 @@ fn words(flags: u64, protect: u32) -> String {
     w.join(", ")
 }
 
-/// Logs the counts per frame, the reservations with most bytes read first,
+/// logs the counts per frame, the reservations with most bytes read first,
 /// and once the whole table.
 pub(crate) fn log(frames: f64) {
     let regions = REGIONS.read().unwrap_or_else(|e| e.into_inner());
@@ -2159,8 +2159,8 @@ mod tests {
             assert_eq!(rx.recv_timeout(TIMEOUT).unwrap(), expected);
             thread.join().unwrap();
         };
-        check_reader(false); // The link alone cannot extend the prefix.
-        // Simulate a stale end left by an interrupted append. Combining it
+        check_reader(false); // the link alone cannot extend the prefix.
+        // simulate a stale end left by an interrupted append. combining it
         // with the new base would incorrectly cover address 60.
         slot.1.store(100, Relaxed);
         slot.0.store(40, Relaxed);
@@ -2200,8 +2200,8 @@ mod tests {
         let start = Arc::new(Barrier::new(READERS + 2));
         let (tx, rx) = mpsc::sync_channel(READERS + 2);
         let mut threads = Vec::new();
-        // Each round both writers try the same interval, then add distinct
-        // partial overlaps. All intervals have equal length, so only identical
+        // each round both writers try the same interval, then add distinct
+        // partial overlaps. all intervals have equal length, so only identical
         // attempts can be rejected, regardless of the order of the two lanes.
         let mut oracle = Vec::new();
         for i in 1..=ROUNDS {
@@ -2234,7 +2234,7 @@ mod tests {
                 let mut seen = vec![false; oracle.len()];
                 let deadline = std::time::Instant::now() + TIMEOUT;
                 start.wait();
-                // Capture an initial prefix before either writer can proceed
+                // capture an initial prefix before either writer can proceed
                 // beyond the first identical insert.
                 let first = set.ranges();
                 start.wait();
@@ -2282,8 +2282,8 @@ mod tests {
             assert_ne!(taken_epoch(), epoch);
             epoch = taken_epoch();
         }
-        // Removing the interior range leaves both outer bounds unchanged.
-        // Releasing the last one clears the taken span.
+        // removing the interior range leaves both outer bounds unchanged.
+        // releasing the last one clears the taken span.
         for start in [base + 0x1000, base, base + 0x2000] {
             assert!(untake(start));
             assert_ne!(taken_epoch(), epoch);
@@ -2304,7 +2304,7 @@ mod tests {
         }
         let first = query(35).unwrap();
         assert_eq!((first.start, first.end, first.through), (10, 20, 35));
-        // A fresh lookup at 11 would only prove the interval through 20.
+        // a fresh lookup at 11 would only prove the interval through 20.
         for end in [11, 20, 21, 35] {
             assert_eq!(query(end), Some(first));
         }
@@ -2391,10 +2391,10 @@ mod tests {
             assert_eq!(idx.pool_ranges(), ref_pools);
         };
 
-        // 1. Empty table.
+        // 1. empty table.
         check_all(&idx, &reference);
 
-        // 2. Single alias pool [0x5000, 0x8000).
+        // 2. single alias pool [0x5000, 0x8000).
         {
             let mut t = idx.write();
             t.map.insert(0x5000, (0x8000, Owner::Pool));
@@ -2404,7 +2404,7 @@ mod tests {
         }
         check_all(&idx, &reference);
 
-        // 3. Single taken buffer adjacent to nothing [0x2000, 0x3000) — gap [0x3000, 0x5000) stays lock-free.
+        // 3. single taken buffer adjacent to nothing [0x2000, 0x3000) — gap [0x3000, 0x5000) stays lock-free.
         {
             let mut t = idx.write();
             assert!(t.insert_taken(0x2000, 0x3000));
@@ -2414,7 +2414,7 @@ mod tests {
         }
         check_all(&idx, &reference);
 
-        // 4. Multiple taken buffers, including one adjacent to the pool and one at usize::MAX.
+        // 4. multiple taken buffers, including one adjacent to the pool and one at usize::MAX.
         for &(s, e) in &[(0x1000, 0x2000), (0x4000, 0x5000), (usize::MAX - 0x10, usize::MAX)] {
             {
                 let mut t = idx.write();
@@ -2425,7 +2425,7 @@ mod tests {
             check_all(&idx, &reference);
         }
 
-        // 5. Cut the pool in the middle -> pool_count == 2.
+        // 5. cut the pool in the middle -> pool_count == 2.
         {
             let mut t = idx.write();
             t.map.remove(&0x5000);
@@ -2439,7 +2439,7 @@ mod tests {
         }
         check_all(&idx, &reference);
 
-        // 6. Remove taken buffers in min -> max -> middle -> last order to exercise bound recomputation.
+        // 6. remove taken buffers in min -> max -> middle -> last order to exercise bound recomputation.
         for start in [0x1000, usize::MAX - 0x10, 0x2000, 0x4000] {
             {
                 let mut t = idx.write();
@@ -2449,7 +2449,7 @@ mod tests {
             reference.remove(&start);
             check_all(&idx, &reference);
         }
-        // Removing a Pool key as Taken must fail.
+        // removing a Pool key as Taken must fail.
         {
             let mut t = idx.write();
             assert!(t.remove_taken(0x5000).is_none());
@@ -2534,20 +2534,20 @@ mod tests {
                     start_ref.wait();
                     let mut n = 0usize;
                     while !done_ref.load(Acquire) || n < 64 {
-                        // Permanent pool must never disappear or look taken.
+                        // permanent pool must never disappear or look taken.
                         assert!(idx_ref.owned(POOL_BASE + 0x1000, 0x1000));
                         assert!(idx_ref.touches_owned(POOL_END - 0x10, 0x100));
                         assert_eq!(idx_ref.pool_range_of(POOL_BASE + 0x2000), Some((POOL_BASE, POOL_END)));
                         assert!(!idx_ref.touches_taken(POOL_BASE, 0x1000));
                         assert!(!idx_ref.in_taken(POOL_BASE, 0x1000));
 
-                        // Permanent unowned gap between taken buffers and pool must stay clear.
+                        // permanent unowned gap between taken buffers and pool must stay clear.
                         assert!(!idx_ref.owned(GAP_ADDR, 0x1000));
                         assert!(!idx_ref.touches_owned(GAP_ADDR, 0x1000));
                         assert!(!idx_ref.touches_taken(GAP_ADDR, 0x1000));
                         assert!(idx_ref.pool_range_of(GAP_ADDR).is_none());
 
-                        // Probing dynamic taken region must never panic or return inconsistent states.
+                        // probing dynamic taken region must never panic or return inconsistent states.
                         let addr = 0x1000_0000 + ((n + r) & 31) * 0x1_0000;
                         let in_t = idx_ref.in_taken(addr, 0x1000);
                         if in_t {
@@ -2589,7 +2589,7 @@ mod tests {
             counts: [const { AtomicU64::new(0) }; COUNTS],
         };
 
-        // Case 1: unshadowed execute-read reservation nested inside a larger outer graphics-heap placeholder.
+        // case 1: unshadowed execute-read reservation nested inside a larger outer graphics-heap placeholder.
         let regions = vec![
             make_region(0x1000_0000, 0x1000_0000, GRAPHICS_HEAP, 0x2004),
             make_region(0x1200_0000, 0x0100_0000, GRAPHICS_HEAP, GPU_EXECUTE_READ | 0x404),
@@ -2626,7 +2626,7 @@ mod tests {
                 Some(in_execute_read_slow(&regions, at, end)),
                 "exec_read({at:#x}, {len:#x})"
             );
-            // Compare graphics heap snapshot against slow merge algorithm.
+            // compare graphics heap snapshot against slow merge algorithm.
             let mut gh: Vec<(usize, usize)> = regions
                 .iter()
                 .filter(|r| r.flags == GRAPHICS_HEAP)
@@ -2648,14 +2648,14 @@ mod tests {
             assert_eq!(fast_gfx, slow_gfx, "graphics_heap({at:#x}..{end:#x})");
         }
 
-        // Case 2: smaller nested non-execute-read reservation shadows execute-read -> must mark overflow.
+        // case 2: smaller nested non-execute-read reservation shadows execute-read -> must mark overflow.
         let mut shadowed = regions;
         shadowed.push(make_region(0x1210_0000, 0x0010_0000, GRAPHICS_HEAP, 0x2004));
         publish_exec_read(&exec_snap, &shadowed);
         assert_eq!(exec_snap.count.load(Acquire), usize::MAX);
         assert_eq!(exec_snap.contains_range(0x1200_0000, 0x1200_0100, true), None);
 
-        // Case 3: equal-length overlapping reservation shadows execute-read -> must mark overflow.
+        // case 3: equal-length overlapping reservation shadows execute-read -> must mark overflow.
         let mut equal_overlap = vec![
             make_region(0x5000_0000, 0x1000, GRAPHICS_HEAP, GPU_EXECUTE_READ),
             make_region(0x5000_0800, 0x1000, GRAPHICS_HEAP, 0x2004),
@@ -2667,7 +2667,7 @@ mod tests {
         assert_eq!(exec_snap.count.load(Acquire), 1);
         assert_eq!(exec_snap.contains_range(0x5000_0000, 0x5000_1000, true), Some(true));
 
-        // Case 4: > INLINE disjoint graphics-heap runs -> must mark overflow cleanly.
+        // case 4: > INLINE disjoint graphics-heap runs -> must mark overflow cleanly.
         let many_gfx: Vec<Region> = (0..=HEAP_INLINE)
             .map(|i| make_region((i + 1) * 0x1000_0000, 0x1000, GRAPHICS_HEAP, 0x2004))
             .collect();
@@ -2730,11 +2730,11 @@ mod tests {
     #[test]
     fn taken_ranges_and_gap_bound_mirrors_around_taken_buffers() {
         let idx = OwnedIndex::new();
-        // Empty table: nothing met, the whole space is the gap.
+        // empty table: nothing met, the whole space is the gap.
         assert!(idx.taken_ranges(0x1000, 0x1000).is_empty());
         assert_eq!(idx.taken_gap(0x1000, 0x1000), Some((0, usize::MAX)));
 
-        // A pool reservation is not a taken buffer, and is ignored by both.
+        // a pool reservation is not a taken buffer, and is ignored by both.
         {
             let mut t = idx.write();
             t.map.insert(0x5000, (0x8000, Owner::Pool));
@@ -2745,7 +2745,7 @@ mod tests {
             idx.fast.publish(&t);
         }
 
-        // Ranges met: exact bounds, in order, pools excluded. Ranges only
+        // ranges met: exact bounds, in order, pools excluded. ranges only
         // adjacent to a taken buffer meet nothing.
         assert_eq!(idx.taken_ranges(0x1000, 0x2000), vec![(0x2000, 0x3000)]);
         assert_eq!(
@@ -2764,14 +2764,14 @@ mod tests {
         assert_eq!(idx.taken_gap(0x3000, 0x1000), Some((0x3000, 0x4000)));
         assert_eq!(idx.taken_gap(0x6000, 0x1000), Some((0x5000, usize::MAX - 0x10)));
 
-        // Touching or inside a taken buffer: no gap.
+        // touching or inside a taken buffer: no gap.
         assert_eq!(idx.taken_gap(0x2000, 1), None);
         assert_eq!(idx.taken_gap(0x2FFF, 1), None);
         assert_eq!(idx.taken_gap(0x1FFF, 2), None);
         assert_eq!(idx.taken_gap(0x2FFF, 0x1001), None);
         assert_eq!(idx.taken_gap(usize::MAX - 0x10, 1), None);
 
-        // A single taken buffer exercises the snapshot fast paths.
+        // a single taken buffer exercises the snapshot fast paths.
         let one = OwnedIndex::new();
         {
             let mut t = one.write();
@@ -2807,14 +2807,14 @@ mod tests {
             idx.fast.publish(&t);
         }
 
-        // Typical mix: graphics heap / coherent heap misses + alias pool hits.
+        // typical mix: graphics heap / coherent heap misses + alias pool hits.
         let fast_probes = [
             (0x1_2340_0000usize, 0x1000usize),
             (0x3_4560_0000usize, 0x1000usize),
             (0x5_1234_0000usize, 0x4000usize),
             (0x4_0000_1000usize, 0x2000usize),
         ];
-        // Worst-case fallback mix: inside the multi-taken [taken_min, taken_max)
+        // worst-case fallback mix: inside the multi-taken [taken_min, taken_max)
         // bounding box (hits, gaps, and offset reads all fall back to `OWNED.read()`).
         let in_span_probes = [
             (0x2_0000_0000usize, 0x1000usize),

@@ -1,25 +1,25 @@
 //! AMD FSR in place of the title's FidelityFX upscaler: the second answer
 //! of [`crate::dlss`], whose four entry points pass a context made for FSR
-//! here. The title's descriptions are FidelityFX's public API, the same
+//! here. the title's descriptions are FidelityFX's public API, the same
 //! structures AMD's PC runtime takes ([`crate::ffx`]), so FSR is the title's
 //! own calls passed on with what names the console replaced by the host's:
 //! the backend description, the command list and the resources.
 //!
-//! The runtime picks the newest upscaler the card has (FSR 4 on the AMD
+//! the runtime picks the newest upscaler the card has (FSR 4 on the AMD
 //! cards that have it, else FSR 3.1); [`version`] says which.
 //!
 //! AMD's documents ask that every input be readable by a compute shader
 //! when the dispatch is recorded, and the output writable
-//! (`super-resolution-upscaler.md`, "Input resources"). A title texture's
+//! (`super-resolution-upscaler.md`, "Input resources"). a title texture's
 //! host texture is driven by enhanced barriers alone (`crate::barriers`),
 //! and is in the layout the title's barriers leave it in: the state the
-//! title states in the description. So each resource is stated as the
+//! title states in the description. so each resource is stated as the
 //! title states it where that holds the read or unordered access the
 //! runtime needs; one stated without (the title's reactive and
 //! transparency masks, left as its mask pass wrote them,
 //! `gctx_ffx_dispatch_pass_q`) is moved for the
 //! dispatch and back by a transition of the title's kind
-//! ([`crate::barriers::title_transition`]). Not known, the SDK having no
+//! ([`crate::barriers::title_transition`]). not known, the SDK having no
 //! backend source: whether the runtime records barriers of its own on what
 //! it is handed.
 
@@ -61,7 +61,7 @@ type Message = unsafe extern "C" fn(kind: u32, text: *const u16);
 struct DispatchUpscale {
     header: Header,
     command_list: *mut c_void,
-    /// Colour, depth, motion vectors, exposure, reactive, transparency and
+    /// colour, depth, motion vectors, exposure, reactive, transparency and
     /// composition, output.
     resources: [ffx::Resource; 7],
     jitter: [f32; 2],
@@ -89,7 +89,7 @@ const _: () = {
 };
 
 const OUTPUT: usize = 6;
-/// The inputs the dispatch cannot do without: colour, depth, motion
+/// the inputs the dispatch cannot do without: colour, depth, motion
 /// vectors.
 const REQUIRED: [usize; 3] = [0, 1, 2];
 
@@ -99,10 +99,10 @@ const DISPLAY_RESOLUTION_MV: u32 = 1 << 1;
 const MV_JITTERED: u32 = 1 << 2;
 const DEPTH_INVERTED: u32 = 1 << 3;
 
-/// The runtime's answer, at the first ask.
+/// the runtime's answer, at the first ask.
 static PREPARED: OnceLock<Result<String, String>> = OnceLock::new();
 
-/// Makes the runtime ready ([`crate::ffx::prepare`]) and checks that it
+/// makes the runtime ready ([`crate::ffx::prepare`]) and checks that it
 /// offers an upscaler on the host device. Ok: the line to print; Err: why
 /// FSR is not used.
 pub fn prepare() -> Result<String, String> {
@@ -122,26 +122,26 @@ pub fn ready() -> bool {
     PREPARED.get().is_some_and(Result::is_ok)
 }
 
-/// The version the last context made runs, as the runtime names it.
+/// the version the last context made runs, as the runtime names it.
 static RUNNING: Mutex<Option<String>> = Mutex::new(None);
 
-/// The FSR version that answers: the one the last context made runs, else
+/// the FSR version that answers: the one the last context made runs, else
 /// the newest the runtime offers (the one it picks).
 pub fn version() -> Option<String> {
     let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).clone();
     running.or_else(|| if ready() { ffx::versions(ffx::CREATE_UPSCALE).into_iter().next().map(|v| v.1) } else { None })
 }
 
-/// The runtime's context. Destroyed when the last share goes: the title's
+/// the runtime's context. destroyed when the last share goes: the title's
 /// context's, and each host list's that recorded a dispatch of it
 /// ([`crate::host::HostList::hold`]), let go once it has run: the runtime
 /// releases its resources at once.
 struct Runtime {
-    /// One caller at a time (`crate::ffx::Api`).
+    /// one caller at a time (`crate::ffx::Api`).
     context: Mutex<Upscaler>,
 }
 
-// Only a successful dispatch can consume a pending reset. Keep it per
+// only a successful dispatch can consume a pending reset. keep it per
 // context and order it with dispatch under the existing runtime lock.
 struct Upscaler {
     handle: ffx::Context,
@@ -181,22 +181,22 @@ impl Drop for Runtime {
     }
 }
 
-/// The FSR side of a context the title made: the runtime's, if it made one.
+/// the FSR side of a context the title made: the runtime's, if it made one.
 pub(crate) struct Context {
     runtime: Option<Arc<Runtime>>,
 }
 
-/// Since the start: contexts made and destroyed, and refused.
+/// since the start: contexts made and destroyed, and refused.
 static CREATED: AtomicU64 = AtomicU64::new(0);
 static DESTROYED: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
-/// Since the last report: dispatches recorded, failed, and with nothing
+/// since the last report: dispatches recorded, failed, and with nothing
 /// recorded (no host list, resource or context).
 static EVALUATED: AtomicU64 = AtomicU64::new(0);
 static FAILED: AtomicU64 = AtomicU64::new(0);
 static SKIPPED: AtomicU64 = AtomicU64::new(0);
 
-/// The runtime's messages, the first 50.
+/// the runtime's messages, the first 50.
 unsafe extern "C" fn message(kind: u32, text: *const u16) {
     static SAID: AtomicU64 = AtomicU64::new(0);
     if text.is_null() || SAID.fetch_add(1, Relaxed) >= 50 {
@@ -213,7 +213,7 @@ unsafe extern "C" fn message(kind: u32, text: *const u16) {
     tracing::warn!(kind, "FSR: the runtime says: {}", text.trim_end());
 }
 
-/// The version description in the chain of the title's creation, if it has
+/// the version description in the chain of the title's creation, if it has
 /// one.
 fn title_version(desc: *const u8) -> Option<u32> {
     // SAFETY: the title's description, its header first.
@@ -234,10 +234,10 @@ fn title_version(desc: *const u8) -> Option<u32> {
     None
 }
 
-/// The title's `ffxCreateContextDescUpscale` made on the PC runtime: its
+/// the title's `ffxCreateContextDescUpscale` made on the PC runtime: its
 /// flags and sizes, its version description, the host device's backend in
 /// place of its console's, and a message callback of ours (the title gives
-/// none). Returns the context and the runtime's result; a refused context
+/// none). returns the context and the runtime's result; a refused context
 /// has no runtime, and its dispatches record nothing.
 pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let _zone = morfin_host_tracy::zone!("upscaler: FSR context");
@@ -337,7 +337,7 @@ fn once_failed(what: &str, result: u32) {
     }
 }
 
-// Resolving a mask can record an alias copy from another input. Complete
+// resolving a mask can record an alias copy from another input. complete
 // every copy in the original layouts before moving any resource for FSR.
 fn with_dispatch_resources<T, R>(
     original: [u32; 7],
@@ -356,7 +356,7 @@ fn with_dispatch_resources<T, R>(
         }
     }
     let result = record(host, stated);
-    // Restore exactly the layouts we changed, even for a skipped or failed dispatch.
+    // restore exactly the layouts we changed, even for a skipped or failed dispatch.
     for i in (0..7).rev() {
         if stated[i] != original[i] {
             transition(i, ffx::legacy_state(stated[i]), ffx::legacy_state(original[i]));
@@ -365,8 +365,8 @@ fn with_dispatch_resources<T, R>(
     result
 }
 
-// Keep FSR's native RCAS for existing profiles and as a fallback if NIS
-// cannot prepare its output. Never sharpen twice or redirect a disabled pass.
+// keep FSR's native RCAS for existing profiles and as a fallback if NIS
+// cannot prepare its output. never sharpen twice or redirect a disabled pass.
 fn fsr_sharpening<T>(mode: crate::sharpen::Mode, strength: f32, prepare: impl FnOnce() -> Option<T>) -> (f32, Option<T>) {
     if mode == crate::sharpen::Mode::Nis && strength > 0.0 && let Some(target) = prepare() {
         return (0.0, Some(target));
@@ -387,9 +387,9 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
     let mut ran = false;
     crate::list::with_state(title_list, |list, state| {
         ran = true;
-        // A refused context can still receive dispatches. Resolve the list
+        // a refused context can still receive dispatches. resolve the list
         // first so its miss is attached to the correct deferred recording.
-        // Match frame generation's device-loss guard. Keep the miss on this
+        // match frame generation's device-loss guard. keep the miss on this
         // list and skip resource transitions as well as the SDK dispatch.
         let api = ffx::api().filter(|_| !ffx::device_removed());
         let (Some(api), Some(runtime)) = (api, ctx.runtime.as_ref()) else {
@@ -429,7 +429,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
                         crate::sharpen::prepare_target(output, hdr, strength, mode)
                     });
                     if let Some((src, _, _)) = &external {
-                        // Keep even a failed SDK dispatch's scratch alive until retirement.
+                        // keep even a failed SDK dispatch's scratch alive until retirement.
                         list.keep(src);
                         d.resources[OUTPUT] = ffx::resource(src, ffx::STATE_UNORDERED_ACCESS);
                     }
@@ -442,7 +442,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
                         unsafe { (api.dispatch)(handle, &d.header) }
                     });
                     drop(context);
-                    // Write the real UAV before with_dispatch_resources restores its layout.
+                    // write the real UAV before with_dispatch_resources restores its layout.
                     if result.0 == ffx::OK && let Some((src, strength, mode)) = external {
                         crate::sharpen::record_from(list, state, &src, output, hdr, strength, mode);
                     }
@@ -466,9 +466,9 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
             crate::dlssfg::missed_upscale(Some(title_list));
             return;
         };
-        // The runtime left the list in a state of its own.
+        // the runtime left the list in a state of its own.
         state.after_foreign(list);
-        // The list's run needs the context: destroyed only after it.
+        // the list's run needs the context: destroyed only after it.
         list.hold(Box::new(runtime.clone()));
         if result != ffx::OK {
             crate::dlssfg::missed_upscale(Some(title_list));
@@ -477,7 +477,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
         }
         EVALUATED.fetch_add(1, Relaxed);
         code = ffx::OK;
-        // The frame's depth, motion vectors and camera, for the frame
+        // the frame's depth, motion vectors and camera, for the frame
         // generated at its present.
         crate::dlssfg::dispatched(
             list,
@@ -508,7 +508,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
     code
 }
 
-/// The FSR part of the upscaler's report line (diagnostics builds).
+/// the FSR part of the upscaler's report line (diagnostics builds).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) -> String {
     let per = |v: &AtomicU64| v.swap(0, Relaxed) as f64 / frames;
@@ -550,7 +550,7 @@ mod dispatch_tests {
         let result = with_dispatch_resources(
             [UAV, READ, READ, READ, UAV, UAV, READ],
             |i| {
-                // Both mask views depend on the original colour layout.
+                // both mask views depend on the original colour layout.
                 if matches!(i, 4 | 5) {
                     assert!(events.borrow().is_empty());
                 }

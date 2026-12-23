@@ -1,6 +1,6 @@
-//! Run alone in a fresh process. Supply an unmodified compute container with
+//! run alone in a fresh process. supply an unmodified compute container with
 //! no replacement via MORFIN_TEST_COMPUTE_CONTAINER, and the usual replacement
-//! directory via MORFIN_SHADER_REPLACE. All cache files are test-owned.
+//! directory via MORFIN_SHADER_REPLACE. all cache files are test-owned.
 
 use crate::shader_cache as cache;
 use std::fs;
@@ -20,7 +20,7 @@ fn failed_publication_survives_preparation_and_live_shader_use() {
     assert_eq!(cache::store_failures(), 0);
     assert_eq!(cache::stats(), (0, 0));
 
-    // Force a publication error after opening the cache without changing
+    // force a publication error after opening the cache without changing
     // drive permissions or simulating a translation failure.
     fs::remove_dir(&dir).unwrap();
     fs::File::create_new(&dir).unwrap();

@@ -44,7 +44,7 @@ struct Pass {
 
 static PASS: OnceLock<Option<Pass>> = OnceLock::new();
 
-/// A scratch buffer is reused only after every command holding it finishes.
+/// a scratch buffer is reused only after every command holding it finishes.
 /// 16 MiB fits up to 4096x4096 BC7 mips without falling back to CPU detile.
 const SCRATCH_BYTES: u64 = 16 * 1024 * 1024;
 struct Scratch<T> {
@@ -53,12 +53,12 @@ struct Scratch<T> {
     frame: AtomicU64,
     idle_since: AtomicU64,
 }
-// A burst of high-detail textures used to allocate an unlimited number of
+// a burst of high-detail textures used to allocate an unlimited number of
 // default-heap buffers on storage workers, then release them on the next
-// burst. Driver work there can block command recording for hundreds of ms.
-// Keep a bounded, VRAM-aware reusable pool placed in `crate::heaps::Kind::Card`
+// burst. driver work there can block command recording for hundreds of ms.
+// keep a bounded, VRAM-aware reusable pool placed in `crate::heaps::Kind::Card`
 // so burst capacity scales without WDDM creation/teardown stalls, and idle
-// excess arenas return cleanly to the card buffer heap. Overflow is detiled on
+// excess arenas return cleanly to the card buffer heap. overflow is detiled on
 // the requesting CPU worker, which already has the complete source data.
 const SCRATCH_ARENAS_MAX: usize = 4;
 const SCRATCH_ARENAS_TIGHT: usize = 3;
@@ -128,9 +128,9 @@ fn output_buffer_in<T: Clone>(
         return None;
     }
     let mut pool = scratch.lock().unwrap_or_else(|e| e.into_inner());
-    // 1. Pack into an already-active arena from the same frame so same-frame
+    // 1. pack into an already-active arena from the same frame so same-frame
     //    mips share one retire hold and minimize state transitions.
-    // Pick the fullest fit among at most four arenas. This preserves a
+    // pick the fullest fit among at most four arenas. this preserves a
     // larger contiguous tail for the next mip without moving live data.
     let mut best = None;
     for arena in &pool.arenas {
@@ -149,8 +149,8 @@ fn output_buffer_in<T: Clone>(
         arena.idle_since.store(0, Ordering::Relaxed);
         return Some((arena.buffer.clone(), at, arena.clone()));
     }
-    // 2. Prefer a retired idle arena over re-pinning an older in-flight arena.
-    //    The pool is the only owner once all submitted work has retired; only
+    // 2. prefer a retired idle arena over re-pinning an older in-flight arena.
+    //    the pool is the only owner once all submitted work has retired; only
     //    this lock can hand out a new reservation on an idle arena.
     for arena in &pool.arenas {
         if Arc::strong_count(arena) == 1 {
@@ -160,7 +160,7 @@ fn output_buffer_in<T: Clone>(
             return Some((arena.buffer.clone(), 0, arena.clone()));
         }
     }
-    // 3. Grow up to the current VRAM-aware burst limit without holding the lock.
+    // 3. grow up to the current VRAM-aware burst limit without holding the lock.
     if !pool.creating && pool.arenas.len() < limit {
         pool.creating = true;
         drop(pool);
@@ -176,7 +176,7 @@ fn output_buffer_in<T: Clone>(
         pool.arenas.push(arena.clone());
         return Some((arena.buffer.clone(), 0, arena));
     }
-    // 4. Pool is at its limit (or another thread is growing it). Only share an
+    // 4. pool is at its limit (or another thread is growing it). only share an
     //    older-frame in-flight arena while it is under half full so nearly-full
     //    arenas drain on the next GPU fence instead of being perpetually
     //    re-pinned by small mips.
@@ -196,8 +196,8 @@ fn output_buffer_in<T: Clone>(
     None
 }
 
-/// Releases idle scratch arenas beyond the warm reserve (or all idle arenas
-/// when VRAM is over budget). Called periodically off the hot streaming path.
+/// releases idle scratch arenas beyond the warm reserve (or all idle arenas
+/// when VRAM is over budget). called periodically off the hot streaming path.
 pub(crate) fn trim_idle() {
     let figures = crate::cardmem::figures();
     let over_budget = figures.is_some_and(|f| f.over_budget());
@@ -279,8 +279,8 @@ fn make_pass_for(device: &ID3D12Device) -> windows::core::Result<Pass> {
     }
 }
 
-/// Whether GPU detiling is on: `MORFIN_GPU_DETILE=0` (or `off`) is the
-/// kill-switch and keeps every mip on the CPU detile path. Read once; the
+/// whether GPU detiling is on: `MORFIN_GPU_DETILE=0` (or `off`) is the
+/// kill-switch and keeps every mip on the CPU detile path. read once; the
 /// switch is runtime-only and never enters a shader-cache key (the shader
 /// here is an internal FXC `cs_5_1` helper, not a title pipeline).
 pub(crate) fn enabled() -> bool {
@@ -301,8 +301,8 @@ fn make_scratch(size: u64) -> Option<ID3D12Resource> {
     .or_else(|| host.uav_buffer(Pool::Streamed, size))
 }
 
-/// Call after gameplay host initialization. A full-size reservation cannot
-/// consume space in an active arena. Dropping it leaves the whole arena idle.
+/// call after gameplay host initialization. a full-size reservation cannot
+/// consume space in an active arena. dropping it leaves the whole arena idle.
 pub(crate) fn prewarm() {
     if !enabled() || crate::cardmem::figures().is_some_and(|f| f.over_budget()) || pass().is_none() {
         return;
@@ -310,9 +310,9 @@ pub(crate) fn prewarm() {
     drop(output_buffer_in(&SCRATCH, SCRATCH_BYTES, crate::frame::current(), 1, make_scratch));
 }
 
-// Like PengVIn host_textures/staging, keep one CPU-visible card block
-// for sequential mip writes. A burst can spill to the regular upload heap.
-// CPU readbacks never use this path. Only the detile shader reads the data.
+// like PengVIn host_textures/staging, keep one CPU-visible card block
+// for sequential mip writes. a burst can spill to the regular upload heap.
+// CPU readbacks never use this path. only the detile shader reads the data.
 const CARD_BLOCK: u64 = 16 << 20;
 static CARD_BYTES: AtomicU64 = AtomicU64::new(0);
 static RAM_BYTES: AtomicU64 = AtomicU64::new(0);
@@ -323,8 +323,8 @@ struct InputBlock {
     used: u64,
 }
 
-// SAFETY: the resource is free-threaded. The mutex serializes reservations,
-// not writes. Each live writer/GPU submission keeps a lease on its range.
+// SAFETY: the resource is free-threaded. the mutex serializes reservations,
+// not writes. each live writer/GPU submission keeps a lease on its range.
 unsafe impl Send for InputBlock {}
 
 fn reserve_input<T>(buffer: &mut Arc<T>, used: &mut u64, bytes: u64) -> Option<u64> {
@@ -384,7 +384,7 @@ fn try_card_input(bytes: u64) -> Option<(crate::texevents::UploadBuffer, u64, *m
         let budget = crate::cardmem::figures()?;
         if budget.target().saturating_sub(budget.used) < CARD_BLOCK { return None; }
         let Some((resource, mapped)) = host.card_mapped_buffer(Pool::Upload, CARD_BLOCK) else {
-            // Do not retry a failed allocation for every mip in the session.
+            // do not retry a failed allocation for every mip in the session.
             FAILED.store(true, Ordering::Relaxed);
             return None;
         };
@@ -404,7 +404,7 @@ pub(crate) fn report_card_input(frame: u64) {
     }
 }
 
-/// The source upload and scratch output must live until the mip send finishes.
+/// the source upload and scratch output must live until the mip send finishes.
 #[derive(Clone)]
 pub(crate) struct Prepared {
     pub raw: crate::texevents::UploadBuffer,
@@ -436,7 +436,7 @@ pub(crate) fn prepare(
         return None;
     }
     let params = parameters(layout, mip, footprint.Footprint.RowPitch)?;
-    // The last row may omit trailing pitch padding. Check the shader's
+    // the last row may omit trailing pitch padding. check the shader's
     // actual stores against the same footprint we reserve and later copy.
     let row = u64::from(params[0]) * u64::from(params[3]);
     let pitch = u64::from(params[2]);
@@ -490,7 +490,7 @@ fn parameters(layout: &Layout, mip: u32, row_pitch: u32) -> Option<[u32; 24]> {
     Some(params)
 }
 
-// Runtime recording only, outside the manifest's MORFIN_ inputs.
+// runtime recording only, outside the manifest's MORFIN_ inputs.
 fn batch_setting(value: Option<&str>) -> bool {
     !value.is_some_and(|v| ["0", "off", "false", "no"].iter().any(|s| v.trim().eq_ignore_ascii_case(s)))
 }
@@ -507,8 +507,8 @@ enum Command<'a, O, D> {
     Copy(&'a O),
 }
 
-/// Only detile dispatches move. They read immutable upload bytes and write
-/// private scratch. All texture operations stay in the original wave order.
+/// only detile dispatches move. they read immutable upload bytes and write
+/// private scratch. all texture operations stay in the original wave order.
 fn schedule_wave<'a, O, D: 'a>(
     ops: &'a [O],
     batch: bool,
@@ -530,8 +530,8 @@ fn schedule_wave<'a, O, D: 'a>(
             }
             spans.push(span);
         }
-        // Allocation and queue order can differ across producers. Sort only
-        // metadata, never the ops. Adjacent half-open ranges are independent.
+        // allocation and queue order can differ across producers. sort only
+        // metadata, never the ops. adjacent half-open ranges are independent.
         if arenas.is_empty() {
             for op in ops {
                 emit(Copy(op));
@@ -556,8 +556,8 @@ fn schedule_wave<'a, O, D: 'a>(
             return;
         }
     }
-    // A reused reservation must be copied before another dispatch writes it.
-    // Texture copies and transitions leave the compute pass bound.
+    // a reused reservation must be copied before another dispatch writes it.
+    // texture copies and transitions leave the compute pass bound.
     let mut bound_pass = false;
     for op in ops {
         if let Some(d) = detile(op) {
@@ -576,11 +576,11 @@ fn schedule_wave<'a, O, D: 'a>(
     }
 }
 
-/// Record a destination-compatible wave, returning every arena to COMMON.
+/// record a destination-compatible wave, returning every arena to COMMON.
 ///
 /// # Safety
 ///
-/// The caller provides an open graphics list, retains resources through
+/// the caller provides an open graphics list, retains resources through
 /// execution and records only the corresponding texture copies in `copy`.
 pub(crate) unsafe fn record_wave<'a, O>(
     list: &ID3D12GraphicsCommandList,
@@ -588,14 +588,14 @@ pub(crate) unsafe fn record_wave<'a, O>(
     detile: impl Fn(&'a O) -> Option<&'a Prepared>,
     copy: impl FnMut(&O),
 ) {
-    // Every Prepared already initialized PASS. CPU-only waves must never
+    // every Prepared already initialized PASS. CPU-only waves must never
     // trigger shader compilation, even when GPU detiling is disabled.
     let pass = PASS.get().and_then(Option::as_ref);
     // SAFETY: forward the caller's open list, resource holds and copy contract.
     unsafe { record_wave_with(pass, list, ops, batch_enabled(), detile, copy) };
 }
 
-// SAFETY: same list and resource contract as record_wave. The test supplies
+// SAFETY: same list and resource contract as record_wave. the test supplies
 // its own device's pass instead of modifying the process-global one.
 unsafe fn record_wave_with<'a, O>(
     pass: Option<&Pass>,
@@ -654,8 +654,8 @@ unsafe fn dispatch(list: &ID3D12GraphicsCommandList, prepared: &Prepared) {
     }
 }
 
-/// Only layouts whose addresses the format library can calculate are eligible.
-/// The caller retains the CPU detile path for every other layout.
+/// only layouts whose addresses the format library can calculate are eligible.
+/// the caller retains the CPU detile path for every other layout.
 pub(crate) fn supports(layout: &Layout, mip: u32) -> bool {
     let d = &layout.desc;
     let Some(m) = layout.mips.get(mip as usize) else {
@@ -735,7 +735,7 @@ mod tests {
     fn detile_wave_batches_each_arena_once_and_preserves_mixed_writes() {
         use Event::*;
         use Op::*;
-        // All copies can target the same subresource. Arena 7 reservations
+        // all copies can target the same subresource. arena 7 reservations
         // arrive out of order, adjacent, and interleaved with another arena.
         let a = Gpu(7, 512, 1024);
         let b = Gpu(3, 0, 512);
@@ -807,7 +807,7 @@ mod tests {
             let reserve = |mib: u64| output_buffer_in(&pool, mib << 20, 1, limit, Some).unwrap();
             let a = reserve(9);
             let b = reserve(12);
-            // First fit leaves 3 and 4 MiB free, forcing growth or CPU fallback.
+            // first fit leaves 3 and 4 MiB free, forcing growth or CPU fallback.
             let small = reserve(4);
             let large = reserve(7);
             assert!(Arc::ptr_eq(&small.2, &b.2));
@@ -898,23 +898,23 @@ mod tests {
     fn scratch_pool_avoids_repinning_nearly_full_older_frame_arenas() {
         let pool = Mutex::new(ScratchPool::new());
         let make = |size| Some(size);
-        // Frame 1 fills arena 0 past half capacity (12 MiB of 16 MiB).
+        // frame 1 fills arena 0 past half capacity (12 MiB of 16 MiB).
         let frame1 = output_buffer_in(&pool, 12 << 20, 1, 2, make).unwrap();
         assert_eq!(frame1.1, 0);
-        // Frame 2 arrives while frame 1 is still in flight: small mip must NOT
+        // frame 2 arrives while frame 1 is still in flight: small mip must NOT
         // re-pin arena 0, so arena 0 can retire cleanly after frame 1 finishes.
         let frame2 = output_buffer_in(&pool, 256 << 10, 2, 2, make).unwrap();
         assert!(!Arc::ptr_eq(&frame1.2, &frame2.2));
         assert_eq!(frame2.1, 0);
-        // Same-frame mips pack into frame 2's arena.
+        // same-frame mips pack into frame 2's arena.
         let frame2_b = output_buffer_in(&pool, 256 << 10, 2, 2, |_| panic!("pack same frame")).unwrap();
         assert!(Arc::ptr_eq(&frame2.2, &frame2_b.2));
         assert_eq!(frame2_b.1, 256 << 10);
-        // Frame 3 arrives with both arenas in flight at limit=2: arena 0 is >=50%
+        // frame 3 arrives with both arenas in flight at limit=2: arena 0 is >=50%
         // full so it is NOT re-pinned; arena 1 is <50% full so frame 3 may share it.
         let frame3 = output_buffer_in(&pool, 512 << 10, 3, 2, |_| panic!("at limit")).unwrap();
         assert!(Arc::ptr_eq(&frame2.2, &frame3.2));
-        // Once frame 1 retires, arena 0 resets cleanly to offset 0.
+        // once frame 1 retires, arena 0 resets cleanly to offset 0.
         drop(frame1);
         let reused = output_buffer_in(&pool, 1 << 20, 4, 2, |_| panic!("reuse idle")).unwrap();
         assert_eq!(reused.1, 0);
@@ -941,14 +941,14 @@ mod tests {
         let b = output_buffer_in(&pool, SCRATCH_BYTES, 1, 3, Some).unwrap();
         let c = output_buffer_in(&pool, SCRATCH_BYTES, 1, 3, Some).unwrap();
         drop((a, b, c));
-        // First tick stamps idle_since; excess above limit=3 is 0 so none dropped yet.
+        // first tick stamps idle_since; excess above limit=3 is 0 so none dropped yet.
         assert!(trim_idle_in(&pool, 1_000, 3, 1, SCRATCH_IDLE_MS).is_empty());
         assert_eq!(pool.lock().unwrap().arenas.len(), 3);
-        // After SCRATCH_IDLE_MS, keep only 1 warm idle arena.
+        // after SCRATCH_IDLE_MS, keep only 1 warm idle arena.
         let dropped = trim_idle_in(&pool, 1_000 + SCRATCH_IDLE_MS, 3, 1, SCRATCH_IDLE_MS);
         assert_eq!(dropped.len(), 2);
         assert_eq!(pool.lock().unwrap().arenas.len(), 1);
-        // Over-budget (keep=0) drops even the warm arena immediately.
+        // over-budget (keep=0) drops even the warm arena immediately.
         let dropped = trim_idle_in(&pool, 2_000 + SCRATCH_IDLE_MS, 1, 0, SCRATCH_IDLE_MS);
         assert_eq!(dropped.len(), 1);
         assert!(pool.lock().unwrap().arenas.is_empty());
@@ -1025,7 +1025,7 @@ mod tests {
             let footprint = D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default();
             assert!(prepare(&layout, 0, &source, footprint, 1024).is_none());
         }
-        // A mip the layout does not have declines the same way.
+        // a mip the layout does not have declines the same way.
         let layout = layout(Swizzle::SW_64KB_S, Dimension::Tex2d, 512, 512, 1);
         let source = vec![0u8; 1024];
         let footprint = D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default();
@@ -1291,8 +1291,8 @@ mod tests {
                     .expect("list");
                 let texture_location = copy_location(&texture, None);
                 let readback_location = copy_location(&readback, Some(footprint));
-                // Two independent detiles overwrite the same subresource.
-                // A reversed copy order would leave zeros in the readback.
+                // two independent detiles overwrite the same subresource.
+                // a reversed copy order would leave zeros in the readback.
                 let zeros = buffer(
                     &device,
                     D3D12_HEAP_TYPE_UPLOAD,

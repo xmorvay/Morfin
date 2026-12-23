@@ -29,14 +29,14 @@ thread_local! {
 }
 
 struct Deferred {
-    /// Wait for this submission, including its copy-back, to finish.
+    /// wait for this submission, including its copy-back, to finish.
     tag: u64,
     objects: Vec<Retired>,
 }
 static PENDING: Mutex<VecDeque<Deferred>> = Mutex::new(VecDeque::new());
 static HAS_PENDING: AtomicBool = AtomicBool::new(false);
 
-/// Capture retirements from this thread's sweep before the normal
+/// capture retirements from this thread's sweep before the normal
 /// retirement path can drop them or hand them to the reaper.
 pub(super) fn capture<T: 'static>(object: T) -> Option<T> {
     let mut object = Some(object);
@@ -51,8 +51,8 @@ pub(super) fn capture<T: 'static>(object: T) -> Option<T> {
 }
 
 impl super::Host {
-    /// All the sweep's shadows wait for the same tag. Keep their existing
-    /// vector as one captured object. Like individual shadows, it drops at
+    /// all the sweep's shadows wait for the same tag. keep their existing
+    /// vector as one captured object. like individual shadows, it drops at
     /// burial and never enters the raw D3D12 resource reaper.
     pub(crate) fn retire_idle_shadows(shadows: Vec<Arc<crate::shadow::Shadow>>) {
         retire_idle_batch(shadows, super::retire);
@@ -60,15 +60,15 @@ impl super::Host {
 }
 
 fn retire_idle_batch<T: Send + Sync + 'static>(shadows: Vec<Arc<T>>, retire: impl FnMut(Arc<T>)) {
-    // Outside a captured sweep, preserve each object's normal fence check,
+    // outside a captured sweep, preserve each object's normal fence check,
     // retirement count and target-view invalidation.
     if let Some(shadows) = capture(shadows) {
         shadows.into_iter().for_each(retire);
     }
 }
 
-/// Runs under the submission lock. The sweep's own idle and reference
-/// checks still apply. After unlinking the objects, keep them alive behind
+/// runs under the submission lock. the sweep's own idle and reference
+/// checks still apply. after unlinking the objects, keep them alive behind
 /// the current flights and the extra submission lag.
 pub(super) fn sweep() {
     SWEEP_RETIRED.with(|retired| *retired.borrow_mut() = Some(Vec::new()));
@@ -84,7 +84,7 @@ pub(super) fn sweep() {
     HAS_PENDING.store(true, Release);
 }
 
-/// Take fence-complete batches under the lock and release them outside it.
+/// take fence-complete batches under the lock and release them outside it.
 pub(super) fn bury(finished: u64) {
     if !HAS_PENDING.load(Acquire) {
         return;

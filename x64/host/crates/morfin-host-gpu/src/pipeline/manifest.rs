@@ -1,39 +1,39 @@
-//! The warm manifest: for each title pipeline made in an earlier run of the
+//! the warm manifest: for each title pipeline made in an earlier run of the
 //! same build, the name of its blob on disk (`super::blobs::name`), so that a
 //! start after the first passes over a pipeline made only for its blob
 //! (`super::make`, `Pending::make`) without translating its shaders or
 //! describing its host pipeline (`HostPipeline::new`) to learn that name.
 //!
-//! Ported from LarpCity (`gamingwithhomie69/larpcity` `pipeline/manifest.rs`,
+//! ported from LarpCity (`gamingwithhomie69/larpcity` `pipeline/manifest.rs`,
 //! GPL-3.0-or-later) and adapted to VODKA's shader-cache identity and runtime
-//! switches. Per-identity storage adapted from wh0am-i
+//! switches. per-identity storage adapted from wh0am-i
 //! (skuza-oss/vodka#1314).
 //!
-//! A blob's name is a hash of the host description, which follows from the
+//! a blob's name is a hash of the host description, which follows from the
 //! title pipeline's key only for one build of everything between them: the
 //! executable (translator, root signatures, the host's description of the
 //! state), the translation's settings ([`translation_settings`]), the
 //! screen effects left out (`crate::shader_cache::postfx_asked`), the
 //! shader replacements, the static samplers' places (`super::samplers`), the
-//! host's D3D12 runtime and the environment's switches. The file holds a hash
+//! host's D3D12 runtime and the environment's switches. the file holds a hash
 //! of all of them ([`Parts`]); each identity has its own file and its header
-//! must still match. A name with this run's own sampler places is never
-//! kept ([`note`]). A pipeline passed over by the manifest still has its blob
+//! must still match. a name with this run's own sampler places is never
+//! kept ([`note`]). a pipeline passed over by the manifest still has its blob
 //! checked on disk (`super::blobs::on_disk`), so a missing or deleted blob is
 //! made as before.
 //!
-//! Each `warm-manifest-v2-<identity>.bin` beside the blobs holds [`MAGIC`], the
-//! identity (32 bytes), then records in strictly increasing key order. Each
-//! record pairs a 16-byte title pipeline key with a 16-byte blob name. The
-//! final 32 bytes are the BLAKE3 digest of the header and all records. A
+//! each `warm-manifest-v2-<identity>.bin` beside the blobs holds [`MAGIC`], the
+//! identity (32 bytes), then records in strictly increasing key order. each
+//! record pairs a 16-byte title pipeline key with a 16-byte blob name. the
+//! final 32 bytes are the BLAKE3 digest of the header and all records. a
 //! damaged manifest is discarded in full because even an incorrect name can
-//! refer to a usable blob for a different pipeline. When entries change,
+//! refer to a usable blob for a different pipeline. when entries change,
 //! `super::blobs::save_created` publishes the whole file by atomic rename.
 //!
 //! `MORFIN_WARM_MANIFEST` (read as `morfin_host_core::switch::word_in` reads a word):
 //! unset, empty, `1`, `on`, `true` or `yes` on; `0`, `off`, `false` or `no`
 //! off; `verify` makes each pipeline the manifest would pass over anyway and
-//! warns of an entry whose name differs. Any other value warns and is on.
+//! warns of an entry whose name differs. any other value warns and is on.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -46,28 +46,28 @@ use std::sync::{Mutex, Once, OnceLock};
 use morfin_host_shader::emit::Strips;
 
 const FILE_PREFIX: &str = "warm-manifest-v2-";
-/// Keep a few configurations across upgrades without accumulating a file per executable forever.
+/// keep a few configurations across upgrades without accumulating a file per executable forever.
 const KEEP_MANIFESTS: usize = 8;
 const MAGIC: &[u8; 8] = b"VICMAN02";
-/// The first of the identity's parts: a change of the format or of what a
+/// the first of the identity's parts: a change of the format or of what a
 /// name follows from changes it.
 const VERSION: &[u8] = b"warm-manifest-v2";
 const IDENTITY: usize = 32;
 const HEADER: usize = MAGIC.len() + IDENTITY;
 const RECORD: usize = 32;
 
-/// Variables of these names change nothing a blob's name follows from:
+/// variables of these names change nothing a blob's name follows from:
 /// runtime knobs, logging, UI/presentation toggles, stall and crash
 /// diagnostics, and this switch itself.
 const RUNTIME_ONLY: &[&str] = &[
-    // The view-age switch (`texevents`): whether a streamed texture's view
-    // is made ahead and its slot held, or the young ones only counted. It
+    // the view-age switch (`texevents`): whether a streamed texture's view
+    // is made ahead and its slot held, or the young ones only counted. it
     // is read at record time and reaches no pipeline's description, so an
-    // A/B of it keeps the manifest.
+    // a/B of it keeps the manifest.
     "MORFIN_VIEW_AGE",
-    // These waits affect command recording only, never the pipeline description.
+    // these waits affect command recording only, never the pipeline description.
     "MORFIN_RTAS_COPY_BARRIER",
-    // Profile storage is independent of pipeline descriptions. The actual
+    // profile storage is independent of pipeline descriptions. the actual
     // post-processing settings are hashed separately in identity_now.
     "MORFIN_DATA_DIR",
     "MORFIN_LOADED_DETILE",
@@ -138,10 +138,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_PSO_PREBIND",
     "MORFIN_BG_ECORES",
     "MORFIN_PIPELINE_BANNER",
-    // Scheduling and input switches do not change a PSO (hodenbaer #1201).
+    // scheduling and input switches do not change a PSO (hodenbaer #1201).
     "MORFIN_PIPELINE_WORKERS",
     "MORFIN_PIPELINE_RECOVERY",
-    // How a submission is split for the queue (`host::sendprep`).
+    // how a submission is split for the queue (`host::sendprep`).
     "MORFIN_SEND_AS_PREPARED",
     "MORFIN_SEND_AS_PREPARED_PARTS",
     "MORFIN_SEND_AS_PREPARED_MIN_WEIGHT",
@@ -163,7 +163,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_KEEP_GRAPHICS_PIPELINES",
     "MORFIN_DRIVER_CACHE_TRIM", "MORFIN_KEEP_MIN_FREE_MB",
     "MORFIN_TILES_AFTER_COPIES", "MORFIN_COMPILER_GUARD",
-    // Resource placement and which thread records the same command lists.
+    // resource placement and which thread records the same command lists.
     "MORFIN_PLACE_MOVE", "MORFIN_COPY_ADMIT_RESERVE_MB", "MORFIN_COPY_SLAB_BUDGET", "MORFIN_COPY_SLAB_BINS", "MORFIN_COPY_SLAB_REUSE",
     "MORFIN_BIND_SPARE_TRIM", "MORFIN_IDLE_INDIRECT_CAP_MB",
     "MORFIN_ASYNC_CLOSE", "MORFIN_CBV_SCRATCH_REUSE", "MORFIN_SECONDARY_MIP_BIAS",
@@ -180,7 +180,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_LOG",
     "MORFIN_LOG_FILE",
     "MORFIN_CARD_TIMES",
-    // Private recording paths, sample position and pacing have no effect
+    // private recording paths, sample position and pacing have no effect
     // on translated title shaders or the pipeline descriptions they use.
     "MORFIN_CAPTURE",
     "MORFIN_CAPTURE_FULLRES",
@@ -219,7 +219,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_SHARPEN_RCAS_TILE",
     "MORFIN_DLSS_PRESET",
     "MORFIN_XESS_FG",
-    // Frame pacing and memory reporting do not change pipeline descriptions.
+    // frame pacing and memory reporting do not change pipeline descriptions.
     "MORFIN_FRAME_RATE",
     "MORFIN_FRAME_CATCH_UP",
     "MORFIN_FLIP_REBASE",
@@ -228,7 +228,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_INSTANCE_LIST_GUARD",
     "MORFIN_RECORD_POOL",
     "MORFIN_NR_DIRECT_LEGACY",
-    // Input and prompts. Keep these exact so an unrelated new switch
+    // input and prompts. keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "MORFIN_MOUSE_RAW_THREAD",
     "MORFIN_INPUT_SCRIPT",
@@ -242,7 +242,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_DS_LIGHTBAR",
     "MORFIN_DS_TOUCHPAD",
     "MORFIN_DS_SDL",
-    // Store entitlements, the DirectStorage cap and queue/thread layout.
+    // store entitlements, the DirectStorage cap and queue/thread layout.
     "MORFIN_OWNED",
     "MORFIN_DSTORAGE_CACHE_GB",
     "MORFIN_DSTORAGE_PRIORITY",
@@ -314,7 +314,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_RT_COMPACT_MOST",
     "MORFIN_RT_SLAB_HEAPS",
 ];
-/// Nor do those with these prefixes.
+/// nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["MORFIN_PRELOAD_", "MORFIN_LOG_", "MORFIN_FRAME_WARP"];
 
 /// `MORFIN_WARM_MANIFEST`.
@@ -325,7 +325,7 @@ pub(crate) enum Mode {
     Verify,
 }
 
-/// The words `MORFIN_WARM_MANIFEST` takes.
+/// the words `MORFIN_WARM_MANIFEST` takes.
 const WORDS: [&str; 9] = ["0", "off", "false", "no", "1", "on", "true", "yes", "verify"];
 
 /// `MORFIN_WARM_MANIFEST`'s mode: on unless an off word or `verify`; a value
@@ -351,18 +351,18 @@ fn parse_mode(value: Option<&OsStr>) -> Mode {
     }
 }
 
-/// What `Pending::make` does with a pipeline.
+/// what `Pending::make` does with a pipeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Warm {
-    /// Describes and makes it as without a manifest (`blobs::unless_on_disk`).
+    /// describes and makes it as without a manifest (`blobs::unless_on_disk`).
     Normal,
-    /// Passes it over: its blob is on disk under the name the manifest has.
+    /// passes it over: its blob is on disk under the name the manifest has.
     Skip,
-    /// Describes it as without a manifest and checks the name against it.
+    /// describes it as without a manifest and checks the name against it.
     Verify,
 }
 
-/// What `Pending::make` does with a pipeline made only for its blob
+/// what `Pending::make` does with a pipeline made only for its blob
 /// (`warming`), given whether the manifest has a name for it (`listed`) and
 /// whether a blob of that name is on disk.
 pub(crate) fn warm_decision(mode: Mode, warming: bool, listed: bool, on_disk: bool) -> Warm {
@@ -376,7 +376,7 @@ pub(crate) fn warm_decision(mode: Mode, warming: bool, listed: bool, on_disk: bo
     }
 }
 
-/// Pipelines passed over by the manifest, and entries `verify` found wrong.
+/// pipelines passed over by the manifest, and entries `verify` found wrong.
 pub(crate) static SKIPPED: AtomicU64 = AtomicU64::new(0);
 pub(crate) static MISMATCHED: AtomicU64 = AtomicU64::new(0);
 
@@ -393,21 +393,21 @@ struct Loaded {
 
 struct State {
     entries: Entries,
-    /// Changed since the file was read or written.
+    /// changed since the file was read or written.
     dirty: bool,
 }
 
 static MANIFEST: OnceLock<Loaded> = OnceLock::new();
-/// One save at a time, in the order their contents were taken.
+/// one save at a time, in the order their contents were taken.
 static FLUSHING: Mutex<()> = Mutex::new(());
 
 fn state(loaded: &Loaded) -> std::sync::MutexGuard<'_, State> {
     loaded.state.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Reads the manifest of this build, if it is on (`make::listed`, before
+/// reads the manifest of this build, if it is on (`make::listed`, before
 /// the listed pipelines are queued; until then every pipeline is made as
-/// without one). Hashes the executable, on the calling thread.
+/// without one). hashes the executable, on the calling thread.
 pub(crate) fn load() {
     if MANIFEST.get().is_some() {
         return;
@@ -460,8 +460,8 @@ fn manifest_path(dir: &Path, identity: &[u8; IDENTITY]) -> PathBuf {
     dir.join(format!("{FILE_PREFIX}{hex}.bin"))
 }
 
-/// Rebuild missing or invalid manifests from the usual pipeline descriptions.
-/// Leave both forms of unchecked v1 manifest untouched for downgrades.
+/// rebuild missing or invalid manifests from the usual pipeline descriptions.
+/// leave both forms of unchecked v1 manifest untouched for downgrades.
 fn load_from(dir: &Path, identity: [u8; IDENTITY], mode: Mode) -> (Loaded, &'static str) {
     let path = manifest_path(dir, &identity);
     let read = match std::fs::read(&path) {
@@ -474,9 +474,9 @@ fn load_from(dir: &Path, identity: [u8; IDENTITY], mode: Mode) -> (Loaded, &'sta
     };
     let (entries, found) = match read {
         Ok(entries) => {
-            // A fully warm configuration can run for months without a
-            // checkpoint. Count a successful load for retention too, once
-            // per process. Read-only caches remain usable.
+            // a fully warm configuration can run for months without a
+            // checkpoint. count a successful load for retention too, once
+            // per process. read-only caches remain usable.
             if path.symlink_metadata().is_ok_and(|m| m.is_file())
                 && let Ok(file) = File::options().write(true).open(&path)
             {
@@ -504,7 +504,7 @@ fn active() -> Option<&'static Loaded> {
     })
 }
 
-// Never count entries built or published during this run as warm reuse.
+// never count entries built or published during this run as warm reuse.
 static ORIGINAL_ENTRIES: OnceLock<usize> = OnceLock::new();
 
 pub(super) fn original_entries() -> Option<usize> {
@@ -512,12 +512,12 @@ pub(super) fn original_entries() -> Option<usize> {
     ORIGINAL_ENTRIES.get().copied()
 }
 
-/// The mode of a loaded manifest; [`Mode::Off`] without one.
+/// the mode of a loaded manifest; [`Mode::Off`] without one.
 pub(crate) fn mode() -> Mode {
     active().map_or(Mode::Off, |loaded| loaded.mode)
 }
 
-/// The blob's name the manifest has for the title pipeline with `key`.
+/// the blob's name the manifest has for the title pipeline with `key`.
 pub(crate) fn expected(key: &str) -> Option<String> {
     let loaded = active()?;
     let key = hex16(key)?;
@@ -525,9 +525,9 @@ pub(crate) fn expected(key: &str) -> Option<String> {
     Some(to_hex(&name))
 }
 
-/// The title pipeline with `key` was made, loaded or passed over under the
-/// blob's name `name` (`blobs::take_last_name`). A key or name that is not
-/// 32 lower-case hex digits is not kept. A name that holds this run's own
+/// the title pipeline with `key` was made, loaded or passed over under the
+/// blob's name `name` (`blobs::take_last_name`). a key or name that is not
+/// 32 lower-case hex digits is not kept. a name that holds this run's own
 /// static sampler places (`run_own`, `super::samplers::take_run_own`) is not
 /// kept either, and drops the key's entry: a later run never reads that blob,
 /// and would pass the pipeline over for an older one of another name.
@@ -547,13 +547,13 @@ fn described_into(entries: &mut Entries, key: &str, name: Option<&str>, run_own:
     name.is_some_and(|name| note_into(entries, key, name))
 }
 
-/// Puts `key`'s `name` in `entries`; whether that changed them.
+/// puts `key`'s `name` in `entries`; whether that changed them.
 fn note_into(entries: &mut Entries, key: &str, name: &str) -> bool {
     let (Some(key), Some(name)) = (hex16(key), hex16(name)) else { return false };
     entries.insert(key, name) != Some(name)
 }
 
-/// Drops the entry of the title pipeline with `key`.
+/// drops the entry of the title pipeline with `key`.
 pub(crate) fn forget(key: &str) {
     let (Some(loaded), Some(key)) = (active(), hex16(key)) else { return };
     let mut state = state(loaded);
@@ -580,14 +580,14 @@ pub(crate) fn verified(key: &str, expected: &str, actual: Option<&str>) -> bool 
     false
 }
 
-/// An executable change can rebuild the manifest entirely from existing
-/// blobs. Neither new blob writes nor new title creations are required.
+/// an executable change can rebuild the manifest entirely from existing
+/// blobs. neither new blob writes nor new title creations are required.
 pub(super) fn waiting() -> bool {
     active().is_some_and(|loaded| state(loaded).dirty)
 }
 
-/// Writes the manifest if it changed (`blobs::save_created`): the number of
-/// entries written, `None` without a manifest or a change. A failed write
+/// writes the manifest if it changed (`blobs::save_created`): the number of
+/// entries written, `None` without a manifest or a change. a failed write
 /// is tried again at the next save.
 pub(crate) fn flush() -> Option<io::Result<usize>> {
     flush_loaded(active()?)
@@ -623,12 +623,12 @@ fn flush_loaded(loaded: &Loaded) -> Option<io::Result<usize>> {
     }
 }
 
-/// Retention only needs to recognize our own files. Reuse also requires the digest.
+/// retention only needs to recognize our own files. reuse also requires the digest.
 fn matches_header(header: &[u8; HEADER], identity: &[u8; IDENTITY]) -> bool {
     header.starts_with(MAGIC) && header[MAGIC.len()..] == identity[..]
 }
 
-/// Verify the entire snapshot before trusting any mapping.
+/// verify the entire snapshot before trusting any mapping.
 fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
     let (body, digest) = bytes.split_last_chunk::<{ blake3::OUT_LEN }>()?;
     let (header, payload) = body.split_first_chunk::<HEADER>()?;
@@ -649,8 +649,8 @@ fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
     Some(entries)
 }
 
-/// Copy the records directly into the file buffer while holding the state lock.
-/// Allocate the digest space now so we can finish the snapshot in place.
+/// copy the records directly into the file buffer while holding the state lock.
+/// allocate the digest space now so we can finish the snapshot in place.
 fn snapshot(
     identity: &[u8; IDENTITY],
     entries: impl ExactSizeIterator<Item = ([u8; 16], [u8; 16])>,
@@ -667,7 +667,7 @@ fn snapshot(
     bytes
 }
 
-/// Sort and hash after releasing the state lock. Reading each unique key
+/// sort and hash after releasing the state lock. reading each unique key
 /// as big-endian preserves the v2 byte order without comparing blob names.
 fn finish_snapshot(bytes: &mut [u8]) {
     let (body, digest) = bytes.split_at_mut(bytes.len() - blake3::OUT_LEN);
@@ -677,7 +677,7 @@ fn finish_snapshot(bytes: &mut [u8]) {
     digest.copy_from_slice(blake3::hash(body).as_bytes());
 }
 
-/// Writes `bytes` to a temporary name beside `path`, renamed over it when
+/// writes `bytes` to a temporary name beside `path`, renamed over it when
 /// whole: the file under `path` is always a whole one.
 fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
@@ -696,8 +696,8 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     written
 }
 
-/// Best effort after the first successful publication. Keep this file and
-/// the most recently used others. Never walk blob buckets or touch the
+/// best effort after the first successful publication. keep this file and
+/// the most recently used others. never walk blob buckets or touch the
 /// older formats, temporary files, links or a file whose header doesn't match.
 fn trim_manifests(current: &Path) {
     let Some(dir) = current.parent() else { return };
@@ -728,7 +728,7 @@ fn trim_manifests(current: &Path) {
             kept += 1;
             continue;
         }
-        // Another process may have replaced this manifest during the scan.
+        // another process may have replaced this manifest during the scan.
         if std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.modified().ok() == Some(modified)) {
             let _ = std::fs::remove_file(path);
         }
@@ -761,30 +761,30 @@ fn to_hex(bytes: &[u8; 16]) -> String {
     })
 }
 
-/// What a blob's name follows from, beyond the title pipeline's key.
+/// what a blob's name follows from, beyond the title pipeline's key.
 #[derive(Clone)]
 struct Parts {
-    /// The blobs' folder (adapter, driver and PIX mode, or vkd3d-proton's host).
+    /// the blobs' folder (adapter, driver and PIX mode, or vkd3d-proton's host).
     dir: Vec<u8>,
-    /// The executable's hash: the translator, the host's description of a
+    /// the executable's hash: the translator, the host's description of a
     /// pipeline and every other compiled part.
     exe: [u8; 32],
-    /// The translation's settings ([`translation_settings`]); its sources
+    /// the translation's settings ([`translation_settings`]); its sources
     /// are in [`Parts::exe`].
     translation: [u8; 32],
-    /// The screen effects left out (`crate::shader_cache::postfx_asked`):
+    /// the screen effects left out (`crate::shader_cache::postfx_asked`):
     /// given by the settings file, not the environment, they change the
     /// translation of the programs they strip and drop their replacements.
     postfx: Strips,
     diagnostics: bool,
-    /// The shader replacements (`crate::shader_replace::identity`).
+    /// the shader replacements (`crate::shader_replace::identity`).
     replacements: [u8; 32],
-    /// What the static samplers' places in a name are this run
+    /// what the static samplers' places in a name are this run
     /// (`super::samplers::identity`): the list's, none, or this run's own.
     samplers: &'static [u8],
-    /// The loaded D3D12 runtime's modules: path and bytes.
+    /// the loaded D3D12 runtime's modules: path and bytes.
     modules: [Vec<u8>; 2],
-    /// The `MORFIN_` and `VKD3D_` variables that may change a description.
+    /// the `MORFIN_` and `VKD3D_` variables that may change a description.
     env: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
@@ -816,7 +816,7 @@ impl Parts {
     }
 }
 
-/// This run's identity, `None` (no manifest) if the executable cannot be read.
+/// this run's identity, `None` (no manifest) if the executable cannot be read.
 fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
     let exe = match exe_hash() {
         Ok(exe) => exe,
@@ -825,19 +825,19 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
             return None;
         }
     };
-    // Key the same active shadow variant as the pipeline workers. Without a
+    // key the same active shadow variant as the pipeline workers. without a
     // selected adapter there is no reliable replacement identity to reuse.
     crate::host::host()?;
     let parts = Parts {
         dir: dir.as_os_str().as_encoded_bytes().to_vec(),
         exe,
         translation: translation_settings(),
-        // The settings file is read before the title runs (`morfin_host_hle::settings::load`),
+        // the settings file is read before the title runs (`morfin_host_hle::settings::load`),
         // so before its first pipeline loads the manifest (`make::listed`).
         postfx: crate::shader_cache::postfx_asked(),
         diagnostics: cfg!(feature = "diagnostics"),
         replacements: crate::shader_replace::identity(),
-        // After the host is made: its device primes the samplers.
+        // after the host is made: its device primes the samplers.
         samplers: super::samplers::identity(),
         modules: [module("d3d12.dll"), module("D3D12Core.dll")],
         env: blob_env(std::env::vars_os()),
@@ -845,7 +845,7 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
     Some(parts.identity())
 }
 
-/// The settings a translation runs with, matching `crate::shader_cache::build`.
+/// the settings a translation runs with, matching `crate::shader_cache::build`.
 fn translation_settings() -> [u8; 32] {
     crate::shader_cache::translation_settings()
 }
@@ -862,7 +862,7 @@ fn exe_hash() -> io::Result<[u8; 32]> {
     Ok(*hash.finalize().as_bytes())
 }
 
-/// The loaded module `name`: its path and the bytes of its file, or that it
+/// the loaded module `name`: its path and the bytes of its file, or that it
 /// is not loaded.
 fn module(name: &str) -> Vec<u8> {
     use std::os::windows::ffi::OsStringExt;
@@ -899,7 +899,7 @@ fn module(name: &str) -> Vec<u8> {
     out
 }
 
-/// The bytes of the file at `path`, hashed: a replaced module changes this
+/// the bytes of the file at `path`, hashed: a replaced module changes this
 /// even when its size and modification time are put back.
 fn module_bytes(path: &Path) -> std::io::Result<[u8; 32]> {
     let mut file = File::open(path)?;
@@ -908,17 +908,17 @@ fn module_bytes(path: &Path) -> std::io::Result<[u8; 32]> {
     Ok(*hash.finalize().as_bytes())
 }
 
-/// Whether the variable `key` may change what a pipeline is described as.
+/// whether the variable `key` may change what a pipeline is described as.
 fn affects_blobs(key: &OsStr) -> bool {
     let key = key.to_string_lossy().to_ascii_uppercase();
     (key.starts_with("MORFIN_") || key.starts_with("VKD3D_"))
-        // Shared translation settings include the override and the selected mask.
+        // shared translation settings include the override and the selected mask.
         && key != "MORFIN_AMD_FAST_FP"
         && !RUNTIME_ONLY.contains(&key.as_str())
         && !RUNTIME_ONLY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
 }
 
-/// Those of `vars` that [`affects_blobs`], sorted by name and value.
+/// those of `vars` that [`affects_blobs`], sorted by name and value.
 fn blob_env(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<(Vec<u8>, Vec<u8>)> {
     let mut env: Vec<_> = vars
         .filter(|(key, _)| affects_blobs(key))
@@ -1200,8 +1200,8 @@ mod tests {
 
     #[test]
     fn worker_counts_preserve_the_warm_manifest() {
-        // A warm start adds workers unless one of the first three asks for a
-        // count. Asking must not itself make the next start a cold one.
+        // a warm start adds workers unless one of the first three asks for a
+        // count. asking must not itself make the next start a cold one.
         for name in [
             "MORFIN_PIPELINE_WORKERS", "MORFIN_PRELOAD_THREADS", "MORFIN_PRELOAD_CPU",
             "MORFIN_IN_WORLD_PIPELINE_WORKERS", "MORFIN_PIPELINE_RECOVERY",
@@ -1288,7 +1288,7 @@ mod tests {
         assert!(state(&loaded).entries.is_empty());
         assert!(flush_loaded(&loaded).is_none());
         *state(&loaded) = State { entries: Entries::from([(name(1), name(3))]), dirty: true };
-        // Block the final rename after the temporary file was written.
+        // block the final rename after the temporary file was written.
         std::fs::create_dir(&loaded.path)?;
         assert!(flush_loaded(&loaded).unwrap().is_err());
         assert!(state(&loaded).dirty);
@@ -1362,7 +1362,7 @@ mod tests {
             File::options().write(true).open(path)?.set_modified(UNIX_EPOCH + Duration::from_secs(1_600_000_000))?;
         }
         std::fs::create_dir(old(93))?;
-        // The oldest file is still in use, without any new entries to save.
+        // the oldest file is still in use, without any new entries to save.
         let (warm, found) = load_from(&dir, [1; IDENTITY], Mode::On);
         assert_eq!(found, "current");
         assert!(flush_loaded(&warm).is_none());
@@ -1385,7 +1385,7 @@ mod tests {
         let entries = Entries::from([(name(1), name(2))]);
         let (loaded, _) = load_from(&dir, [7; IDENTITY], Mode::On);
         *state(&loaded) = State { entries: entries.clone(), dirty: true };
-        // A file in the directory's place forces a real failed write.
+        // a file in the directory's place forces a real failed write.
         std::fs::write(&dir, b"occupied")?;
         assert!(flush_loaded(&loaded).unwrap().is_err());
         assert!(state(&loaded).dirty);

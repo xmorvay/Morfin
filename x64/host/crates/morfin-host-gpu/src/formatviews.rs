@@ -1,11 +1,11 @@
-//! Views of a texture in another format. The
+//! views of a texture in another format. the
 //! title packs light as R9G9B9E5 into R32_UINT textures with compute
 //! shaders and reads them through shader views it places at the textures'
-//! addresses in R9G9B9E5. Such a texture's host copy is made castable to
+//! addresses in R9G9B9E5. such a texture's host copy is made castable to
 //! the other format (`crate::resource` `host_texture`), and the placed view
 //! is made a view of it (`crate::resource::cast_at`,
 //! `crate::descriptor::host::placed_texture`): the view names the texture
-//! the shaders write, whose state the title's own barriers set. Without
+//! the shaders write, whose state the title's own barriers set. without
 //! the host's answer the view has a texture of its own, copied into from
 //! the written one (`crate::texture::alias`).
 
@@ -15,14 +15,14 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use windows::Win32::Graphics::Direct3D12::ID3D12Device10;
 
-/// The pairs (format written, format read through a placed view): the
+/// the pairs (format written, format read through a placed view): the
 /// title states one (R32_UINT written, R9G9B9E5 read).
-/// A pair is added only when a copy's first line ("read
+/// a pair is added only when a copy's first line ("read
 /// from that texture by a copy on the host") names it.
 const CASTS: [(u32, u32); 1] = [(42, 67)];
 
-/// The host device to make castable textures with: if the host has
-/// `ID3D12Device10` and reports relaxed format casting. Asked once
+/// the host device to make castable textures with: if the host has
+/// `ID3D12Device10` and reports relaxed format casting. asked once
 /// (`Host::format_casting`), and said.
 pub(crate) fn casting() -> Option<&'static ID3D12Device10> {
     static SAID: std::sync::Once = std::sync::Once::new();
@@ -40,12 +40,12 @@ pub(crate) fn casting() -> Option<&'static ID3D12Device10> {
     device
 }
 
-/// Whether the pair table casts textures written as `written` to `read`.
+/// whether the pair table casts textures written as `written` to `read`.
 pub(crate) fn pair(written: u32, read: u32) -> bool {
     CASTS.contains(&(written, read))
 }
 
-/// The formats outside its family a host texture of `format` (the host's),
+/// the formats outside its family a host texture of `format` (the host's),
 /// with resource `flags` and `samples`, is made castable to: those the pair
 /// table pairs with its format, for a texture shaders write (unordered
 /// access) that is no depth texture and has one sample; and the title's own
@@ -70,36 +70,36 @@ pub(crate) fn casts_for(format: u32, flags: u32, samples: u32, title: &[u32]) ->
 /// Counts: since the start unless said.
 #[derive(Clone, Copy)]
 pub(crate) enum N {
-    /// Host textures made castable.
+    /// host textures made castable.
     Made,
-    /// Of them alive, their bytes, and those alive with a cast view made.
+    /// of them alive, their bytes, and those alive with a cast view made.
     Alive,
     AliveBytes,
     AliveViewed,
-    /// Host textures that would have been castable, made as before: the
+    /// host textures that would have been castable, made as before: the
     /// host has no answer; its creation failed.
     NoCap,
     Failed,
-    /// Slots of cast views made: views of the written texture.
+    /// slots of cast views made: views of the written texture.
     Views,
-    /// Slots of views of a pair at a texture the host writes left to the
+    /// slots of views of a pair at a texture the host writes left to the
     /// copy: shapes the rule does not take, the texture's host copy not
     /// castable.
     LeftShape,
     LeftNotCastable,
-    /// Per frame: the copies `crate::texture::alias` recorded.
+    /// per frame: the copies `crate::texture::alias` recorded.
     Copies,
-    /// Per frame: commands that write a texture and read it through a cast
+    /// per frame: commands that write a texture and read it through a cast
     /// view.
     #[cfg(feature = "diagnostics")]
     Both,
-    /// Views refused as of another family (`crate::descriptor::host` `fits`).
+    /// views refused as of another family (`crate::descriptor::host` `fits`).
     OtherFamily,
-    /// Same-family views given the texture's own format, past the first
+    /// same-family views given the texture's own format, past the first
     /// 16 pairs.
     #[cfg(feature = "diagnostics")]
     SameFamilyOther,
-    /// The title's committed resources (device 0x3f8) with a castable list.
+    /// the title's committed resources (device 0x3f8) with a castable list.
     TitleLists,
 }
 const COUNTS: usize = 14;
@@ -113,16 +113,16 @@ pub(crate) fn sub(n: N, by: u64) {
     COUNT[n as usize].fetch_sub(by, Relaxed);
 }
 
-/// The programs of [`N::Both`] commands, the first 16, with their counts.
+/// the programs of [`N::Both`] commands, the first 16, with their counts.
 #[cfg(feature = "diagnostics")]
 static BOTH: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
 
-/// Same-family views given the texture's own format, by (texture format,
+/// same-family views given the texture's own format, by (texture format,
 /// view format), the first 16 pairs, with their counts.
 #[cfg(feature = "diagnostics")]
 static SAME: Mutex<Vec<((u32, u32), u64)>> = Mutex::new(Vec::new());
 
-/// A command (program `name`) writes a texture and reads it through a cast
+/// a command (program `name`) writes a texture and reads it through a cast
 /// view ([`N::Both`]).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn both_ways(name: &str) {
@@ -135,7 +135,7 @@ pub(crate) fn both_ways(name: &str) {
     }
 }
 
-/// A view of a texture of format `own` in `view`, another format of its
+/// a view of a texture of format `own` in `view`, another format of its
 /// family, was given the texture's format (`fits`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn same_family(own: u32, view: u32) {
@@ -149,7 +149,7 @@ pub(crate) fn same_family(own: u32, view: u32) {
     }
 }
 
-/// The diagnostics report's line.
+/// the diagnostics report's line.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     let c: [u64; COUNTS] = std::array::from_fn(|i| COUNT[i].load(Relaxed));

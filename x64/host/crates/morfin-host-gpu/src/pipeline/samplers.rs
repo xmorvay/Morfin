@@ -1,18 +1,18 @@
-//! Static samplers given to NVIDIA's Windows driver in one order in every run.
+//! static samplers given to NVIDIA's Windows driver in one order in every run.
 //!
-//! The driver gives each distinct static sampler a place in a table of the
+//! the driver gives each distinct static sampler a place in a table of the
 //! device's when a root signature with it is made, first come first served,
-//! and a compiled pipeline holds its samplers' places. So does its cached
+//! and a compiled pipeline holds its samplers' places. so does its cached
 //! blob (`super::blobs`), and the driver takes the blob in a later run
 //! whatever the places are then: the pipeline samples through other samplers,
-//! with no error. The pipeline workers' order differs from run to run, so a
+//! with no error. the pipeline workers' order differs from run to run, so a
 //! first start was right and the next ones showed blocky shadows and dark
 //! skin (larpcity/larp #1858, #3431; gamingwithhomie/larp #1554, #1607).
 //!
-//! So the title's 27 static samplers ([`TITLE`]) are made right after the
-//! device, in the table's order, and kept ([`prime`]). The places are part of
+//! so the title's 27 static samplers ([`TITLE`]) are made right after the
+//! device, in the table's order, and kept ([`prime`]). the places are part of
 //! a blob's name ([`places`]): blobs written before this are not read.
-//! Only VODKA's own blob names change: the serialized root signatures stay
+//! only VODKA's own blob names change: the serialized root signatures stay
 //! byte for byte the same, so the driver's own shader cache still serves
 //! what it holds, and pipelines without static samplers, AMD, Intel and Wine
 //! are as before.
@@ -24,13 +24,13 @@ use windows::Win32::Graphics::Direct3D::ID3DBlob;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, IDXGIAdapter1, IDXGIFactory4};
 
-/// Filter, the three address modes, LOD bias (bits), anisotropy, comparison,
+/// filter, the three address modes, LOD bias (bits), anisotropy, comparison,
 /// border, least and greatest LOD (bits).
 type Words = [u32; 10];
 
-/// Every static sampler of the title's shaders and of `shaders/replace`
+/// every static sampler of the title's shaders and of `shaders/replace`
 /// (25 from larpcity/larp #1858 + 2 pixel-shader samplers from #3431).
-/// Append only: an entry's index is its place, which blobs are named by.
+/// append only: an entry's index is its place, which blobs are named by.
 const TITLE: [Words; 27] = [
     [0x15, 0x3, 0x3, 0x3, 0x0, 0x1, 0x1, 0x0, 0x0, 0x41400000],
     [0x15, 0x1, 0x1, 0x1, 0x0, 0x1, 0x1, 0x0, 0x0, 0x41400000],
@@ -62,8 +62,8 @@ const TITLE: [Words; 27] = [
     [0x0, 0x3, 0x3, 0x1, 0x0, 0x1, 0x1, 0x0, 0x0, 0x41400000],
 ];
 
-// Larp More Better 82a3657, pipeline/samplers.rs. Append the four
-// promoted variants after all original slots. Never renumber cached roots.
+// larp More Better 82a3657, pipeline/samplers.rs. append the four
+// promoted variants after all original slots. never renumber cached roots.
 const TITLE_ANISO16: [Words; 4] = [
     [0x55, 0x1, 0x1, 0x1, 0x0, 0x10, 0x1, 0x0, 0x0, 0x41400000],
     [0x55, 0x4, 0x4, 0x4, 0x0, 0x10, 0x1, 0x0, 0x0, 0x41400000],
@@ -101,7 +101,7 @@ pub(super) fn seed_samplers(prime_aniso16: bool) -> Vec<Words> {
     }
 }
 
-/// Use the same sampler in the serialized root and in its NVIDIA cache key.
+/// use the same sampler in the serialized root and in its NVIDIA cache key.
 pub(super) fn promoted(mut s: StaticSampler, enabled: bool) -> StaticSampler {
     if enabled && s.filter == D3D12_FILTER_ANISOTROPIC.0 as u32 {
         s.max_anisotropy = 16;
@@ -109,13 +109,13 @@ pub(super) fn promoted(mut s: StaticSampler, enabled: bool) -> StaticSampler {
     s
 }
 
-/// Part of the name of every blob with static samplers ([`places`]). Bumped
+/// part of the name of every blob with static samplers ([`places`]). bumped
 /// when a release must pass over earlier blobs with static samplers on native
 /// Windows NVIDIA without touching serialized root signatures or the driver's
 /// own shader cache.
 const GENERATION: u32 = 1;
 
-/// The samplers made, by place, and their root signatures: kept, so that the
+/// the samplers made, by place, and their root signatures: kept, so that the
 /// driver keeps the places.
 struct Made {
     samplers: Vec<Words>,
@@ -126,10 +126,10 @@ struct Made {
 // SAFETY: D3D12 objects are free-threaded; these are only held.
 unsafe impl Send for Made {}
 
-/// Set by [`prime`] where the order matters (NVIDIA, native Windows).
+/// set by [`prime`] where the order matters (NVIDIA, native Windows).
 static MADE: OnceLock<Mutex<Made>> = OnceLock::new();
 
-/// Makes the title's samplers in their order. Called right after the device
+/// makes the title's samplers in their order. called right after the device
 /// is made, before anything else has a static sampler.
 pub(crate) fn prime(device: &ID3D12Device) {
     if crate::host::on_wine() || !nvidia(device) {
@@ -142,7 +142,7 @@ pub(crate) fn prime(device: &ID3D12Device) {
         match root_with(device, w) {
             Ok(root) => roots.push(root),
             Err(e) => {
-                // The places after it would be off: [`places`] then names
+                // the places after it would be off: [`places`] then names
                 // every blob for this run alone.
                 tracing::warn!(error = %e, sampler = ?w, "static samplers: one was refused, pipelines with any are not kept");
                 let _ = MADE.set(Mutex::new(Made {
@@ -162,10 +162,10 @@ pub(crate) fn prime(device: &ID3D12Device) {
     }));
 }
 
-/// What the name of a blob takes besides its root signature: the places of
-/// its samplers. Empty without samplers and where the order does not matter.
-/// For a sampler not in [`TITLE`] the place is this run's own, and so is the
-/// name: a later run never reads the blob. Call before the root signature is
+/// what the name of a blob takes besides its root signature: the places of
+/// its samplers. empty without samplers and where the order does not matter.
+/// for a sampler not in [`TITLE`] the place is this run's own, and so is the
+/// name: a later run never reads the blob. call before the root signature is
 /// made.
 pub(crate) fn places(device: &ID3D12Device, samplers: &[StaticSampler]) -> Vec<u8> {
     let Some(made) = MADE.get().filter(|_| !samplers.is_empty()) else {
@@ -189,19 +189,19 @@ pub(crate) fn places(device: &ID3D12Device, samplers: &[StaticSampler]) -> Vec<u
 }
 
 thread_local! {
-    /// A name [`places`] made on this thread since [`take_run_own`] holds
+    /// a name [`places`] made on this thread since [`take_run_own`] holds
     /// this run's own number.
     static RUN_OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Whether a name [`places`] made on this thread since the last call holds
+/// whether a name [`places`] made on this thread since the last call holds
 /// this run's own number: its blob is never read in a later run, which must
 /// not pass the pipeline over for it (`super::manifest`).
 pub(crate) fn take_run_own() -> bool {
     RUN_OWN.replace(false)
 }
 
-/// What [`places`] puts in this run's names, for the identity of the
+/// what [`places`] puts in this run's names, for the identity of the
 /// pipelines' warm manifest (`super::manifest`): nothing where the order does
 /// not matter, the places of [`TITLE`] when [`prime`] made it whole, or this
 /// run's own places when it refused one.

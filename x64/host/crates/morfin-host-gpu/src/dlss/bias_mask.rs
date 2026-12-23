@@ -1,5 +1,5 @@
-//! Isolate the two sources of DLSS history rejection when diagnosing shimmer.
-//! Inspired by ZerefDragnee1l's LarpCity #1558. VODKA normally supplies the
+//! isolate the two sources of DLSS history rejection when diagnosing shimmer.
+//! inspired by ZerefDragnee1l's LarpCity #1558. VODKA normally supplies the
 //! title mask to SR and RR, with a luminance fallback only for RR.
 
 use std::ffi::c_void;
@@ -63,7 +63,7 @@ pub(super) fn for_dispatch(
     static SEEN: AtomicU32 = AtomicU32::new(0);
     let mode = policy();
     let source = mode.select(rr, title.is_some(), fallback.is_some());
-    // At most one record per distinct path and source, even when RR toggles.
+    // at most one record per distinct path and source, even when RR toggles.
     let bit = 1 << (source as u32 + 3 * u32::from(rr));
     if SEEN.load(Relaxed) & bit == 0 && SEEN.fetch_or(bit, Relaxed) & bit == 0 {
         tracing::info!(rr, ?mode, ?source, "DLSS: current color bias mask");

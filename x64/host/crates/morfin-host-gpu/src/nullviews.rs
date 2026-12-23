@@ -1,16 +1,16 @@
 //! Diagnostics: placed texture views that draws read as null.
 //!
-//! A placed texture view (device 0x230, no resource object) gets its host
+//! a placed texture view (device 0x230, no resource object) gets its host
 //! view from the registry of `crate::texevents`, or at an object's memory
-//! from the resource `crate::resource::texture_at` makes for it. Either can
-//! leave the host slot null. Counted here per stage bind (a draw's or a
+//! from the resource `crate::resource::texture_at` makes for it. either can
+//! leave the host slot null. counted here per stage bind (a draw's or a
 //! dispatch's stage whose tables are made): the table entries it reads
 //! that hold such a view made null, by why and by the stage's program
 //! (named by its hash, as the drop lines name them), the first few logged
-//! in full. Buffer views read as null are counted the same way, by their
+//! in full. buffer views read as null are counted the same way, by their
 //! own reasons, on a line of their own, and so are the buffer views stages
 //! read through raw handles that are structured on the host ([`MISMATCH`]).
-//! Apart from the reads: the buffer views made, by how, and those made
+//! apart from the reads: the buffer views made, by how, and those made
 //! null, by the path that made them and why, on every path (the title
 //! slots as the title writes them, the title slots made for a draw, the
 //! views of a stage's lists, root views).
@@ -22,13 +22,13 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use crate::descriptor::View;
 
-/// Why a placed texture view's host slot reads nothing (0: it does not).
+/// why a placed texture view's host slot reads nothing (0: it does not).
 /// Registry: no entry at the address; an entry of another description;
 /// the view names address 0 (a mip slot's texture before its levels); the
-/// host refuses the view (levels, slices, format). Made, but its texture's
-/// first copy is not drained yet (it is before the list runs). At an
+/// host refuses the view (levels, slices, format). made, but its texture's
+/// first copy is not drained yet (it is before the list runs). at an
 /// object's memory: no resource made at the address; the resource has no host texture; the
-/// host refuses the view. Registry again: a view of a mip handle with no
+/// host refuses the view. registry again: a view of a mip handle with no
 /// texture yet (its creation view, `crate::mips`), null until the title's
 /// next view write for it (no draw is to read it before then).
 pub(crate) const NO_ENTRY: u8 = 1;
@@ -40,12 +40,12 @@ pub(crate) const OLD_NO_RESOURCE: u8 = 6;
 pub(crate) const OLD_NO_HOST: u8 = 7;
 pub(crate) const OLD_REFUSED: u8 = 8;
 pub(crate) const CREATION: u8 = 9;
-/// Buffer views' whys from here on (`crate::descriptor::host::buffer_null`).
+/// buffer views' whys from here on (`crate::descriptor::host::buffer_null`).
 const BUF_FIRST: u8 = crate::descriptor::host::buffer_null::NO_COPY;
-/// Not null: a structured view whose bytes do not start on 16 of its host
-/// copy, made structured. Translated shaders read untyped buffers through
+/// not null: a structured view whose bytes do not start on 16 of its host
+/// copy, made structured. translated shaders read untyped buffers through
 /// raw handles, and D3D12 leaves a raw read through a structured view
-/// undefined. None is made so: such a view is made raw from
+/// undefined. none is made so: such a view is made raw from
 /// the 16 bytes at or below its start (`crate::descriptor::host`
 /// `raw_window`); the count says so.
 pub(crate) const MISMATCH: u8 = crate::descriptor::host::buffer_null::STRUCTURED_OFF_16;
@@ -74,7 +74,7 @@ const NAMES: [&str; REASONS] = [
     "root view not on 16 bytes, its program adds no bias",
 ];
 
-/// The path that makes a buffer view ([`path`]): a title slot as the title
+/// the path that makes a buffer view ([`path`]): a title slot as the title
 /// writes it (device calls, copies of descriptors); a title slot made for
 /// a draw (its tables, and the whole heap for programs that pick buffers
 /// by an index they compute); a view of a stage's lists (staged, or a
@@ -90,37 +90,37 @@ const PATH_NAMES: [&str; PATHS] = [
     "views of lists",
     "root views",
 ];
-/// Buffer views made null since the last line, by path and why.
+/// buffer views made null since the last line, by path and why.
 static MADE_NULL: [[AtomicU64; REASONS]; PATHS] = [const { [const { AtomicU64::new(0) }; REASONS] }; PATHS];
 
 thread_local! {
-    /// Why the last placed texture view this thread made reads nothing.
+    /// why the last placed texture view this thread made reads nothing.
     static MADE: Cell<u8> = const { Cell::new(0) };
-    /// The null entries of the stage bind this thread records.
+    /// the null entries of the stage bind this thread records.
     static STAGE: RefCell<Vec<Seen>> = const { RefCell::new(Vec::new()) };
-    /// The null buffer entries of that stage bind, by why.
+    /// the null buffer entries of that stage bind, by why.
     static BUFFER_STAGE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// Its entries read raw through a structured view ([`MISMATCH`]).
+    /// its entries read raw through a structured view ([`MISMATCH`]).
     static MISMATCH_STAGE: Cell<u64> = const { Cell::new(0) };
-    /// The path making views on this thread ([`PATH_WRITTEN`] and the others).
+    /// the path making views on this thread ([`PATH_WRITTEN`] and the others).
     static PATH: Cell<u8> = const { Cell::new(PATH_WRITTEN) };
 }
 
-/// A table entry of a stage bind that reads a null placed texture view.
+/// a table entry of a stage bind that reads a null placed texture view.
 struct Seen {
     why: u8,
-    /// Root parameter and the entry's dword offset in the table.
+    /// root parameter and the entry's dword offset in the table.
     slot: u8,
     offset: u32,
     view: View,
 }
 
-/// The view being made reads nothing for `why` (0: it reads its texture).
+/// the view being made reads nothing for `why` (0: it reads its texture).
 pub(crate) fn made(why: u8) {
     MADE.set(why);
 }
 
-/// The buffer view being made reads nothing for `why` (one of
+/// the buffer view being made reads nothing for `why` (one of
 /// `crate::descriptor::host::buffer_null`): as [`made`], and counted for
 /// the path making it ([`path`]).
 pub(crate) fn made_null(why: u8) {
@@ -129,17 +129,17 @@ pub(crate) fn made_null(why: u8) {
     MADE_NULL[path][usize::from(why).min(REASONS - 1)].fetch_add(1, Relaxed);
 }
 
-/// The views this thread makes from here on are made by `path`.
+/// the views this thread makes from here on are made by `path`.
 pub(crate) fn path(path: u8) {
     PATH.set(path);
 }
 
-/// Before making a view whose outcome [`last`] is asked for.
+/// before making a view whose outcome [`last`] is asked for.
 pub(crate) fn clear() {
     MADE.set(0);
 }
 
-/// Why the view made since [`clear`] reads nothing (0: it does, or none was
+/// why the view made since [`clear`] reads nothing (0: it does, or none was
 /// made).
 pub(crate) fn last() -> u8 {
     MADE.get()
@@ -152,23 +152,23 @@ pub(crate) fn buffer_why(why: u8) -> u8 {
     if why >= BUF_FIRST { why } else { 0 }
 }
 
-/// The words for why `why` ([`NO_ENTRY`] and the others).
+/// the words for why `why` ([`NO_ENTRY`] and the others).
 pub(crate) fn name(why: u8) -> &'static str {
     NAMES.get(usize::from(why)).copied().unwrap_or("an unknown reason")
 }
 
-/// The stage bind about to make its tables.
+/// the stage bind about to make its tables.
 pub(crate) fn begin() {
     STAGE.with_borrow_mut(Vec::clear);
     BUFFER_STAGE.with_borrow_mut(Vec::clear);
     MISMATCH_STAGE.set(0);
 }
 
-/// A table entry of the stage bind (root parameter `slot`, dword `offset`)
+/// a table entry of the stage bind (root parameter `slot`, dword `offset`)
 /// holds `view`, whose host slot reads nothing for `why` (0: nothing to
 /// count).
 ///
-/// A buffer view's why ([`BUF_FIRST`] and after) is counted apart from
+/// a buffer view's why ([`BUF_FIRST`] and after) is counted apart from
 /// textures' ([`buffer_line`]), for buffer views of title slots and of
 /// lists alike.
 pub(crate) fn note(why: u8, slot: u8, offset: u32, view: &View) {
@@ -192,12 +192,12 @@ pub(crate) fn note(why: u8, slot: u8, offset: u32, view: &View) {
 
 #[derive(Default)]
 struct Totals {
-    /// Entries, and stage binds with at least one, by why.
+    /// entries, and stage binds with at least one, by why.
     entries: [u64; REASONS],
     binds: [u64; REASONS],
-    /// Entries by program (stage and hash), by why; since the last line.
+    /// entries by program (stage and hash), by why; since the last line.
     programs: HashMap<String, [u64; REASONS]>,
-    /// Lines logged in full, in all and per program (since the start).
+    /// lines logged in full, in all and per program (since the start).
     logged: u64,
     logged_by: HashMap<String, u64>,
 }
@@ -205,12 +205,12 @@ struct Totals {
 static TOTALS: Mutex<Option<Totals>> = Mutex::new(None);
 /// [`TOTALS`] of buffer views.
 static BUFFER_TOTALS: Mutex<Option<Totals>> = Mutex::new(None);
-/// Entries read raw through a structured view ([`MISMATCH`]), by program,
+/// entries read raw through a structured view ([`MISMATCH`]), by program,
 /// and root views made null, by program and why; since the last line.
 static MISMATCH_TOTALS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
 static ROOT_TOTALS: Mutex<Option<HashMap<String, [u64; REASONS]>>> = Mutex::new(None);
 
-/// Typed buffer views made, since the last line: not on an element of
+/// typed buffer views made, since the last line: not on an element of
 /// their copy, made on a buffer of the same bytes on the grid
 /// (`crate::shadow::Shadow::on_element`), all, then of 12-byte elements; typeless
 /// typed views made as their float format.
@@ -218,7 +218,7 @@ pub(crate) static BUFFER_MADE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3]
 pub(crate) const MADE_ON_GRID: usize = 0;
 pub(crate) const MADE_ON_GRID_12: usize = 1;
 pub(crate) const MADE_AS_FLOAT: usize = 2;
-/// Buffer views made (not null) since the last line, shader views and
+/// buffer views made (not null) since the last line, shader views and
 /// unordered access views, by how: a structured view as a raw view from
 /// the 16 bytes at or below its bytes, by the bytes it begins early (0, 4,
 /// 8, 12: `crate::descriptor::host` `raw_window`), and the title's raw view
@@ -226,9 +226,9 @@ pub(crate) const MADE_AS_FLOAT: usize = 2;
 /// on 16 ([`MISMATCH`]; none is, any start on 4 is made raw); one left
 /// structured for its stride or size; a typed view.
 pub(crate) static BUFFER_HOW: [[AtomicU64; HOWS]; 2] = [const { [const { AtomicU64::new(0) }; HOWS] }; 2];
-/// The first of four, by shift / 4.
+/// the first of four, by shift / 4.
 pub(crate) const HOW_STRUCTURED_RAW: usize = 0;
-/// The first of four, by shift / 4.
+/// the first of four, by shift / 4.
 pub(crate) const HOW_RAW: usize = 4;
 pub(crate) const HOW_STRUCTURED_OFF_16: usize = 8;
 pub(crate) const HOW_STRUCTURED_OTHER: usize = 9;
@@ -248,7 +248,7 @@ const HOW_NAMES: [&str; HOWS] = [
     "typed",
 ];
 
-/// A view the stage bind of `stage`'s program `hash` binds as a root view
+/// a view the stage bind of `stage`'s program `hash` binds as a root view
 /// was made null now (the outcome since [`clear`]): counted for the
 /// program.
 pub(crate) fn root_made(stage: &str, hash: &str) {
@@ -260,10 +260,10 @@ pub(crate) fn root_made(stage: &str, hash: &str) {
     t.get_or_insert_with(HashMap::new).entry(format!("{stage} {hash}")).or_default()
         [usize::from(why).min(REASONS - 1)] += 1;
 }
-/// Stage binds counted, for the line's denominator.
+/// stage binds counted, for the line's denominator.
 static BINDS: AtomicU64 = AtomicU64::new(0);
 
-/// The stage bind's tables are made: its null entries are counted for
+/// the stage bind's tables are made: its null entries are counted for
 /// `stage`'s program `hash`.
 pub(crate) fn end(stage: &str, hash: &str) {
     BINDS.fetch_add(1, Relaxed);
@@ -329,7 +329,7 @@ pub(crate) fn end(stage: &str, hash: &str) {
     }
 }
 
-/// The line, per frame (in every report).
+/// the line, per frame (in every report).
 pub(crate) fn line(frames: f64) {
     let binds = BINDS.swap(0, Relaxed) as f64 / frames;
     let (entries, stage_binds, mut programs) = {

@@ -1,4 +1,4 @@
-//! Optional in-game tick counts. A hook call need not advance the simulation.
+//! optional in-game tick counts. a hook call need not advance the simulation.
 
 use std::sync::OnceLock;
 use std::sync::atomic::AtomicU64;
@@ -14,7 +14,7 @@ struct Counts {
 
 static COUNTS: OnceLock<Counts> = OnceLock::new();
 
-/// Read the switch during hook setup, before any title code runs. The
+/// read the switch during hook setup, before any title code runs. the
 /// hook only does nonblocking lookups, including when logging is off.
 pub fn configure() {
     if std::env::var("MORFIN_LOG_TICKS").as_deref() == Ok("1") && super::after_s() != 0 {
@@ -22,21 +22,21 @@ pub fn configure() {
     }
 }
 
-/// Entered the detour, before Reflex can sleep.
+/// entered the detour, before Reflex can sleep.
 pub fn entered() {
     if let Some(c) = COUNTS.get() {
         c.entered.fetch_add(1, Release);
     }
 }
 
-/// About to call the original title function.
+/// about to call the original title function.
 pub fn calling() {
     if let Some(c) = COUNTS.get() {
         c.called.fetch_add(1, Release);
     }
 }
 
-/// The original function returned, before the Reflex end marker.
+/// the original function returned, before the Reflex end marker.
 pub fn returned() {
     if let Some(c) = COUNTS.get() {
         c.returned.fetch_add(1, Release);
@@ -45,8 +45,8 @@ pub fn returned() {
 
 impl Counts {
     fn snapshot(&self) -> [u64; 3] {
-        // Read in reverse so a return's preceding call and entry are visible.
-        // A tick can still straddle the sample.
+        // read in reverse so a return's preceding call and entry are visible.
+        // a tick can still straddle the sample.
         let returned = self.returned.load(Acquire);
         let called = self.called.load(Acquire);
         [self.entered.load(Acquire), called, returned]

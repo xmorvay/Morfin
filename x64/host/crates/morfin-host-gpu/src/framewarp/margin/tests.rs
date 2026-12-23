@@ -42,7 +42,7 @@ fn centered_crop_preserves_every_pixel_and_reflects_both_sides() {
         (crop.left, crop.top, crop.right, crop.bottom),
         (96, 96, 2016, 1176)
     );
-    // Independent scalar reference to check the shader's single reflection
+    // independent scalar reference to check the shader's single reflection
     // against a periodic mirror, including a full-width margin.
     for (n, pad) in [(1920i32, 96), (713, 63), (1, 1), (8, 8)] {
         for p in -pad..n + pad {

@@ -27,7 +27,7 @@ impl Drop for Library {
 pub(in crate::dlss::nr) struct Session {
     shutdown: Shutdown,
     device: ID3D12Device,
-    // Fields drop in declaration order, after Shutdown1. Keep the module
+    // fields drop in declaration order, after Shutdown1. keep the module
     // loaded through map destruction and restoration of its imports.
     _caps: Parameters,
     _imports: caller::Imports,
@@ -52,7 +52,7 @@ impl Session {
         device: &ID3D12Device,
         ngx: &Ngx,
     ) -> Result<(Calls, Self), String> {
-        // A toggle can open a later session. Never force a direct init if
+        // a toggle can open a later session. never force a direct init if
         // the fresh NGX map now asks for a driver update.
         let caps = Parameters::new(ngx)?;
         if caps.probe().needs_update() {
@@ -65,8 +65,8 @@ impl Session {
             .chain(Some(0))
             .collect();
         compat.copy.recheck(&compat.path)?;
-        // SAFETY: absolute path to the still-pinned, hash-verified DLL. Its
-        // dependencies are system libraries. Do not search its directory,
+        // SAFETY: absolute path to the still-pinned, hash-verified DLL. its
+        // dependencies are system libraries. do not search its directory,
         // the current directory, PATH or the executable's directory.
         let module = unsafe {
             LoadLibraryExW(

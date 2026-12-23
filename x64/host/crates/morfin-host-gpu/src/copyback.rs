@@ -1,12 +1,12 @@
-//! Textures the GPU writes and the title's CPU reads.
+//! textures the GPU writes and the title's CPU reads.
 //!
 //! **Readback buffers** ([`buffers`]): one per texture the card writes and
 //! the title's CPU reads, a readback buffer of the layer's that the title's
 //! readers read directly, filled by a copy behind each submission that
 //! wrote the texture ([`behind`]; an item's block, by its copy in the
-//! title's list). The host keeps what it writes into a texture on the
+//! title's list). the host keeps what it writes into a texture on the
 //! host, so the texture's title memory holds what it held before; nothing
-//! is landed there. The title reaches a buffer two ways:
+//! is landed there. the title reaches a buffer two ways:
 //! - by address: the water's targets and the readback items over a texture
 //!   the card writes, where the title took the texture's own memory (the
 //!   front end replaces those functions);
@@ -15,14 +15,14 @@
 //!   block), whose Map is answered with the buffer's address in place of
 //!   the texture's memory.
 //!
-//! A read never waits for a copy. The title reads the Mapped targets a
+//! a read never waits for a copy. the title reads the Mapped targets a
 //! frame after recording their write, with no fence (the exposure targets
 //! and the byte grids alternate between two targets, so what it reads on
 //! the console is the previous write of the same target), and a wait at
 //! the Map would hold the recording thread until the card finished the
 //! frame before.
 //!
-//! In diagnostics builds the title's read points
+//! in diagnostics builds the title's read points
 //! judge the buffer they read: a read Map, the water's samplers and the
 //! query step, whether a copy into it had run, or one two frames old or
 //! more is still in the air ([`check`], `buffers::judge_read`).
@@ -30,14 +30,14 @@
 //! **Readback objects** ([`Readback`]):
 //! the buffers the title creates with the readback mark and a
 //! GPU-write bind, in either heap (the readback rings of
-//! `gbuf_readback_create`). Each is taken as the GPU's at its creation
+//! `gbuf_readback_create`). each is taken as the GPU's at its creation
 //! (`crate::wcheap::registering`): one card buffer, never refreshed, asked
-//! about, snapshotted or compared. The ranges a list declares written in
+//! about, snapshotted or compared. the ranges a list declares written in
 //! it (shader writes, copies into it: `crate::shadow::Shadow::gpu_writes`)
 //! are copied behind the submission, in the same list as the textures', and
-//! land at the title's address once it has run. The title's read lock
+//! land at the title's address once it has run. the title's read lock
 //! (`gbuf_readback_try_lock`, 2 to 3 frames after the mark, no fence) waits
-//! for nothing: it finds the newest copy landed. A lock's close compares
+//! for nothing: it finds the newest copy landed. a lock's close compares
 //! title memory with what the layer last left there: a CPU write (the vfx
 //! triangle collection's seed) goes up whole to the card.
 
@@ -59,20 +59,20 @@ macro_rules! once {
     }};
 }
 
-/// Whether host state `state` writes the texture: render target,
+/// whether host state `state` writes the texture: render target,
 /// unordered access, depth write, copy or resolve destination.
 pub(crate) fn writes(state: u32) -> bool {
     const WRITE_STATES: u32 = 0x4 | 0x8 | 0x10 | 0x400 | 0x1000;
     state & WRITE_STATES != 0
 }
 
-/// A copy into a texture's readback buffer recorded behind a submission,
+/// a copy into a texture's readback buffer recorded behind a submission,
 /// sent in that frame: counted once the submission has run ([`ran`]).
 pub(crate) struct Back(Arc<buffers::Kept>, u64);
 
 // ----- Counts -----
 
-/// Texture Maps seen ([`mapped`]): of a read lock of a texture the host
+/// texture Maps seen ([`mapped`]): of a read lock of a texture the host
 /// writes or wrote; of a read lock of one the title fills that the host
 /// never wrote (left alone); of a lock that may write; whose out pointer is
 /// not a lock of `tex_lock`'s for this resource (mode not known, left
@@ -81,14 +81,14 @@ const MAP_READ: usize = 0;
 const MAP_READ_TITLE: usize = 1;
 const MAP_WRITE: usize = 2;
 const MAP_NO_LOCK: usize = 3;
-/// Read Maps of a texture the host writes or wrote: answered with its
+/// read Maps of a texture the host writes or wrote: answered with its
 /// readback buffer; with title memory, as the buffer was refused, or as the
 /// lock's offset of the subresource is not 0 (a premise).
 const MAP_BUFFER: usize = 4;
 const MAP_REFUSED: usize = 5;
 const MAP_OFFSET: usize = 6;
-/// The water samplers' calls the check saw (diagnostics), by set; of set
-/// B's, those of a slot whose written flag is not set (the title reads
+/// the water samplers' calls the check saw (diagnostics), by set; of set
+/// b's, those of a slot whose written flag is not set (the title reads
 /// zeros by its own rule).
 #[cfg(feature = "diagnostics")]
 const WATER_READS: usize = 7; // + set
@@ -104,13 +104,13 @@ fn add(i: usize, n: u64) {
 
 // ----- Read Maps -----
 
-/// The mode of the title's lock this Map of texture `resource` serves, if
+/// the mode of the title's lock this Map of texture `resource` serves, if
 /// `out` is that lock. `tex_lock` 0x145121690 maps a texture with Map
 /// (sub 0, the subresource's range, out = the lock itself: `r9 = rsi =
 /// lock` at 0x145121863), so `out` is a `rage_tex_lock` whose +0x30 is the
 /// title's texture, whose +0x20 is this resource, and whose +0x3C is the
 /// mode the caller set (1 read, 2 write, 3 read-write, 4 discard, 5
-/// no-overwrite) [V]. Anything else has no mode here (`None`).
+/// no-overwrite) [V]. anything else has no mode here (`None`).
 fn lock_mode(resource: crate::object::This, out: *mut *mut u8) -> Option<u8> {
     let mut lock = [0u8; 64];
     if out.is_null() || !crate::host::read_title(out.cast_const().cast(), &mut lock) {
@@ -129,22 +129,22 @@ fn lock_mode(resource: crate::object::This, out: *mut *mut u8) -> Option<u8> {
     Some(lock[0x3C])
 }
 
-/// A Map of texture `resource` with read range `read` and out pointer
+/// a Map of texture `resource` with read range `read` and out pointer
 /// `out` (`crate::resource` `map`): the address to hand the title in place
 /// of the texture's memory, if any.
 ///
-/// A read lock (mode 1) of a texture the host writes or wrote is the
+/// a read lock (mode 1) of a texture the host writes or wrote is the
 /// title's statement that its CPU reads what the GPU wrote there: the
 /// exposure value targets, the trail map's byte grids, the 1k block.
-/// It is answered with the
+/// it is answered with the
 /// texture's readback buffer (`buffers`, [`buffers::Case::ReadMap`]), made
 /// at the first such Map and filled behind each submission that writes the
 /// texture, once behind the next for a write sent before. `tex_lock` adds
 /// the subresource's offset in its layout to the answer, the read range's
 /// start (0 for these: one level, one slice); a buffer holds subresource 0
 /// at its start, so a Map with another offset keeps title memory (counted,
-/// said once). A texture `buffers` refuses keeps title memory too, with no
-/// copies (counted, said once with the reason). Any other Map is answered
+/// said once). a texture `buffers` refuses keeps title memory too, with no
+/// copies (counted, said once with the reason). any other Map is answered
 /// with the texture's memory.
 pub(crate) fn mapped(
     resource: crate::object::This,
@@ -168,7 +168,7 @@ pub(crate) fn mapped(
         return None;
     }
     add(MAP_READ, 1);
-    // The read range's start (`D3D12_RANGE::Begin`): the offset the title
+    // the read range's start (`D3D12_RANGE::Begin`): the offset the title
     // adds to the answer.
     let mut begin = [0u8; 8];
     let offset = if read.is_null() || !crate::host::read_title(read.cast(), &mut begin) {
@@ -208,13 +208,13 @@ pub(crate) fn mapped(
 
 // ----- The copies -----
 
-/// Records into the tail of submission `number` of `runs` to copy each texture
+/// records into the tail of submission `number` of `runs` to copy each texture
 /// read through a readback buffer that their lists wrote (and each asked
 /// for since the last submission) into its buffer (`buffers`), and the
 /// readback objects' ranges they wrote (`readbacks`), leaving each texture
-/// in the layouts it has. Called once the runs' layouts are applied
+/// in the layouts it has. called once the runs' layouts are applied
 /// (`crate::host` `HostList::layouts_submitted`), so each host texture's
-/// layouts are those the runs leave it in. The textures it takes to the
+/// layouts are those the runs leave it in. the textures it takes to the
 /// copy layout and back go into `moved` (by host copy), for the order
 /// between the host queues.
 pub(crate) fn behind<'a>(
@@ -225,9 +225,9 @@ pub(crate) fn behind<'a>(
     tail: &mut Option<SubmissionTail<'a>>,
 ) {
     let Some(&last) = runs.last() else { return };
-    // The textures read through a buffer that the runs' lists wrote.
+    // the textures read through a buffer that the runs' lists wrote.
     let kept = buffers::written(runs);
-    // The readback objects the runs' lists wrote, and the check's compares.
+    // the readback objects the runs' lists wrote, and the check's compares.
     let buffer_copies = readbacks::copies(host, runs, number);
     if kept.is_empty() && buffer_copies.is_empty() {
         return;
@@ -241,14 +241,14 @@ pub(crate) fn behind<'a>(
         return;
     };
     let frame = crate::frame::current();
-    // Every host texture copied, once.
+    // every host texture copied, once.
     let mut sources: Vec<&Arc<HostTexture>> = Vec::new();
     for (_, copy) in &kept {
         if !sources.iter().any(|s| Arc::ptr_eq(s, copy)) {
             sources.push(copy);
         }
     }
-    // Behind the runs' lists each is in the layouts they leave it in
+    // behind the runs' lists each is in the layouts they leave it in
     // (`crate::host` applied them as it took the lists): taken to where a
     // copy reads it, where those do not hold that, and back.
     let mut to = Vec::new();
@@ -263,7 +263,7 @@ pub(crate) fn behind<'a>(
     }
     tail.mark("layer: copies back behind the lists");
     let list = tail.list();
-    // The textures are live (the runs and the work hold them).
+    // the textures are live (the runs and the work hold them).
     crate::barriers::record_textures(list, &to);
     buffers::record(list, &kept);
     crate::barriers::record_textures(list, &from);
@@ -276,7 +276,7 @@ pub(crate) fn behind<'a>(
     }
 }
 
-/// The copies into textures' readback buffers of a submission that has
+/// the copies into textures' readback buffers of a submission that has
 /// run: counted (`buffers::ran`); nothing else is done with them.
 pub(crate) fn ran(backs: Vec<Back>) {
     for Back(k, sent) in backs {
@@ -290,7 +290,7 @@ pub(crate) fn ran(backs: Vec<Back>) {
 pub mod check {
     use super::{WATER_READS, WATER_UNWRITTEN, add, buffers};
 
-    /// The title reads the readback buffer at `address` (`buffers`): the
+    /// the title reads the readback buffer at `address` (`buffers`): the
     /// water query step's read of its target.
     pub fn read_buffer(address: usize) {
         buffers::judge_read(address);
@@ -314,19 +314,19 @@ pub mod check {
         }
     }
 
-    /// Which water set a sampler reads.
+    /// which water set a sampler reads.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum WaterSet {
-        /// The shallow-water composite (`tex_water_query_sample_set_a_q`).
+        /// the shallow-water composite (`tex_water_query_sample_set_a_q`).
         A = 0,
-        /// The compressed height fields' ring (`tex_water_set_b_sample_cpu`).
+        /// the compressed height fields' ring (`tex_water_set_b_sample_cpu`).
         B = 1,
     }
 
-    /// A water sampler of the title's CPU reads the targets at `cpus` (one
+    /// a water sampler of the title's CPU reads the targets at `cpus` (one
     /// slot's: set B's ring slot it reads, set A's current and previous
     /// slots), each a readback buffer (`buffers`); `written` is set B's slot
-    /// flag (record+0x30 == 1; `None` for set A). Each call is counted;
+    /// flag (record+0x30 == 1; `None` for set A). each call is counted;
     /// each target judged (`buffers::judge_read`), unless the title reads
     /// zeros by its own rule.
     pub fn read_water(set: WaterSet, cpus: &[usize], written: Option<bool>) {
@@ -343,7 +343,7 @@ pub mod check {
 
 // ----- The report -----
 
-/// The frame lines (diagnostics; `crate::copystat`).
+/// the frame lines (diagnostics; `crate::copystat`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     static LAST: Mutex<[u64; N]> = Mutex::new([0; N]);

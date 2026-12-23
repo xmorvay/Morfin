@@ -1,4 +1,4 @@
-//! Console primitive types the host lacks. A rectangle list gives three
+//! console primitive types the host lacks. a rectangle list gives three
 //! corners per rectangle, the second the one between the other two, and
 //! the hardware adds the fourth at `v0 + v2 - v1` (the title's
 //! full-screen rectangles come as top left, bottom left, bottom right); on
@@ -7,18 +7,18 @@
 //!
 //! shortcut: the fourth vertex is computed from vertex inputs, not from
 //! vertex shader outputs as the hardware does; that is the same for vertex
-//! shaders linear in their inputs (blits, 2D quads). Inputs in formats
+//! shaders linear in their inputs (blits, 2D quads). inputs in formats
 //! [`components`] does not know keep the first vertex's value, and so do
 //! components past the end of the vertex (an element that reaches into the
 //! next one, which the layout allows).
 //!
-//! A pipeline the title makes for rectangles completes them on the GPU
+//! a pipeline the title makes for rectangles completes them on the GPU
 //! instead, in a geometry stage (`morfin_host_shader::emit::rect_list_gs`):
 //! from the vertex shader's outputs, whichever vertex the corner is, for
-//! direct, indexed and indirect draws alike. This expansion is what is
+//! direct, indexed and indirect draws alike. this expansion is what is
 //! left for a pipeline that could not get that stage.
 
-/// Expands `rects` rectangles of `stride`-byte vertices from `src` into six
+/// expands `rects` rectangles of `stride`-byte vertices from `src` into six
 /// vertices each in `dst`: `(v0, v1, v2)` and `(v0, v2, v3)`, so both
 /// triangles turn the same way. `elements` are (byte offset, format).
 pub(crate) fn expand_rects(
@@ -42,7 +42,7 @@ pub(crate) fn expand_rects(
             let Some((n, kind)) = components(format) else {
                 continue;
             };
-            // Only the components inside the vertex: the rest belong to the
+            // only the components inside the vertex: the rest belong to the
             // next one.
             let inside = stride.saturating_sub(at) / kind.bytes();
             for c in 0..n.min(inside) {
@@ -62,7 +62,7 @@ enum Kind {
     Unorm16,
 }
 
-/// Component count and kind of the vertex formats rectangles use.
+/// component count and kind of the vertex formats rectangles use.
 fn components(format: u32) -> Option<(usize, Kind)> {
     Some(match format {
         2 => (4, Kind::F32),
@@ -141,7 +141,7 @@ fn f32_to_half(v: f32) -> u16 {
         if exp < -10 {
             return sign; // below half the smallest subnormal: zero
         }
-        // Half subnormals are `m * 2^-24`. An f32 in this range is still
+        // half subnormals are `m * 2^-24`. an f32 in this range is still
         // normal (exponent field >= 1), so its significand has the implicit
         // leading 1; shift it into the half mantissa, rounding to even.
         let sig = (1u32 << 23) | man;
@@ -152,7 +152,7 @@ fn f32_to_half(v: f32) -> u16 {
         let m = q + u32::from(r > halfway || (r == halfway && (q & 1) != 0));
         return sign | m as u16;
     }
-    // Rounded to nearest: a carry out of the mantissa is added into the
+    // rounded to nearest: a carry out of the mantissa is added into the
     // exponent (`2 - 2^-12` is 2.0); at most it reaches infinity, 0x7c00.
     let half = (exp as u32) << 10;
     sign | (half + ((man + 0x1000) >> 13)) as u16

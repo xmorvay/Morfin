@@ -1,6 +1,6 @@
-//! Version 1 is one complete RCAS dispatch. Its ABI fixes root constants b0,
+//! version 1 is one complete RCAS dispatch. its ABI fixes root constants b0,
 //! t0 and u0 in space 0, a single RGBA16F mip, and a write-only output.
-//! It cannot describe a generic game dispatch. Never infer missing bindings.
+//! it cannot describe a generic game dispatch. never infer missing bindings.
 use super::{Capture, GROUP_DIM, image_len};
 use std::io::{Read, Write};
 use std::path::Path;

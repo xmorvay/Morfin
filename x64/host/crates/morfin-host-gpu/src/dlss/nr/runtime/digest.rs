@@ -1,5 +1,5 @@
-//! Stream the pinned file through Windows CNG, without loading a model or
-//! copying an entire model into memory. Accept only the launcher's pinned
+//! stream the pinned file through Windows CNG, without loading a model or
+//! copying an entire model into memory. accept only the launcher's pinned
 //! openNR 310.9.16.0 package (larpcity/larp#3157, 31cad6e).
 use std::ffi::c_void;
 use std::io::Read;
@@ -89,7 +89,7 @@ mod tests {
         assert!(allowed(digest));
         assert!(!allowed(&digest[..63]));
         assert!(!allowed(&format!("{}0", &digest[..63])));
-        // Legacy 310.8 is outside the launcher's trust boundary.
+        // legacy 310.8 is outside the launcher's trust boundary.
         assert!(!allowed(
             "E67DEE209320CDAFE0E93E45675D7AA34323A53ACC57A72B2E40A181581C989A"
         ));

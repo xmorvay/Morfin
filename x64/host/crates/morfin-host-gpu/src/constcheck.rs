@@ -1,24 +1,24 @@
 //! Diagnostics: whether the constants a list reads in the heap view hold
 //! from its submission until the card has run it.
 //!
-//! A table's constant view in the title's graphics heap is read by the card
+//! a table's constant view in the title's graphics heap is read by the card
 //! in the heap view, the fed heap's card buffer (`crate::draw`'s
 //! `table_constants`, `HostHeap::heap_view`, `crate::heapfeed`), when the
-//! card runs the draw. A fill of the list's scratch memory reads the same
-//! bytes from title memory on the CPU when the list is submitted. What the
+//! card runs the draw. a fill of the list's scratch memory reads the same
+//! bytes from title memory on the CPU when the list is submitted. what the
 //! title writes reaches the card buffer by the feed's copies, which the
-//! copy queue runs without waiting for lists sent before them. The two give
+//! copy queue runs without waiting for lists sent before them. the two give
 //! a draw the same constants only if nothing writes the bytes in between.
 //!
-//! Each range a list names so is kept once. Its bytes are copied when the
+//! each range a list names so is kept once. its bytes are copied when the
 //! list is submitted, where a fill reads them, and compared with the
 //! title's memory when the list has run, before the title is told so (the
-//! fence signals and bottom-of-pipe writes behind it follow). A range that
+//! fence signals and bottom-of-pipe writes behind it follow). a range that
 //! differs then was written, by the title or by a shader, while a list that
 //! reads it was not yet reported run: the card may have read the bytes of
 //! the submission, the later ones, or some of each.
 //!
-//! And whether a stage reads such a view past its size
+//! and whether a stage reads such a view past its size
 //! ([`read_past`]): the console's view carries its size, and the host's
 //! constant buffer view that read it before had room up to the next 256
 //! bytes; the heap view has no size, and a read past it gets the title's
@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use crate::host::{FastSet, Reuse};
 
-/// Since the last report: ranges compared; ranges whose span of title
+/// since the last report: ranges compared; ranges whose span of title
 /// memory could not be read in place (not compared); ranges that differ in
 /// the transient pool and elsewhere, of all of them those off 256 bytes,
 /// and their bytes that differ; lists with a range that differs; frames in
@@ -47,28 +47,28 @@ mod at {
     pub(super) const FRAMES: usize = 7;
 }
 
-/// Since the last report, of a bind's constant views in the heap view
+/// since the last report, of a bind's constant views in the heap view
 /// that its stage reads ([`read_past`]): views; those read at fixed
 /// offsets past their size, and of them past their room on 256 bytes;
 /// those read at offsets the code computes.
 static PAST: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
-/// The (stage, root parameter, dword) of the views said by [`read_past`]:
+/// the (stage, root parameter, dword) of the views said by [`read_past`]:
 /// read at fixed offsets past their size; read at computed offsets only.
 static PAST_SAID: [Mutex<Vec<(usize, u8, u32)>>; 2] = [const { Mutex::new(Vec::new()) }; 2];
 
-/// The most views [`read_past`] says, of each of the two.
+/// the most views [`read_past`] says, of each of the two.
 const PAST_SAID_MOST: [usize; 2] = [64, 32];
 
-/// The frame in which a list with a range that differs was last found.
+/// the frame in which a list with a range that differs was last found.
 static LAST_FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
 
-/// Since the start: the ranges that differ, counted by their size and by
+/// since the start: the ranges that differ, counted by their size and by
 /// whether they lie in the transient pool (the size names the title's
 /// allocation site), and the lines said about them.
 static SIZES: Mutex<Vec<(u32, bool, u64, u32)>> = Mutex::new(Vec::new());
 
-/// The most lines said for one size, and for all of them.
+/// the most lines said for one size, and for all of them.
 const SAID_PER_SIZE: u32 = 6;
 const SAID_IN_ALL: u32 = 96;
 
@@ -76,21 +76,21 @@ fn add(i: usize, n: u64) {
     COUNTS[i].fetch_add(n, Relaxed);
 }
 
-/// The ranges of constants a list reads in the heap view since its reset,
+/// the ranges of constants a list reads in the heap view since its reset,
 /// and what they held when it was submitted.
 #[derive(Default)]
 pub(crate) struct Held {
-    /// Address, bytes, and the pipeline of the bind that named it first.
+    /// address, bytes, and the pipeline of the bind that named it first.
     ranges: Vec<(u64, u32, usize)>,
     seen: FastSet<(u64, u32)>,
-    /// The ranges' bytes at the submission, one after the other in the
+    /// the ranges' bytes at the submission, one after the other in the
     /// order of `ranges`; empty if they were not read.
     bytes: Vec<u8>,
-    /// The frame and the time of the submission.
+    /// the frame and the time of the submission.
     taken: Option<(u64, std::time::Instant)>,
 }
 
-/// Title memory `[from, to)` read on the CPU: what holds its mapping still,
+/// title memory `[from, to)` read on the CPU: what holds its mapping still,
 /// if views the runtime mapped show every byte of it now.
 fn readable(from: u64, to: u64) -> Option<crate::watch::Reading> {
     let (at, len) = (from as usize, (to - from) as usize);
@@ -98,10 +98,10 @@ fn readable(from: u64, to: u64) -> Option<crate::watch::Reading> {
     crate::titleviews::shown(at, len).then_some(held)
 }
 
-/// Appends the `len` bytes of title memory at `address` to `to`.
+/// appends the `len` bytes of title memory at `address` to `to`.
 ///
 /// # Safety
-/// The bytes are mapped and stay so for the call ([`readable`]).
+/// the bytes are mapped and stay so for the call ([`readable`]).
 unsafe fn append(to: &mut Vec<u8>, address: u64, len: usize) {
     to.reserve(len);
     // SAFETY: `len` bytes of room were reserved; the source is the
@@ -113,7 +113,7 @@ unsafe fn append(to: &mut Vec<u8>, address: u64, len: usize) {
 }
 
 impl Held {
-    /// A bind of `pipeline` names `size` bytes of constants at `address` in
+    /// a bind of `pipeline` names `size` bytes of constants at `address` in
     /// the heap view.
     pub(crate) fn note(&mut self, address: u64, size: u32, pipeline: usize) {
         if size != 0 && self.taken.is_none() && self.seen.insert((address, size)) {
@@ -121,14 +121,14 @@ impl Held {
         }
     }
 
-    /// The first address and the end of the ranges together.
+    /// the first address and the end of the ranges together.
     fn span(&self) -> (u64, u64) {
         self.ranges.iter().fold((u64::MAX, 0), |(from, to), &(address, size, _)| {
             (from.min(address), to.max(address + u64::from(size)))
         })
     }
 
-    /// At the list's submission: the ranges' bytes as they are now.
+    /// at the list's submission: the ranges' bytes as they are now.
     pub(crate) fn take(&mut self) {
         if self.ranges.is_empty() || self.taken.is_some() {
             return;
@@ -146,7 +146,7 @@ impl Held {
         }
     }
 
-    /// Once the list has run: each range's bytes now against those of the
+    /// once the list has run: each range's bytes now against those of the
     /// submission.
     pub(crate) fn compare(&mut self) {
         let Some((frame, when)) = self.taken.take() else {
@@ -186,7 +186,7 @@ impl Held {
         self.bytes.clear();
     }
 
-    /// At the list's reset.
+    /// at the list's reset.
     pub(crate) fn reuse(&mut self) {
         self.ranges.reuse();
         self.seen.reuse();
@@ -195,7 +195,7 @@ impl Held {
     }
 }
 
-/// The `size` bytes of constants at `address`, named by a bind of
+/// the `size` bytes of constants at `address`, named by a bind of
 /// `pipeline`, held `then` at their list's submission (in `frame`, at
 /// `when`) and hold `now`, which differs: counted, and said for the first
 /// of each size.
@@ -230,7 +230,7 @@ fn differs(address: u64, size: u32, pipeline: usize, then: &[u8], now: &[u8], fr
     );
 }
 
-/// Counts a range of `size` bytes that differs; whether a line is said
+/// counts a range of `size` bytes that differs; whether a line is said
 /// about it.
 fn said(size: u32, transient: bool) -> bool {
     let mut sizes = SIZES.lock().unwrap_or_else(|e| e.into_inner());
@@ -249,7 +249,7 @@ fn said(size: u32, transient: bool) -> bool {
     say
 }
 
-/// A bind's constant view in the heap view (`size` bytes at `address`)
+/// a bind's constant view in the heap view (`size` bytes at `address`)
 /// that its stage reads (`place`: the stage, the table's root parameter,
 /// the view's dword in the table) up to byte `end` at offsets fixed in its
 /// code and `computed` times at offsets the code computes
@@ -298,7 +298,7 @@ pub(crate) fn read_past(
     );
 }
 
-/// The report's line, per frame.
+/// the report's line, per frame.
 pub(crate) fn line(frames: f64) {
     let c: Vec<u64> = COUNTS.iter().map(|c| c.swap(0, Relaxed)).collect();
     let f = |i: usize| c[i] as f64 / frames;

@@ -1,4 +1,4 @@
-//! Attribute only the worker time overlapping a Present drain. The GPU may
+//! attribute only the worker time overlapping a Present drain. the GPU may
 //! still be running during preparation and driver calls. "Retire" includes
 //! relay bookkeeping and scheduling, not just device execution.
 use std::sync::{
@@ -60,7 +60,7 @@ impl Trace {
     }
 }
 
-// The submit line is locked at registration and completion. Never acquire
+// the submit line is locked at registration and completion. never acquire
 // the line or a host lock while holding TRACE.
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static TRACE: Mutex<Trace> = Mutex::new(Trace::new());

@@ -1,12 +1,12 @@
-//! Title memory by address, for translated shaders that read and write
+//! title memory by address, for translated shaders that read and write
 //! through raw 40-bit addresses (`morfin_host_shader::emit::SLOT_MEMORY`: the
 //! title's programs that walk the console's ray-tracing structures, the
 //! only ones whose translations do; the structures lie in plain title
 //! memory, in no buffer object, and nothing builds them).
 //!
-//! The copies are the ones every other access uses ([`crate::shadow`]: a
+//! the copies are the ones every other access uses ([`crate::shadow`]: a
 //! title buffer's copy, or the 4 MiB window of memory outside buffers), so
-//! a root view and a raw address reach the same host bytes. This module
+//! a root view and a raw address reach the same host bytes. this module
 //! keeps what a shader needs to find them:
 //!
 //! - the **directory**: per 64 KiB page of title address space the number
@@ -17,13 +17,13 @@
 //!   numbered copy (slot 0 of the run: a null view, for pages without a
 //!   copy);
 //! - the **faults**: the page numbers shaders found empty, read back here
-//!   once a frame, so the copies exist from the next frame on. A pointer a
+//!   once a frame, so the copies exist from the next frame on. a pointer a
 //!   shader takes out of memory cannot be known before it runs; the
 //!   addresses a dispatch is given as root views are made ready before it.
 //!
 //! **A page that is not there when a shader touches it is a lost access**:
 //! the read gives 0, the store is dropped, and the fault note only helps
-//! the next frame. So before a dispatch the host makes ready everything it
+//! the next frame. so before a dispatch the host makes ready everything it
 //! can see the dispatch name: the whole copy around each root view, around
 //! each pair of root constants that is a title address and around each
 //! root constant that is one in 256-byte units, and the 4 MiB after each
@@ -31,7 +31,7 @@
 //!
 //! shortcut: a copy that is numbered is kept until nothing named it for
 //! [`IDLE_FRAMES`] frames, and there are at most [`COPIES`] of them (4 MiB
-//! windows mostly: 4 GiB at most). Every list of such a shader brings up
+//! windows mostly: 4 GiB at most). every list of such a shader brings up
 //! to date the numbered copies something named in the last [`IDLE_FRAMES`]
 //! frames and, if it can store by address, declares them written (the
 //! bytes are compared on the CPU afterwards, as for any unordered access
@@ -48,66 +48,66 @@ use crate::descriptor::host::HostHeap;
 use crate::host::{HostList, host};
 use crate::shadow::Shadow;
 
-/// Copies that can be numbered (the run of heap slots is one longer). A
+/// copies that can be numbered (the run of heap slots is one longer). a
 /// listed frame of the opening cutscene names about 50 windows.
 const COPIES: u32 = 1023;
-/// A window of memory outside buffers (`shadow.rs`).
+/// a window of memory outside buffers (`shadow.rs`).
 const CELL: u64 = 4 << 20;
-/// A directory page.
+/// a directory page.
 const PAGE: u64 = 1 << 16;
-/// A buffer of pieces (`crate::pieces`) is numbered in sections of this
+/// a buffer of pieces (`crate::pieces`) is numbered in sections of this
 /// size (a large one is one section): a raw view reaches 2^27 dwords at
 /// most, and a directory offset is 32 bits.
 const SECTION: u64 = crate::pieces::LARGE;
 
 struct Memory {
-    /// Buffer, its mapping, its GPU address.
+    /// buffer, its mapping, its GPU address.
     directory: (ID3D12Resource, *mut u32, u64),
-    /// What the CPU wrote to the directory, two dwords a page: read here,
+    /// what the CPU wrote to the directory, two dwords a page: read here,
     /// not through the mapping (shaders never write the directory, and a
     /// directory in the card's memory is slow to read from the CPU).
     entries: Vec<u32>,
     faults: (ID3D12Resource, *mut u32, u64),
-    /// Copy `n` is `copies[n - 1]`; None: a number given back
+    /// copy `n` is `copies[n - 1]`; None: a number given back
     /// ([`Memory::give_back`]), free for the next copy.
     copies: Vec<Option<Numbered>>,
-    /// Numbered copies by their `Arc` (its address while numbered) and
+    /// numbered copies by their `Arc` (its address while numbered) and
     /// section ([`Numbered::section`]; `u64::MAX` for a whole copy).
     by_shadow: HashMap<(usize, u64), u32>,
-    /// Numbers given back, free.
+    /// numbers given back, free.
     free: Vec<u32>,
-    /// Numbers handed out so far: each hand-out's id (`Numbered::id`).
+    /// numbers handed out so far: each hand-out's id (`Numbered::id`).
     handed: u64,
-    /// Per host view heap (by address): the first slot of its run, the
+    /// per host view heap (by address): the first slot of its run, the
     /// hand-out whose view each slot shows (0: the null view), and
     /// `handed` when the run was last brought up to date.
     heaps: HashMap<usize, HeapRun>,
-    /// The frame the faults were last read in.
+    /// the frame the faults were last read in.
     frame: u64,
-    /// The frame now, for `Numbered::used`.
+    /// the frame now, for `Numbered::used`.
     now: u64,
-    /// Pages asked for this frame that are not the title's memory.
+    /// pages asked for this frame that are not the title's memory.
     refused: std::collections::HashSet<u64>,
 }
 
-/// A numbered copy.
+/// a numbered copy.
 struct Numbered {
     shadow: Arc<Shadow>,
-    /// Which hand-out of its number this is (unique over the run).
+    /// which hand-out of its number this is (unique over the run).
     id: u64,
-    /// The last frame something named one of its pages (a root view, a
+    /// the last frame something named one of its pages (a root view, a
     /// constant, a fault).
     used: std::cell::Cell<u64>,
-    /// The directory pages that show it.
+    /// the directory pages that show it.
     pages: Vec<u32>,
-    /// Of a buffer of pieces: the section numbered, as its offset in the
+    /// of a buffer of pieces: the section numbered, as its offset in the
     /// copy and its bytes; the directory's offsets and the
     /// raw view are the section's.
     section: Option<(u64, u64)>,
 }
 
 impl Numbered {
-    /// The title memory the number stands for: the copy's, or its section's.
+    /// the title memory the number stands for: the copy's, or its section's.
     fn span(&self) -> (u64, u64) {
         let (start, len) = self.shadow.span();
         self.section.map_or((start, len), |(at, n)| (start + at, n))
@@ -124,18 +124,18 @@ struct HeapRun {
     handed: u64,
 }
 
-/// A number is given back only if nothing named its copy for this many
+/// a number is given back only if nothing named its copy for this many
 /// frames: lists recorded since have run by then, and none of those after
 /// reaches the copy through the directory (they find the page empty, note
 /// a fault, and it gets a number again).
 const IDLE_FRAMES: u64 = 8;
 
-/// Per frame: numbers given back, pages left without a copy for want of a
+/// per frame: numbers given back, pages left without a copy for want of a
 /// number (diagnostics).
 static GIVEN_BACK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static NO_NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Per frame, what the lists of shaders that read title memory by address
+/// per frame, what the lists of shaders that read title memory by address
 /// asked of the refreshes ([`ready`]): lists that looked over the numbered
 /// copies, then copies and bytes brought up to date, and left out as idle.
 static WHOLE: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
@@ -149,11 +149,11 @@ unsafe impl Send for Memory {}
 
 static MEMORY: Mutex<Option<Memory>> = Mutex::new(None);
 
-/// What a draw binds.
+/// what a draw binds.
 pub(crate) struct Ready {
     pub(crate) directory: u64,
     pub(crate) faults: u64,
-    /// The view heap slot of the null view; copy `n`'s view is `n` further.
+    /// the view heap slot of the null view; copy `n`'s view is `n` further.
     pub(crate) base: u32,
 }
 
@@ -171,9 +171,9 @@ impl Memory {
         };
         tracing::debug!("title memory by address: a shader reads or writes through raw addresses");
         let dwords = u64::from(MEMORY_PAGES) * 2;
-        // The directory is in the card's memory where the host can map it
+        // the directory is in the card's memory where the host can map it
         // there: every access of a shader that walks a structure reads it
-        // first, and the next node's address waits for the read. In the
+        // first, and the next node's address waits for the read. in the
         // PC's memory each was a trip over the bus.
         let directory = match host.card_mapped_buffer(crate::hostmem::Pool::Bind, dwords * 4) {
             Some((buffer, data)) => {
@@ -197,7 +197,7 @@ impl Memory {
             if crate::host::heap_kind(&directory.0).contains("PC memory") { 1 } else { 2 },
             std::sync::atomic::Ordering::Relaxed,
         );
-        // The faults: in the PC's memory. Shaders store to them only for a
+        // the faults: in the PC's memory. shaders store to them only for a
         // page that has no copy, and the host reads them once a frame (16
         // KiB; from the card's write-combined memory that is a read over the
         // bus).
@@ -218,12 +218,12 @@ impl Memory {
         })
     }
 
-    /// Gives the page of `address` its copy, if it has none and the memory
-    /// is the title's; why not, if it has none after. A page that has one is
+    /// gives the page of `address` its copy, if it has none and the memory
+    /// is the title's; why not, if it has none after. a page that has one is
     /// noted used this frame.
     fn map(&mut self, address: u64) -> Result<(), &'static str> {
         let page = address / PAGE;
-        // The last entry stays empty: addresses past the directory read it.
+        // the last entry stays empty: addresses past the directory read it.
         if page >= u64::from(MEMORY_PAGES) - 1 {
             return Err("past the directory");
         }
@@ -235,17 +235,17 @@ impl Memory {
             return Ok(());
         }
         let start = page * PAGE;
-        // A shader's pointer, or a constant taken for an address, may be
+        // a shader's pointer, or a constant taken for an address, may be
         // anything: only memory the title has.
         if self.refused.contains(&page) {
             return Err("not the title's memory");
         }
-        // A piece's address is no memory of the process's (`crate::pieces`).
+        // a piece's address is no memory of the process's (`crate::pieces`).
         if !crate::pieces::holds(start, PAGE) && !crate::texture::committed(start as *const u8, PAGE as usize) {
             self.refused.insert(page);
             return Err("not the title's memory");
         }
-        // The copy a root view at that address would get; a buffer that
+        // the copy a root view at that address would get; a buffer that
         // ends inside the page is passed over for what holds all of it.
         let whole = |s: &Arc<Shadow>| s.offset_in(start).is_some_and(|_| s.left(start) >= PAGE);
         let Some(shadow) = crate::shadow::find(start, 1)
@@ -259,7 +259,7 @@ impl Memory {
         if flags.0 & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0 == 0 {
             return Err("its copy cannot be written by shaders");
         }
-        // A buffer of pieces: the section around the page.
+        // a buffer of pieces: the section around the page.
         let section = shadow.pieces_buffer().then(|| {
             let (first, len) = shadow.span();
             let at = (start - first) / SECTION * SECTION;
@@ -283,7 +283,7 @@ impl Memory {
                 };
                 self.handed += 1;
                 self.by_shadow.insert(key, n as u32);
-                // Every page the copy holds whole, not only the one asked
+                // every page the copy holds whole, not only the one asked
                 // for: a structure is more than 64 KiB.
                 // shortcut: a page of a title buffer inside this one that
                 // has a copy of its own is given this copy too.
@@ -323,14 +323,14 @@ impl Memory {
         Ok(())
     }
 
-    /// Directory entry `page` as the CPU wrote it: the copy's number (0:
+    /// directory entry `page` as the CPU wrote it: the copy's number (0:
     /// none), the page's byte offset in it.
     fn entry(&self, page: u64) -> (u32, u32) {
         let at = page as usize * 2;
         (self.entries[at], self.entries[at + 1])
     }
 
-    /// Fills directory entry `page`: the offset first, then the number, so
+    /// fills directory entry `page`: the offset first, then the number, so
     /// that a shader that sees the number sees the offset too (the fence
     /// keeps the order for a directory in the card's memory, whose mapping
     /// combines writes).
@@ -347,7 +347,7 @@ impl Memory {
         }
     }
 
-    /// Empties directory entry `page`: the number first, so that a shader
+    /// empties directory entry `page`: the number first, so that a shader
     /// that sees no number reads no offset.
     fn empty(&mut self, page: u64) {
         let at = page as usize * 2;
@@ -362,7 +362,7 @@ impl Memory {
         }
     }
 
-    /// A free number (index into `copies`, whose entry is then None): a
+    /// a free number (index into `copies`, whose entry is then None): a
     /// new one while there are, else one given back, else the one whose
     /// copy was named longest ago, if that was [`IDLE_FRAMES`] or more ago.
     fn number(&mut self) -> Option<usize> {
@@ -385,7 +385,7 @@ impl Memory {
         self.free.pop().map(|n| n as usize)
     }
 
-    /// Takes number `n` (an index) from its copy: the directory pages that
+    /// takes number `n` (an index) from its copy: the directory pages that
     /// show it are emptied (a shader that reaches one notes a fault), the
     /// view heaps' slots show the next copy given the number when they are
     /// next brought up to date, and the copy is let go by its other holders
@@ -404,7 +404,7 @@ impl Memory {
         GIVEN_BACK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// The pages shaders found empty since the last frame: each gets its
+    /// the pages shaders found empty since the last frame: each gets its
     /// copy now.
     fn take_faults(&mut self) {
         let mut pages = Vec::new();
@@ -421,7 +421,7 @@ impl Memory {
             }
         }
         if !pages.is_empty() {
-            // Each is an access that read 0 or was dropped.
+            // each is an access that read 0 or was dropped.
             static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             if SAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 50 {
                 tracing::warn!(
@@ -436,7 +436,7 @@ impl Memory {
         }
     }
 
-    /// What a dispatch names: the copy around `address` and the 4 MiB
+    /// what a dispatch names: the copy around `address` and the 4 MiB
     /// after it.
     fn name(&mut self, address: u64) {
         let _ = self.map(address);
@@ -444,7 +444,7 @@ impl Memory {
     }
 }
 
-/// Notes copy `c` named in frame `now`.
+/// notes copy `c` named in frame `now`.
 fn c_used(c: &Numbered, now: u64) {
     c.used.set(c.used.get().max(now));
 }
@@ -453,8 +453,8 @@ fn memory() -> std::sync::MutexGuard<'static, Option<Memory>> {
     MEMORY.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Drops the per-heap run record when a title descriptor heap's `HostHeap`
-/// is destroyed (`crate::descriptor::Heap::drop`). Rare enough that the
+/// drops the per-heap run record when a title descriptor heap's `HostHeap`
+/// is destroyed (`crate::descriptor::Heap::drop`). rare enough that the
 /// lock is fine even when `MEMORY` was never made.
 pub(crate) fn forget_heap(host: &HostHeap) {
     let gone = memory()
@@ -463,12 +463,12 @@ pub(crate) fn forget_heap(host: &HostHeap) {
     drop(gone);
 }
 
-/// Where the directory is (diagnostics): 0 not made yet, 1 the PC's
+/// where the directory is (diagnostics): 0 not made yet, 1 the PC's
 /// memory, 2 the card's.
 #[cfg(feature = "diagnostics")]
 static DIRECTORY_ON_CARD: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Whether the directory of title memory by address is in the PC's memory
+/// whether the directory of title memory by address is in the PC's memory
 /// (diagnostics; `None` before it is made).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn directory_in_pc() -> Option<bool> {
@@ -479,7 +479,7 @@ pub(crate) fn directory_in_pc() -> Option<bool> {
     }
 }
 
-/// What a program that reads title memory by address may reach, for the
+/// what a program that reads title memory by address may reach, for the
 /// timing run's report on the slowest programs (diagnostics): the heaps of
 /// the directory and the fault notes, and the numbered copies by
 /// placement (how many, MB), with those named this frame apart.
@@ -518,7 +518,7 @@ pub(crate) fn where_text() -> String {
     )
 }
 
-/// Copies numbered now, of them named in the last [`IDLE_FRAMES`] frames,
+/// copies numbered now, of them named in the last [`IDLE_FRAMES`] frames,
 /// how many can be, and since the last call: numbers given back, pages
 /// left without a copy for want of a number (diagnostics).
 #[cfg(feature = "diagnostics")]
@@ -532,7 +532,7 @@ pub(crate) fn numbered() -> (usize, usize, u32, u64, u64) {
     (now, recent, COPIES, GIVEN_BACK.swap(0, Relaxed), NO_NUMBER.swap(0, Relaxed))
 }
 
-/// The report's line of title memory by address (diagnostics): the numbered copies and what
+/// the report's line of title memory by address (diagnostics): the numbered copies and what
 /// the lists of shaders that read it asked of the refreshes ([`WHOLE`]) since the last call.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
@@ -559,11 +559,11 @@ pub(crate) fn report(frames: f64) {
     );
 }
 
-/// Before a draw whose shader reads title memory by address: what its
+/// before a draw whose shader reads title memory by address: what its
 /// root arguments name gets its copies (`addresses`: its root views;
 /// `constants`: its root constants, see the module), every numbered copy
 /// has its view in `heap`'s run and is brought up to date when `list` is
-/// submitted (and, with `writes`, copied back after). None if the host
+/// submitted (and, with `writes`, copied back after). none if the host
 /// cannot hold it; the draw is then dropped.
 pub(crate) fn ready(
     list: &HostList,
@@ -587,8 +587,8 @@ pub(crate) fn ready(
     for &address in addresses {
         m.name(address);
     }
-    // A title address in two constants (low dword, then bits 32 to 39), or
-    // in one in 256-byte units. A constant that only looks like one names
+    // a title address in two constants (low dword, then bits 32 to 39), or
+    // in one in 256-byte units. a constant that only looks like one names
     // memory nothing reads; one that is not the title's memory is refused.
     for (i, &c) in constants.iter().enumerate() {
         if let Some(&high) = constants.get(i + 1)
@@ -603,7 +603,7 @@ pub(crate) fn ready(
     }
     let key = std::ptr::from_ref(heap) as usize;
     if !m.heaps.contains_key(&key) {
-        // Held for the heap's life: not given back with a list's slots.
+        // held for the heap's life: not given back with a list's slots.
         let base = heap.dynamic(COPIES + 1)?;
         heap.null_raw_uav_at(base);
         m.heaps.insert(key, HeapRun { base, shown: Vec::new(), handed: 0 });
@@ -611,7 +611,7 @@ pub(crate) fn ready(
     let (handed, copies) = (m.handed, &m.copies);
     let run = m.heaps.get_mut(&key)?;
     if run.handed != handed {
-        // Slots of numbers handed out (or given back) since: the copy that
+        // slots of numbers handed out (or given back) since: the copy that
         // has the number now, or the null view.
         run.shown.resize(copies.len(), 0);
         for (n, c) in copies.iter().enumerate() {
@@ -634,19 +634,19 @@ pub(crate) fn ready(
     let base = run.base;
     const READ: usize = usize::MAX - 0x6d;
     let first_read = list.first_use(READ);
-    // Each copy once per list, whichever list numbered it. The title records
+    // each copy once per list, whichever list numbered it. the title records
     // its lists on several threads, so a copy can be numbered by another list
     // (or by the frame's fault notes) after this list's first dispatch: this
     // list's shaders reach it through the directory all the same, and a copy
     // it has not brought up to date, or not declared written, would be read
-    // as it stands and its stores never looked for. Keyed by hand-out (a
+    // as it stands and its stores never looked for. keyed by hand-out (a
     // number given back and handed out again is another copy), and looked
     // over only when numbers were handed out since the list last looked.
     // Keys: bits 63 and 62 set, then the kind in bits 61..59, apart from
     // textures' and the others'.
     //
-    // Not every numbered copy: not one nothing named in the last
-    // [`IDLE_FRAMES`] frames (by a root view, a constant or a fault). Before,
+    // not every numbered copy: not one nothing named in the last
+    // [`IDLE_FRAMES`] frames (by a root view, a constant or a fault). before,
     // every list with such a shader brought all of them up to date: the 1,023
     // copies of one run, over 4 GB a list, most of the 31 GB a frame asked of
     // the refreshes.
@@ -683,7 +683,7 @@ pub(crate) fn ready(
                 count(W_REFRESHED, len);
                 c.shadow.refresh(list, start, len, Ask::sizeless(Who::RtWhole));
             } else if c.shadow.uploaded() {
-                // A buffer object the title made for the CPU to write and the
+                // a buffer object the title made for the CPU to write and the
                 // GPU to read: that a program storing by address could reach
                 // its copy through the directory is not a write of it
                 // (counted).

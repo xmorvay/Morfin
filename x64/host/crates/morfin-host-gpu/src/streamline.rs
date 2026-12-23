@@ -1,22 +1,22 @@
 //! NVIDIA Streamline (`sl.interposer.dll` and its plugins): DLSS frame
 //! generation, generated, presented and paced by Streamline itself, with
-//! Reflex through Streamline as DLSS-G requires. It is how the layer does
+//! Reflex through Streamline as DLSS-G requires. it is how the layer does
 //! DLSS frame generation ([`crate::dlssfg`]); pacing generated frames is
 //! what Streamline is for, and the layer has no pacing of its own for them.
 //!
-//! Set up at the start of every run whose folder has the files, on a card
+//! set up at the start of every run whose folder has the files, on a card
 //! and driver that support DLSS frame generation: Streamline has to be
 //! there before the swap chain is made, which is then made through
-//! Streamline's factory and is Streamline's proxy (Present, GetBuffer,
+//! streamline's factory and is Streamline's proxy (Present, GetBuffer,
 //! ResizeBuffers and GetCurrentBackBufferIndex go through it), with frame
-//! generation on or off. The integration is Streamline's "manual hooking":
+//! generation on or off. the integration is Streamline's "manual hooking":
 //! the device and queues stay the system's; only the factory, and through
-//! it the swap chain, are Streamline's. Where it is not set up (no files,
+//! it the swap chain, are Streamline's. where it is not set up (no files,
 //! another card, an old driver) the swap chain is the system's, Reflex is
 //! the driver's own ([`crate::reflex`]) and DLSS frame generation is not
 //! offered.
 //!
-//! The files are looked for in `MORFIN_STREAMLINE_DIR`, else in the folder
+//! the files are looked for in `MORFIN_STREAMLINE_DIR`, else in the folder
 //! `streamline` beside the program: `sl.interposer.dll` (its signature is
 //! checked before it is loaded; it checks its plugins' itself), `sl.common`,
 //! `sl.dlss_g`, `sl.reflex`, `sl.pcl` and the model `nvngx_dlssg.dll`.
@@ -24,16 +24,16 @@
 //! NGX's model folders, and the layer's own NGX set-up for DLSS upscaling
 //! ([`crate::dlss`]) then finds its model only there: with Streamline up and
 //! `nvngx_dlss.dll` in `MORFIN_DLSS_PATH` alone, NGX answers "feature not
-//! found" (0xBAD00004). So `MORFIN_DLSS_PATH` is Streamline's second plugin
+//! found" (0xBAD00004). so `MORFIN_DLSS_PATH` is Streamline's second plugin
 //! folder, after its own.
 //!
-//! Per frame of the title, at its present (`crate::dlssfg`): its camera as
-//! Streamline's constants, its depth and motion vectors (the layer's copies
+//! per frame of the title, at its present (`crate::dlssfg`): its camera as
+//! streamline's constants, its depth and motion vectors (the layer's copies
 //! of them) and, where the title lays its interface over its picture as
 //! planes of their own, its picture without them as the HUD-less colour,
 //! tagged on a list of ours that runs before the present; then the present,
 //! which Streamline turns into the title's frame and the generated ones,
-//! each shown at its time. The frame's number is the one Reflex's markers
+//! each shown at its time. the frame's number is the one Reflex's markers
 //! carry ([`crate::reflex`]), so the constants and the present match.
 
 use std::ffi::{CStr, c_char, c_void};
@@ -54,7 +54,7 @@ const FEATURE_DLSS_G: u32 = 1000;
 /// `PreferenceFlags`.
 const DISABLE_CL_STATE_TRACKING: u64 = 1 << 0;
 const USE_MANUAL_HOOKING: u64 = 1 << 2;
-/// Needed for slSetTagForFrame (tags by frame token); without it every tag is refused.
+/// needed for slSetTagForFrame (tags by frame token); without it every tag is refused.
 const USE_FRAME_BASED_RESOURCE_TAGGING: u64 = 1 << 7;
 /// `PreferenceFlags::eDisableDebugText`: keep Streamline's on-screen debug text off.
 const DISABLE_DEBUG_TEXT: u64 = 1 << 8;
@@ -63,9 +63,9 @@ const RESULT_OK: i32 = 0;
 /// `sl::Result::eWarnOutOfVRAM` in Streamline v2.14.16 (`sl_result.h`: 39; 24 is `eErrorExceptionHandler`).
 const RESULT_WARN_OUT_OF_VRAM: i32 = 39;
 
-/// Both `slDLSSGSetOptions` and `slDLSSGGetState` still succeed and populate
+/// both `slDLSSGSetOptions` and `slDLSSGGetState` still succeed and populate
 /// state when returning `eWarnOutOfVRAM` (39) on tight-VRAM cards (e.g. 8 GB
-/// GPUs past ~7 GB used). Treating 39 as a failure caused the stuck-FG watchdog
+/// GPUs past ~7 GB used). treating 39 as a failure caused the stuck-FG watchdog
 /// to kill working DLSS Frame Generation every 90 presents.
 #[inline]
 const fn dlssg_result_ok(result: i32) -> bool {
@@ -179,7 +179,7 @@ struct ResourceTag {
     extent: Extent,
 }
 
-/// `sl::Constants` (version 2). Matrices are row-major, without jitter.
+/// `sl::Constants` (version 2). matrices are row-major, without jitter.
 #[repr(C)]
 pub(crate) struct Constants {
     base: Base,
@@ -188,7 +188,7 @@ pub(crate) struct Constants {
     pub clip_to_lens_clip: [[f32; 4]; 4],
     pub clip_to_prev_clip: [[f32; 4]; 4],
     pub prev_clip_to_clip: [[f32; 4]; 4],
-    /// In render pixels.
+    /// in render pixels.
     pub jitter: [f32; 2],
     pub mvec_scale: [f32; 2],
     pub pinhole_offset: [f32; 2],
@@ -198,7 +198,7 @@ pub(crate) struct Constants {
     pub forward: [f32; 3],
     pub near: f32,
     pub far: f32,
-    /// Vertical, radians.
+    /// vertical, radians.
     pub fov: f32,
     pub aspect: f32,
     motion_vectors_invalid_value: f32,
@@ -330,10 +330,10 @@ struct Api {
 unsafe impl Send for Api {}
 unsafe impl Sync for Api {}
 
-/// What kept Streamline from being set up, for the advice in F10.
+/// what kept Streamline from being set up, for the advice in F10.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cause {
-    /// Its files are not in the folder.
+    /// its files are not in the folder.
     Files,
     /// `slIsFeatureSupported` refused DLSS-G with this result.
     Unsupported(i32),
@@ -359,14 +359,14 @@ impl From<&str> for Refused {
 
 static API: OnceLock<Result<Api, Refused>> = OnceLock::new();
 
-/// Whether Streamline is set up: the swap chain is its proxy, Reflex goes
+/// whether Streamline is set up: the swap chain is its proxy, Reflex goes
 /// through it and DLSS frame generation is there.
 pub fn active() -> bool {
     matches!(API.get(), Some(Ok(_)))
 }
 
-/// Swap-chain buffer count when Streamline owns the swap chain.
-/// Defaults to 2 (proven to engage RTX 50 flip metering); `MORFIN_SL_BUFFERS`
+/// swap-chain buffer count when Streamline owns the swap chain.
+/// defaults to 2 (proven to engage RTX 50 flip metering); `MORFIN_SL_BUFFERS`
 /// overrides within `2..=8` for diagnostics.
 pub(crate) fn buffers() -> u32 {
     static BUFFERS: OnceLock<u32> = OnceLock::new();
@@ -383,7 +383,7 @@ fn api() -> Option<&'static Api> {
     API.get()?.as_ref().ok()
 }
 
-/// For the settings menu and the log: why Streamline is not set up, if it
+/// for the settings menu and the log: why Streamline is not set up, if it
 /// is not.
 pub fn status() -> Option<String> {
     match API.get() {
@@ -392,13 +392,13 @@ pub fn status() -> Option<String> {
     }
 }
 
-/// The cause behind [`status`]. `None` while Streamline is set up, or was
+/// the cause behind [`status`]. `None` while Streamline is set up, or was
 /// not tried in this run.
 pub(crate) fn refused() -> Option<Cause> {
     API.get()?.as_ref().err().map(|refused| refused.cause)
 }
 
-/// Sets Streamline up for `device`: right after the host device is made,
+/// sets Streamline up for `device`: right after the host device is made,
 /// before any swap chain.
 pub(crate) fn init(device: &ID3D12Device) {
     load_mfg_unlocker();
@@ -415,7 +415,7 @@ pub(crate) fn init(device: &ID3D12Device) {
     }
 }
 
-/// Loads the DLL requested by the user for the life of the process. Title
+/// loads the DLL requested by the user for the life of the process. title
 /// startup calls this before creating an NVIDIA device. `init` also calls
 /// it before `slInit`.
 pub(crate) fn load_mfg_unlocker() {
@@ -448,19 +448,19 @@ pub(crate) fn load_mfg_unlocker() {
     });
 }
 
-/// The MFG Unlocker's DLL is loaded ([`load_mfg_unlocker`]).
+/// the MFG Unlocker's DLL is loaded ([`load_mfg_unlocker`]).
 static MFG_UNLOCKER_LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Raw residency, independent of the generated-frame multiplier policy.
+/// raw residency, independent of the generated-frame multiplier policy.
 pub(crate) fn mfg_unlocker_resident() -> bool {
     MFG_UNLOCKER_LOADED.load(Relaxed)
 }
 
-/// The DLSS INT8 proxy DLL was loaded with its frame-generation hook enabled.
+/// the DLSS INT8 proxy DLL was loaded with its frame-generation hook enabled.
 static DLSS_INT8_FG_LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether a non-native DLSS-G unlocker (MFG Unlocker or DLSS INT8 FG proxy)
-/// is resident in this process. Native RTX 40/50 DLSS-G returns false.
+/// whether a non-native DLSS-G unlocker (MFG Unlocker or DLSS INT8 FG proxy)
+/// is resident in this process. native RTX 40/50 DLSS-G returns false.
 pub(crate) fn dlss_fg_unlocker_active() -> bool {
     mfg_unlocker_resident() || DLSS_INT8_FG_LOADED.load(Relaxed)
 }
@@ -469,9 +469,9 @@ fn unlocker_multiplier(resident: bool, most: Option<&str>) -> bool {
     resident && most.map(str::trim) != Some("1")
 }
 
-/// Whether the MFG Unlocker is loaded: it changes the generated-frame count
+/// whether the MFG Unlocker is loaded: it changes the generated-frame count
 /// inside DLSS-G, while Streamline still reports the card's own most (one on
-/// RTX 20/30/40), so [`crate::dlssfg`] does not hold to that most. A count
+/// RTX 20/30/40), so [`crate::dlssfg`] does not hold to that most. a count
 /// Streamline refuses is still stepped down ([`stepped_down_max`]).
 /// `MORFIN_MFG_STREAMLINE_MOST=1` holds to Streamline's most anyway (#198).
 pub(crate) fn mfg_unlocker_loaded() -> bool {
@@ -492,11 +492,11 @@ fn dlss_int8_modes(value: &str) -> Result<Option<(&'static str, &'static str)>, 
     Ok(Some(modes))
 }
 
-/// The INT8 package's own DLSS frame generation for RTX 20/30
-/// (`[General] Enabled=1`), in place of the MFG Unlocker. The two both hook
+/// the INT8 package's own DLSS frame generation for RTX 20/30
+/// (`[General] Enabled=1`), in place of the MFG Unlocker. the two both hook
 /// NGX and cannot share a process: sl.common's NGX init fails, Streamline
 /// unloads its plugins and a stale sl.common callback left in
-/// nvngx_dlss.dll crashes the first DLSS call. So when both are asked for,
+/// nvngx_dlss.dll crashes the first DLSS call. so when both are asked for,
 /// the package does frame generation and the Unlocker is not loaded.
 /// `MORFIN_DLSS_INT8_FG=1`/`0` overrides that choice.
 fn dlss_int8_fg() -> bool {
@@ -507,7 +507,7 @@ fn dlss_int8_fg() -> bool {
     }
 }
 
-/// Whether `MORFIN_DLSS_INT8` asks for a mode (the proxy will be loaded).
+/// whether `MORFIN_DLSS_INT8` asks for a mode (the proxy will be loaded).
 fn dlss_int8_wanted() -> bool {
     std::env::var("MORFIN_DLSS_INT8").ok().is_some_and(|v| matches!(dlss_int8_modes(&v), Ok(Some(_))))
 }
@@ -523,7 +523,7 @@ fn dlss_int8_ini(sr_mode: &str, rr_mode: &str, fg: bool) -> String {
     )
 }
 
-/// The INT8 interposer must be loaded before Streamline or NGX initializes.
+/// the INT8 interposer must be loaded before Streamline or NGX initializes.
 pub(crate) fn load_dlss_int8() {
     static LOAD: std::sync::Once = std::sync::Once::new();
     LOAD.call_once(|| {
@@ -577,7 +577,7 @@ pub(crate) fn load_dlss_int8() {
     });
 }
 
-/// The folder of Streamline's files.
+/// the folder of Streamline's files.
 fn folder() -> Option<std::path::PathBuf> {
     if let Some(dir) = std::env::var_os("MORFIN_STREAMLINE_DIR").filter(|d| !d.is_empty()) {
         return Some(dir.into());
@@ -604,10 +604,10 @@ unsafe extern "C" fn log_message(kind: u32, message: *const c_char) {
     }
 }
 
-// Adapted from timorjay, VODKA #979.
+// adapted from timorjay, VODKA #979.
 /// Streamline 2.14.16 resolves each local plugin relative to its OTA cache
-/// during slInit. An access denial in weakly_canonical can leave the plugin
-/// uninitialized and crash the interposer. A missing cache is normal: check
+/// during slInit. an access denial in weakly_canonical can leave the plugin
+/// uninitialized and crash the interposer. a missing cache is normal: check
 /// its nearest existing ancestor, and leave unrelated errors to Streamline.
 fn check_ngx_path(
     path: &std::path::Path,
@@ -626,13 +626,13 @@ fn check_ngx_path(
     Ok(())
 }
 
-// Keep the exact SDK call and numeric result in the startup log. F10
+// keep the exact SDK call and numeric result in the startup log. F10
 // abbreviates only this prefix so the applicable remedy fits on one row.
 pub(crate) const SUPPORT_RESULT: &str = "slIsFeatureSupported result ";
 
 pub(crate) fn support_error(result: i32) -> String {
-    // Streamline v2.14.16, sl_result.h. This check runs before the driver
-    // reports a maximum multiplier. A failure here says nothing about 4x.
+    // Streamline v2.14.16, sl_result.h. this check runs before the driver
+    // reports a maximum multiplier. a failure here says nothing about 4x.
     let advice = match result {
         2 => "Update the NVIDIA driver and relaunch the game",
         3 => "Update Windows and restart the PC",
@@ -703,8 +703,8 @@ fn load(device: &ID3D12Device) -> Result<Api, Refused> {
             ),
         )
     };
-    // Kept for the run: Streamline may read the preferences' strings later.
-    // Its own folder first, then DLSS's (the module's comment).
+    // kept for the run: Streamline may read the preferences' strings later.
+    // its own folder first, then DLSS's (the module's comment).
     let dlss = std::env::var_os("MORFIN_DLSS_PATH").filter(|p| !p.is_empty());
     let paths: &'static [*const u16] = Box::leak(
         std::iter::once(dir.as_os_str())
@@ -724,7 +724,7 @@ fn load(device: &ID3D12Device) -> Result<Api, Refused> {
         allocate_callback: std::ptr::null(),
         release_callback: std::ptr::null(),
         log_message_callback: Some(log_message),
-        // No over-the-air updates: only the signed files in the folder.
+        // no over-the-air updates: only the signed files in the folder.
         flags: USE_MANUAL_HOOKING | DISABLE_CL_STATE_TRACKING | USE_FRAME_BASED_RESOURCE_TAGGING | DISABLE_DEBUG_TEXT,
         features_to_load: features.as_ptr(),
         num_features_to_load: features.len() as u32,
@@ -740,10 +740,10 @@ fn load(device: &ID3D12Device) -> Result<Api, Refused> {
     if result != 0 {
         return Err(format!("slInit: result {result} (sl_result.h)").into());
     }
-    // From here Streamline is initialised: all of it is there, or it is
+    // from here Streamline is initialised: all of it is there, or it is
     // shut down again and the run goes on without it.
     let set_up = || -> Result<Api, Refused> {
-        // Frame generation on this card, system and driver, before anything
+        // frame generation on this card, system and driver, before anything
         // is made for it: the card the host device is on.
         // SAFETY: the host device.
         let mut luid = unsafe { device.GetAdapterLuid() };
@@ -812,7 +812,7 @@ fn load(device: &ID3D12Device) -> Result<Api, Refused> {
     api
 }
 
-/// Checks the Authenticode signature of `path` (`WinVerifyTrust`, no
+/// checks the Authenticode signature of `path` (`WinVerifyTrust`, no
 /// prompt, no revocation lookup).
 fn verify_signature(path: &std::path::Path) -> Result<(), String> {
     verify(path, None)
@@ -850,7 +850,7 @@ fn verify(path: &std::path::Path, signer: Option<&str>) -> Result<(), String> {
         ui_context: u32,
         signature_settings: *mut c_void,
     }
-    /// The start of `CRYPT_PROVIDER_CERT` (`wintrust.h`): what is read of it.
+    /// the start of `CRYPT_PROVIDER_CERT` (`wintrust.h`): what is read of it.
     #[repr(C)]
     struct ProviderCert {
         size: u32,
@@ -896,7 +896,7 @@ fn verify(path: &std::path::Path, signer: Option<&str>) -> Result<(), String> {
         state_data: std::ptr::null_mut(),
         url_reference: std::ptr::null(),
         // NR verification must stay offline, including chain retrieval.
-        // Preserve Streamline's existing policy for its own components.
+        // preserve Streamline's existing policy for its own components.
         provider_flags: if signer.is_some() { 0x1010 } else { 0x10 }, // WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_REVOCATION_CHECK_NONE
         ui_context: 0,
         signature_settings: std::ptr::null_mut(),
@@ -931,7 +931,7 @@ fn verify(path: &std::path::Path, signer: Option<&str>) -> Result<(), String> {
                     name.as_mut_ptr(),
                     name.len() as u32,
                 );
-                // The count includes the terminating null; 1 is no name.
+                // the count includes the terminating null; 1 is no name.
                 (length > 1).then(|| String::from_utf16_lossy(&name[..length as usize - 1]))
             }
         } else {
@@ -961,7 +961,7 @@ fn verify(path: &std::path::Path, signer: Option<&str>) -> Result<(), String> {
 /// `None` without Streamline or if it refused.
 pub(crate) fn upgrade_factory(factory: &IDXGIFactory2) -> Option<IDXGIFactory2> {
     let api = api()?;
-    // The proxy takes over this reference.
+    // the proxy takes over this reference.
     let mut raw = factory.clone().into_raw();
     // SAFETY: a DXGI factory's pointer with a reference of its own.
     let result = unsafe { (api.upgrade_interface)(&mut raw) };
@@ -986,7 +986,7 @@ fn viewport() -> Viewport {
     Viewport { base: Base::new(Guid(0x171b6435, 0x9b3c, 0x4fc8, [0x99, 0x94, 0xfb, 0xe5, 0x25, 0x69, 0xaa, 0xa4]), 1), value: 0 }
 }
 
-/// Results other than success, said once each per call.
+/// results other than success, said once each per call.
 fn said(call: &'static str, result: i32) {
     use std::sync::Mutex;
     static SAID: Mutex<Vec<(&str, i32)>> = Mutex::new(Vec::new());
@@ -1007,15 +1007,15 @@ fn parse_markers_opt(value: Option<&str>) -> bool {
     })
 }
 
-/// Match NVIDIA Streamline's `sl_reflex.h` default and `recompdev/tequila`
-/// 0704de8a7e (GPL-3.0). Using markers for optimization is diagnostic opt-in.
+/// match NVIDIA Streamline's `sl_reflex.h` default and `recompdev/tequila`
+/// 0704de8a7e (GPL-3.0). using markers for optimization is diagnostic opt-in.
 pub(crate) fn markers_to_optimize() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| parse_markers_opt(std::env::var("MORFIN_SL_REFLEX_MARKERS_OPT").ok().as_deref()))
 }
 
-/// Reflex's mode through Streamline: 0 off, 1 low latency, 2 with boost.
-/// False if Streamline refused it.
+/// reflex's mode through Streamline: 0 off, 1 low latency, 2 with boost.
+/// false if Streamline refused it.
 pub(crate) fn reflex_mode(mode: u32, frame_limit_us: u32) -> bool {
     let Some(api) = api() else { return false };
     let options = ReflexOptions {
@@ -1032,7 +1032,7 @@ pub(crate) fn reflex_mode(mode: u32, frame_limit_us: u32) -> bool {
     result == 0
 }
 
-/// Reflex's sleep before the simulation of frame `frame`.
+/// reflex's sleep before the simulation of frame `frame`.
 pub(crate) fn reflex_sleep(frame: u64) -> bool {
     let Some(api) = api() else { return false };
     let Some(token) = token(api, frame) else { return false };
@@ -1042,7 +1042,7 @@ pub(crate) fn reflex_sleep(frame: u64) -> bool {
     result == 0
 }
 
-/// A latency marker (`PCLMarker`: 0 simulation start .. 5 present end) for
+/// a latency marker (`PCLMarker`: 0 simulation start .. 5 present end) for
 /// frame `frame`.
 pub(crate) fn marker(kind: u32, frame: u64) -> bool {
     let Some(api) = api() else { return false };
@@ -1053,7 +1053,7 @@ pub(crate) fn marker(kind: u32, frame: u64) -> bool {
     result == 0
 }
 
-/// The camera of frame `frame`.
+/// the camera of frame `frame`.
 pub(crate) fn set_constants(frame: u64, constants: &Constants) -> bool {
     let Some(api) = api() else { return false };
     let Some(token) = token(api, frame) else { return false };
@@ -1064,7 +1064,7 @@ pub(crate) fn set_constants(frame: u64, constants: &Constants) -> bool {
     result == 0
 }
 
-/// One of frame `frame`'s inputs: a texture of ours in legacy state
+/// one of frame `frame`'s inputs: a texture of ours in legacy state
 /// `state`, and the part of it the frame uses.
 pub(crate) struct Tag<'a> {
     pub texture: &'a ID3D12Resource,
@@ -1072,7 +1072,7 @@ pub(crate) struct Tag<'a> {
     pub extent: Extent,
 }
 
-/// Tags frame `frame`'s depth, motion vectors and (if there is one) its
+/// tags frame `frame`'s depth, motion vectors and (if there is one) its
 /// HUD-less picture on `list`, which runs before its present: Streamline
 /// copies each there.
 pub(crate) fn tag(frame: u64, list: &ID3D12GraphicsCommandList, depth: Tag, vectors: Tag, hudless: Option<Tag>, distortion: Option<Tag>) -> bool {
@@ -1132,15 +1132,15 @@ pub(crate) fn tag(frame: u64, list: &ID3D12GraphicsCommandList, depth: Tag, vect
     result == 0
 }
 
-/// The DLSS-G options last given: 0 for none yet, else 1 + mode * 8 +
+/// the DLSS-G options last given: 0 for none yet, else 1 + mode * 8 +
 /// frames generated.
 static GIVEN: AtomicU32 = AtomicU32::new(0);
-/// If Streamline rejected a higher requested `num_frames_to_generate` (e.g.
+/// if Streamline rejected a higher requested `num_frames_to_generate` (e.g.
 /// 3x/4x on a card whose driver caps DLSS-G at 2x), remember the stepped-down
 /// maximum so we don't churn `slDLSSGSetOptions` on every present.
 static STEPPED_DOWN_MAX: AtomicU32 = AtomicU32::new(0);
 
-/// Hard ceiling recorded if `slDLSSGSetOptions` explicitly refused a higher
+/// hard ceiling recorded if `slDLSSGSetOptions` explicitly refused a higher
 /// requested frame count on this card/driver.
 pub(crate) fn stepped_down_max() -> Option<u32> {
     let cap = STEPPED_DOWN_MAX.load(Relaxed);
@@ -1148,9 +1148,9 @@ pub(crate) fn stepped_down_max() -> Option<u32> {
 }
 
 /// DLSS-G on (`count` frames generated to each of the title's) or off,
-/// for the presents after this; given only where it changes. Its resources
+/// for the presents after this; given only where it changes. its resources
 /// are kept while it is off, so it comes back without a stall.
-/// Returns `Some(active_count)` on success (possibly stepped down to what the
+/// returns `Some(active_count)` on success (possibly stepped down to what the
 /// card supports), or `None` if Streamline refused even 1 generated frame.
 pub(crate) fn dlssg(on: bool, count: u32) -> Option<u32> {
     let api = api()?;
@@ -1215,16 +1215,16 @@ pub(crate) fn dlssg(on: bool, count: u32) -> Option<u32> {
     }
 }
 
-/// Schedules a clean two-frame off -> on `slDLSSGSetOptions` cycle regardless
+/// schedules a clean two-frame off -> on `slDLSSGSetOptions` cycle regardless
 /// of `GIVEN`, recovering DLSS-G after window focus loss (Alt-Tab) or stuck
 /// retries without calling `slDLSSGSetOptions` twice on the same frame (#227).
 ///
-/// This frame calls `slDLSSGSetOptions(Off)` once and leaves `GIVEN` in the off
+/// this frame calls `slDLSSGSetOptions(Off)` once and leaves `GIVEN` in the off
 /// state; the next present's `dlssg(true, count)` call sees `GIVEN != on` and
-/// re-enables DLSS-G cleanly on frame N+1. Returns the count for that next
+/// re-enables DLSS-G cleanly on frame N+1. returns the count for that next
 /// request, or `None` if Streamline is unavailable or refused the off call.
 pub(crate) fn dlssg_rearm(count: u32) -> Option<u32> {
-    // A failed off call must also invalidate the cached on state so the
+    // a failed off call must also invalidate the cached on state so the
     // next present retries instead of reporting a cache hit.
     GIVEN.store(0, Relaxed);
     dlssg(false, 1)?;
@@ -1233,7 +1233,7 @@ pub(crate) fn dlssg_rearm(count: u32) -> Option<u32> {
     Some(if cap > 0 { requested.min(cap) } else { requested })
 }
 
-/// Turns DLSS-G off cleanly before `IDXGISwapChain::ResizeBuffers` so
+/// turns DLSS-G off cleanly before `IDXGISwapChain::ResizeBuffers` so
 /// Streamline releases its swap-chain references before resize, and resets
 /// `GIVEN` so the next present re-applies options.
 pub(crate) fn resizing() {
@@ -1244,11 +1244,11 @@ pub(crate) fn resizing() {
     GIVEN.store(0, Relaxed);
 }
 
-/// Whether Streamline reported DLSS-G VSync support (`is_vsync_support_available`):
+/// whether Streamline reported DLSS-G VSync support (`is_vsync_support_available`):
 /// 0 unknown (not queried yet), 1 unsupported, 2 supported.
 static VSYNC_SUPPORTED: AtomicU32 = AtomicU32::new(0);
 
-/// Whether Streamline's `slDLSSGGetState` reported `is_vsync_support_available`.
+/// whether Streamline's `slDLSSGGetState` reported `is_vsync_support_available`.
 pub(crate) fn dlssg_vsync_supported() -> Option<bool> {
     match VSYNC_SUPPORTED.load(Relaxed) {
         1 => Some(false),
@@ -1354,7 +1354,7 @@ mod tests {
         let blocked = super::check_ngx_path(path, |_| Err(PermissionDenied.into()));
         assert!(blocked.unwrap_err().contains("NGX"));
         assert!(super::check_ngx_path(path, |_| Err(Interrupted.into())).is_ok());
-        // A new driver installation may have no models folder yet.
+        // a new driver installation may have no models folder yet.
         assert!(super::check_ngx_path(path, |_| Err(NotFound.into())).is_ok());
         assert!(super::check_ngx_path(path, |p| Ok(p.to_owned())).is_ok());
     }
@@ -1373,7 +1373,7 @@ mod tests {
             .into())
         });
         assert!(result.is_err());
-        // No higher-level probe if the requested folder itself resolved.
+        // no higher-level probe if the requested folder itself resolved.
         assert!(
             super::check_ngx_path(path, |p| {
                 assert_eq!(p, path);

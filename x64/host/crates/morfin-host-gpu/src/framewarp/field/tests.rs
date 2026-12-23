@@ -5,7 +5,7 @@ const POSITION: [f64; 3] = [4200.0, -3000.0, 23.0];
 const SIZE: [u32; 2] = [33, 19];
 const SCALE: [f32; 2] = [1.0 / 1920.0, -1.0 / 1080.0];
 
-/// Reference independent of the shader matrices. Construct a world ray from
+/// reference independent of the shader matrices. construct a world ray from
 /// the source camera axes and project it onto the destination camera axes.
 fn project(from: &View, to: &View, [u, v]: [f64; 2]) -> [f64; 2] {
     let x = (u * 2.0 - 1.0) / from.to_clip[0][0];
@@ -89,7 +89,7 @@ fn nvidia_device() -> windows::core::Result<ID3D12Device> {
     use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
     use windows::Win32::Graphics::Dxgi::*;
 
-    // SAFETY: DXGI supplies live adapters. Create a standalone device without
+    // SAFETY: DXGI supplies live adapters. create a standalone device without
     // host initialization, profile updates, NGX or Streamline.
     unsafe {
         let factory = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?;
@@ -134,7 +134,7 @@ fn gpu_rotation_and_identity_match_reference() -> windows::core::Result<()> {
     let view = test_view(POSITION, 0.0, 0.0);
     let targets = [test_view(POSITION, 0.019, 0.011), view];
     // SAFETY: the direct list, field, descriptors, allocator and readbacks all
-    // live through the blocking fence wait. Each copy uses the device footprint.
+    // live through the blocking fence wait. each copy uses the device footprint.
     unsafe {
         let queue: ID3D12CommandQueue = device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
             Type: D3D12_COMMAND_LIST_TYPE_DIRECT,

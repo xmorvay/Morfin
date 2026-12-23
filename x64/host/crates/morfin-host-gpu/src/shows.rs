@@ -1,27 +1,27 @@
 //! Diagnostics: what each host descriptor shows, and the descriptors that
 //! show a host object the host has destroyed.
 //!
-//! A descriptor holds no reference: a slot that shows a texture stays as
+//! a descriptor holds no reference: a slot that shows a texture stays as
 //! it was written when the texture is destroyed, and a program that reads
 //! it then reads memory the card has unmapped, a page fault of the card.
-//! The layer keeps a slot's texture alive by a reference beside the slot
+//! the layer keeps a slot's texture alive by a reference beside the slot
 //! (`crate::descriptor::host`, `HostHeap::kept`; a list's and a staged
-//! view's own). This record does not rest on those references: every
+//! view's own). this record does not rest on those references: every
 //! write of a view descriptor tells it the object written ([`wrote`]), and
 //! the host tells it each such object's end (`crate::host::watch_shown`).
-//! A descriptor that shows the object then is one the references missed:
+//! a descriptor that shows the object then is one the references missed:
 //! it is said with the place that wrote it ([`gone`]), counted until it is
 //! written again, and said again when a stage's list of slots names it
 //! ([`listed`]): that stage's program reads the destroyed object.
 //!
-//! In a build without diagnostics the functions are empty.
+//! in a build without diagnostics the functions are empty.
 
 use windows::Win32::Graphics::Direct3D12::{D3D12_CPU_DESCRIPTOR_HANDLE, ID3D12Resource};
 
 #[cfg(feature = "diagnostics")]
 pub(crate) use on::{WHAT, gone, heap, line, listed, stale_any};
 
-/// The descriptor at `at` was written by `by`: a view of `object`, or one
+/// the descriptor at `at` was written by `by`: a view of `object`, or one
 /// of no host object (a null view, a constant view, a structure's).
 #[inline]
 pub(crate) fn wrote(at: D3D12_CPU_DESCRIPTOR_HANDLE, object: Option<&ID3D12Resource>, by: &'static str) {
@@ -41,10 +41,10 @@ mod on {
 
     use crate::host::FastMap;
 
-    /// What `crate::host`'s note of an object's end carries for this record.
+    /// what `crate::host`'s note of an object's end carries for this record.
     pub(crate) const WHAT: &str = "an object a descriptor showed";
 
-    /// A descriptor's last write of an object.
+    /// a descriptor's last write of an object.
     #[derive(Clone, Copy)]
     struct Shown {
         object: usize,
@@ -52,17 +52,17 @@ mod on {
         frame: u64,
     }
 
-    /// A descriptor that shows a destroyed object.
+    /// a descriptor that shows a destroyed object.
     struct Stale {
         shape: std::sync::Arc<str>,
         by: &'static str,
-        /// The frames of the write and of the object's end.
+        /// the frames of the write and of the object's end.
         frames: [u64; 2],
-        /// Whether a list that names it was said.
+        /// whether a list that names it was said.
         said: bool,
     }
 
-    /// A host view heap's slots, for a descriptor's place: its first
+    /// a host view heap's slots, for a descriptor's place: its first
     /// handle, the handles' step, and where its title slots, its lists'
     /// single slots and its staged views end.
     #[derive(Clone, Copy)]
@@ -74,9 +74,9 @@ mod on {
 
     #[derive(Default)]
     struct Record {
-        /// By descriptor handle.
+        /// by descriptor handle.
         shown: FastMap<usize, Shown>,
-        /// By object, from its first write into a descriptor to its end:
+        /// by object, from its first write into a descriptor to its end:
         /// the descriptors that show it now.
         objects: FastMap<usize, u32>,
         stale: FastMap<usize, Stale>,
@@ -84,9 +84,9 @@ mod on {
     }
 
     static RECORD: Mutex<Option<Record>> = Mutex::new(None);
-    /// The stale descriptors now ([`Record::stale`]'s length).
+    /// the stale descriptors now ([`Record::stale`]'s length).
     static STALE: AtomicUsize = AtomicUsize::new(0);
-    /// Since the start: objects destroyed while a descriptor showed them,
+    /// since the start: objects destroyed while a descriptor showed them,
     /// those descriptors, the ones written again since, and binds whose
     /// list named one.
     static N: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
@@ -94,16 +94,16 @@ mod on {
     const N_SLOTS: usize = 1;
     const N_REWRITTEN: usize = 2;
     const N_LISTED: usize = 3;
-    /// The lines said of each kind.
+    /// the lines said of each kind.
     const SAID_MOST: u64 = 600;
 
     fn record() -> std::sync::MutexGuard<'static, Option<Record>> {
         RECORD.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// A host view heap was made: its first handle, the handles' step, and
+    /// a host view heap was made: its first handle, the handles' step, and
     /// the ends of its title slots, single slots and staged views.
-    /// The heap starts null: what the record has of handles in its range
+    /// the heap starts null: what the record has of handles in its range
     /// (a heap made before in the same memory) is dropped.
     pub(crate) fn heap(cpu: usize, step: u32, ends: [u32; 3]) {
         let mut guard = record();
@@ -123,7 +123,7 @@ mod on {
         heaps.push(Heap { cpu, step: step as usize, ends });
     }
 
-    /// Where the descriptor at `at` is.
+    /// where the descriptor at `at` is.
     fn place(heaps: &[Heap], at: usize) -> String {
         for h in heaps {
             let Some(index) = at.checked_sub(h.cpu).map(|d| d / h.step.max(1)) else {
@@ -174,7 +174,7 @@ mod on {
                 }
             }
         };
-        // The object's first descriptor: its end is told from here on. (The
+        // the object's first descriptor: its end is told from here on. (The
         // caller holds the object, so it does not end before this.)
         if first && let Some(object) = object {
             // SAFETY: a plain query of a live object.
@@ -189,7 +189,7 @@ mod on {
         }
     }
 
-    /// The host destroyed `object` (`shape`: what it was). Called from the
+    /// the host destroyed `object` (`shape`: what it was). called from the
     /// host's destruction of the object, on whatever thread let go of its
     /// last reference: nothing of the layer's is locked here but the record.
     pub(crate) fn gone(object: usize, shape: &str) {
@@ -227,13 +227,13 @@ mod on {
         }
     }
 
-    /// Whether any descriptor shows a destroyed object now.
+    /// whether any descriptor shows a destroyed object now.
     pub(crate) fn stale_any() -> bool {
         STALE.load(Relaxed) != 0
     }
 
-    /// A bind of `program` reads the list of slots `words` (a word with its
-    /// top bit set is no slot); `cpu` gives a slot's handle. Said for each
+    /// a bind of `program` reads the list of slots `words` (a word with its
+    /// top bit set is no slot); `cpu` gives a slot's handle. said for each
     /// stale descriptor a list names, once.
     pub(crate) fn listed(words: &[u32], cpu: impl Fn(u32) -> usize, program: impl FnOnce() -> String) {
         if !stale_any() {
@@ -280,7 +280,7 @@ mod on {
         }
     }
 
-    /// The report's line: the counts since the start and the stale
+    /// the report's line: the counts since the start and the stale
     /// descriptors now, by where they are and what wrote them.
     pub(crate) fn line() {
         let n: [u64; 4] = std::array::from_fn(|i| N[i].load(Relaxed));

@@ -2,7 +2,7 @@ use super::*;
 
 const HALF: usize = 4096;
 
-// A real volume layout with an inert texture. Opening it through hand_out
+// a real volume layout with an inert texture. opening it through hand_out
 // would ask for a device and start the texture creation worker.
 fn open_volume() -> u64 {
     let key = [4, 0, 0, 0, 64, 0, 64, 32, 28, 1, 0, 0x109, 0, 0];
@@ -104,7 +104,7 @@ fn dropping_a_split_read_without_landing_it_leaves_the_change_pending() {
     drop(low);
     assert_half_pending(handle, at);
 
-    // Report the omitted cancellation only for cleanup of this handle.
+    // report the omitted cancellation only for cleanup of this handle.
     landed(destination(at, HALF), false);
     release(handle);
 }

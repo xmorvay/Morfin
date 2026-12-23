@@ -11,7 +11,7 @@ fn span(skew: u32, from: u32, to: u32) -> CardSpan {
 
 #[test]
 fn disjoint_writes_share_one_compare_and_fetch_run() {
-    // The two declaration densities from Xyzstk's larpcity/larp#3392.
+    // the two declaration densities from Xyzstk's larpcity/larp#3392.
     for (stride, declarations) in [(256, 4096), (PIECE, 16)] {
         let mut plan = CardCompares::new(7, 23 * 4);
         let mut count = 0;
@@ -29,8 +29,8 @@ fn disjoint_writes_share_one_compare_and_fetch_run() {
 
 #[test]
 fn shared_flags_and_slot_offsets_match_individual_byte_declarations() {
-    // Per-byte reference, independent of how spans and runs are partitioned.
-    // Include two distinct buffers with identical piece indices and skew.
+    // per-byte reference, independent of how spans and runs are partitioned.
+    // include two distinct buffers with identical piece indices and skew.
     let mut plan = CardCompares::new(9, 1024);
     let mut ranges = Vec::new();
     let mut expected = Vec::new();
@@ -59,7 +59,7 @@ fn shared_flags_and_slot_offsets_match_individual_byte_declarations() {
         }
     }
 
-    // Pieces 0..=4 and 6 per buffer. No dispatch or result for hole 5.
+    // pieces 0..=4 and 6 per buffer. no dispatch or result for hole 5.
     assert_eq!(plan.runs.len(), 6 * 2);
     assert_eq!(plan.next, 9 + 6 * 6);
     let mut slots = vec![None; plan.next as usize];

@@ -2,10 +2,10 @@
 //! became of it (registered, or why not), and the asks that find no
 //! registered object named by the creation they fall in (the miss count).
 //!
-//! The creations are kept from their creation to their release
+//! the creations are kept from their creation to their release
 //! (`gbuf_release_parts` for memory the buffer owned, `gbuf_release` for
 //! borrowed memory); one that allocated memory takes the place of every
-//! record over it. Records on borrowed memory may lie over another's. In
+//! record over it. records on borrowed memory may lie over another's. in
 //! diagnostics builds each miss is counted by the innermost
 //! creation holding its address (what became of it, borrowed or not, its
 //! creation chain), or, inside none, by its 64 KiB page and the ask's title
@@ -19,16 +19,16 @@ use super::rings::chain_words;
 use super::{Heap, OUT_WORDS, Object, Out};
 use crate::writers::{DEPTH, title_chain, title_chain_within};
 
-/// What became of a creation.
+/// what became of a creation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Verdict {
-    /// An object of the class, in this heap.
+    /// an object of the class, in this heap.
     Registered(Heap),
-    /// Left out of the class.
+    /// left out of the class.
     Out(Out),
-    /// No class: a texture.
+    /// no class: a texture.
     Texture,
-    /// No class: not decided (an empty buffer).
+    /// no class: not decided (an empty buffer).
     Undecided,
 }
 
@@ -50,13 +50,13 @@ struct Creation {
     borrowed: bool,
     verdict: Verdict,
     chain: [u64; DEPTH],
-    /// The creator's bind flags and mem_flags, and whether it ran inside
+    /// the creator's bind flags and mem_flags, and whether it ran inside
     /// `gbuf_ring_fill` (a ring member), as the creation hook read them
     /// (`crate::wcheap::creation_under_way`); `None`: not under way.
     flags: Option<(u16, u16, bool)>,
 }
 
-/// A creation seen in the two heaps, as the finders (`crate::askwhy`,
+/// a creation seen in the two heaps, as the finders (`crate::askwhy`,
 /// `crate::writers`) name it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Desc {
@@ -64,12 +64,12 @@ pub(crate) struct Desc {
     pub(crate) len: usize,
     pub(crate) borrowed: bool,
     pub(crate) verdict: Verdict,
-    /// Bind flags, mem_flags, a ring member (`None`: not read).
+    /// bind flags, mem_flags, a ring member (`None`: not read).
     pub(crate) flags: Option<(u16, u16, bool)>,
     pub(crate) chain: [u64; DEPTH],
 }
 
-/// What names a group of creations: everything but the start and size.
+/// what names a group of creations: everything but the start and size.
 pub(crate) type Kind = (bool, Verdict, Option<(u16, u16, bool)>, [u64; DEPTH]);
 
 impl Desc {
@@ -81,7 +81,7 @@ impl Desc {
         (self.borrowed, self.verdict, self.flags, self.chain)
     }
 
-    /// Its bind, mem_flags with the GPU's kind and the readback mark (bit 2
+    /// its bind, mem_flags with the GPU's kind and the readback mark (bit 2
     /// of the GPU's kind, `(mem_flags >> 3) & 3`), a ring member, what
     /// became of it, its creator.
     pub(crate) fn kind_words(kind: &Kind) -> String {
@@ -99,13 +99,13 @@ impl Desc {
         format!("{flags}, {}, created by {}", verdict.words(*borrowed), chain_words(chain))
     }
 
-    /// As [`Desc::kind_words`], with its start and size first.
+    /// as [`Desc::kind_words`], with its start and size first.
     pub(crate) fn words(&self) -> String {
         format!("{} B at {:#x}, {}", self.len, self.start, Desc::kind_words(&self.kind()))
     }
 }
 
-/// By start and order of creation.
+/// by start and order of creation.
 static CREATIONS: Mutex<BTreeMap<(usize, u64), Creation>> = Mutex::new(BTreeMap::new());
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -113,7 +113,7 @@ fn creations() -> std::sync::MutexGuard<'static, BTreeMap<(usize, u64), Creation
     CREATIONS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A creation of `[start, start + len)` in the two heaps returned true;
+/// a creation of `[start, start + len)` in the two heaps returned true;
 /// `object`: the object of the class it made (its chain is taken from it).
 pub(crate) fn seen(start: usize, len: usize, borrowed: bool, verdict: Verdict, object: Option<&Object>) {
     if len == 0 {
@@ -125,7 +125,7 @@ pub(crate) fn seen(start: usize, len: usize, borrowed: bool, verdict: Verdict, o
     let end = start.saturating_add(len);
     let mut map = creations();
     if !borrowed {
-        // Memory just allocated: what was recorded over it is gone.
+        // memory just allocated: what was recorded over it is gone.
         let gone: Vec<(usize, u64)> =
             map.range(..(end, 0)).rev().take(64).filter(|(k, c)| k.0 + c.len > start).map(|(k, _)| *k).collect();
         for k in gone {
@@ -135,11 +135,11 @@ pub(crate) fn seen(start: usize, len: usize, borrowed: bool, verdict: Verdict, o
     map.insert((start, seq), Creation { len, borrowed, verdict, chain, flags });
 }
 
-/// Records looked at back from an address (a creation starting before it
+/// records looked at back from an address (a creation starting before it
 /// that holds it lies among them: records over one another are few).
 const BACK: usize = 64;
 
-/// The innermost creation holding `address` (the smallest), if any.
+/// the innermost creation holding `address` (the smallest), if any.
 pub(crate) fn holding(address: usize) -> Option<Desc> {
     let map = creations();
     innermost(&map, address)
@@ -154,7 +154,7 @@ fn innermost(map: &BTreeMap<(usize, u64), Creation>, address: usize) -> Option<D
         .map(|(k, c)| Desc::of(k.0, c))
 }
 
-/// The creations sharing a byte with `[from, to)`, by start (at most
+/// the creations sharing a byte with `[from, to)`, by start (at most
 /// `most`; the count of all of them).
 pub(crate) fn meeting(from: usize, to: usize, most: usize) -> (Vec<Desc>, usize) {
     let map = creations();
@@ -180,8 +180,8 @@ pub(crate) fn meeting(from: usize, to: usize, most: usize) -> (Vec<Desc>, usize)
     (v, n)
 }
 
-/// Bytes of `[from, to)` by the innermost creation holding each (`None`:
-/// in none), in address order. Only the 64 creations meeting it that
+/// bytes of `[from, to)` by the innermost creation holding each (`None`:
+/// in none), in address order. only the 64 creations meeting it that
 /// start highest are looked at: bytes of any others count as in none.
 pub(crate) fn pieces(from: usize, to: usize) -> Vec<(usize, usize, Option<Desc>)> {
     let (meet, _) = meeting(from, to, 64);
@@ -207,7 +207,7 @@ pub(crate) fn pieces(from: usize, to: usize) -> Vec<(usize, usize, Option<Desc>)
     out
 }
 
-/// The buffer at `start` was released (`borrowed`: its memory was the
+/// the buffer at `start` was released (`borrowed`: its memory was the
 /// caller's): its records go.
 pub(crate) fn gone(start: usize, borrowed: bool) {
     let mut map = creations();
@@ -218,21 +218,21 @@ pub(crate) fn gone(start: usize, borrowed: bool) {
     }
 }
 
-/// A miss inside a creation: (what became of it, borrowed, its chain).
+/// a miss inside a creation: (what became of it, borrowed, its chain).
 type InKey = (Verdict, bool, [u64; DEPTH]);
 
 #[derive(Default)]
 struct InRow {
     asks: u64,
-    /// Of them ending past the creation's end, and by how much at most.
+    /// of them ending past the creation's end, and by how much at most.
     crossing: u64,
     over: usize,
-    /// The last creation's start and bytes.
+    /// the last creation's start and bytes.
     start: usize,
     len: usize,
 }
 
-/// A miss inside no creation: (64 KiB page, the ask's title chain).
+/// a miss inside no creation: (64 KiB page, the ask's title chain).
 type PageKey = (usize, [u64; DEPTH]);
 
 struct PageRow {
@@ -241,15 +241,15 @@ struct PageRow {
     max: usize,
 }
 
-/// At most this many page rows; asks beyond them are counted only.
+/// at most this many page rows; asks beyond them are counted only.
 const PAGE_ROWS: usize = 4096;
 
 static INSIDE: Mutex<Option<HashMap<InKey, InRow>>> = Mutex::new(None);
 static OUTSIDE: Mutex<Option<HashMap<PageKey, PageRow>>> = Mutex::new(None);
-/// Misses inside a creation, inside none, inside none past the page rows.
+/// misses inside a creation, inside none, inside none past the page rows.
 static NAMED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
-/// An ask for `[address, end)` in the two heaps found no registered
+/// an ask for `[address, end)` in the two heaps found no registered
 /// object (with the check on): counted by the creation it falls in.
 pub(crate) fn missed(address: usize, end: usize) {
     let hit = {
@@ -295,10 +295,10 @@ pub(crate) fn missed(address: usize, end: usize) {
     }
 }
 
-/// Rows printed per table.
+/// rows printed per table.
 const ROWS: usize = 12;
 
-/// The report lines.
+/// the report lines.
 pub(crate) fn report() {
     let (now, by_verdict) = {
         let map = creations();

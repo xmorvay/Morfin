@@ -1,4 +1,4 @@
-//! Bypass the copy-span planner when uploads are already disjoint.
+//! bypass the copy-span planner when uploads are already disjoint.
 
 use super::{CopySpan, copy_spans};
 use std::sync::{OnceLock, atomic::{AtomicU64, Ordering::Relaxed}};
@@ -32,8 +32,8 @@ pub(super) fn range_mode() -> bool {
     }
 }
 
-// Benchmark only. Keep copy counts separate from bytes and wall time.
-// The forward and reverse pairs balance streaming changes over the run.
+// benchmark only. keep copy counts separate from bytes and wall time.
+// the forward and reverse pairs balance streaming changes over the run.
 static PLANS: [[AtomicU64; 5]; 2] = [const { [const { AtomicU64::new(0) }; 5] }; 2];
 
 pub(super) fn note_plan(fast: bool, inputs: usize, isolated: usize, spans: usize, time: std::time::Duration) {
@@ -76,7 +76,7 @@ pub(super) enum Plan {
     Spans(Vec<CopySpan>),
 }
 
-/// The destination bytes of the copies in one open list: (buffer, from, to),
+/// the destination bytes of the copies in one open list: (buffer, from, to),
 /// sorted, with ranges that touch joined.
 #[derive(Default)]
 pub(super) struct Written(Vec<(usize, u64, u64)>);
@@ -86,11 +86,11 @@ impl Written {
         self.0.clear();
     }
 
-    /// Whether one of `n` uploads writes a byte written already.
+    /// whether one of `n` uploads writes a byte written already.
     pub(super) fn meets(&self, n: usize, upload: impl Fn(usize) -> Upload) -> bool {
         !self.0.is_empty()
             && (0..n).map(upload).any(|c| {
-                // The first range that ends past the upload's start.
+                // the first range that ends past the upload's start.
                 let next = self.0.partition_point(|&(to, _, end)| (to, end) <= (c.to, c.at));
                 c.len != 0
                     && self.0.get(next).is_some_and(|&(to, from, _)| to == c.to && from < c.at.saturating_add(c.len))
@@ -110,7 +110,7 @@ impl Written {
     }
 }
 
-/// The common case is grouped by destination, with increasing offsets.
+/// the common case is grouped by destination, with increasing offsets.
 fn linear(n: usize, upload: &impl Fn(usize) -> Upload) -> bool {
     let mut previous = None;
     for index in 0..n {
@@ -124,8 +124,8 @@ fn linear(n: usize, upload: &impl Fn(usize) -> Upload) -> bool {
     true
 }
 
-/// Also accept interleaved uploads when each destination is ordered on its
-/// own. Keep the number of comparisons per upload bounded.
+/// also accept interleaved uploads when each destination is ordered on its
+/// own. keep the number of comparisons per upload bounded.
 fn interleaved(n: usize, upload: &impl Fn(usize) -> Upload) -> bool {
     let mut ends = [(0usize, 0u64); 8];
     let mut used = 0;
@@ -170,7 +170,7 @@ impl Plan {
         }
     }
 
-    /// Emit (upload index, destination offset, source offset, length).
+    /// emit (upload index, destination offset, source offset, length).
     pub(super) fn emit(
         &self,
         upload: impl Fn(usize) -> Upload,

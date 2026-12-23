@@ -1,36 +1,36 @@
-//! The performance advisor: what limits the frame rate now in F9 and F10, and
+//! the performance advisor: what limits the frame rate now in F9 and F10, and
 //! alerts in the middle of the top of the picture for problems the player
 //! can fix: the card's memory full, the PC's memory (RAM and pagefile) or
 //! the shared GPU memory nearly gone, and a large pipeline backlog in the
 //! world.
 //!
-//! Adapted conceptually from TrustNo1/Darner at revision `04007a3`,
+//! adapted conceptually from TrustNo1/Darner at revision `04007a3`,
 //! `crates/darner-gpu/src/overlay/display.rs` (GPL-3.0-or-later): naming
 //! the frame's limiter from the GPU's busy share, the frame cap and memory
-//! pressure, with the setting that helps. Rewritten for VODKA's overlay
+//! pressure, with the setting that helps. rewritten for VODKA's overlay
 //! and figures; this file is distributed under GPL-3.0-or-later like the
 //! rest of VODKA.
 //!
 //! Cost: a present adds one relaxed counter ([`frame`], by
-//! `super::perf::frame`). A worker thread, started from the frame line's
+//! `super::perf::frame`). a worker thread, started from the frame line's
 //! once-a-second call (`super::perf::second`), samples every [`TICK`]
 //! while frames are presented: the system's memory figures and the
-//! layer's own atomics, never on the recording threads. Healthy with
+//! layer's own atomics, never on the recording threads. healthy with
 //! `perf_alerts = auto` (the default) nothing is shown, so the present
-//! still reads one flag. An alert shows only after its problem lasted
+//! still reads one flag. an alert shows only after its problem lasted
 //! [`SUSTAIN`] ([`SHADERS_SUSTAIN`] for pending pipelines) and clears
 //! after [`RECOVER`] without it, so a single slow sample never pops
-//! anything up. While it clears it keeps saying what raised it. After
+//! anything up. while it clears it keeps saying what raised it. after
 //! clearing, only that kind of alert waits out [`COOLDOWN`] before it
-//! can start building up again. The limiter remains live.
+//! can start building up again. the limiter remains live.
 //!
-//! Full memory and a pipeline backlog count as problems only when they hurt: a
+//! full memory and a pipeline backlog count as problems only when they hurt: a
 //! card nearly full or a few pipelines queued while the frames keep to
 //! the cap (or to [`UNCAPPED_IMPAIRED`] without one) raise nothing, and
-//! the limiter still shows the cap. Only the card past its budget (Windows
+//! the limiter still shows the cap. only the card past its budget (Windows
 //! moving the rest into shared GPU memory), the layer's streaming
 //! pressure past its target, low RAM and pagefile, or a flood of
-//! pipelines are problems whatever the frame rate. Ordinary CPU-bound,
+//! pipelines are problems whatever the frame rate. ordinary CPU-bound,
 //! GPU-bound or capped frames never raise an alert.
 //!
 //! [`DISMISS_KEY`] (`morfin_host_hle`'s gameinput) dismisses the alerts for the
@@ -49,66 +49,66 @@ const VRAM_MODEL: &str = include_str!("../../../../launcher/src/vram-model.json"
 #[path = "../vram.rs"]
 pub(crate) mod vram;
 
-/// The key that dismisses an alert, as its text says. F8 is taken by the
+/// the key that dismisses an alert, as its text says. F8 is taken by the
 /// vehicle auto-center cycle (`morfin_host_hle` mnk) and, in diagnostics builds,
 /// by the pass recorder; F5, F6, F7, F9 and F10 are VODKA's too.
 pub const DISMISS_KEY: &str = "F11";
 
-/// How often the worker samples and decides.
+/// how often the worker samples and decides.
 pub const TICK: Duration = Duration::from_millis(500);
-/// A memory problem lasts this long before its alert shows.
+/// a memory problem lasts this long before its alert shows.
 pub const SUSTAIN: Duration = Duration::from_secs(5);
-/// A large pipeline backlog lasts this long before its alert shows.
+/// a large pipeline backlog lasts this long before its alert shows.
 pub const SHADERS_SUSTAIN: Duration = Duration::from_secs(3);
-/// An alert clears after its problem is gone this long.
+/// an alert clears after its problem is gone this long.
 pub const RECOVER: Duration = Duration::from_secs(3);
-/// Time after recovery before the same problem can start sustaining again.
+/// time after recovery before the same problem can start sustaining again.
 pub const COOLDOWN: Duration = Duration::from_secs(180);
 
-/// Streaming pressure (`crate::cardmem::pressure_level`) from which the
+/// streaming pressure (`crate::cardmem::pressure_level`) from which the
 /// card's memory is full: past the layer's target, distant textures thinned.
 const VRAM_FULL_LEVEL: u32 = 2;
-/// The card's memory in use, as a share of its DXGI budget, that is nearly
+/// the card's memory in use, as a share of its DXGI budget, that is nearly
 /// full: a problem while the frame rate suffers ([`impaired`]).
 const VRAM_NEAR_SHARE: f64 = 0.98;
-/// With streaming pressure already rising, warn sooner if frames suffer.
+/// with streaming pressure already rising, warn sooner if frames suffer.
 const VRAM_PRESSURE_SHARE: f64 = 0.95;
 /// RAM and pagefile left (commit headroom) under which memory is low.
 const LOW_COMMIT: u64 = 2 << 30;
-/// The shared GPU memory in use, as a share of its budget, that is full.
+/// the shared GPU memory in use, as a share of its budget, that is full.
 const SHARED_FULL_SHARE: f64 = 0.90;
-/// Pipelines queued that are the limiter while the frame rate suffers.
+/// pipelines queued that are the limiter while the frame rate suffers.
 const SOME_COMPILE: u64 = 4;
-/// Pipelines queued that are the limiter, and an alert's problem while the
+/// pipelines queued that are the limiter, and an alert's problem while the
 /// frame rate suffers.
 const HEAVY_COMPILE: u64 = 10;
-/// Pipelines queued that are an alert's problem whatever the frame rate.
+/// pipelines queued that are an alert's problem whatever the frame rate.
 const FLOOD_COMPILE: u64 = 20;
-/// The GPU's busy share (percent) from which it is the limit.
+/// the GPU's busy share (percent) from which it is the limit.
 const GPU_BOUND_BUSY: f32 = 85.0;
-/// The share of the frame cap that confirms the cap is the limit.
+/// the share of the frame cap that confirms the cap is the limit.
 const CAP_SHARE: f32 = 0.95;
-/// The share of the frame cap under which capped frames suffer.
+/// the share of the frame cap under which capped frames suffer.
 const CAP_IMPAIRED: f32 = 0.90;
-/// Frames a second under which frames without a cap suffer.
+/// frames a second under which frames without a cap suffer.
 pub const UNCAPPED_IMPAIRED: f32 = 45.0;
-/// The highest cap F10's `Frame rate limit` offers (`morfin_host_game` settings'
+/// the highest cap F10's `Frame rate limit` offers (`morfin_host_game` settings'
 /// `frame_rate` choices): at it, raising the cap is no advice.
 pub const HIGHEST_CAP: u32 = 120;
 
 /// `perf_alerts`: when the advisor shows anything outside F9 and F10.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// Alerts for fixable problems only, after they last (the default).
+    /// alerts for fixable problems only, after they last (the default).
     Auto = 0,
-    /// The limiter bar at all times, alerts in its place when they hold.
+    /// the limiter bar at all times, alerts in its place when they hold.
     Always = 1,
-    /// Nothing outside F9 and F10.
+    /// nothing outside F9 and F10.
     Off = 2,
 }
 
 impl Mode {
-    /// The mode for the `perf_alerts` setting's value (`morfin_host_game`
+    /// the mode for the `perf_alerts` setting's value (`morfin_host_game`
     /// settings: `off` 0, `auto` 1, `always` 2; `None` its default).
     pub fn from_setting(value: Option<f64>) -> Mode {
         match value {
@@ -129,7 +129,7 @@ impl Mode {
 
 static MODE: AtomicU8 = AtomicU8::new(Mode::Auto as u8);
 
-/// Sets `perf_alerts`; it takes effect at the worker's next sample.
+/// sets `perf_alerts`; it takes effect at the worker's next sample.
 pub fn set_mode(mode: Mode) {
     MODE.store(mode as u8, Ordering::Relaxed);
 }
@@ -139,25 +139,25 @@ pub fn mode() -> Mode {
     Mode::from_u8(MODE.load(Ordering::Relaxed))
 }
 
-/// The title's frame cap in frames a second; 0 none known.
+/// the title's frame cap in frames a second; 0 none known.
 static FRAME_CAP: AtomicU32 = AtomicU32::new(0);
 
-/// The frame cap the title runs at (`frame_rate`, the layer's or the
+/// the frame cap the title runs at (`frame_rate`, the layer's or the
 /// title's own); `None` or 0 for none.
 pub fn note_frame_cap(fps: Option<u32>) {
     FRAME_CAP.store(fps.unwrap_or(0), Ordering::Relaxed);
 }
 
-/// The title's frames that reached the host's present.
+/// the title's frames that reached the host's present.
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
-/// One of the title's frames reached the host's present.
+/// one of the title's frames reached the host's present.
 #[inline]
 pub(crate) fn frame() {
     FRAMES.fetch_add(1, Ordering::Relaxed);
 }
 
-/// A memory segment group's use and DXGI budget, bytes.
+/// a memory segment group's use and DXGI budget, bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Usage {
     pub used: u64,
@@ -188,27 +188,27 @@ impl Usage {
     }
 }
 
-/// What one sample saw.
+/// what one sample saw.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AdvisorSample {
-    /// The title's frames a second since the last sample.
+    /// the title's frames a second since the last sample.
     pub fps: Option<f32>,
-    /// The GPU's busy share of the last second, percent.
+    /// the GPU's busy share of the last second, percent.
     pub gpu_busy: Option<f32>,
-    /// The card's own memory; `None` when DXGI did not say (or said no
+    /// the card's own memory; `None` when DXGI did not say (or said no
     /// budget).
     pub vram: Option<Usage>,
-    /// The PC's memory shared with the card; `None` likewise.
+    /// the PC's memory shared with the card; `None` likewise.
     pub shared: Option<Usage>,
     /// `crate::cardmem::pressure_level`.
     pub pressure_level: u32,
-    /// What the system could still commit (RAM + pagefile), bytes.
+    /// what the system could still commit (RAM + pagefile), bytes.
     pub commit_left: Option<u64>,
-    /// Pipelines being made and queued.
+    /// pipelines being made and queued.
     pub compiling: u64,
-    /// The startup hold is on (its own progress bar shows).
+    /// the startup hold is on (its own progress bar shows).
     pub startup: bool,
-    /// The frame cap, frames a second.
+    /// the frame cap, frames a second.
     pub cap: Option<u32>,
     pub neural_rendering: bool,
     pub ray_reconstruction: bool,
@@ -216,8 +216,8 @@ pub struct AdvisorSample {
     pub upscaling: bool,
 }
 
-/// Whether the frame rate suffers: under 90% of the cap, or without one
-/// under [`UNCAPPED_IMPAIRED`]. Not known is not.
+/// whether the frame rate suffers: under 90% of the cap, or without one
+/// under [`UNCAPPED_IMPAIRED`]. not known is not.
 fn impaired(s: &AdvisorSample) -> bool {
     let Some(fps) = s.fps else {
         return false;
@@ -228,7 +228,7 @@ fn impaired(s: &AdvisorSample) -> bool {
     }
 }
 
-/// The card's memory full whatever the frame rate: the layer's streaming
+/// the card's memory full whatever the frame rate: the layer's streaming
 /// past its target, or the card past its budget, which Windows makes up
 /// for by moving the rest into shared GPU memory.
 fn vram_spills(s: &AdvisorSample) -> bool {
@@ -252,23 +252,23 @@ fn shared_full(s: &AdvisorSample) -> Option<Usage> {
     s.shared.filter(|u| u.share_at_least(SHARED_FULL_SHARE))
 }
 
-/// Pipelines enough to be the limiter.
+/// pipelines enough to be the limiter.
 fn compiling(s: &AdvisorSample) -> bool {
     s.compiling >= HEAVY_COMPILE || (s.compiling >= SOME_COMPILE && impaired(s))
 }
 
-/// What the GPU-bound fix names.
+/// what the GPU-bound fix names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GpuFix {
-    /// Neural Rendering is on: it costs most.
+    /// neural Rendering is on: it costs most.
     NeuralRendering,
-    /// Frame generation is off: it multiplies what is shown.
+    /// frame generation is off: it multiplies what is shown.
     FrameGeneration,
     EnableUpscaling,
     UpscalingMode,
 }
 
-/// Which settings can free VRAM in the current configuration.
+/// which settings can free VRAM in the current configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VramFix {
     NeuralRendering,
@@ -300,10 +300,10 @@ fn vram_fix(s: &AdvisorSample) -> VramFix {
     }
 }
 
-/// What limits the frame rate now.
+/// what limits the frame rate now.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Diagnosis {
-    /// No GPU figures yet.
+    /// no GPU figures yet.
     Measuring,
     /// `usage`: `None` when DXGI did not say (streaming pressure did).
     VramFull { usage: Option<Usage>, fix: VramFix },
@@ -315,7 +315,7 @@ pub enum Diagnosis {
     CpuBound { busy: f32, frame_generation: bool, upscaling: bool },
 }
 
-/// Classifies `s`: the card's memory, then the PC's, then pending pipelines,
+/// classifies `s`: the card's memory, then the PC's, then pending pipelines,
 /// the frame cap, and last which of the GPU and the CPU the frames wait on.
 pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
     if vram_full(s) {
@@ -354,8 +354,8 @@ pub fn diagnose(s: &AdvisorSample) -> Diagnosis {
     }
 }
 
-/// The advisor counts whole game frames every half second. Even 19 frames
-/// in 501 ms fall just below 95% of a 40 FPS cap. Allow one healthy dip
+/// the advisor counts whole game frames every half second. even 19 frames
+/// in 501 ms fall just below 95% of a 40 FPS cap. allow one healthy dip
 /// after a confirmed cap, without carrying that grace into the next tick.
 fn live_diagnosis(s: &AdvisorSample, previous_cap: &mut Option<u32>) -> Diagnosis {
     let previous = previous_cap.take();
@@ -381,7 +381,7 @@ fn gb(bytes: u64) -> f64 {
 
 fn architecture(adapter: &str) -> &'static str {
     let lower = adapter.trim_end_matches('\0').to_ascii_lowercase();
-    // Workstation model numbers overlap multiple GeForce generations.
+    // workstation model numbers overlap multiple GeForce generations.
     if lower.contains("rtx") {
         for word in lower.split_ascii_whitespace() {
             match word {
@@ -423,7 +423,7 @@ fn architecture(adapter: &str) -> &'static str {
     "unknown"
 }
 
-// Keep both classifications and the logged numbers on a single sample.
+// keep both classifications and the logged numbers on a single sample.
 #[derive(Debug, PartialEq)]
 struct FitFields {
     config_fit: &'static str,
@@ -441,7 +441,7 @@ fn fit_fields(config: Option<&Config>, usage: Usage, arch: &str) -> FitFields {
     }
 }
 
-/// Approximate working set for log triage only. The alert itself still
+/// approximate working set for log triage only. the alert itself still
 /// depends on sustained, measured pressure.
 #[derive(Default)]
 struct Config {
@@ -472,7 +472,7 @@ impl Config {
         Some(Self {
             console: crate::console::current(),
             output,
-            // Switching to SR would be a change only if RR last succeeded.
+            // switching to SR would be a change only if RR last succeeded.
             rr: preset.is_some() && crate::rr::ready() && crate::rr::switching(false),
             neural: crate::dlss::nr::epoch() != 0,
             fg,
@@ -488,7 +488,7 @@ impl Config {
         s.resolution = format!("{}x{}", self.output.0, self.output.1);
         if s.upscaler.is_empty() { s.upscaler = "default".into(); }
         if s.dlss_int8.is_empty() { s.dlss_int8 = "off".into(); }
-        // Use live feature state for log triage. The last-run record keeps
+        // use live feature state for log triage. the last-run record keeps
         // the running settings so the launcher can compare like with like.
         s.ray_reconstruction = if self.rr { "on" } else { "off" }.into();
         s.neural_rendering = if self.neural { "on" } else { "off" }.into();
@@ -565,13 +565,13 @@ fn current_arch() -> &'static str {
         .map_or("unknown", |desc| architecture(&String::from_utf16_lossy(&desc.Description)))
 }
 
-// Let frame generation, neural rendering and the in-world budget settle.
+// let frame generation, neural rendering and the in-world budget settle.
 fn ready_to_stamp(world: Option<Duration>) -> bool {
     world.is_some_and(|elapsed| elapsed >= Duration::from_secs(5))
 }
 
 impl Diagnosis {
-    /// The same advice in F9, F10 and the limiter bar.
+    /// the same advice in F9, F10 and the limiter bar.
     pub fn limiter(&self) -> Option<Limiter> {
         let (headline, figure, tip) = match *self {
             Self::Measuring => return None,
@@ -616,13 +616,13 @@ impl Diagnosis {
         Some(Limiter { headline, figure, tip: Some(tip.into()), urgent: self.is_memory() })
     }
 
-    /// A memory problem: the performance panel shows it even when small.
+    /// a memory problem: the performance panel shows it even when small.
     pub fn is_memory(&self) -> bool {
         matches!(self, Diagnosis::VramFull { .. } | Diagnosis::LowMemory { .. })
     }
 }
 
-/// The problems an alert is raised for, highest priority first.
+/// the problems an alert is raised for, highest priority first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlertKind {
     Vram = 0,
@@ -639,24 +639,24 @@ impl AlertKind {
     }
 }
 
-/// What raised an alert, with the figures of a sample that had it.
+/// what raised an alert, with the figures of a sample that had it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Cause {
-    /// The card's memory; `usage` `None` when DXGI did not say.
+    /// the card's memory; `usage` `None` when DXGI did not say.
     Vram { usage: Option<Usage>, fix: VramFix },
     /// RAM and pagefile: what could still be committed.
     LowCommit { left: u64 },
-    /// The shared GPU memory.
+    /// the shared GPU memory.
     SharedFull { usage: Usage },
-    /// Pipelines queued.
+    /// pipelines queued.
     Shaders { left: u64 },
 }
 
-/// Which alerts' problems `s` has, by [`AlertKind`], and their figures.
-/// Pipeline preparation under the startup hold has its own progress bar.
+/// which alerts' problems `s` has, by [`AlertKind`], and their figures.
+/// pipeline preparation under the startup hold has its own progress bar.
 pub fn conditions(s: &AdvisorSample) -> [Option<Cause>; KINDS.len()] {
     let vram = vram_full(s).then_some(Cause::Vram { usage: s.vram, fix: vram_fix(s) });
-    // Each cause sustains and recovers independently. A single shared-memory
+    // each cause sustains and recovers independently. a single shared-memory
     // spike must not replace a recovering commit warning or inherit its timer.
     let memory = low_commit(s).map(|left| Cause::LowCommit { left });
     let shared = shared_full(s).map(|usage| Cause::SharedFull { usage });
@@ -665,15 +665,15 @@ pub fn conditions(s: &AdvisorSample) -> [Option<Cause>; KINDS.len()] {
     [vram, memory, shared, shaders]
 }
 
-/// One alert's problem over time.
+/// one alert's problem over time.
 #[derive(Debug, Clone, Copy)]
 struct Track {
-    /// Since when the problem is there, and since when it is gone.
+    /// since when the problem is there, and since when it is gone.
     on_since: Option<Instant>,
     off_since: Option<Instant>,
     cooled_until: Option<Instant>,
     active: bool,
-    /// The last sample's cause that had the problem: what the alert says
+    /// the last sample's cause that had the problem: what the alert says
     /// until it clears, also while it recovers.
     cause: Option<Cause>,
 }
@@ -687,8 +687,8 @@ impl Track {
         }
         self.cooled_until = None;
         if let Some(cause) = cause {
-            // Streaming pressure can persist through a failed DXGI query.
-            // Keep the last measured figures but use the current settings.
+            // streaming pressure can persist through a failed DXGI query.
+            // keep the last measured figures but use the current settings.
             self.cause = Some(match (self.cause, cause) {
                 (Some(Cause::Vram { usage: Some(u), .. }), Cause::Vram { usage: None, fix }) => {
                     Cause::Vram { usage: Some(u), fix }
@@ -717,15 +717,15 @@ impl Track {
     }
 }
 
-/// The alerts' state: hysteresis per problem, and the player's choices.
+/// the alerts' state: hysteresis per problem, and the player's choices.
 #[derive(Debug)]
 pub struct Alerts {
     tracks: [Track; KINDS.len()],
-    /// Dismissed with [`DISMISS_KEY`] for this session (`auto`).
+    /// dismissed with [`DISMISS_KEY`] for this session (`auto`).
     dismissed: bool,
-    /// The bar hidden with [`DISMISS_KEY`] (`always`).
+    /// the bar hidden with [`DISMISS_KEY`] (`always`).
     bar_hidden: bool,
-    /// The alert shown after the last step.
+    /// the alert shown after the last step.
     shown: Option<AlertKind>,
 }
 
@@ -742,7 +742,7 @@ impl Alerts {
 
     fn step_sample(&mut self, now: Instant, sample: &AdvisorSample, mode: Mode) {
         self.step(now, conditions(sample), mode);
-        // Turning off a feature may itself relieve pressure. While the
+        // turning off a feature may itself relieve pressure. while the
         // warning recovers, keep its figures but drop advice to turn it off.
         let vram = &mut self.tracks[AlertKind::Vram as usize];
         if vram.off_since.is_some() && let Some(Cause::Vram { fix, .. }) = &mut vram.cause {
@@ -750,7 +750,7 @@ impl Alerts {
         }
     }
 
-    /// Steps by one sample's [`conditions`] at `now`; the alert to show.
+    /// steps by one sample's [`conditions`] at `now`; the alert to show.
     pub fn step(&mut self, now: Instant, on: [Option<Cause>; KINDS.len()], mode: Mode) -> Option<AlertKind> {
         for (track, (kind, cause)) in self.tracks.iter_mut().zip(KINDS.into_iter().zip(on)) {
             track.step(now, cause, kind.sustain());
@@ -764,7 +764,7 @@ impl Alerts {
         self.shown
     }
 
-    /// No frames were presented: a problem not shown yet starts lasting
+    /// no frames were presented: a problem not shown yet starts lasting
     /// again from the next sample, so a pause never counts towards it.
     pub fn pause(&mut self) {
         for track in &mut self.tracks {
@@ -778,7 +778,7 @@ impl Alerts {
 
     /// [`DISMISS_KEY`] was pressed: an alert shown is dismissed for the
     /// session (`auto`), the bar is hidden or shown again (`always`).
-    /// Whether the press did anything (else the title keeps the key).
+    /// whether the press did anything (else the title keeps the key).
     pub fn hotkey(&mut self, mode: Mode) -> bool {
         match mode {
             Mode::Always => {
@@ -797,7 +797,7 @@ impl Alerts {
         }
     }
 
-    /// The banner for the top of the picture: the alert shown, with what
+    /// the banner for the top of the picture: the alert shown, with what
     /// raised it, else the limiter bar with `always`, else none.
     pub fn banner(&self, mode: Mode, diagnosis: &Diagnosis) -> Option<Notice> {
         match (self.shown, mode) {
@@ -840,7 +840,7 @@ impl Cause {
     }
 }
 
-/// The latest diagnosis, and a number that changes with the displayed advice.
+/// the latest diagnosis, and a number that changes with the displayed advice.
 static LATEST: Mutex<Option<Diagnosis>> = Mutex::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -852,18 +852,18 @@ fn publish(diagnosis: Option<Diagnosis>) {
     *latest = diagnosis;
 }
 
-/// The latest diagnosis; `None` before the first sample or while nothing
+/// the latest diagnosis; `None` before the first sample or while nothing
 /// watches (`perf_alerts = off` with F9 and F10 closed).
 pub fn latest() -> Option<Diagnosis> {
     *LATEST.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The settings menu redraws when the displayed limiter or alert status changes.
+/// the settings menu redraws when the displayed limiter or alert status changes.
 pub fn generation() -> u64 {
     GENERATION.load(Ordering::Relaxed)
 }
 
-/// What the alerts' state says for the settings menu; empty with nothing
+/// what the alerts' state says for the settings menu; empty with nothing
 /// to say.
 pub fn status() -> String {
     let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -874,17 +874,17 @@ pub fn status() -> String {
     }
 }
 
-/// The worker's state, shared with [`hotkey`].
+/// the worker's state, shared with [`hotkey`].
 struct Shared {
     alerts: Alerts,
     previous_cap: Option<u32>,
-    /// The banner given to the overlay last.
+    /// the banner given to the overlay last.
     drawn: Option<Notice>,
 }
 
 static STATE: Mutex<Shared> = Mutex::new(Shared { alerts: Alerts::new(), previous_cap: None, drawn: None });
 
-/// [`DISMISS_KEY`] was pressed (`morfin_host_hle`'s gameinput). Whether it did
+/// [`DISMISS_KEY`] was pressed (`morfin_host_hle`'s gameinput). whether it did
 /// anything; if not the title keeps the key.
 pub fn hotkey() -> bool {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -900,7 +900,7 @@ pub fn hotkey() -> bool {
     true
 }
 
-/// Clear session state between tests without changing the configured mode or cap.
+/// clear session state between tests without changing the configured mode or cap.
 #[cfg(test)]
 fn reset() {
     let drawn = {
@@ -916,10 +916,10 @@ fn reset() {
     FRAMES.store(0, Ordering::Relaxed);
 }
 
-/// Whether the worker runs (or is being started).
+/// whether the worker runs (or is being started).
 static STARTED: AtomicBool = AtomicBool::new(false);
 
-/// Starts the worker (from the frame line's once-a-second call). A thread
+/// starts the worker (from the frame line's once-a-second call). a thread
 /// that could not be made is tried again at the next call.
 pub(crate) fn start() {
     static WARNED: AtomicBool = AtomicBool::new(false);
@@ -946,7 +946,7 @@ fn run() {
         last = (now, frames);
         let result = std::panic::catch_unwind(|| {
             if presented == 0 {
-                // Nothing presented: nothing to draw on, nothing queried.
+                // nothing presented: nothing to draw on, nothing queried.
                 let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
                 state.previous_cap = None;
                 state.alerts.pause();
@@ -986,7 +986,7 @@ fn tick(now: Instant, fps: Option<f32>) {
     publish(Some(diagnosis));
     let previous = state.alerts.shown;
     state.alerts.step_sample(now, &sample, mode);
-    // The bar would repeat the progress card right above it.
+    // the bar would repeat the progress card right above it.
     let told = matches!(diagnosis, Diagnosis::CompilingShaders { .. }) && super::top_shown();
     let banner = state.alerts.banner(mode, &diagnosis).filter(|b| !(told && matches!(b, Notice::Limiter(_))));
     if banner == state.drawn {
@@ -1006,7 +1006,7 @@ fn tick(now: Instant, fps: Option<f32>) {
     drop(state);
     if let Some((kind, summary)) = new_alert {
         if kind == AlertKind::Vram {
-            // Apply the same launch cap as startup without resampling the card
+            // apply the same launch cap as startup without resampling the card
             // or changing the alert threshold and shared-memory accounting.
             if let Some(mut usage) = sample.vram {
                 usage.budget = crate::cardmem::effective_budget(usage.budget);
@@ -1025,7 +1025,7 @@ fn tick(now: Instant, fps: Option<f32>) {
     }
 }
 
-/// The figures of one sample: the system's memory queries and the layer's
+/// the figures of one sample: the system's memory queries and the layer's
 /// own atomics, on the worker.
 fn gather(fps: Option<f32>) -> AdvisorSample {
     let groups = crate::host::host().and_then(|h| h.video_memory_groups());
@@ -1171,7 +1171,7 @@ mod tests {
         Some(Usage { used, budget })
     }
 
-    /// A healthy GPU-bound frame on a 16 GB card with plenty of RAM.
+    /// a healthy GPU-bound frame on a 16 GB card with plenty of RAM.
     fn healthy() -> AdvisorSample {
         AdvisorSample {
             fps: Some(55.0),
@@ -1190,7 +1190,7 @@ mod tests {
         }
     }
 
-    /// Steady at a 60 FPS cap, the GPU half busy.
+    /// steady at a 60 FPS cap, the GPU half busy.
     fn capped() -> AdvisorSample {
         AdvisorSample { cap: Some(60), fps: Some(60.0), gpu_busy: Some(50.0), ..healthy() }
     }
@@ -1233,12 +1233,12 @@ mod tests {
         }
     }
 
-    /// Which alerts' problems `s` has.
+    /// which alerts' problems `s` has.
     fn on(s: &AdvisorSample) -> [bool; KINDS.len()] {
         conditions(s).map(|c| c.is_some())
     }
 
-    /// Causes for the problems `on` names, as a sample would give.
+    /// causes for the problems `on` names, as a sample would give.
     fn causes(on: [bool; KINDS.len()]) -> [Option<Cause>; KINDS.len()] {
         let [vram, memory, shared, shaders] = on;
         [
@@ -1269,7 +1269,7 @@ mod tests {
         assert_eq!(diagnose(&capped), Diagnosis::FrameCap { cap: 60 });
         let under_cap = AdvisorSample { cap: Some(60), fps: Some(50.0), ..s };
         assert!(matches!(diagnose(&under_cap), Diagnosis::GpuBound { .. }));
-        // Ten pipelines are the limiter even at the cap; four only below it.
+        // ten pipelines are the limiter even at the cap; four only below it.
         let compiling = AdvisorSample { compiling: 10, ..capped };
         assert_eq!(diagnose(&compiling), Diagnosis::CompilingShaders { left: 10 });
         assert_eq!(diagnose(&AdvisorSample { compiling: 4, ..capped }), Diagnosis::FrameCap { cap: 60 });
@@ -1279,7 +1279,7 @@ mod tests {
         assert_eq!(diagnose(&shared), Diagnosis::LowMemory { left: GB, shared: true });
         let commit = AdvisorSample { commit_left: Some(GB + GB / 2), ..shared };
         assert_eq!(diagnose(&commit), Diagnosis::LowMemory { left: GB + GB / 2, shared: false });
-        // Past its budget the card spills whatever the frame rate.
+        // past its budget the card spills whatever the frame rate.
         let vram = AdvisorSample { vram: usage(15 * GB + 1, 15 * GB), ..commit };
         assert_eq!(diagnose(&vram), Diagnosis::VramFull { usage: vram.vram, fix: VramFix::TextureDetail });
         let pressure = AdvisorSample { pressure_level: 2, ..s };
@@ -1295,7 +1295,7 @@ mod tests {
     #[test]
     fn thresholds_sit_where_the_design_puts_them() {
         let s = healthy();
-        // Streaming pressure lowers the threshold only while frames suffer.
+        // streaming pressure lowers the threshold only while frames suffer.
         for (pressure_level, percent) in [(0, 98), (1, 95)] {
             let at = AdvisorSample { pressure_level, vram: usage(percent * GB, 100 * GB), fps: Some(44.9), ..s };
             let under = AdvisorSample { vram: usage(percent * GB - 1, 100 * GB), ..at };
@@ -1305,11 +1305,11 @@ mod tests {
         }
         assert!(vram_full(&AdvisorSample { vram: usage(100 * GB + 1, 100 * GB), fps: Some(60.0), ..s }));
         assert!(!vram_full(&AdvisorSample { vram: usage(100 * GB, 100 * GB), fps: Some(60.0), ..s }));
-        // Capped, the frames suffer under 90% of the cap.
+        // capped, the frames suffer under 90% of the cap.
         assert!(impaired(&AdvisorSample { cap: Some(60), fps: Some(53.9), ..s }));
         assert!(!impaired(&AdvisorSample { cap: Some(60), fps: Some(54.0), ..s }));
         assert!(!impaired(&AdvisorSample { cap: Some(30), fps: Some(30.0), ..s }));
-        // Under 2 GB of commit headroom is low.
+        // under 2 GB of commit headroom is low.
         assert!(low_commit(&AdvisorSample { commit_left: Some(2 * GB - 1), ..s }).is_some());
         assert!(low_commit(&AdvisorSample { commit_left: Some(2 * GB), ..s }).is_none());
         assert!(low_commit(&AdvisorSample { commit_left: None, ..s }).is_none());
@@ -1317,7 +1317,7 @@ mod tests {
         assert!(shared_full(&AdvisorSample { shared: usage(9 * GB, 10 * GB), ..s }).is_some());
         assert!(shared_full(&AdvisorSample { shared: usage(9 * GB - 1, 10 * GB), ..s }).is_none());
         assert!(shared_full(&AdvisorSample { shared: None, ..s }).is_none());
-        // Heavy compilation: twenty pipelines, or ten while the frames
+        // heavy compilation: twenty pipelines, or ten while the frames
         // suffer, out of the startup hold.
         assert_eq!(on(&AdvisorSample { compiling: 20, ..s }), [false, false, false, true]);
         assert_eq!(on(&AdvisorSample { compiling: 19, ..s }), [false; KINDS.len()]);
@@ -1393,13 +1393,13 @@ mod tests {
                 assert_eq!(alerts.step(t0 + TICK * n, conditions(&sample), Mode::Auto), None, "{sample:?}");
             }
         }
-        // At 96%, a dip with streaming pressure is a problem.
+        // at 96%, a dip with streaming pressure is a problem.
         let dipping = AdvisorSample { vram: usage(144 * GB / 10, 15 * GB), pressure_level: 1, fps: Some(41.0), ..s };
         assert!(matches!(diagnose(&dipping), Diagnosis::VramFull { .. }));
         assert_eq!(on(&dipping), [true, false, false, false]);
     }
 
-    /// Steps `alerts` every tick from `from` for `ticks`, `on` throughout.
+    /// steps `alerts` every tick from `from` for `ticks`, `on` throughout.
     fn run(alerts: &mut Alerts, from: Instant, ticks: u32, on: [bool; KINDS.len()], mode: Mode) -> Vec<Option<AlertKind>> {
         (0..ticks).map(|n| alerts.step(from + TICK * n, causes(on), mode)).collect()
     }
@@ -1410,7 +1410,7 @@ mod tests {
         let mut alerts = Alerts::default();
         let vram = [true, false, false, false];
         let shown = run(&mut alerts, t0, 11, vram, Mode::Auto);
-        // Ten ticks (4.5 s) shown nothing; the eleventh, at 5 s, the alert.
+        // ten ticks (4.5 s) shown nothing; the eleventh, at 5 s, the alert.
         assert!(shown[..10].iter().all(Option::is_none));
         assert_eq!(shown[10], Some(AlertKind::Vram));
         // Recovery: still shown for less than three seconds without it.
@@ -1484,7 +1484,7 @@ mod tests {
             assert_eq!(banner, said);
         }
         assert_eq!(alerts.step(t0 + TICK * 17, conditions(&fine), Mode::Auto), None);
-        // A cause that holds again replaces the figures it says.
+        // a cause that holds again replaces the figures it says.
         let lower = AdvisorSample { commit_left: Some(GB / 2), ..healthy() };
         let mut alerts = Alerts::default();
         for n in 0..11 {
@@ -1552,7 +1552,7 @@ mod tests {
         assert!(limiter.urgent);
         let Notice::Warning { headline, .. } = vram.unwrap().warning() else { panic!("missing VRAM warning") };
         assert_eq!(headline, "VRAM nearly full");
-        // Without figures and without pressure nothing is full.
+        // without figures and without pressure nothing is full.
         let quiet = AdvisorSample { vram: None, shared: None, fps: Some(10.0), ..healthy() };
         assert_eq!(on(&quiet), [false; KINDS.len()]);
     }
@@ -1572,11 +1572,11 @@ mod tests {
         let mut alerts = Alerts::default();
         run(&mut alerts, t0, 9, [true, false, false, false], Mode::Auto);
         alerts.pause();
-        // Seconds later the problem has to last its five seconds again.
+        // seconds later the problem has to last its five seconds again.
         let shown = run(&mut alerts, t0 + TICK * 30, 11, [true, false, false, false], Mode::Auto);
         assert!(shown[..10].iter().all(Option::is_none), "{shown:?}");
         assert_eq!(shown[10], Some(AlertKind::Vram));
-        // A shown alert stays through a pause.
+        // a shown alert stays through a pause.
         alerts.pause();
         assert_eq!(alerts.step(t0 + TICK * 60, causes([true, false, false, false]), Mode::Auto), Some(AlertKind::Vram));
     }
@@ -1585,12 +1585,12 @@ mod tests {
     fn one_sample_spikes_never_flicker() {
         let t0 = Instant::now();
         let mut alerts = Alerts::default();
-        // A spike every other tick never lasts: nothing shows.
+        // a spike every other tick never lasts: nothing shows.
         for n in 0..100 {
             let on = [n % 2 == 0, n % 3 == 0, false, n % 2 == 1];
             assert_eq!(alerts.step(t0 + TICK * n, causes(on), Mode::Auto), None, "tick {n}");
         }
-        // Shown, a single calm sample in the problem does not clear it.
+        // shown, a single calm sample in the problem does not clear it.
         let t1 = t0 + TICK * 100;
         let mut alerts = Alerts::default();
         run(&mut alerts, t1, 11, [true, false, false, false], Mode::Auto);
@@ -1604,7 +1604,7 @@ mod tests {
     fn the_highest_priority_active_alert_shows() {
         let t0 = Instant::now();
         let mut alerts = Alerts::default();
-        // Shaders first, then the card's memory joins and outlasts it.
+        // shaders first, then the card's memory joins and outlasts it.
         run(&mut alerts, t0, 7, [false, false, false, true], Mode::Auto);
         let shown = run(&mut alerts, t0 + TICK * 7, 11, [true, false, false, true], Mode::Auto);
         assert_eq!(shown[0], Some(AlertKind::Shaders));
@@ -1615,13 +1615,13 @@ mod tests {
     fn dismissing_hides_alerts_for_the_session_in_auto() {
         let t0 = Instant::now();
         let mut alerts = Alerts::default();
-        // Nothing shown: the key is the title's.
+        // nothing shown: the key is the title's.
         assert!(!alerts.hotkey(Mode::Auto));
         run(&mut alerts, t0, 11, [true, false, false, false], Mode::Auto);
         assert_eq!(alerts.shown, Some(AlertKind::Vram));
         assert!(alerts.hotkey(Mode::Auto));
         assert_eq!(alerts.shown, None);
-        // Not again this session, whatever comes.
+        // not again this session, whatever comes.
         let shown = run(&mut alerts, t0 + TICK * 11, 40, [true, true, true, true], Mode::Auto);
         assert!(shown.iter().all(Option::is_none));
         assert!(!alerts.hotkey(Mode::Auto));
@@ -1642,12 +1642,12 @@ mod tests {
         assert_eq!(alerts.banner(Mode::Off, &d), None);
         assert!(alerts.hotkey(Mode::Always));
         assert_eq!(alerts.banner(Mode::Always, &d), None);
-        // Hidden, alerts stay hidden too.
+        // hidden, alerts stay hidden too.
         let full = AdvisorSample { pressure_level: 3, ..s };
         let shown: Vec<_> = (0..20).map(|n| alerts.step(t0 + TICK * n, conditions(&full), Mode::Always)).collect();
         assert!(shown.iter().all(Option::is_none));
         assert!(alerts.hotkey(Mode::Always));
-        // Shown again, the alert takes the bar's place.
+        // shown again, the alert takes the bar's place.
         assert_eq!(alerts.step(t0 + TICK * 20, conditions(&full), Mode::Always), Some(AlertKind::Vram));
         let banner = alerts.banner(Mode::Always, &diagnose(&full)).unwrap();
         let Notice::Warning { headline, detail, keys } = banner else { panic!("expected a warning") };
@@ -1670,7 +1670,7 @@ mod tests {
         assert!(shown.iter().all(Option::is_none));
         let s = AdvisorSample { pressure_level: 4, ..healthy() };
         assert_eq!(alerts.banner(Mode::Off, &diagnose(&s)), None);
-        // Switched to auto mid-problem, it shows at the next sample.
+        // switched to auto mid-problem, it shows at the next sample.
         assert_eq!(alerts.step(t0 + TICK * 20, causes([true, false, false, false]), Mode::Auto), Some(AlertKind::Vram));
     }
 
@@ -1770,7 +1770,7 @@ mod tests {
         }
     }
 
-    /// Held by the tests that change the advisor's globals.
+    /// held by the tests that change the advisor's globals.
     static GLOBALS: Mutex<()> = Mutex::new(());
 
     #[test]

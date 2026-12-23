@@ -1,9 +1,9 @@
-//! Bounded per-thread lookup adapted from Bud-Open (LarpCity #1279,
-//! 1b3a83d589b9) via ka1qux/clancy-larp 072268e50d1a. Opt in with
+//! bounded per-thread lookup adapted from Bud-Open (LarpCity #1279,
+//! 1b3a83d589b9) via ka1qux/clancy-larp 072268e50d1a. opt in with
 //! `MORFIN_TEXTURE_AT_CACHE=1`.
 //!
-//! Weak entries and the raw handoff pin are adapted from recompdev/tequila
-//! 49973e7 (GPL-3.0). A live allocation can already be evicted, so both
+//! weak entries and the raw handoff pin are adapted from recompdev/tequila
+//! 49973e7 (GPL-3.0). a live allocation can already be evicted, so both
 //! fast and slow answers must pass the entry's eviction check.
 
 use std::cell::RefCell;
@@ -41,7 +41,7 @@ fn resolve(
     if let Some(entry) = hit.filter(|entry| entry.live()) {
         return Some(entry);
     }
-    // No TLS borrow across creation, callbacks or final drops.
+    // no TLS borrow across creation, callbacks or final drops.
     let found = table(address, key)?;
     let _ = LOCAL.try_with(|map| {
         let mut map = map.borrow_mut();
@@ -60,7 +60,7 @@ pub(super) fn lookup(
 ) -> Option<This> {
     loop {
         let found = if enabled() { resolve(address, key, &table)? } else { table(address, key)? };
-        // Unmap can take the reservation while its creator runs.
+        // unmap can take the reservation while its creator runs.
         if !found.live() {
             continue;
         }
@@ -70,8 +70,8 @@ pub(super) fn lookup(
 
 pub(super) fn pin(found: Arc<Placed>) -> Option<This> {
     let this = found.get()?;
-    // Even with lookup caching off the borrowed pointer needs an owner.
-    // During TLS teardown we cannot return a safe raw answer.
+    // even with lookup caching off the borrowed pointer needs an owner.
+    // during TLS teardown we cannot return a safe raw answer.
     let previous = PIN.try_with(|pin| pin.replace(Some(found))).ok()?;
     drop(previous);
     Some(this)

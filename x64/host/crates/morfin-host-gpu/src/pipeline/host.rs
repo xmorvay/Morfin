@@ -1,4 +1,4 @@
-//! Host pipelines for title pipelines (decision 0007, step 3): the
+//! host pipelines for title pipelines (decision 0007, step 3): the
 //! title's graphics state with the translated shaders, under a root
 //! signature of our own that the translated shaders' bindings define
 //! (`morfin_host_shader::emit`): per stage one block of root constants for the
@@ -24,15 +24,15 @@ use crate::host::host;
 #[path = "compiler_guard.rs"]
 pub(crate) mod compiler_guard;
 
-/// A stream's graphics state, owned (the title's stream lives only for the
-/// creation call). Subobjects the stream leaves out keep D3D12's defaults.
+/// a stream's graphics state, owned (the title's stream lives only for the
+/// creation call). subobjects the stream leaves out keep D3D12's defaults.
 pub(crate) struct GraphicsState {
     pub(super) blend: D3D12_BLEND_DESC,
     pub(super) sample_mask: u32,
     pub(super) rasterizer: D3D12_RASTERIZER_DESC,
     pub(super) depth: D3D12_DEPTH_STENCIL_DESC,
     pub(super) depth_bounds: bool,
-    /// Input elements, their names pointing into `names`.
+    /// input elements, their names pointing into `names`.
     pub(super) inputs: Vec<D3D12_INPUT_ELEMENT_DESC>,
     pub(super) names: Vec<CString>,
     strip_cut: D3D12_INDEX_BUFFER_STRIP_CUT_VALUE,
@@ -101,9 +101,9 @@ impl Default for GraphicsState {
 }
 
 impl GraphicsState {
-    /// Whether this pipeline draws depth-tested color world geometry that is
+    /// whether this pipeline draws depth-tested color world geometry that is
     /// safe to compile asynchronously on background workers while skipping
-    /// draws for 1–2 frames. Depth-only passes (`NumRenderTargets == 0`, e.g.
+    /// draws for 1–2 frames. depth-only passes (`NumRenderTargets == 0`, e.g.
     /// static shadow-cache cascades and shadow maps) stay synchronous so the
     /// shadow cache never commits with dropped casters for the first 15–30 s
     /// of play; fullscreen lighting, post-processing, and UI also stay
@@ -115,7 +115,7 @@ impl GraphicsState {
     }
 }
 
-/// Integer render target formats: D3D12 cannot blend into them.
+/// integer render target formats: D3D12 cannot blend into them.
 fn integer_format(f: DXGI_FORMAT) -> bool {
     matches!(
         f,
@@ -143,8 +143,8 @@ fn integer_format(f: DXGI_FORMAT) -> bool {
     )
 }
 
-// Adapted from hodenbaer #1498 (8ebc2323) and TokyoMkt #1043 via CGBJ/VIctory.
-/// Both pixel outputs feed RT0 when a blend factor uses source 1.
+// adapted from hodenbaer #1498 (8ebc2323) and TokyoMkt #1043 via CGBJ/VIctory.
+/// both pixel outputs feed RT0 when a blend factor uses source 1.
 fn dual_source(t: &D3D12_RENDER_TARGET_BLEND_DESC) -> bool {
     t.BlendEnable.as_bool()
         && [t.SrcBlend, t.DestBlend, t.SrcBlendAlpha, t.DestBlendAlpha]
@@ -160,9 +160,9 @@ fn dual_source(t: &D3D12_RENDER_TARGET_BLEND_DESC) -> bool {
             })
 }
 
-/// The console ignores blending on integer targets. The world enables it
+/// the console ignores blending on integer targets. the world enables it
 /// on an `R8_UINT` target, which causes vkd3d-proton to reject the pipeline
-/// with `E_INVALIDARG`. Expand shared blend descriptions so we can disable
+/// with `E_INVALIDARG`. expand shared blend descriptions so we can disable
 /// blending on those targets while preserving the other targets' settings.
 fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D12_BLEND_DESC {
     let count = (targets.NumRenderTargets as usize).min(8);
@@ -185,7 +185,7 @@ fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D1
         }
     } else if count == 1 && per_target && dual_source(&blend.RenderTarget[0]) {
         // D3D12 can reject a dual-source PSO if even an unbound target
-        // still enables blending. Keep RT0 and the title's cache key intact.
+        // still enables blending. keep RT0 and the title's cache key intact.
         for target in &mut host.RenderTarget[1..] {
             target.BlendEnable = false.into();
         }
@@ -194,13 +194,13 @@ fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D1
 }
 
 impl GraphicsState {
-    /// Takes in one subobject of a stream: its type, then its data at +4
-    /// (+8 for those holding pointers). Whether it took anything from it.
+    /// takes in one subobject of a stream: its type, then its data at +4
+    /// (+8 for those holding pointers). whether it took anything from it.
     ///
     /// # Safety
     /// `at` points at a whole subobject of type `kind`.
     pub(crate) unsafe fn read(&mut self, kind: u32, at: *const u8) -> bool {
-        // Invalidate before reading or returning early so a caller's failed
+        // invalidate before reading or returning early so a caller's failed
         // or partial update can never leave a stale cached description.
         self.described.take();
         // SAFETY: the caller passes a whole subobject.
@@ -280,9 +280,9 @@ impl GraphicsState {
         true
     }
 
-    /// Everything the state holds, as text: part of a pipeline's name in
+    /// everything the state holds, as text: part of a pipeline's name in
     /// its blob on disk and of the key a title pipeline has across runs.
-    /// Cached across calls for the current state.
+    /// cached across calls for the current state.
     pub(crate) fn describe(&self) -> &str {
         self.described.get_or_init(|| self.format_description().into_boxed_str())
     }
@@ -349,7 +349,7 @@ impl GraphicsState {
         )
     }
 
-    /// The targets it draws to, as text: their formats and the depth
+    /// the targets it draws to, as text: their formats and the depth
     /// format (`make::listed`'s choice of quad mask variants).
     pub(crate) fn target_set(&self) -> String {
         format!("{:?} {}", self.targets, self.depth_format.0)
@@ -370,14 +370,14 @@ impl GraphicsState {
         }
     }
 
-    /// The vertex buffer slots the input layout reads.
+    /// the vertex buffer slots the input layout reads.
     fn slots(&self) -> u32 {
         self.inputs
             .iter()
             .fold(0, |m, e| m | 1 << e.InputSlot.min(31))
     }
 
-    /// The input elements with their byte offsets worked out.
+    /// the input elements with their byte offsets worked out.
     fn elements(&self) -> Vec<Input> {
         let mut next = [0u32; 32];
         self.inputs
@@ -403,7 +403,7 @@ impl GraphicsState {
     }
 }
 
-/// One input element: vertex buffer slot, byte offset, format.
+/// one input element: vertex buffer slot, byte offset, format.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Input {
     pub(crate) slot: u32,
@@ -412,7 +412,7 @@ pub(crate) struct Input {
     pub(crate) per_instance: bool,
 }
 
-/// Groups per-vertex inputs by slot in layout order. D3D12 input layouts
+/// groups per-vertex inputs by slot in layout order. D3D12 input layouts
 /// have at most 32 elements, so both endpoints fit in a byte.
 fn input_layout(mut inputs: Vec<Input>) -> (Arc<[Input]>, [(u8, u8); 32]) {
     inputs.retain(|input| !input.per_instance);
@@ -429,29 +429,29 @@ fn input_layout(mut inputs: Vec<Input>) -> (Arc<[Input]>, [(u8, u8); 32]) {
     (inputs.into(), ranges)
 }
 
-/// The console's own primitive topology types.
+/// the console's own primitive topology types.
 const RECTANGLES: i32 = 19;
 const QUADS: i32 = 32;
 
-/// How a `RECTANGLES` (`TOPO(19)`) pipeline turns each 3-vertex console
+/// how a `RECTANGLES` (`TOPO(19)`) pipeline turns each 3-vertex console
 /// rectangle into two triangles on the host.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum RectMode {
-    /// Not a rectangle pipeline, or falls back to CPU vertex-buffer expansion.
+    /// not a rectangle pipeline, or falls back to CPU vertex-buffer expansion.
     None,
-    /// Completed in a host geometry stage (`morfin_host_shader::emit::rect_list_gs`):
+    /// completed in a host geometry stage (`morfin_host_shader::emit::rect_list_gs`):
     /// draws go out as 3 vertices per rectangle.
     GeometryShader,
-    /// Completed directly in a zero-GS vertex shader replacement: no GS stage
+    /// completed directly in a zero-GS vertex shader replacement: no GS stage
     /// is attached and `draw` / `indirect` expand counts `3 -> 6` vertices per
     /// rectangle into a native `TRIANGLELIST`.
     ExpandTriangles,
 }
 
-/// Vertex shader hashes whose replacement (`shaders/replace/<hash>.vertex.hlsl`)
+/// vertex shader hashes whose replacement (`shaders/replace/<hash>.vertex.hlsl`)
 /// expands each console 3-vertex rectangle into 6 triangle-list vertices without
 /// a geometry shader, reading only system values (`SV_VertexID`/`SV_InstanceID`).
-/// Sorted for binary search.
+/// sorted for binary search.
 const ZERO_GS_RECT_VS: &[&str] = &[
     "1d7b30217b395cd8", // tiled-lighting TOPO(19) VS
     "23f70fe3863757dc", // tiled-lighting TOPO(19) VS
@@ -460,7 +460,7 @@ const ZERO_GS_RECT_VS: &[&str] = &[
     "e732a8b4bea4c0dd", // VS_TileGridDefaultPass (DoF composite)
 ];
 
-/// Parsed DXBC `ISG1`/`OSG1` signature element for zero-GS compatibility checks.
+/// parsed DXBC `ISG1`/`OSG1` signature element for zero-GS compatibility checks.
 struct DxbcSigElem<'a> {
     name: &'a [u8],
     index: u32,
@@ -469,7 +469,7 @@ struct DxbcSigElem<'a> {
     rw_mask: u8,
 }
 
-/// Parses a DXBC `ISG1`/`OSG1` part into its signature elements.
+/// parses a DXBC `ISG1`/`OSG1` part into its signature elements.
 fn parse_dxbc_sig(part: &[u8]) -> Option<Vec<DxbcSigElem<'_>>> {
     let u32_at = |at: usize| -> Option<u32> {
         let bytes: [u8; 4] = part.get(at..at + 4)?.try_into().ok()?;
@@ -493,7 +493,7 @@ fn parse_dxbc_sig(part: &[u8]) -> Option<Vec<DxbcSigElem<'_>>> {
     Some(out)
 }
 
-/// Whether a `RECTANGLES` (`TOPO(19)`) pipeline can bypass `rect_list_gs` and
+/// whether a `RECTANGLES` (`TOPO(19)`) pipeline can bypass `rect_list_gs` and
 /// run in `RectMode::ExpandTriangles`:
 /// - the vertex shader is in [`ZERO_GS_RECT_VS`] and its replacement is active;
 /// - the replacement VS reads zero vertex-buffer inputs (`ISG1` has only
@@ -508,7 +508,7 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
     let Ok(vs) = morfin_host_shader::Container::parse(vs_dxil) else {
         return false;
     };
-    // Confirm the replacement VS reads no IA vertex buffer inputs.
+    // confirm the replacement VS reads no IA vertex buffer inputs.
     if let Some(isg) = vs.part(morfin_host_shader::FourCC::ISG1) {
         let Some(inputs) = parse_dxbc_sig(isg.data) else {
             return false;
@@ -545,7 +545,7 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
             return false;
         };
         for inp in inputs {
-            // Reject SV_PrimitiveID (7) and SV_Barycentrics (23): splitting one
+            // reject SV_PrimitiveID (7) and SV_Barycentrics (23): splitting one
             // rectangle into two triangles changes primitive ID and barycentrics.
             if inp.sys_val == 7 || inp.sys_val == 23 {
                 return false;
@@ -566,69 +566,69 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
     true
 }
 
-/// One stage of a host pipeline and where its bindings go.
+/// one stage of a host pipeline and where its bindings go.
 pub(crate) struct Stage {
     pub(crate) shader: Arc<Shader>,
-    /// The root parameter of its user data, and its size in dwords.
+    /// the root parameter of its user data, and its size in dwords.
     pub(crate) user_data: Option<(u32, u32)>,
-    /// Root parameters of its root views: (title root parameter, ours).
+    /// root parameters of its root views: (title root parameter, ours).
     pub(crate) root_cbvs: Vec<(u8, u32)>,
-    /// Promoted static table CBVs: (table root parameter, table entry index, ours).
+    /// promoted static table CBVs: (table root parameter, table entry index, ours).
     pub(crate) promoted_cbvs: Vec<(u8, u32, u32)>,
-    /// Promoted static constant-offset table buffer SRVs:
+    /// promoted static constant-offset table buffer SRVs:
     /// `(srv_idx 0..15, table root parameter, table entry index, max_bytes, ours)`.
     pub(crate) promoted_srvs: Vec<(u8, u8, u32, u32, u32)>,
-    /// Tier-3 promoted 1-DWORD descriptor-table SRVs (`space2`):
+    /// tier-3 promoted 1-DWORD descriptor-table SRVs (`space2`):
     /// `(raw_shift_idx_or_ff, table root parameter, table entry index, encoded_shape, ours)`.
     pub(crate) promoted_table_srvs: Vec<(u8, u8, u32, u8, u32)>,
-    /// The bundle of promoted table SRVs: several views behind one root
+    /// the bundle of promoted table SRVs: several views behind one root
     /// descriptor table (`HostShader::promoted_bundle`).
     pub(crate) promoted_bundle: Option<BundlePlan>,
-    /// Promoted sampler tables: `(table root parameter, first sampler of
+    /// promoted sampler tables: `(table root parameter, first sampler of
     /// the table, count, ours)`.
     pub(crate) promoted_samplers: Vec<(u8, u32, u8, u32)>,
-    /// Promoted table UAVs (single-entry table when count == 1):
+    /// promoted table UAVs (single-entry table when count == 1):
     /// `(raw_shift_idx_or_ff, table root parameter, table entry index, encoded_shape, ours)`.
     pub(crate) promoted_table_uavs: Vec<(u8, u8, u32, u8, u32)>,
-    /// Bundled promoted table UAVs (`u<first>..`, space2, count >= 2): one 1-DWORD table.
+    /// bundled promoted table UAVs (`u<first>..`, space2, count >= 2): one 1-DWORD table.
     pub(crate) promoted_uav_bundle: Option<BundlePlan>,
     pub(crate) root_srvs: Vec<(u8, u32)>,
-    /// Root UAVs: one-view tables.
+    /// root UAVs: one-view tables.
     pub(crate) root_uavs: Vec<(u8, u32)>,
-    /// The program walks structures by the sites table
+    /// the program walks structures by the sites table
     /// (`morfin_host_shader::emit::sites::listed`) and binds no host structure
     /// view: what `crate::rt::walks_bound` is told of at each bind.
     pub(crate) walks_listed: bool,
-    /// Its replacement picks structures from the view heap
+    /// its replacement picks structures from the view heap
     /// (`crate::shader_replace::heap_structures`): each bind keeps what the
     /// heap's structure slots show (`crate::rt::heap_structures`).
     pub(crate) heap_structures: bool,
-    /// The stage runs its program's quad mask variant (`Shader::quad_translated`).
+    /// the stage runs its program's quad mask variant (`Shader::quad_translated`).
     pub(crate) quad: bool,
-    /// The stage fell back to the unreplaced translation after D3D12 refused
+    /// the stage fell back to the unreplaced translation after D3D12 refused
     /// a pipeline that used a shader replacement (`Shader::unreplaced_translated`).
     pub(crate) fallback: bool,
-    /// Whether it runs its translation with nothing promoted and no
+    /// whether it runs its translation with nothing promoted and no
     /// replacement (`Shader::unpromoted_translated`) for the sun-tile
     /// guard or a pipeline layout fallback.
     pub(crate) lean: bool,
-    /// What a bind reads of the stage's program ([`Plan`]).
+    /// what a bind reads of the stage's program ([`Plan`]).
     pub(crate) plan: Arc<Plan>,
 }
 
-/// A stage's bundle of promoted table SRVs or UAVs: one root descriptor table
+/// a stage's bundle of promoted table SRVs or UAVs: one root descriptor table
 /// of `count` views in consecutive registers.
 pub(crate) struct BundlePlan {
-    /// Our root parameter.
+    /// our root parameter.
     pub(crate) param: u32,
-    /// The descriptors of its range.
+    /// the descriptors of its range.
     pub(crate) count: u8,
-    /// Its views: `(descriptor of the range, raw_shift_idx_or_ff, table root
+    /// its views: `(descriptor of the range, raw_shift_idx_or_ff, table root
     /// parameter, table entry index, encoded_shape)`.
     pub(crate) entries: Vec<(u8, u8, u8, u32, u8)>,
 }
 
-/// The range flags of promoted table SRVs of `shapes` (DXIL shapes, the
+/// the range flags of promoted table SRVs of `shapes` (DXIL shapes, the
 /// integer bit masked off): the views' data is static while a table is set
 /// unless a stage of the pipeline stores, and the bounds checks of raw and
 /// typed buffer views (shapes 11, 10) are kept, so that no driver takes a
@@ -649,57 +649,57 @@ pub(crate) fn table_srv_range_flags(
     }
 }
 
-/// What a bind of a stage reads of its program alone, laid out once when
+/// what a bind of a stage reads of its program alone, laid out once when
 /// the host pipeline is made (`crate::draw`'s `bind` and `table_lists`).
 pub(crate) struct Plan {
-    /// Derived from the finished stage, shared by pipelines using this
-    /// translation. Root parameter numbers vary, title table slots do not.
+    /// derived from the finished stage, shared by pipelines using this
+    /// translation. root parameter numbers vary, title table slots do not.
     promoted_slots: OnceLock<Option<smallvec::SmallVec<[u8; 4]>>>,
-    /// It reads its view tables through lists (`t<SLOT_TABLES>`).
+    /// it reads its view tables through lists (`t<SLOT_TABLES>`).
     pub(crate) lists: bool,
-    /// It reads title memory by address (`t<SLOT_MEMORY>`); it traces a
+    /// it reads title memory by address (`t<SLOT_MEMORY>`); it traces a
     /// host structure (a structure view's root SRV).
     pub(crate) memory: bool,
     pub(crate) structures: bool,
-    /// The root SRV slots whose raw view's early bytes the shader adds
+    /// the root SRV slots whose raw view's early bytes the shader adds
     /// (`USER_VIEW_BIAS`), one bit per slot.
     pub(crate) biased: [u64; 4],
-    /// The user-data entry that holds structure view k's title address:
+    /// the user-data entry that holds structure view k's title address:
     /// (root parameter, dword).
     pub(crate) structure_user: [Option<(u8, u32)>; morfin_host_shader::emit::sites::RTAS_VIEWS as usize],
-    /// The used-resource entries read through tables.
+    /// the used-resource entries read through tables.
     pub(crate) table_used: Vec<morfin_host_shader::UsedResource>,
-    /// The tables whose user-data dword the stage reads or whose entries it
+    /// the tables whose user-data dword the stage reads or whose entries it
     /// names, by root parameter in order.
     pub(crate) tables: Vec<TablePlan>,
 }
 
-/// One table of a [`Plan`].
+/// one table of a [`Plan`].
 pub(crate) struct TablePlan {
     pub(crate) slot: u8,
-    /// Its used-resource entries.
+    /// its used-resource entries.
     pub(crate) used: Vec<morfin_host_shader::UsedResource>,
-    /// The kind the stage names entry k as (its first used-resource entry
+    /// the kind the stage names entry k as (its first used-resource entry
     /// there), for k up to the highest entry it names.
     pub(crate) named: Vec<Option<morfin_host_shader::ResourceType>>,
-    /// The entries it names, a bit each (entry k: bit k % 64 of word
+    /// the entries it names, a bit each (entry k: bit k % 64 of word
     /// k / 64): what a bind tests a list's owed entries against.
     pub(crate) named_bits: Vec<u64>,
-    /// The views it picks by a root constant (`root_indexed_views`).
+    /// the views it picks by a root constant (`root_indexed_views`).
     pub(crate) indexed: Vec<morfin_host_shader::resource::RootIndexedView>,
-    /// The entries the shader moves halves through (`half_views`), in order,
+    /// the entries the shader moves halves through (`half_views`), in order,
     /// each once; and their dwords as the shader gives them.
     pub(crate) halves: Vec<u32>,
     pub(crate) half_dwords: Vec<u32>,
-    /// The entries whose dword the shader takes as a view's slot alone
+    /// the entries whose dword the shader takes as a view's slot alone
     /// (`slot_views`), as bits (entry k is bit k % 64 of word k / 64);
-    /// `every_slot`: every entry of the table. At the others a buffer
+    /// `every_slot`: every entry of the table. at the others a buffer
     /// view's bytes may be named by their place.
     pub(crate) slot_bits: Vec<u64>,
     pub(crate) every_slot: bool,
-    /// The constant views in the table the shader reads (`constant_reads`):
+    /// the constant views in the table the shader reads (`constant_reads`):
     /// dword of the view, end of its reads at fixed offsets, reads at
-    /// computed ones. Diagnostics builds.
+    /// computed ones. diagnostics builds.
     #[cfg(feature = "diagnostics")]
     pub(crate) constant_reads: Vec<(u32, u32, u32)>,
 }
@@ -793,7 +793,7 @@ impl Plan {
         }
     }
 
-    /// Whether the shader adds the early bytes of root SRV `slot`'s raw view.
+    /// whether the shader adds the early bytes of root SRV `slot`'s raw view.
     pub(crate) fn biased(&self, slot: u8) -> bool {
         self.biased[usize::from(slot / 64)] & 1 << (slot % 64) != 0
     }
@@ -840,7 +840,7 @@ impl Stage {
     }
 }
 
-/// Allocated once per host PSO only when tracing is enabled. First use is
+/// allocated once per host PSO only when tracing is enabled. first use is
 /// scoped to State::bind, independent of any prebind during creation.
 pub(crate) struct BindTrace {
     pub(crate) blob: String,
@@ -869,9 +869,9 @@ impl BindTrace {
         }))
     }
 
-    /// Only the first caller marks completion. A shorter overlapping bind
+    /// only the first caller marks completion. a shorter overlapping bind
     /// must not cause later callers to report a repeat while it is still in
-    /// progress. This byte publishes no other data, so relaxed ordering suffices.
+    /// progress. this byte publishes no other data, so relaxed ordering suffices.
     pub(crate) fn measure(&self, set_pipeline: impl FnOnce()) -> (&'static str, u64) {
         const UNSEEN: u8 = 0;
         const BINDING: u8 = 1;
@@ -896,50 +896,50 @@ impl BindTrace {
     }
 }
 
-/// Device objects and binding locations produced by the root/PSO builder.
+/// device objects and binding locations produced by the root/PSO builder.
 pub(crate) struct BuiltPipeline {
     pub(crate) bind_trace: Option<Box<BindTrace>>,
-    /// A compute pipeline (else graphics).
+    /// a compute pipeline (else graphics).
     pub(crate) compute: bool,
-    /// A mesh pipeline (graphics without vertex input).
+    /// a mesh pipeline (graphics without vertex input).
     pub(crate) mesh: bool,
     pub(crate) pso: ID3D12PipelineState,
     pub(crate) root: ID3D12RootSignature,
-    /// Pre-cast `IUnknown` handles so `State::bind` skips COM `QueryInterface` per switch (`larpcity/larp#4234`).
+    /// pre-cast `IUnknown` handles so `State::bind` skips COM `QueryInterface` per switch (`larpcity/larp#4234`).
     pub(crate) pso_unk: Option<windows::core::IUnknown>,
     pub(crate) root_unk: Option<windows::core::IUnknown>,
-    /// Vertex, then pixel stage, or the compute stage.
+    /// vertex, then pixel stage, or the compute stage.
     pub(crate) stages: Vec<Stage>,
-    /// The vertex buffer slots it reads (bit per slot).
+    /// the vertex buffer slots it reads (bit per slot).
     pub(crate) slots: u32,
     pub(crate) inputs: Arc<[Input]>,
     pub(crate) input_ranges: [(u8, u8); 32],
-    /// How `RECTANGLES` (`TOPO(19)`) draws are completed on the host:
+    /// how `RECTANGLES` (`TOPO(19)`) draws are completed on the host:
     /// geometry stage (`rect_list_gs`), zero-GS vertex expansion
     /// (`ExpandTriangles`), or CPU fallback (`None`).
     pub(crate) rects: RectMode,
-    /// Its shaders, for reports of slow submissions.
+    /// its shaders, for reports of slow submissions.
     pub(crate) name: Arc<str>,
-    /// Its depth, stencil, cull and blend state in short, for the frame
+    /// its depth, stencil, cull and blend state in short, for the frame
     /// listing (empty for compute).
     #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
     pub(crate) state: String,
-    /// The title's sample count and sample mask for it (1 and all enabled for
+    /// the title's sample count and sample mask for it (1 and all enabled for
     /// compute): what the quad sample mask is compared with
     /// (`crate::draw::State::quad_class`).
     pub(crate) samples: u32,
     pub(crate) sample_mask: u32,
-    /// A quad mask variant (`super::quad_pipeline`) of a title pipeline with
+    /// a quad mask variant (`super::quad_pipeline`) of a title pipeline with
     /// no pixel stage, which it was given (`super::quad_mask_stage`).
     pub(crate) quad_stage: bool,
-    /// What the card's time spent in it goes under (`crate::cardzones::pipeline`): made at its
+    /// what the card's time spent in it goes under (`crate::cardzones::pipeline`): made at its
     /// first mark and kept for the run.
     pub(crate) card_name: std::sync::OnceLock<&'static str>,
-    /// Precomputed `(root_param, dword_index)` for `USER_GROUP_BASE` on compute pipelines.
+    /// precomputed `(root_param, dword_index)` for `USER_GROUP_BASE` on compute pipelines.
     pub(crate) group_base: Option<(u32, u32)>,
 }
 
-/// Runtime metadata belongs to the finished pipeline. The same translation
+/// runtime metadata belongs to the finished pipeline. the same translation
 /// (and its Plan) can occur at different root offsets and with a different
 /// data volatility depending on the other stage.
 pub(crate) struct HostPipeline {
@@ -970,7 +970,7 @@ struct ParamMasks {
 
 impl ParamMasks {
     fn mark(&mut self, param: u32, rtas: bool) {
-        // The builder rejects layouts over 64 DWORDs. Do not wrap an
+        // the builder rejects layouts over 64 DWORDs. do not wrap an
         // invalid index onto an unrelated low parameter in any build.
         let Some(bit) = 1u64.checked_shl(param) else { return };
         self.data |= bit;
@@ -982,7 +982,7 @@ impl ParamMasks {
     fn srv(&mut self, param: u32, slot: u8, stores: bool) {
         use morfin_host_shader::emit::{SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, sites};
         // SLOT_TABLES is a read-only scratch table even in a writing
-        // pipeline. System root descriptors are always data-volatile.
+        // pipeline. system root descriptors are always data-volatile.
         let rtas = sites::is_rtas_slot(slot);
         if slot == SLOT_TABLES || rtas || (!stores && !matches!(slot, SLOT_MEMORY | SLOT_SHIFTS | SLOT_STRIDES)) {
             self.mark(param, rtas);
@@ -990,7 +990,7 @@ impl ParamMasks {
     }
 
     fn table(&mut self, param: u32, kind: D3D12_DESCRIPTOR_RANGE_TYPE, flags: D3D12_DESCRIPTOR_RANGE_FLAGS) {
-        // In RS 1.1 descriptor volatility is independent of data volatility.
+        // in RS 1.1 descriptor volatility is independent of data volatility.
         // SRV/CBV data is static while set by default, UAV data is volatile.
         let static_data = match kind {
             D3D12_DESCRIPTOR_RANGE_TYPE_SRV | D3D12_DESCRIPTOR_RANGE_TYPE_CBV => {
@@ -1013,7 +1013,7 @@ fn derive_static_param_masks(stages: &[Stage]) -> (u64, u64) {
     let stores = stages.iter().any(|s| s.translated().stores);
     let mut masks = ParamMasks::default();
     for s in stages {
-        // Both ordinary and promoted CBVs are static. Constants, sampler
+        // both ordinary and promoted CBVs are static. constants, sampler
         // tables and all current root and promoted UAVs carry no static data.
         for &(_, param) in &s.root_cbvs {
             masks.mark(param, false);
@@ -1038,17 +1038,17 @@ fn derive_static_param_masks(stages: &[Stage]) -> (u64, u64) {
     (masks.data, masks.rtas)
 }
 
-/// The sun-tile depth pass and classifier can misclassify whole 16x16 tiles
-/// with promoted bindings across GPU vendors (#2206, #2436, #2516). Select
+/// the sun-tile depth pass and classifier can misclassify whole 16x16 tiles
+/// with promoted bindings across GPU vendors (#2206, #2436, #2516). select
 /// the unpromoted translation before building both the binding plan and the
-/// PSO. Shader hashes are stored as lowercase BLAKE3 prefixes by
+/// PSO. shader hashes are stored as lowercase BLAKE3 prefixes by
 /// `shared_shader`.
 fn sun_tile_lean_compute_guard(shaders: &[Arc<Shader>]) -> bool {
     const SUN_TILE_HASHES: [&str; 2] = ["2f03a2df10503cef", "9991e29feaa26e3e"];
     matches!(shaders, [cs] if cs.stage == "compute" && SUN_TILE_HASHES.contains(&cs.hash.as_str()))
 }
 
-/// #2810: enumerate complete stage translations in a fixed order. Each
+/// #2810: enumerate complete stage translations in a fixed order. each
 /// retry rebuilds the root layout and PSO from the original shader pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum LeanStages {
@@ -1074,7 +1074,7 @@ impl LeanStages {
         if !guarded || cost <= morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS || !promoted.contains(&true) {
             return None;
         }
-        // Mesh signatures link together. Compute and single-stage pipelines
+        // mesh signatures link together. compute and single-stage pipelines
         // keep the same one-step fallback as before.
         if !pair {
             return (self == Self::None).then_some(Self::All);
@@ -1092,13 +1092,13 @@ impl LeanStages {
     }
 }
 
-/// Retry only an invalid layout that still has promotions to remove.
-/// A lean build cannot take this path again.
+/// retry only an invalid layout that still has promotions to remove.
+/// a lean build cannot take this path again.
 fn retry_lean(can_reduce: bool, error: &windows::core::Error) -> bool {
     can_reduce && error.code() == windows::Win32::Foundation::E_INVALIDARG
 }
 
-/// Logs a pipeline that gets no host pipeline, once per reason.
+/// logs a pipeline that gets no host pipeline, once per reason.
 fn refuse(reason: &'static str, shaders: &[Arc<Shader>]) -> Option<BuiltPipeline> {
     static SEEN: std::sync::Mutex<Vec<&str>> = std::sync::Mutex::new(Vec::new());
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -1110,8 +1110,8 @@ fn refuse(reason: &'static str, shaders: &[Arc<Shader>]) -> Option<BuiltPipeline
 }
 
 impl HostPipeline {
-    /// A host pipeline for vertex and pixel shaders with the graphics
-    /// state `g`, or for one compute shader. With `quad`, the quad mask
+    /// a host pipeline for vertex and pixel shaders with the graphics
+    /// state `g`, or for one compute shader. with `quad`, the quad mask
     /// variant of the graphics one (`super::quad_pipeline`).
     pub(crate) fn new(shaders: &[Arc<Shader>], g: Option<&GraphicsState>, quad: bool) -> Option<HostPipeline> {
         let guarded = sun_tile_lean_compute_guard(shaders);
@@ -1123,7 +1123,7 @@ impl HostPipeline {
         }
         let lean = if guarded { LeanStages::All } else { LeanStages::None };
         let built = BuiltPipeline::build(shaders, g, quad, false, lean)?;
-        // Derive bind-only metadata after all root-budget and fallback retries.
+        // derive bind-only metadata after all root-budget and fallback retries.
         for stage in &built.stages {
             stage.plan.promoted_slots.get_or_init(|| {
                 promoted_slots(
@@ -1139,14 +1139,14 @@ impl HostPipeline {
     }
 }
 
-// Keep the cache-pinned builder independent of the runtime binding metadata.
+// keep the cache-pinned builder independent of the runtime binding metadata.
 use super::{blobs, quad_mask_stage, samplers};
 mod builder {
 use super::*;
 use super::BuiltPipeline as HostPipeline;
 
 impl HostPipeline {
-    /// With `fallback`, replaced stages run their translation instead; with
+    /// with `fallback`, replaced stages run their translation instead; with
     /// `lean`, the stages it names (a quad mask variant included) run their
     /// translation with nothing promoted.
     pub(super) fn build(
@@ -1157,7 +1157,7 @@ impl HostPipeline {
         lean: LeanStages,
     ) -> Option<HostPipeline> {
         let _zone = morfin_host_tracy::zone!("host pipeline", "{shaders:?}");
-        // For the report when the host device is removed: what this thread
+        // for the report when the host device is removed: what this thread
         // has on disk from here on.
         super::blobs::label(format!("{shaders:?}"));
         let find = |stage| shaders.iter().find(|s| s.stage == stage);
@@ -1179,12 +1179,12 @@ impl HostPipeline {
         if quad && compute.is_some() {
             return refuse("a quad mask variant of a compute pipeline", shaders);
         }
-        // The variant's pixel stage where the pipeline has none.
+        // the variant's pixel stage where the pipeline has none.
         let quad_stage = match (quad, find("pixel"), mesh.or(find("vertex"))) {
             (true, None, Some(first)) => Some(super::quad_mask_stage(first)?),
             _ => None,
         };
-        // Each stage, and whether it runs its program's quad mask variant.
+        // each stage, and whether it runs its program's quad mask variant.
         let stages = if let Some(cs) = compute {
             vec![(cs, D3D12_SHADER_VISIBILITY_ALL, false)]
         } else {
@@ -1267,7 +1267,7 @@ impl HostPipeline {
             .iter()
             .enumerate()
             .any(|(i, &(s, _, quad))| translation(s, quad, fallback, lean.of(i)).is_none_or(|t| t.stores));
-        // System root SRVs bound to the same GPU VA in every stage (the heap's
+        // system root SRVs bound to the same GPU VA in every stage (the heap's
         // shifts/strides tables and the title-memory directory): when both
         // stages of a graphics pipeline declare one, share a single root
         // parameter (`SHADER_VISIBILITY_ALL`, bounded by the `DENY_*` flags) to
@@ -1287,13 +1287,13 @@ impl HostPipeline {
         };
         let mut shared_sys_srvs: Vec<(u8, u32)> = Vec::new();
 
-        // The root signature the translated shaders' bindings define.
+        // the root signature the translated shaders' bindings define.
         let mut params: Vec<D3D12_ROOT_PARAMETER1> = Vec::new();
-        // The ranges table parameters point at, alive until the root
+        // the ranges table parameters point at, alive until the root
         // signature is made.
         let mut ranges: Vec<Box<D3D12_DESCRIPTOR_RANGE1>> = Vec::new();
         let mut samplers = Vec::new();
-        // Where the driver keeps the static samplers (`super::samplers`).
+        // where the driver keeps the static samplers (`super::samplers`).
         let mut places: Vec<u8> = Vec::new();
         let mut bound = Vec::new();
         for (i, &(shader, visibility, quad)) in stages.iter().enumerate() {
@@ -1359,10 +1359,10 @@ impl HostPipeline {
             ] {
                 for &slot in slots {
                     let uav = kind == D3D12_ROOT_PARAMETER_TYPE_UAV;
-                    // A one-view table: the title's root UAVs, a view of
+                    // a one-view table: the title's root UAVs, a view of
                     // the buffer's host copy whose size bounds the shader's
                     // writes, and our table lists (`SLOT_TABLES`), which the
-                    // view of the scratch chunk bounds. Everything else is a
+                    // view of the scratch chunk bounds. everything else is a
                     // root descriptor: the title's root SRVs and constant
                     // views, at their bytes in the host copy
                     // (`crate::draw`), and ours (the tables of strides and
@@ -1376,10 +1376,10 @@ impl HostPipeline {
                         kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == morfin_host_shader::emit::SLOT_TABLES
                     };
                     if tabled {
-                        // Descriptors for both `SLOT_TABLES` and root UAV
+                        // descriptors for both `SLOT_TABLES` and root UAV
                         // one-view tables are written before
                         // `Set*RootDescriptorTable` and held in `self.dynamic`
-                        // until GPU execution finishes (never volatile). For
+                        // until GPU execution finishes (never volatile). for
                         // `SLOT_TABLES`, the scratch chunk is CPU-written
                         // before `ExecuteCommandLists` and read-only on the
                         // GPU, unlocking scalar/uniform constant-cache loads
@@ -1486,7 +1486,7 @@ impl HostPipeline {
                     });
                 }
             }
-            // The promoted table SRVs with a table each, then the bundle's
+            // the promoted table SRVs with a table each, then the bundle's
             // (`HostShader::table_srv_split`).
             let (own_tables, bundled) = t.table_srv_split();
             for &(t_reg, table_slot, entry, encoded_shape) in own_tables {
@@ -1519,7 +1519,7 @@ impl HostPipeline {
                     ShaderVisibility: visibility,
                 });
             }
-            // The bundle: one range over the registers of its views.
+            // the bundle: one range over the registers of its views.
             if let Some((first_reg, count)) = t.bundle_range() {
                 ranges.push(Box::new(D3D12_DESCRIPTOR_RANGE1 {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
@@ -1556,7 +1556,7 @@ impl HostPipeline {
                     ShaderVisibility: visibility,
                 });
             }
-            // The promoted sampler tables: volatile descriptors in the host sampler heap.
+            // the promoted sampler tables: volatile descriptors in the host sampler heap.
             for &(s_reg, table_slot, first, count) in &t.promoted_samplers {
                 ranges.push(Box::new(D3D12_DESCRIPTOR_RANGE1 {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER,
@@ -1579,7 +1579,7 @@ impl HostPipeline {
                     ShaderVisibility: visibility,
                 });
             }
-            // The promoted table UAVs (textures, typed buffers, and raw buffers).
+            // the promoted table UAVs (textures, typed buffers, and raw buffers).
             if t.promoted_table_uavs.len() == 1 {
                 let (u_reg, table_slot, entry, encoded_shape) = t.promoted_table_uavs[0];
                 let flags = if matches!(encoded_shape & 0x3F, 10 | 11) {
@@ -1767,8 +1767,8 @@ impl HostPipeline {
                 return None;
             }
         };
-        // The driver may reject the layout only when it sees the shader.
-        // Keep the same retry order for compute, mesh and graphics PSOs.
+        // the driver may reject the layout only when it sees the shader.
+        // keep the same retry order for compute, mesh and graphics PSOs.
         let rejected = |kind: &str, error: windows::core::Error| {
             if super::blobs::passed_over() {
                 return None;
@@ -1785,7 +1785,7 @@ impl HostPipeline {
                 None
             }
         };
-        // Only names the cached blobs from here on.
+        // only names the cached blobs from here on.
         let root_blob: Cow<'_, [u8]> = if places.is_empty() {
             Cow::Borrowed(&root_blob)
         } else {
@@ -1811,7 +1811,7 @@ impl HostPipeline {
                 ..Default::default()
             };
             let name = super::blobs::name("compute", &root_blob, &[code_bytes(&code(0))], "");
-            // Before the host compiles it: a crash in the driver's compiler
+            // before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
             let made = super::blobs::pipeline(
@@ -1879,7 +1879,7 @@ impl HostPipeline {
         } else {
             false
         };
-        // The variant's sample mask: all enabled, the quad mask in its place.
+        // the variant's sample mask: all enabled, the quad mask in its place.
         let sample_mask = if quad { u32::MAX } else { g.sample_mask };
         let state: Cow<'_, str> = if quad {
             Cow::Owned(format!("{} quad mask", g.describe()))
@@ -1894,7 +1894,7 @@ impl HostPipeline {
                 &[code_bytes(&code(0)), code_bytes(&code(1))],
                 &state,
             );
-            // Before the host compiles it: a crash in the driver's compiler
+            // before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
             let pso = match mesh_pipeline(&host.device, &root, code(0), code(1), g, sample_mask, depth_bounds, &name) {
@@ -1928,7 +1928,7 @@ impl HostPipeline {
             });
         }
 
-        // A pipeline the title makes for rectangles gets a geometry stage
+        // a pipeline the title makes for rectangles gets a geometry stage
         // that completes each one from the three vertices the vertex
         // shader made — unless a zero-GS vertex replacement is active and
         // expands each rectangle directly into two CCW triangles (`3 -> 6`
@@ -1967,7 +1967,7 @@ impl HostPipeline {
                 }
             },
             IBStripCutValue: g.strip_cut,
-            // The console's rectangle and quad types draw as triangles on
+            // the console's rectangle and quad types draw as triangles on
             // the host (see `draw`).
             PrimitiveTopologyType: match g.topology.0 {
                 RECTANGLES | QUADS => D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
@@ -1979,7 +1979,7 @@ impl HostPipeline {
             SampleDesc: g.samples,
             ..Default::default()
         };
-        // A pipeline with the geometry stage or zero-GS rectangle expansion
+        // a pipeline with the geometry stage or zero-GS rectangle expansion
         // has a name of its own on disk; the others keep theirs.
         let name = |gs: Option<&Vec<u8>>| match gs {
             Some(gs) => super::blobs::name(
@@ -2016,17 +2016,17 @@ impl HostPipeline {
                 },
             )
         };
-        // Before the host compiles it: a crash in the driver's compiler
+        // before the host compiles it: a crash in the driver's compiler
         // leaves this line without the "made" line after it.
         tracing::trace!(?shaders, "host pipeline: creating");
         let mut blob = name(rect_gs.as_ref());
         let mut made = make(&desc, &blob);
         if made.is_err() && super::blobs::passed_over() {
-            // Its blob is on disk: not made now (`super::blobs::unless_on_disk`).
+            // its blob is on disk: not made now (`super::blobs::unless_on_disk`).
             return None;
         }
         if made.is_err() && rect_gs.is_some() {
-            // The host refused the geometry stage: once more without it.
+            // the host refused the geometry stage: once more without it.
             tracing::warn!(?shaders, "host pipeline: refused with the rectangle geometry stage, made again without it");
             host.log_messages();
             desc.GS = D3D12_SHADER_BYTECODE::default();
@@ -2112,7 +2112,7 @@ impl HostPipeline {
 
 }
 
-/// The host's cached pipeline in `cached` (none: an empty one), as a
+/// the host's cached pipeline in `cached` (none: an empty one), as a
 /// description or a stream gives it at creation (`pipeline::blobs`).
 fn cached_pso(cached: Option<&[u8]>) -> D3D12_CACHED_PIPELINE_STATE {
     cached.map_or(D3D12_CACHED_PIPELINE_STATE::default(), |bytes| D3D12_CACHED_PIPELINE_STATE {
@@ -2121,8 +2121,8 @@ fn cached_pso(cached: Option<&[u8]>) -> D3D12_CACHED_PIPELINE_STATE {
     })
 }
 
-/// A copy of `desc` with `cached` set in it by `set` (`pipeline::blobs`).
-/// Bit for bit, and never dropped: the description's root signature is a
+/// a copy of `desc` with `cached` set in it by `set` (`pipeline::blobs`).
+/// bit for bit, and never dropped: the description's root signature is a
 /// borrowed pointer that neither copy releases.
 fn with_cached<D>(
     desc: &D,
@@ -2135,7 +2135,7 @@ fn with_cached<D>(
     copy
 }
 
-/// A stream subobject: its type, then its description, pointer-aligned.
+/// a stream subobject: its type, then its description, pointer-aligned.
 #[repr(C, align(8))]
 struct Sub<T>(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE, T);
 
@@ -2146,7 +2146,7 @@ fn stream_pipeline<S>(
     kind: &str,
 ) -> windows::core::Result<ID3D12PipelineState> {
     use windows::core::Interface;
-    /// The stream with a cached pipeline after its subobjects
+    /// the stream with a cached pipeline after its subobjects
     /// (`pipeline::blobs`).
     #[repr(C)]
     struct Cached<S> {
@@ -2182,7 +2182,7 @@ fn stream_pipeline<S>(
     )
 }
 
-/// A graphics pipeline enabling the depth bounds test: `D3D12_GRAPHICS_PIPELINE_STATE_DESC`
+/// a graphics pipeline enabling the depth bounds test: `D3D12_GRAPHICS_PIPELINE_STATE_DESC`
 /// has no field for `DepthBoundsTestEnable`, so it is created and loaded as a
 /// pipeline-state stream with `DEPTH_STENCIL1`.
 fn graphics_depth_bounds_pipeline(
@@ -2245,12 +2245,12 @@ fn graphics_depth_bounds_pipeline(
     }
 }
 
-/// A mesh pipeline from the title's graphics state: the pipeline-state
+/// a mesh pipeline from the title's graphics state: the pipeline-state
 /// stream form (no input layout).
 ///
-/// The stream names a triangle topology, which D3D12 does not need for a
+/// the stream names a triangle topology, which D3D12 does not need for a
 /// mesh shader but the debug layer wants to agree with the shader (1323).
-/// The translation makes triangle mesh shaders only (`mesh_prologue`
+/// the translation makes triangle mesh shaders only (`mesh_prologue`
 /// refuses others).
 fn mesh_pipeline(
     device: &ID3D12Device,
@@ -2319,7 +2319,7 @@ fn mesh_pipeline(
     }
 }
 
-/// The bytes of shader code (none for an absent stage).
+/// the bytes of shader code (none for an absent stage).
 fn code_bytes<'a>(code: &'a D3D12_SHADER_BYTECODE) -> &'a [u8] {
     if code.pShaderBytecode.is_null() {
         return &[];
@@ -2328,8 +2328,8 @@ fn code_bytes<'a>(code: &'a D3D12_SHADER_BYTECODE) -> &'a [u8] {
     unsafe { std::slice::from_raw_parts(code.pShaderBytecode.cast::<u8>(), code.BytecodeLength) }
 }
 
-/// Root signature flags tailored to the active stages of the pipeline.
-/// Denying unused stages lets NVIDIA's driver omit per-stage root-argument
+/// root signature flags tailored to the active stages of the pipeline.
+/// denying unused stages lets NVIDIA's driver omit per-stage root-argument
 /// state updates and avoid IA setup on mesh or input-less vertex draws.
 fn root_flags(
     compute: bool,
@@ -2469,7 +2469,7 @@ fn root_key(
     RootKey { device: device.as_raw() as usize, flags: flags.0, params, samplers }
 }
 
-/// The size of a root signature of `params`, in DWORDs: a value of root
+/// the size of a root signature of `params`, in DWORDs: a value of root
 /// constants one, a root descriptor two (a GPU address), a descriptor table
 /// one. D3D12 allows 64 (`morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS`).
 pub(crate) fn root_param_dwords(params: &[D3D12_ROOT_PARAMETER1]) -> u32 {
@@ -2707,7 +2707,7 @@ mod tests {
         assert!(!All.can_fallback(false, 0, false, true));
     }
 
-    /// The retry chain `build` follows through `LeanStages::retry`, with
+    /// the retry chain `build` follows through `LeanStages::retry`, with
     /// `dwords` standing in for the root signature each build would make.
     fn root_budget_chain(promoted: &[bool], mesh: bool, dwords: impl Fn(LeanStages) -> u32) -> Vec<LeanStages> {
         let mut lean = LeanStages::None;
@@ -2726,23 +2726,23 @@ mod tests {
     fn root_budget_retry_stops_at_the_first_stage_set_that_fits() {
         let max = morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS;
         let (none, vs, ps, all) = (LeanStages::None, LeanStages::Vertex, LeanStages::Pixel, LeanStages::All);
-        // Each lean stage saves 2 DWORDs; the pipeline starts 2 over.
+        // each lean stage saves 2 DWORDs; the pipeline starts 2 over.
         let cost = |l: LeanStages| max + 2 - 2 * (l.of(0) as u32) - 2 * (l.of(1) as u32);
         // #2674: a mixed pipeline (only the vertex stage lean) is what fits.
         assert_eq!(root_budget_chain(&[true, true], false, cost), [none, vs]);
-        // Losing the vertex stage's promotions is not enough: then the pixel's alone.
+        // losing the vertex stage's promotions is not enough: then the pixel's alone.
         let pixel_heavy = |l: LeanStages| max + 3 - (l.of(0) as u32) - 4 * (l.of(1) as u32);
         assert_eq!(root_budget_chain(&[true, true], false, pixel_heavy), [none, vs, ps]);
-        // Neither alone fits: every stage.
+        // neither alone fits: every stage.
         let both = |l: LeanStages| max + 3 - 2 * (l.of(0) as u32) - 2 * (l.of(1) as u32);
         assert_eq!(root_budget_chain(&[true, true], false, both), [none, vs, ps, all]);
-        // Still over with everything lean: no further retry.
+        // still over with everything lean: no further retry.
         assert_eq!(root_budget_chain(&[true, true], false, |_| max + 9), [none, vs, ps, all]);
-        // Only the pixel stage has promotions: it alone, nothing left after it.
-        // Mesh pipelines: every stage at once, as before.
+        // only the pixel stage has promotions: it alone, nothing left after it.
+        // mesh pipelines: every stage at once, as before.
         assert_eq!(root_budget_chain(&[false, true], false, |_| max + 9), [none, ps]);
         assert_eq!(root_budget_chain(&[true, true], true, |_| max + 9), [none, all]);
-        // Within budget, or nothing promoted: built as is.
+        // within budget, or nothing promoted: built as is.
         assert_eq!(root_budget_chain(&[true, true], false, |_| max), [none]);
         assert_eq!(root_budget_chain(&[false, false], false, |_| max + 9), [none]);
     }
@@ -2814,7 +2814,7 @@ mod tests {
         expected.RenderTarget[0].BlendEnable = false.into();
         assert_eq!(host_blend(&g.blend, &g.targets), expected);
 
-        // A shared blend for mixed integer and normalized targets on vkd3d-proton.
+        // a shared blend for mixed integer and normalized targets on vkd3d-proton.
         g.targets.NumRenderTargets = 2;
         g.blend.IndependentBlendEnable = false.into();
         g.blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
@@ -2847,7 +2847,7 @@ mod tests {
             assert_eq!(trace.measure(|| {}).0, "concurrent_first");
         });
         assert_eq!(class, "first");
-        // Even an unreported first bind counts, including on a prewarmed PSO.
+        // even an unreported first bind counts, including on a prewarmed PSO.
         assert_eq!(trace.measure(|| {}).0, "repeat");
         let recreated = BindTrace::with_threshold("same".into(), 1).unwrap();
         assert_eq!(recreated.measure(|| {}).0, "first");
@@ -2925,9 +2925,9 @@ mod tests {
             },
         ];
         let mut flags = root_flags(false, true, true, false, true);
-        // The test executable uses the system serializer. Older Windows 10
+        // the test executable uses the system serializer. older Windows 10
         // versions support mesh visibility but reject SM 6.6 heap indexing.
-        // Probe those two flags alone so an invalid mesh layout still fails.
+        // probe those two flags alone so an invalid mesh layout still fails.
         let heap_flags = D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED
             | D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED;
         let probe = D3D12_VERSIONED_ROOT_SIGNATURE_DESC {
@@ -2961,7 +2961,7 @@ mod tests {
         assert!(blob.is_some());
     }
 
-    /// Builds a minimal DXBC container holding the given `(fourcc, data)` parts.
+    /// builds a minimal DXBC container holding the given `(fourcc, data)` parts.
     fn dxbc_container(parts: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
         let header_len = 32 + 4 * parts.len();
         let mut offsets = Vec::with_capacity(parts.len());
@@ -2986,7 +2986,7 @@ mod tests {
         out
     }
 
-    /// Builds an `ISG1`/`OSG1` part from `(name, index, sys_val, mask, rw_mask)`.
+    /// builds an `ISG1`/`OSG1` part from `(name, index, sys_val, mask, rw_mask)`.
     fn sig_part(elems: &[(&[u8], u32, u32, u8, u8)]) -> Vec<u8> {
         let base = 8u32;
         let mut strings_off = base + 32 * elems.len() as u32;
@@ -3066,19 +3066,19 @@ mod tests {
 
     #[test]
     fn depth_tested_geometry_classifies_world_and_shadow_passes() {
-        // Default has DepthEnable=true but DXGI_FORMAT_UNKNOWN -> fullscreen/no-depth pass (sync).
+        // default has DepthEnable=true but DXGI_FORMAT_UNKNOWN -> fullscreen/no-depth pass (sync).
         let mut g = GraphicsState::default();
         assert!(!g.is_depth_tested_geometry());
 
-        // Depth-only / shadow pass (NumRenderTargets = 0, D32_FLOAT) -> sync so static shadow caches never drop casters.
+        // depth-only / shadow pass (NumRenderTargets = 0, D32_FLOAT) -> sync so static shadow caches never drop casters.
         g.depth_format = DXGI_FORMAT_D32_FLOAT;
         assert!(!g.is_depth_tested_geometry());
 
-        // Depth-tested world geometry (NumRenderTargets = 1, D32_FLOAT) -> async.
+        // depth-tested world geometry (NumRenderTargets = 1, D32_FLOAT) -> async.
         g.targets.NumRenderTargets = 1;
         assert!(g.is_depth_tested_geometry());
 
-        // Fullscreen lighting / post-process / UI with DepthEnable=false -> sync.
+        // fullscreen lighting / post-process / UI with DepthEnable=false -> sync.
         g.depth.DepthEnable = false.into();
         assert!(!g.is_depth_tested_geometry());
     }

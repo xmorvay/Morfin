@@ -1,7 +1,7 @@
-//! Readback objects: the buffers the title creates with the readback mark
+//! readback objects: the buffers the title creates with the readback mark
 //! (bit 2 of the GPU's kind, `(mem_flags >> 3) & 2`) and a GPU-write bind,
 //! in either heap: the members of the readback rings `gbuf_readback_create`
-//! 0x141D40F90 makes. The GPU
+//! 0x141D40F90 makes. the GPU
 //! writes them
 //! (shaders through UAV views, copies into the ring's write slot), the
 //! title marks the write at its recording (`gbuf_readback_mark_written`,
@@ -9,20 +9,20 @@
 //! through `gbuf_readback_try_lock` (a `tex_lock` of mode 1, a Map for
 //! reading) [V].
 //!
-//! Each is the GPU's from its creation to its release (taken at
+//! each is the GPU's from its creation to its release (taken at
 //! `crate::wcheap::registering`): one card buffer, never refreshed from
-//! title memory, never asked about, snapshotted or compared. The ranges the
+//! title memory, never asked about, snapshotted or compared. the ranges the
 //! lists of a submission declare written in it are copied behind the
 //! submission ([`copies`], in the list `super::behind` records) and land at
 //! the title's address once it has run ([`land`]), as the layer's own write.
-//! A read lock waits for nothing: it finds the newest copy landed, and is
+//! a read lock waits for nothing: it finds the newest copy landed, and is
 //! counted by what it finds ([`locked`]).
 //!
-//! The CPU writes one kind of them: the vfx triangle collection's members
+//! the CPU writes one kind of them: the vfx triangle collection's members
 //! (`pass_vfx_triangle_collection_create_q`, 2000 x 4 B, GPU's kind 3),
 //! into which `sub_141F79B60` copies the CPU's records while it holds the
 //! read lock, before `sub_1401DB890` unlocks it; the next GPU use of the
-//! member reads them [V]. So at each lock's close title memory is compared
+//! member reads them [V]. so at each lock's close title memory is compared
 //! with what the layer last left there (the last landing, or the last
 //! upload) and, where it differs, the whole member goes up to the card
 //! ahead of the next submission ([`closing`]).
@@ -86,55 +86,55 @@ macro_rules! once {
     }};
 }
 
-/// A readback object.
+/// a readback object.
 pub(crate) struct Readback {
     pub(crate) start: usize,
     pub(crate) len: usize,
-    /// In the coherent heap (else the write-combined heap).
+    /// in the coherent heap (else the write-combined heap).
     #[cfg(feature = "diagnostics")]
     coherent: bool,
-    /// False once released. Holds release off while a landing is writing.
+    /// false once released. holds release off while a landing is writing.
     alive: Mutex<bool>,
-    /// Its copy on the card, once made (the check's compares).
+    /// its copy on the card, once made (the check's compares).
     #[cfg(feature = "diagnostics")]
     copy: Mutex<Weak<Shadow>>,
-    /// Read-back buffers with the submission that last used each.
+    /// read-back buffers with the submission that last used each.
     buffers: Mutex<Vec<(ID3D12Resource, u64)>>,
-    /// The frames the copies in the air were sent in, oldest first.
+    /// the frames the copies in the air were sent in, oldest first.
     in_air: Mutex<VecDeque<u64>>,
-    /// The frame the last landed copy was sent in, plus one (0: none).
+    /// the frame the last landed copy was sent in, plus one (0: none).
     landed_sent: AtomicU64,
-    /// Copies sent (not the check's compares).
+    /// copies sent (not the check's compares).
     sent: AtomicU64,
-    /// Odd while the layer writes its title memory (a landing); moved by
+    /// odd while the layer writes its title memory (a landing); moved by
     /// every landing and every upload.
     seq: AtomicU64,
-    /// The hash of its title memory as the layer last left it (a landing)
+    /// the hash of its title memory as the layer last left it (a landing)
     /// or sent it up (an upload); `None` before either.
     hash: Mutex<Option<[u8; 32]>>,
     #[cfg(feature = "diagnostics")]
     landings: AtomicU64,
-    /// Read locks by what they found ([`Found`]).
+    /// read locks by what they found ([`Found`]).
     #[cfg(feature = "diagnostics")]
     reads: [AtomicU64; FOUND],
     /// CPU writes found at a lock's close.
     #[cfg(feature = "diagnostics")]
     cpu_writes: AtomicU64,
-    /// With the check: title memory's hash at a read with no copy in the
+    /// with the check: title memory's hash at a read with no copy in the
     /// air, with `seq` and `sent` then, for a copy that only compares; and
     /// the frame of the last such read, plus one.
     #[cfg(feature = "diagnostics")]
     verify: Mutex<Option<([u8; 32], u64, u64)>>,
     #[cfg(feature = "diagnostics")]
     verified: AtomicU64,
-    /// The frame the check last judged a read in, plus one.
+    /// the frame the check last judged a read in, plus one.
     #[cfg(feature = "diagnostics")]
     checked: AtomicU64,
     #[cfg(feature = "diagnostics")]
     said: AtomicBool,
 }
 
-/// What a read lock found.
+/// what a read lock found.
 #[cfg(feature = "diagnostics")]
 const FOUND: usize = 4;
 
@@ -143,7 +143,7 @@ impl Readback {
         self.alive.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Its copy on the card is `shadow` (`crate::shadow`, when it is made).
+    /// its copy on the card is `shadow` (`crate::shadow`, when it is made).
     pub(crate) fn copy_made(&self, shadow: &Arc<Shadow>) {
         #[cfg(feature = "diagnostics")]
         {
@@ -153,7 +153,7 @@ impl Readback {
         let _ = shadow;
     }
 
-    /// A read-back buffer of its size that no submission in the air uses,
+    /// a read-back buffer of its size that no submission in the air uses,
     /// noted as used by `number`.
     fn buffer(&self, host: &Host, number: u64) -> Option<ID3D12Resource> {
         const MOST: usize = 4;
@@ -176,13 +176,13 @@ impl Readback {
         Some(buffer)
     }
 
-    /// Marks the start of a landing write to title memory (even -> odd `seq`).
+    /// marks the start of a landing write to title memory (even -> odd `seq`).
     fn begin_land(&self) {
         self.seq.fetch_add(1, Ordering::AcqRel);
         std::sync::atomic::fence(Ordering::Release);
     }
 
-    /// Publishes `hash` and ends a landing write (odd -> even `seq`) under
+    /// publishes `hash` and ends a landing write (odd -> even `seq`) under
     /// `self.hash` so readers cannot compare a pre-landing byte snapshot
     /// against a post-landing hash.
     fn finish_land(&self, hash: Option<[u8; 32]>) {
@@ -191,14 +191,14 @@ impl Readback {
         self.seq.fetch_add(1, Ordering::Release);
     }
 
-    /// Publishes an uploaded hash and advances `seq` by 2 under `self.hash`.
+    /// publishes an uploaded hash and advances `seq` by 2 under `self.hash`.
     fn finish_upload(&self, hash: [u8; 32]) {
         let mut slot = self.hash.lock().unwrap_or_else(|e| e.into_inner());
         *slot = Some(hash);
         self.seq.fetch_add(2, Ordering::Release);
     }
 
-    /// Evaluates `sample()` under the `seq` seqlock and compares it against
+    /// evaluates `sample()` under the `seq` seqlock and compares it against
     /// `self.hash` only if `seq` remained unchanged and even across both the
     /// sample read and the `self.hash` lookup.
     fn compare_seqlocked(&self, sample: impl FnOnce() -> Option<[u8; 32]>) -> Compared {
@@ -222,14 +222,14 @@ impl Readback {
     }
 }
 
-/// Outcome of [`Readback::compare_seqlocked`].
+/// outcome of [`Readback::compare_seqlocked`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Compared {
-    /// A landing or upload ran concurrently, or title memory was unreadable.
+    /// a landing or upload ran concurrently, or title memory was unreadable.
     NotJudged,
-    /// Sample matched `self.hash` at the observed even `seq`.
+    /// sample matched `self.hash` at the observed even `seq`.
     Equal([u8; 32], u64),
-    /// Sample differed from `self.hash` (or `self.hash` was `None`) at an
+    /// sample differed from `self.hash` (or `self.hash` was `None`) at an
     /// uncontested even `seq`.
     Different {
         #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
@@ -241,9 +241,9 @@ enum Compared {
     },
 }
 
-/// By start; they do not overlap.
+/// by start; they do not overlap.
 static OBJECTS: RwLock<BTreeMap<usize, Arc<Readback>>> = RwLock::new(BTreeMap::new());
-/// Whether any was made (one relaxed load at every lock otherwise).
+/// whether any was made (one relaxed load at every lock otherwise).
 static ANY: AtomicBool = AtomicBool::new(false);
 
 fn objects() -> std::sync::RwLockReadGuard<'static, BTreeMap<usize, Arc<Readback>>> {
@@ -273,7 +273,7 @@ const LATENCY_FRAMES: usize = 15;
 const LATENCY_MOST: usize = 16;
 const GONE: usize = 17;
 const NOT_MAPPED: usize = 18;
-/// Read locks: every copy sent had landed; a newer copy in the air with
+/// read locks: every copy sent had landed; a newer copy in the air with
 /// the last landed sent up to 1, 2, 3 or more frames before; a copy in the
 /// air and none landed; no copy ever sent (the GPU never wrote it).
 const READ_CURRENT: usize = 19;
@@ -281,7 +281,7 @@ const READ_IN_AIR: usize = 20; // + 0..3
 const READ_NOTHING: usize = 23;
 const READ_NEVER: usize = 24;
 const WRITE_LOCKS: usize = 25;
-/// At a lock's close: title memory as the layer left it; differing (a CPU
+/// at a lock's close: title memory as the layer left it; differing (a CPU
 /// write), sent up whole, and its bytes; of them with a copy in the air;
 /// of them before the copy was made (sent when it is); not judged (a
 /// landing under way, not readable).
@@ -292,7 +292,7 @@ const CPU_WRITE_BYTES: usize = 29;
 const CPU_WRITES_IN_AIR: usize = 30;
 const CPU_WRITES_NO_COPY: usize = 31;
 const CLOSE_NOT_JUDGED: usize = 32;
-/// The check.
+/// the check.
 #[cfg(feature = "diagnostics")]
 const C_READS: usize = 33;
 #[cfg(feature = "diagnostics")]
@@ -317,14 +317,14 @@ fn add(i: usize, n: u64) {
     EVER[i].fetch_add(n, Relaxed);
 }
 
-/// With the check: compares asked for and not yet sent.
+/// with the check: compares asked for and not yet sent.
 #[cfg(feature = "diagnostics")]
 static VERIFY_WAITING: AtomicBool = AtomicBool::new(false);
 
 // ----- Naming -----
 
-/// The title's creation of `[start, start + len)`, a readback object, was
-/// taken as the GPU's (`crate::wcheap::registering`). Another one still
+/// the title's creation of `[start, start + len)`, a readback object, was
+/// taken as the GPU's (`crate::wcheap::registering`). another one still
 /// standing over its bytes (its release not seen) is let go (counted).
 pub(crate) fn created(start: usize, len: usize, coherent: bool) {
     let rb = Arc::new(Readback {
@@ -356,7 +356,7 @@ pub(crate) fn created(start: usize, len: usize, coherent: bool) {
         #[cfg(feature = "diagnostics")]
         said: AtomicBool::new(false),
     });
-    // What the layer leaves there to begin with is what the creation left:
+    // what the layer leaves there to begin with is what the creation left:
     // a lock closed before the card copy is made (the title's forced reads)
     // is then judged against it, not taken for a CPU write.
     *rb.hash.lock().unwrap_or_else(|e| e.into_inner()) = title_hash(&rb);
@@ -382,7 +382,7 @@ pub(crate) fn created(start: usize, len: usize, coherent: bool) {
     );
 }
 
-/// The readback object that starts at `start`.
+/// the readback object that starts at `start`.
 pub(crate) fn at(start: usize) -> Option<Arc<Readback>> {
     if !ANY.load(Ordering::Acquire) {
         return None;
@@ -390,13 +390,13 @@ pub(crate) fn at(start: usize) -> Option<Arc<Readback>> {
     objects().get(&start).cloned()
 }
 
-/// The readback object over exactly `[start, start + len)`.
+/// the readback object over exactly `[start, start + len)`.
 pub(crate) fn of(start: usize, len: usize) -> Option<Arc<Readback>> {
     at(start).filter(|r| r.len == len)
 }
 
-/// The readback object at `start` is released (or its creation failed):
-/// its name goes and copies still in the air are not written. Whether one
+/// the readback object at `start` is released (or its creation failed):
+/// its name goes and copies still in the air are not written. whether one
 /// was there.
 pub(crate) fn released(start: usize) -> bool {
     if !ANY.load(Ordering::Acquire) {
@@ -411,11 +411,11 @@ pub(crate) fn released(start: usize) -> bool {
 
 // ----- The copies -----
 
-/// The guest-address ranges one list declared written in a card copy.
+/// the guest-address ranges one list declared written in a card copy.
 #[derive(Clone)]
 pub(crate) struct Writes {
     pub(crate) shadow: Arc<Shadow>,
-    /// Sorted, nonempty intervals. Overlapping and touching intervals are joined.
+    /// sorted, nonempty intervals. overlapping and touching intervals are joined.
     pub(crate) ranges: Vec<(usize, usize)>,
 }
 
@@ -432,15 +432,15 @@ impl Writes {
     }
 }
 
-/// One object's ranges to copy behind a submission, sharing a read-back buffer.
+/// one object's ranges to copy behind a submission, sharing a read-back buffer.
 pub(super) struct Copy {
     rb: Arc<Readback>,
-    /// Holds the card buffer until the copy has run.
+    /// holds the card buffer until the copy has run.
     shadow: Arc<Shadow>,
     buffer: ID3D12Resource,
-    /// Sorted, joined ranges copied, as offsets in the object.
+    /// sorted, joined ranges copied, as offsets in the object.
     ranges: Vec<(usize, usize)>,
-    /// A copy that only compares (the check): title memory's hash at a
+    /// a copy that only compares (the check): title memory's hash at a
     /// read, with the object's `seq` and `sent` then.
     #[cfg(feature = "diagnostics")]
     verify: Option<([u8; 32], u64, u64)>,
@@ -452,14 +452,14 @@ impl Copy {
     }
 }
 
-/// A copy recorded behind a submission, landed once it has run.
+/// a copy recorded behind a submission, landed once it has run.
 pub(crate) struct Back {
     copy: Copy,
-    /// The frame it was sent in.
+    /// the frame it was sent in.
     frame: u64,
 }
 
-/// The ranges of readback objects the lists of `runs` declared written
+/// the ranges of readback objects the lists of `runs` declared written
 /// (`HostList::readback_writes`), joined per object generation, with one
 /// read-back buffer per object; with the check,
 /// the compares asked for at reads of objects this submission does not
@@ -528,7 +528,7 @@ pub(super) fn copies(host: &Host, runs: &[&HostList], number: u64) -> Vec<Copy> 
     out
 }
 
-/// Records `copies` on `list`, behind what the submission's shaders wrote.
+/// records `copies` on `list`, behind what the submission's shaders wrote.
 pub(super) fn record(list: &ID3D12GraphicsCommandList, copies: &[Copy]) {
     if copies.is_empty() {
         return;
@@ -546,7 +546,7 @@ pub(super) fn record(list: &ID3D12GraphicsCommandList, copies: &[Copy]) {
     }
 }
 
-/// The list holding `copies` could not be recorded.
+/// the list holding `copies` could not be recorded.
 pub(super) fn not_recorded(copies: &[Copy]) {
     add(NO_LIST, copies.len() as u64);
 }
@@ -577,7 +577,7 @@ pub(super) fn recorded(last: &HostList, copies: Vec<Copy>, frame: u64) {
     last.defer_readback_backs(backs);
 }
 
-/// The hash of the object's title memory now; `None` if not readable.
+/// the hash of the object's title memory now; `None` if not readable.
 fn title_hash(rb: &Readback) -> Option<[u8; 32]> {
     thread_local! {
         static SCRATCH: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -589,7 +589,7 @@ fn title_hash(rb: &Readback) -> Option<[u8; 32]> {
     })
 }
 
-/// The copies of a submission that has run: each range written at the
+/// the copies of a submission that has run: each range written at the
 /// title's address as the layer's own write.
 pub(crate) fn land(backs: Vec<Back>) {
     let _zone = morfin_host_tracy::zone!("copies back: readback objects land");
@@ -629,7 +629,7 @@ pub(crate) fn land(backs: Vec<Back>) {
                 crate::host::write_mapped(at as *mut u8, unsafe { data.cast::<u8>().add(from) }, len);
             });
         }
-        // When the landing overwrote the entire object, hash the mapped
+        // when the landing overwrote the entire object, hash the mapped
         // read-back buffer directly instead of re-reading title memory through
         // `title_hash` + `SCRATCH`.
         let direct_hash = (c.ranges.as_slice() == [(0, rb.len)]).then(|| {
@@ -638,7 +638,7 @@ pub(crate) fn land(backs: Vec<Back>) {
         });
         // SAFETY: mapped above; nothing written.
         unsafe { c.buffer.Unmap(0, Some(&D3D12_RANGE::default())) };
-        // The whole object as the layer leaves it: what a lock's close and
+        // the whole object as the layer leaves it: what a lock's close and
         // the check compare title memory with.
         rb.finish_land(direct_hash.or_else(|| title_hash(rb)));
         rb.landed_sent.store(back.frame + 1, Relaxed);
@@ -658,7 +658,7 @@ pub(crate) fn sent_up(rb: &Readback, bytes: &[u8]) {
 // ----- The title's locks -----
 
 /// `tex_lock` returned true on the readback object `rb`; `read`: mode 1
-/// (`gbuf_readback_try_lock` sets it). A read finds title memory as it is,
+/// (`gbuf_readback_try_lock` sets it). a read finds title memory as it is,
 /// the newest copy landed, and is counted by what that is; nothing waits.
 pub(crate) fn locked(rb: &Readback, read: bool) {
     if !read {
@@ -734,7 +734,7 @@ pub(crate) fn closing(rb: &Readback) {
 
 // ----- The check -----
 
-/// The check at a read lock (diagnostics builds), once a frame per
+/// the check at a read lock (diagnostics builds), once a frame per
 /// object: title memory against what the layer last left there; and every
 /// few frames, with no copy in the air, a copy behind the next submission
 /// that only compares the card's bytes with title memory at this read.
@@ -776,7 +776,7 @@ fn check(rb: &Readback, nothing_in_air: bool, frame: u64) {
     }
 }
 
-/// A copy that only compares: the card's bytes, unchanged by any landing,
+/// a copy that only compares: the card's bytes, unchanged by any landing,
 /// upload or copy sent since the read, against title memory's hash then.
 #[cfg(feature = "diagnostics")]
 fn verify(copy: &Copy, (hash, seq, sent): ([u8; 32], u64, u64)) {
@@ -817,7 +817,7 @@ fn verify(copy: &Copy, (hash, seq, sent): ([u8; 32], u64, u64)) {
 
 // ----- The report -----
 
-/// The frame lines (diagnostics; `super::report`).
+/// the frame lines (diagnostics; `super::report`).
 #[cfg(feature = "diagnostics")]
 pub(super) fn report(frames: f64) {
     static LAST: Mutex<[u64; N]> = Mutex::new([0; N]);
@@ -830,7 +830,7 @@ pub(super) fn report(frames: f64) {
     };
     let per = |i: usize| d[i] as f64 / frames;
     let mb = |i: usize| d[i] as f64 / 1e6 / frames;
-    // Now, by heap and size: objects, and since their making copies sent,
+    // now, by heap and size: objects, and since their making copies sent,
     // landed, read locks by what they found, CPU writes found.
     #[derive(Default)]
     struct Group {

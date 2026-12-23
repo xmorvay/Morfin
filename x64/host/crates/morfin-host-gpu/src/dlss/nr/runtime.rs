@@ -1,4 +1,4 @@
-//! Local, opt-in model discovery and ownership for both Feature 18 backends.
+//! local, opt-in model discovery and ownership for both Feature 18 backends.
 mod caller;
 mod digest;
 mod direct;
@@ -43,7 +43,7 @@ fn without_mobile_suffix<'a>(model: &'a [&'a str]) -> &'a [&'a str] {
     }
 }
 
-// Keep in sync with neuralRenderingGpu in launcher/src/render.ts. Workstation
+// keep in sync with neuralRenderingGpu in launcher/src/render.ts. workstation
 // numbers overlap across architectures, so require the full family branding.
 fn workstation_card(model: &[&str]) -> Option<Card> {
     match model {
@@ -109,7 +109,7 @@ fn card(vendor: Vendor, wine: bool, name: &str) -> Option<Card> {
         .or_else(|| model.strip_suffix('D'))
         .unwrap_or(model);
     match digits.as_bytes() {
-        // Preserve eligibility for unusual names, but grant the native 2x
+        // preserve eligibility for unusual names, but grant the native 2x
         // exception only to recognizable GeForce models (#3824).
         [b'4', b'0', b'5'..=b'9', b'0']
             if geforce == 0
@@ -136,7 +136,7 @@ fn drive_letter(path: &Path) -> Option<u8> {
     }
 }
 
-// Reject UNC, network drives, SUBST aliases and ambiguous relative locations
+// reject UNC, network drives, SUBST aliases and ambiguous relative locations
 // before walking any directories. NGX's global search policy is unchanged.
 fn local(path: &Path) -> bool {
     let Some(drive) = drive_letter(path) else {
@@ -156,8 +156,8 @@ fn local(path: &Path) -> bool {
     }
     let name = [u16::from(drive), b':' as u16, 0];
     let mut target = [0u16; 1024];
-    // SAFETY: terminated drive name and writable buffer. The first string
-    // is the current mapping. Require a direct device, never a path alias.
+    // SAFETY: terminated drive name and writable buffer. the first string
+    // is the current mapping. require a direct device, never a path alias.
     let n = unsafe { QueryDosDeviceW(name.as_ptr(), target.as_mut_ptr(), target.len() as u32) };
     let first = target[..n as usize]
         .split(|&c| c == 0)
@@ -171,11 +171,11 @@ fn local(path: &Path) -> bool {
         return false;
     }
     let root = [u16::from(drive), b':' as u16, b'\\' as u16, 0];
-    // SAFETY: a terminated drive root. Only removable, fixed or RAM disks.
+    // SAFETY: a terminated drive root. only removable, fixed or RAM disks.
     matches!(unsafe { GetDriveTypeW(root.as_ptr()) }, 2 | 3 | 6)
 }
 
-// Pin every checked component against rename and reparse changes until
+// pin every checked component against rename and reparse changes until
 // NGX has finished using the search path, including delayed feature loads.
 struct LocalCopy {
     _parents: Vec<File>,
@@ -203,7 +203,7 @@ fn open_component(path: &Path, directory: bool) -> Result<Option<File>, &'static
         .share_mode(1)
         .custom_flags(OPEN_REPARSE_POINT | BACKUP_SEMANTICS);
     if directory {
-        // Include FILE_LIST_DIRECTORY so the read-only share is enforced
+        // include FILE_LIST_DIRECTORY so the read-only share is enforced
         // even for an ancestor whose attributes alone would need no share.
         options.access_mode(0x81); // FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY
     }
@@ -223,7 +223,7 @@ fn resolved_path(file: &File) -> Result<PathBuf, &'static str> {
         fn GetFinalPathNameByHandleW(file: RawHandle, path: *mut u16, len: u32, flags: u32) -> u32;
     }
     let mut path = vec![0u16; 32768];
-    // SAFETY: live handle and writable UTF-16 buffer. Zero flags request
+    // SAFETY: live handle and writable UTF-16 buffer. zero flags request
     // the normalized DOS path of the open file.
     let n = unsafe {
         GetFinalPathNameByHandleW(
@@ -264,8 +264,8 @@ fn file_id(file: &File) -> Result<[u64; 3], &'static str> {
 }
 
 fn same_location(path: &Path, resolved: &Path) -> bool {
-    // The handle uses a verbatim drive prefix even for an ordinary DOS
-    // path. Compare the drive and each component, preserving non-UTF8 names.
+    // the handle uses a verbatim drive prefix even for an ordinary DOS
+    // path. compare the drive and each component, preserving non-UTF8 names.
     let name = |c: Component<'_>| c.as_os_str().to_ascii_lowercase();
     local(resolved)
         && drive_letter(resolved) == drive_letter(path)
@@ -281,7 +281,7 @@ fn local_copy(dir: &Path) -> Result<Option<LocalCopy>, &'static str> {
         return Err(NOT_LOCAL);
     }
     // OPEN_REPARSE_POINT protects only the last component of an open.
-    // Walk outwards from the drive root, never opening a child of a link.
+    // walk outwards from the drive root, never opening a child of a link.
     let mut parents = Vec::new();
     for parent in dir.ancestors().collect::<Vec<_>>().into_iter().rev() {
         let Some(handle) = open_component(parent, true)? else {
@@ -307,7 +307,7 @@ fn verify_copy(dir: &Path) -> Result<Option<LocalCopy>, &'static str> {
         return Ok(None);
     };
     let path = dir.join(RUNTIME);
-    // Do not expose paths or certificate details in diagnostics.
+    // do not expose paths or certificate details in diagnostics.
     crate::streamline::verify_signed_by(&path, SIGNER).map_err(|_| INVALID)?;
     copy.recheck(&path)?;
     Ok(Some(copy))
@@ -332,7 +332,7 @@ fn compatibility(program: &Path) -> Result<Compatibility, &'static str> {
     // NGX search overrides never select an unsigned runtime.
     let dir = program.join("dlss-nr-compat");
     let copy = local_copy(&dir)?.ok_or(MISSING)?;
-    // Hash the pinned file itself. Never reopen by name to read the bytes.
+    // hash the pinned file itself. never reopen by name to read the bytes.
     let hash = digest::sha256(&copy.model).ok_or(UNVERIFIED)?;
     if !digest::allowed(&hash) {
         return Err(BAD_HASH);
@@ -342,8 +342,8 @@ fn compatibility(program: &Path) -> Result<Compatibility, &'static str> {
     Ok(Compatibility { copy, path })
 }
 
-// NvAPI_SYS_GetDriverAndBranchVersion (nvapi_interface.h). The minimum
-// follows the Windows driver gate in OptiScaler-NR-PreSR-MFG #60. Forcing
+// NvAPI_SYS_GetDriverAndBranchVersion (nvapi_interface.h). the minimum
+// follows the Windows driver gate in OptiScaler-NR-PreSR-MFG #60. forcing
 // direct mode on drivers without Feature 18 support can hang the GPU.
 fn driver_version() -> Option<u32> {
     let query = crate::reflex::interface().ok()?;
@@ -393,7 +393,7 @@ fn select(
         return Ok(Route::SignedNgx);
     }
     if matches!(card, Card::Legacy | Card::Ada) {
-        // A missing driver version cannot establish that direct mode is safe.
+        // a missing driver version cannot establish that direct mode is safe.
         driver.ok_or("Cannot verify NVIDIA driver version for openNR")?;
         return Ok(Route::OpenNrDirect);
     }
@@ -404,8 +404,8 @@ fn select(
     })
 }
 
-// NGX owns all parameter maps, including those passed to openNR. Never
-// destroy one through a feature DLL. Each map has a single owner.
+// NGX owns all parameter maps, including those passed to openNR. never
+// destroy one through a feature DLL. each map has a single owner.
 struct Parameters {
     map: Map,
     destroy: DestroyParams,
@@ -493,7 +493,7 @@ impl Evidence {
             return false;
         }
         // PR #3790 (@HombaGay420): Ada generates one frame natively even
-        // with MFG Unlocker resident. Only higher counts need the unlocker.
+        // with MFG Unlocker resident. only higher counts need the unlocker.
         match self.card {
             Card::Legacy => generated() > 0,
             Card::Ada => generated() > 1,
@@ -502,7 +502,7 @@ impl Evidence {
     }
 }
 
-// NR runs before the presenter applies a switch. Cover both sides of it.
+// NR runs before the presenter applies a switch. cover both sides of it.
 fn dlss_fg_count(wanted: u32, running: Option<crate::dlssfg::Generator>, active: u32) -> u32 {
     if running == Some(crate::dlssfg::Generator::Dlss) {
         wanted.max(active)
@@ -518,8 +518,8 @@ struct Selection {
     ngx: &'static Ngx,
 }
 
-// Mirror dlss::prepare: NGX searches the program folder first, then the
-// configured model and extra paths. Pin every copy, even after a match.
+// mirror dlss::prepare: NGX searches the program folder first, then the
+// configured model and extra paths. pin every copy, even after a match.
 fn signed_copies<T>(
     program: &Path,
     model: Option<&str>,
@@ -550,7 +550,7 @@ fn discover(host: &Host) -> Result<Selection, &'static str> {
     let ngx = crate::dlss::ngx().ok_or(NO_NGX)?;
     let exe = std::env::current_exe().map_err(|_| "Cannot locate the program folder")?;
     let program = exe.parent().ok_or("Cannot locate the program folder")?;
-    // An absent signed model can permit compatibility. An invalid signature
+    // an absent signed model can permit compatibility. an invalid signature
     // or redirect anywhere NGX can search always stops both paths.
     let copies = signed_copies(
         program,
@@ -583,8 +583,8 @@ fn discover(host: &Host) -> Result<Selection, &'static str> {
 }
 
 fn selection(host: &Host) -> Result<&'static Selection, &'static str> {
-    // Keep the checked paths pinned for delayed loads and subsequent toggles.
-    // The direct device session, in contrast, lives only until fence retirement.
+    // keep the checked paths pinned for delayed loads and subsequent toggles.
+    // the direct device session, in contrast, lives only until fence retirement.
     static CHECK: OnceLock<Result<Selection, &'static str>> = OnceLock::new();
     CHECK
         .get_or_init(|| discover(host))
@@ -602,7 +602,7 @@ pub(super) struct Calls {
     release: ReleaseFeature,
 }
 
-// Keep the owner inside the direct variant. A test can exercise the same
+// keep the owner inside the direct variant. a test can exercise the same
 // retirement path with a drop recorder in place of the loaded module.
 pub(super) enum Backend<Owner = direct::Session> {
     SignedNgx(Calls),
@@ -619,7 +619,7 @@ impl<Owner> Backend<Owner> {
 }
 
 impl Backend {
-    // A change of FG while arming the marker is a reversible pause.
+    // a change of FG while arming the marker is a reversible pause.
     pub(super) fn open(host: &Host) -> Result<Option<Self>, String> {
         let selection = selection(host)?;
         let ngx = selection.ngx;
@@ -640,7 +640,7 @@ impl Backend {
     }
 }
 
-/// A private map and handle always travel with their creator, including
+/// a private map and handle always travel with their creator, including
 /// creation failures and resizes when old and new lists overlap.
 pub(super) struct Feature<Owner = direct::Session> {
     params: Parameters,
@@ -719,7 +719,7 @@ impl<Owner> Drop for Feature<Owner> {
         if !succeeded(result) {
             tracing::warn!(result, "DLSS neural rendering: feature release failed");
         }
-        // Lock drops before the map and finally the session reference.
+        // lock drops before the map and finally the session reference.
     }
 }
 
@@ -776,7 +776,7 @@ mod tests {
         };
         let ngx = Arc::new(Backend::<Owner>::SignedNgx(calls(signed)));
         let compat = Arc::new(Backend::OpenNrDirect(calls(direct), Owner));
-        // Opaque IDs, never dereferenced. The retirement queue owns the
+        // opaque IDs, never dereferenced. the retirement queue owns the
         // last reference to both sessions after the presenter lets go.
         let feature = |session: &Arc<Backend<Owner>>, id: usize| Feature {
             session: session.clone(),
@@ -816,8 +816,8 @@ mod tests {
 
     #[test]
     fn compatibility_rejects_redirected_directory_and_dll() {
-        // Exercise both kinds of final component without requiring permission
-        // to create reparse points. The system junction test walks a real link.
+        // exercise both kinds of final component without requiring permission
+        // to create reparse points. the system junction test walks a real link.
         assert_eq!(check_component(0x410, true, true), Err(NOT_LOCAL));
         assert_eq!(check_component(0x420, false, false), Err(NOT_LOCAL));
         assert_eq!(check_component(0x10, true, false), Err(NOT_LOCAL));
@@ -830,7 +830,7 @@ mod tests {
     fn dlss_count_covers_both_sides_of_a_presenter_switch() {
         use crate::dlssfg::Generator::{Dlss, Fsr};
         for (wanted, running, active, expected) in [
-            (0, None, 0, 0), // Off or XeSS
+            (0, None, 0, 0), // off or XeSS
             (1, None, 0, 1),
             (0, Some(Dlss), 1, 1),
             (1, Some(Dlss), 3, 3),
@@ -845,7 +845,7 @@ mod tests {
     #[test]
     fn direct_conflict_requires_unlocker_generated_dlss_frames() {
         let allow = super::super::direct_override(Some("1"));
-        // Off, 2x, 3x and 4x, respectively.
+        // off, 2x, 3x and 4x, respectively.
         let ada = [false, false, true, true];
         let legacy = [false, true, true, true];
         for (name, blocked) in [
@@ -1177,7 +1177,7 @@ mod tests {
         assert!(matches!(compatibility(&root), Err(MISSING)));
         let dll = compat.join(RUNTIME);
         std::fs::write(&dll, b"not an allowlisted runtime").unwrap();
-        // A compatibility copy next to a relocated model is never a
+        // a compatibility copy next to a relocated model is never a
         // candidate for a program installed in a different directory.
         let program = root.join("bin");
         std::fs::create_dir(&program).unwrap();
@@ -1211,7 +1211,7 @@ mod tests {
             &exe,
             Path::new(r"\\?\UNC\server\share\nvngx_dlssnr.dll")
         ));
-        // Windows normally supplies this compatibility junction. Exercise
+        // Windows normally supplies this compatibility junction. exercise
         // it read-only, including systems denying directory listing on it.
         if let Some(drive) = std::env::var_os("SystemDrive") {
             let link = PathBuf::from(drive).join(r"\Users\All Users");

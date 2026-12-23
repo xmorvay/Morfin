@@ -1,8 +1,8 @@
-//! Buffer views a translated program moves 16-bit halves through as
+//! buffer views a translated program moves 16-bit halves through as
 //! unsigned integers (`morfin_host_shader::emit::HostShader::half_views`).
-//! The translation reads and writes such a view
+//! the translation reads and writes such a view
 //! through an unsigned handle, which an unsigned 16-bit view (the title's
-//! `R16G16B16A16_UINT` and `R16_UINT` buffers) carries as it is. A 16-bit
+//! `R16G16B16A16_UINT` and `R16_UINT` buffers) carries as it is. a 16-bit
 //! float or signed buffer view at such a place is shown to the program as
 //! the unsigned format of the same layout ([`twin`], made in a single slot
 //! of the stage's list by `crate::draw`, `table_lists`); the title's own
@@ -18,7 +18,7 @@ use crate::descriptor::View;
 /// first.
 const BUFFER: u32 = 1;
 
-/// The format of `view` if it is a typed buffer view.
+/// the format of `view` if it is a typed buffer view.
 fn buffer_format(view: &View) -> Option<u32> {
     match view {
         View::Shader(_, Some(desc)) | View::Unordered(_, _, Some(desc)) if desc[1] == BUFFER => {
@@ -30,7 +30,7 @@ fn buffer_format(view: &View) -> Option<u32> {
     .filter(|&f| f != 0)
 }
 
-/// The unsigned integer format with the layout of a 16-bit float or signed
+/// the unsigned integer format with the layout of a 16-bit float or signed
 /// integer format of one, two or four channels.
 fn unsigned_twin(format: u32) -> Option<u32> {
     match format {
@@ -44,7 +44,7 @@ fn unsigned_twin(format: u32) -> Option<u32> {
     }
 }
 
-/// The 16-bit unsigned formats, which carry the integers as they are.
+/// the 16-bit unsigned formats, which carry the integers as they are.
 const UNSIGNED: [u32; 3] = [12, 36, 57];
 
 /// `view` as a program that moves halves through it is shown it: a buffer
@@ -62,7 +62,7 @@ pub(crate) fn twin(view: &View) -> Option<View> {
     Some(view)
 }
 
-/// What a half place's view is, counted by [`looked`]: a 16-bit unsigned
+/// what a half place's view is, counted by [`looked`]: a 16-bit unsigned
 /// view (used as it is), a view with an unsigned twin, or another view
 /// (none at the place, or not a typed buffer view, or of another format:
 /// the integers move unconverted, where the console would convert them).
@@ -91,7 +91,7 @@ pub(crate) fn looked(view: Option<&View>) -> Option<View> {
     }
 }
 
-/// Said once: a program moves halves through a view the integers do not
+/// said once: a program moves halves through a view the integers do not
 /// serve as the console's conversion would (`format` 0: not a typed buffer
 /// view).
 fn once(format: u32) {
@@ -106,7 +106,7 @@ fn once(format: u32) {
     });
 }
 
-/// A translation that moves halves through table places: said once per
+/// a translation that moves halves through table places: said once per
 /// program, and counted.
 pub(crate) fn translated(hash: &str, stage: &str, host: &morfin_host_shader::emit::HostShader) {
     if host.half_views.is_empty() {
@@ -128,19 +128,19 @@ pub(crate) fn translated(hash: &str, stage: &str, host: &morfin_host_shader::emi
 /// Counts: since the start unless said.
 #[derive(Clone, Copy)]
 pub(crate) enum N {
-    /// Programs translated that name half places, their places, their
+    /// programs translated that name half places, their places, their
     /// accesses lowered as unsigned integers.
     Programs,
     Places,
     Accesses,
-    /// Per frame: stage binds of such programs, half places looked at,
+    /// per frame: stage binds of such programs, half places looked at,
     /// unsigned twins made, lists made afresh for them (not kept for other
     /// stages).
     Binds,
     Looked,
     Twins,
     Fresh,
-    /// Half places whose view no integer handle serves exactly.
+    /// half places whose view no integer handle serves exactly.
     Unhandled,
 }
 #[cfg(feature = "diagnostics")]
@@ -154,12 +154,12 @@ pub(crate) fn add(_n: N, _by: u64) {
     COUNT[_n as usize].fetch_add(_by, Relaxed);
 }
 
-/// Half places looked at, by the format of their view (0: none, or not a
+/// half places looked at, by the format of their view (0: none, or not a
 /// typed buffer view; 255: 255 and above), since the start.
 #[cfg(feature = "diagnostics")]
 static FORMATS: [AtomicU64; 256] = [const { AtomicU64::new(0) }; 256];
 
-/// The diagnostics report's line.
+/// the diagnostics report's line.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     let at = |n: N| COUNT[n as usize].load(Relaxed);

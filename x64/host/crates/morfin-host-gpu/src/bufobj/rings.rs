@@ -1,6 +1,6 @@
 //! Diagnostics: the two rings whose write lock stays open while the render
 //! side records and submits (147BE0328, 14AB56208).
-//! At each open of their lock
+//! at each open of their lock
 //! (`gbuf_ring_lock_write` returned true, on the title's thread) and at each
 //! list's first use of a member under its open lock (`crate::shadow`'s
 //! owned use), the title's thread state is read as the ring functions read
@@ -8,7 +8,7 @@
 //! the thread's title TLS block, `& 6`, choosing the snapshot count
 //! `*0x14ABCE2A8` over the live count 0x14ABCE29C), with the counters and
 //! the ring's own counter (ring+0x20: the counter, and the frame it last
-//! advanced at). Counted by (ring, thread flags at the open, at the use),
+//! advanced at). counted by (ring, thread flags at the open, at the use),
 //! the first few of each said with the title's chain and the ask.
 
 use std::collections::HashMap;
@@ -20,7 +20,7 @@ use crate::writers::{DEPTH, chain_text, title_chain, title_chain_within};
 
 static WATCH: OnceLock<RingWatch> = OnceLock::new();
 
-/// Where the thread state is (`crate::wcheap::watch_rings`).
+/// where the thread state is (`crate::wcheap::watch_rings`).
 pub(crate) fn watch(watch: RingWatch) {
     tracing::debug!(
         tls_index = ?watch.tls_index,
@@ -34,7 +34,7 @@ pub(crate) fn watch(watch: RingWatch) {
     let _ = WATCH.set(watch);
 }
 
-/// Whether `frame` lies in the title's image (`None`: not known).
+/// whether `frame` lies in the title's image (`None`: not known).
 pub(crate) fn in_title(frame: u64) -> Option<bool> {
     let w = WATCH.get()?;
     static TITLE: OnceLock<usize> = OnceLock::new();
@@ -42,7 +42,7 @@ pub(crate) fn in_title(frame: u64) -> Option<bool> {
     (title != 0).then(|| frame != 0 && crate::writers::module_of(frame as usize) == title)
 }
 
-/// A chain as the lines print it: said when it has no frame outside the
+/// a chain as the lines print it: said when it has no frame outside the
 /// layer, or when its nearest frame is not in the title's image (a thread
 /// of the layer's or the system's).
 pub(crate) fn chain_words(chain: &[u64; DEPTH]) -> String {
@@ -55,11 +55,11 @@ pub(crate) fn chain_words(chain: &[u64; DEPTH]) -> String {
     }
 }
 
-/// The calling thread's state as the ring functions read it; `None`: not
+/// the calling thread's state as the ring functions read it; `None`: not
 /// readable (no title TLS block, no hooks table).
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 struct State {
-    /// The flags byte `& mask`.
+    /// the flags byte `& mask`.
     flags: Option<u8>,
     live: Option<u32>,
     snapshot: Option<u32>,
@@ -91,7 +91,7 @@ fn state() -> State {
     State { flags, live, snapshot }
 }
 
-/// This thread's TLS array (`TEB.ThreadLocalStoragePointer`).
+/// this thread's TLS array (`TEB.ThreadLocalStoragePointer`).
 #[cfg(target_arch = "x86_64")]
 fn tls_array() -> usize {
     let array: usize;
@@ -116,7 +116,7 @@ fn number(n: Option<u32>) -> String {
     n.map_or_else(|| "?".to_owned(), |n| n.to_string())
 }
 
-/// The ring's own counter: the count, and the frame it advanced at.
+/// the ring's own counter: the count, and the frame it advanced at.
 fn counter_words(counter: Option<u64>) -> String {
     counter.map_or_else(|| "?".to_owned(), |c| format!("{} (advanced at frame {})", c as u32, c >> 32))
 }
@@ -128,34 +128,34 @@ struct Open {
 }
 
 struct Ring {
-    /// Its global's offset in the image.
+    /// its global's offset in the image.
     name: usize,
-    /// The ring object.
+    /// the ring object.
     ring: usize,
-    /// The members' memory, `count` of them.
+    /// the members' memory, `count` of them.
     members: [usize; 3],
     count: u8,
-    /// The last open of each member.
+    /// the last open of each member.
     opens: [Option<Open>; 3],
 }
 
 static RINGS: Mutex<Vec<Ring>> = Mutex::new(Vec::new());
-/// Opens by (ring, thread flags, live == snapshot).
+/// opens by (ring, thread flags, live == snapshot).
 static OPENS: Mutex<Option<HashMap<(usize, Option<u8>, bool), u64>>> = Mutex::new(None);
-/// Uses by (ring, thread flags at the member's last open (`None`: no open
+/// uses by (ring, thread flags at the member's last open (`None`: no open
 /// seen), at the use, whether the nearest frame outside the layer at the
 /// use is the title's).
 type UseKey = (usize, Option<Option<u8>>, Option<u8>, bool);
 static USES: Mutex<Option<HashMap<UseKey, u64>>> = Mutex::new(None);
 
-/// The first of each key said.
+/// the first of each key said.
 const SAY: u64 = 4;
 
 fn ring_words(name: usize) -> String {
     format!("title+{name:#x}")
 }
 
-/// A write lock on the watched ring whose global is at image offset `name`
+/// a write lock on the watched ring whose global is at image offset `name`
 /// opened on this thread: `ring` the ring object, `member` the index of
 /// the member locked (`None`: not one of `members`), `members` the memory
 /// of its `count` members, `counter` its counter after the lock.
@@ -203,9 +203,9 @@ pub(crate) fn opened(name: usize, ring: usize, member: Option<u8>, members: [usi
     }
 }
 
-/// A list's first use of `object` under an open write lock: an ask for
+/// a list's first use of `object` under an open write lock: an ask for
 /// `asked` bytes at `address` (`kept` of them inside the object's copy),
-/// made by `who`. Counted if it is a member of a watched ring.
+/// made by `who`. counted if it is a member of a watched ring.
 pub(crate) fn used(object: &Object, address: u64, asked: u64, kept: u64, who: &str) {
     let found = {
         let rings = RINGS.lock().unwrap_or_else(|e| e.into_inner());
@@ -257,7 +257,7 @@ pub(crate) fn used(object: &Object, address: u64, asked: u64, kept: u64, who: &s
     );
 }
 
-/// The report line.
+/// the report line.
 pub(crate) fn report() {
     let opens: Vec<String> = {
         let opens = OPENS.lock().unwrap_or_else(|e| e.into_inner());

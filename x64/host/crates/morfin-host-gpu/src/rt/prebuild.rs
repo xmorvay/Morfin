@@ -1,5 +1,5 @@
-//! Per-device memo for the raw DXR prebuild triple. Only the two sizing
-//! paths opt in. The empty structure is always sized directly at startup.
+//! per-device memo for the raw DXR prebuild triple. only the two sizing
+//! paths opt in. the empty structure is always sized directly at startup.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
@@ -22,7 +22,7 @@ pub(super) enum Site {
     Job,
 }
 
-// Encode the effective inputs, after stand-ins and flag policy. Explicit
+// encode the effective inputs, after stand-ins and flag policy. explicit
 // 32-bit lanes preserve unknown flag and format bits without hashing padding.
 fn pair(low: u32, high: u32) -> u64 {
     u64::from(low) | (u64::from(high) << 32)
@@ -44,7 +44,7 @@ fn shape(inputs: &Inputs, geometries: &[Geometry]) -> Option<Key> {
             if geometries.len() == inputs.NumDescs as usize
                 && geometries.len() <= MAX_TRIANGLES =>
         {
-            // SAFETY: array layout selects pGeometryDescs. Only key the slice
+            // SAFETY: array layout selects pGeometryDescs. only key the slice
             // actually passed to the driver, without storing its pointer.
             if unsafe { inputs.Anonymous.pGeometryDescs } != geometries.as_ptr() {
                 return None;
@@ -73,7 +73,7 @@ fn shape(inputs: &Inputs, geometries: &[Geometry]) -> Option<Key> {
     Some(key)
 }
 
-// The map compares full slices, including on hash collisions. The clock
+// the map compares full slices, including on hash collisions. the clock
 // shares their allocation and can sweep reference bits without rehashing.
 #[derive(Default)]
 struct Clock<S = RandomState> {
@@ -89,7 +89,7 @@ impl<S: BuildHasher> Clock<S> {
         Some(info)
     }
 
-    // Caller rechecked absence under the same lock.
+    // caller rechecked absence under the same lock.
     fn insert(&mut self, key: &[u64], info: Info) {
         let key: Arc<[u64]> = key.into();
         let slot = if self.slots.len() < CAPACITY {
@@ -110,7 +110,7 @@ impl<S: BuildHasher> Clock<S> {
 }
 
 pub(super) struct Memo {
-    // None permanently disables reuse on this device after a discrepancy.
+    // none permanently disables reuse on this device after a discrepancy.
     cache: Mutex<Option<Clock>>,
     stats: [Stats; 4],
 }
@@ -173,7 +173,7 @@ impl Memo {
             stats.misses.add(1);
         }
 
-        // Neither driver entry point runs under the mutex. A racing miss
+        // neither driver entry point runs under the mutex. a racing miss
         // can publish first, or a sampled entry can be evicted in the meantime.
         let info = direct();
         let ok = healthy();
@@ -228,7 +228,7 @@ impl Memo {
     }
 }
 
-// All counters and timers compile away outside diagnostics.
+// all counters and timers compile away outside diagnostics.
 #[derive(Default)]
 struct Counter(#[cfg(feature = "diagnostics")] AtomicU64);
 
@@ -282,7 +282,7 @@ pub(super) fn query_prebuild(
     let direct = || {
         let mut info = Info::default();
         // SAFETY: both callers keep the host_inputs array alive through
-        // this synchronous query. The driver reads no GPU addresses.
+        // this synchronous query. the driver reads no GPU addresses.
         unsafe {
             ready
                 .device
@@ -447,7 +447,7 @@ mod tests {
         let mut moved = gs;
         moved[0].Anonymous.Triangles.IndexBuffer = 64;
         let job = |flags| host_inputs(false, flags & !PERFORM_UPDATE, 1, &moved, 0);
-        // The title floor must never be stored as job scratch.
+        // the title floor must never be stored as job scratch.
         for f in [flags, flags | PERFORM_UPDATE] {
             assert_eq!(
                 memo.query(&job(f), &moved, Site::Job, || true, || panic!("hit")),

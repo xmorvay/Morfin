@@ -1,4 +1,4 @@
-//! Upload each redraw once, then blend the same texture on every present.
+//! upload each redraw once, then blend the same texture on every present.
 
 use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex, Weak};
@@ -56,7 +56,7 @@ impl Buffer {
             ..Default::default()
         };
         let mut texture = None;
-        // SAFETY: a typed, single-sample texture. New and retired textures
+        // SAFETY: a typed, single-sample texture. new and retired textures
         // have the same rest state, even if their first list was discarded.
         unsafe {
             host.device.CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
@@ -69,8 +69,8 @@ impl Buffer {
     }
 }
 
-// A second recorder must never read a texture whose upload might still
-// be cancelled. Both submitters use the same ordered graphics queue.
+// a second recorder must never read a texture whose upload might still
+// be cancelled. both submitters use the same ordered graphics queue.
 #[derive(Default)]
 struct Upload(AtomicU8);
 
@@ -92,7 +92,7 @@ impl Upload {
     }
 }
 
-/// Each present retains its own Arc until retirement. Only the last
+/// each present retains its own Arc until retirement. only the last
 /// reference may recycle the upload, texture and descriptor together.
 pub(super) struct Prepared {
     buffer: Option<Buffer>,
@@ -141,7 +141,7 @@ pub(super) fn prepare(
         pool.free.pop()
     };
     let buffer = spare.or_else(|| Buffer::new(host, size, bytes))?;
-    // SAFETY: the upload stays mapped. Only a new or fully retired buffer
+    // SAFETY: the upload stays mapped. only a new or fully retired buffer
     // can be here, with pitch bytes for each row.
     write(picture, unsafe { std::slice::from_raw_parts_mut(buffer.mapped as *mut _, bytes) }, pitch);
     let footprint = D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
@@ -188,8 +188,8 @@ impl Prepared {
     }
 }
 
-/// Frame generation can reject a list after recording, including on Close
-/// failure. Dropping that batch without submitting makes the uploads retry.
+/// frame generation can reject a list after recording, including on Close
+/// failure. dropping that batch without submitting makes the uploads retry.
 #[derive(Default)]
 pub(crate) struct Batch {
     panels: Vec<(Arc<Prepared>, bool)>,
@@ -220,8 +220,8 @@ impl Drop for Batch {
     }
 }
 
-/// Back is a render target throughout. Keep the submitted batch until
-/// the list retires. Unsupported targets or a refused PSO skip the overlay.
+/// back is a render target throughout. keep the submitted batch until
+/// the list retires. unsupported targets or a refused PSO skip the overlay.
 pub(crate) fn record(
     host: &Host, list: &ID3D12GraphicsCommandList, back: &ID3D12Resource,
     format: DXGI_FORMAT, width: u32, height: u32,
@@ -239,8 +239,8 @@ pub(crate) fn record(
     let mut batch = Batch::default();
     let mut room = Room::default();
     let menu = super::menu_shown();
-    // A scale change can leave the previous raster on screen until its
-    // replacement is ready. Test against the exact panel we will draw last.
+    // a scale change can leave the previous raster on screen until its
+    // replacement is ready. test against the exact panel we will draw last.
     let mut middle = if menu {
         Place::Middle.panel(host, Output::new(Place::Middle, (width, height)), room)
     } else {
@@ -256,7 +256,7 @@ pub(crate) fn record(
             _ => place.panel(host, output, room),
         };
         let Some((panel, job)) = prepared else { continue };
-        // Give progress cards, alerts and the user's F9 panel priority at any scale.
+        // give progress cards, alerts and the user's F9 panel priority at any scale.
         if place == Place::Signature && batch.panels.iter().any(|(other, _)| panel.intersects(other)) {
             continue;
         }
@@ -348,7 +348,7 @@ mod tests {
         let first = retry.submitted();
         let second = record();
         assert!(!second.panels[0].1);
-        drop(second); // A later rejected list cannot undo the first upload.
+        drop(second); // a later rejected list cannot undo the first upload.
         let third = record().submitted();
         drop(first);
         assert!(!third.panels[0].1);
@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn settings_change_only_the_affected_outputs() {
         use crate::overlay::*;
-        // Panel settings must remain independent of presentation order.
+        // panel settings must remain independent of presentation order.
         let snapshot = || [Place::Corner, Place::Sight, Place::Top, Place::Alert, Place::Signature, Place::Middle]
             .map(|p| Output::new(p, (1920, 1080)));
         let initial = snapshot();

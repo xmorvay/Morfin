@@ -1,40 +1,40 @@
-//! Every pipeline the title creates, kept on disk as the title described
+//! every pipeline the title creates, kept on disk as the title described
 //! it with the containers of its shaders, so that the next start can make
 //! the host pipeline of each before the title creates it (`make::listed`).
 //!
-//! The title creates its whole set while it loads, the same in every run:
+//! the title creates its whole set while it loads, the same in every run:
 //! some 60,000 in its first seconds, before its menu (54,474 vertex and
 //! pixel pipelines, its 2,682 compute, 2,829 with a mesh stage), and some
 //! 23,500 after the start is pressed, about 23 s before its world's first
 //! frame (21,984 of them with a mesh stage: the world's materials); tens
-//! more in minutes of play. It never says which of
+//! more in minutes of play. it never says which of
 //! them a place in the world draws with: its own are precompiled, so it
-//! creates every permutation and binds what it needs. Compiled anew the
+//! creates every permutation and binds what it needs. compiled anew the
 //! second batch takes minutes (3.5 of them on 32 threads) and
 //! the title gives it 23 seconds; with this list they are compiled while
 //! the menu shows.
 //!
-//! A record is one creation: its shaders by stage and container hash, then
+//! a record is one creation: its shaders by stage and container hash, then
 //! the subobjects of its stream that the graphics state reads
 //! (`GraphicsState::read`), as the title passed them, with an input
-//! layout's elements and names written out in place of its pointers. A
+//! layout's elements and names written out in place of its pointers. a
 //! record replayed goes through the same reading as the title's call, so
 //! the list outlives a change to how those subobjects are read, and a
-//! change to the translator. A subobject type the reading newly takes is
+//! change to the translator. a subobject type the reading newly takes is
 //! not in the records written before: the runs after such a change list
 //! those creations again, and the files are then to be deleted for a run
 //! to write anew.
 //!
-//! Three files beside the pipelines' blobs. [`FILE`]: [`TAG`], then each record
+//! three files beside the pipelines' blobs. [`FILE`]: [`TAG`], then each record
 //! behind its length. [`SHADERS_FILE`]: the containers the records name.
 //! [`QUADS_FILE`]: the keys of the pipelines a draw asked a quad mask
-//! variant of, which the title says only at the draw ([`note_quad`]). A
+//! variant of, which the title says only at the draw ([`note_quad`]). a
 //! run appends what the files lack; creations are told apart by the key a
 //! title pipeline has across runs (`make::key_of`: the title's bytes can
-//! differ in their padding). The creating thread only puts its record
+//! differ in their padding). the creating thread only puts its record
 //! aside ([`note`]); the files are read and written by whoever saves
-//! ([`save`]: the blobs' writer, and the end). The first save indexes the
-//! files a record at a time, keeping only their keys. A file's
+//! ([`save`]: the blobs' writer, and the end). the first save indexes the
+//! files a record at a time, keeping only their keys. a file's
 //! reading ends at the first record that does not read (one a kill cut
 //! short), and the next append writes over it.
 
@@ -55,27 +55,27 @@ use super::host::GraphicsState;
 
 const FILE: &str = "created-pipelines.bin";
 const TAG: &[u8; 8] = b"VICPSOS1";
-/// The containers of the listed creations' shaders, each behind its length.
+/// the containers of the listed creations' shaders, each behind its length.
 const SHADERS_FILE: &str = "created-shaders.bin";
 const SHADERS_TAG: &[u8; 8] = b"VICPSHD1";
-/// The keys of the pipelines a draw asked a quad mask variant of, a line each.
+/// the keys of the pipelines a draw asked a quad mask variant of, a line each.
 const QUADS_FILE: &str = "quad-pipelines.txt";
-/// The keys of the pipelines actually drawn in earlier runs, a line each, so
+/// the keys of the pipelines actually drawn in earlier runs, a line each, so
 /// the next launch preloads them into RAM during startup (`make::listed`).
 const DRAWN_FILE: &str = "drawn-pipelines.txt";
 
-/// The stages a record names, by their number in it.
+/// the stages a record names, by their number in it.
 const STAGES: [&str; 8] = ["vertex", "pixel", "domain", "hull", "geometry", "compute", "amplification", "mesh"];
 
-/// The input layout's subobject type: the one whose data is pointers.
+/// the input layout's subobject type: the one whose data is pointers.
 const INPUT_LAYOUT: u32 = 12;
 
-/// One creation, taken down while the title's description is read.
+/// one creation, taken down while the title's description is read.
 pub(crate) struct Record {
-    /// Per shader: its stage's number, then its container hash.
+    /// per shader: its stage's number, then its container hash.
     shaders: Vec<u8>,
     count: u8,
-    /// The subobjects of a stream, each as its type, its length and its
+    /// the subobjects of a stream, each as its type, its length and its
     /// data; `None` for a description that is no stream.
     state: Option<Vec<u8>>,
 }
@@ -95,7 +95,7 @@ impl Record {
         self.count += 1;
     }
 
-    /// Takes down a subobject the graphics state read.
+    /// takes down a subobject the graphics state read.
     ///
     /// # Safety
     /// `at` points at a whole subobject of type `kind`, `size` bytes long.
@@ -146,7 +146,7 @@ impl Record {
     }
 }
 
-/// This run's creations: their keys and their shaders' hashes, and what
+/// this run's creations: their keys and their shaders' hashes, and what
 /// of them is not looked up in the files yet (records by key, containers
 /// by hash); and the pipelines a draw asked a quad mask variant of.
 #[derive(Default)]
@@ -154,7 +154,7 @@ struct Noted {
     keys: HashSet<String>,
     fresh: Vec<(String, Vec<u8>)>,
     shaders: HashSet<String>,
-    // The shared shader already owns its immutable container until the end of the run.
+    // the shared shader already owns its immutable container until the end of the run.
     fresh_shaders: Vec<Arc<Shader>>,
     quads: HashSet<String>,
     fresh_quads: Vec<String>,
@@ -164,9 +164,9 @@ struct Noted {
 
 static NOTED: Mutex<Option<Noted>> = Mutex::new(None);
 
-/// The title created the pipeline with `key`, described by `record`, of
+/// the title created the pipeline with `key`, described by `record`, of
 /// `shaders`: put aside for the next save, with the containers of its
-/// shaders, if this run has not seen the key. Nothing is kept without a
+/// shaders, if this run has not seen the key. nothing is kept without a
 /// cache folder.
 pub(crate) fn note(key: &str, record: &Record, shaders: &[Arc<Shader>]) {
     if super::blobs::dir().is_none() {
@@ -184,7 +184,7 @@ pub(crate) fn note(key: &str, record: &Record, shaders: &[Arc<Shader>]) {
     }
 }
 
-/// A draw asked for the quad mask variant of the pipeline with `key`.
+/// a draw asked for the quad mask variant of the pipeline with `key`.
 pub(crate) fn note_quad(key: &str) {
     if super::blobs::dir().is_none() {
         return;
@@ -196,7 +196,7 @@ pub(crate) fn note_quad(key: &str) {
     }
 }
 
-/// A draw actually bound the graphics pipeline with `key`, so future runs
+/// a draw actually bound the graphics pipeline with `key`, so future runs
 /// preload its host PSO into RAM during startup.
 pub(crate) fn note_drawn(key: &str) {
     if super::blobs::dir().is_none() {
@@ -209,7 +209,7 @@ pub(crate) fn note_drawn(key: &str) {
     }
 }
 
-/// Whether anything waits for a save.
+/// whether anything waits for a save.
 pub(crate) fn waiting() -> bool {
     NOTED
         .lock()
@@ -223,7 +223,7 @@ pub(crate) fn waiting() -> bool {
         })
 }
 
-/// The files as the saves of this run know them: the keys of the list's
+/// the files as the saves of this run know them: the keys of the list's
 /// records, the hashes of the stored containers, each file's length up to
 /// its last whole record, and the pipelines with a quad mask variant.
 struct Disk {
@@ -239,7 +239,7 @@ static DISK: Mutex<Option<Disk>> = Mutex::new(None);
 
 const IO_BUFFER: usize = 1024 * 1024;
 
-/// A missing file has no entries. Propagate other errors so a subsequent
+/// a missing file has no entries. propagate other errors so a subsequent
 /// save retries the scan before truncating either file.
 fn index_file(path: &Path, tag: &[u8; 8], key: fn(&[u8]) -> Option<String>) -> io::Result<(HashSet<String>, u64)> {
     let file = match std::fs::File::open(path) {
@@ -250,7 +250,7 @@ fn index_file(path: &Path, tag: &[u8; 8], key: fn(&[u8]) -> Option<String>) -> i
     index_records(BufReader::with_capacity(IO_BUFFER, file), tag, key)
 }
 
-/// The save index leaves the record buffer in place for the next read.
+/// the save index leaves the record buffer in place for the next read.
 fn index_records(
     input: impl Read,
     tag: &[u8; 8],
@@ -265,7 +265,7 @@ fn index_records(
     Ok((keys, whole))
 }
 
-/// Only a short read ending in Ok(0) is a torn tail. Propagate actual
+/// only a short read ending in Ok(0) is a torn tail. propagate actual
 /// errors (even UnexpectedEof) so a failed save scan cannot truncate the file.
 fn read_field(input: &mut impl Read, mut field: &mut [u8]) -> io::Result<bool> {
     while !field.is_empty() {
@@ -279,7 +279,7 @@ fn read_field(input: &mut impl Read, mut field: &mut [u8]) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Stop before the first incomplete or rejected record. Both indexes need
+/// stop before the first incomplete or rejected record. both indexes need
 /// only one copy of consecutive empty records, but every length counts.
 fn read_records(
     mut input: impl Read,
@@ -302,7 +302,7 @@ fn read_records(
         }
         previous_empty = len == 0;
         body.clear();
-        // A torn length can claim up to 4 GiB. Grow large records only as
+        // a torn length can claim up to 4 GiB. grow large records only as
         // bytes arrive, reserving a complete buffer only for small records.
         if body.capacity() == 0 && len <= IO_BUFFER {
             body.try_reserve_exact(len).map_err(io::Error::other)?;
@@ -330,7 +330,7 @@ fn load_disk(dir: &Path) -> io::Result<Disk> {
     })
 }
 
-/// Writes `bodies`, each behind its length, at `whole` of the file at
+/// writes `bodies`, each behind its length, at `whole` of the file at
 /// `path` (behind `tag` in a new file); the file's length then.
 fn append<'a>(path: &Path, whole: u64, tag: &[u8; 8], bodies: impl Iterator<Item = &'a [u8]>) -> std::io::Result<u64> {
     let mut file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path)?;
@@ -350,11 +350,11 @@ fn append<'a>(path: &Path, whole: u64, tag: &[u8; 8], bodies: impl Iterator<Item
     out.stream_position()
 }
 
-/// Keep the text lists streaming too. Repeated lines after a failed
+/// keep the text lists streaming too. repeated lines after a failed
 /// append are harmless because the reader collects them into a set.
 fn append_keys(path: &Path, keys: &[String]) -> io::Result<()> {
     let mut file = std::fs::OpenOptions::new().create(true).read(true).append(true).open(path)?;
-    // A kill can cut the last line short. End it so the next key stands
+    // a kill can cut the last line short. end it so the next key stands
     // alone, preserving even a complete key missing only its newline.
     let torn = file.seek(SeekFrom::End(0))? > 0 && {
         file.seek(SeekFrom::End(-1))?;
@@ -377,12 +377,12 @@ fn read_keys(path: &Path) -> HashSet<String> {
     read_key_lines(BufReader::new(file))
 }
 
-// Adapted from hodenbaer #1521 (dd6bfd84), following HailLucifer666 #1090.
+// adapted from hodenbaer #1521 (dd6bfd84), following HailLucifer666 #1090.
 fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
-    // Both files contain the 32 lowercase hex digits of key_of or quad_key.
-    // A corrupt line must neither end the scan at an invalid UTF-8 byte nor
-    // grow the line buffer indefinitely. Accept LF, CRLF and a whole final
-    // key without a terminator. Stop on a real read error.
+    // both files contain the 32 lowercase hex digits of key_of or quad_key.
+    // a corrupt line must neither end the scan at an invalid UTF-8 byte nor
+    // grow the line buffer indefinitely. accept LF, CRLF and a whole final
+    // key without a terminator. stop on a real read error.
     const MAX_LINE: usize = 32 + 2 + 1; // key, CRLF, and one byte to detect an overlong line
     let mut keys = HashSet::new();
     let mut buf = Vec::with_capacity(MAX_LINE);
@@ -409,20 +409,20 @@ fn read_key_lines(mut reader: impl BufRead) -> HashSet<String> {
     keys
 }
 
-/// Appends what was put aside and the files lack: the containers first,
-/// so that the list names no shader the store has not. How many creations
+/// appends what was put aside and the files lack: the containers first,
+/// so that the list names no shader the store has not. how many creations
 /// it wrote and how many the list holds then; `None` with no cache folder
-/// or nothing put aside. What a failed write leaves unwritten is put aside
+/// or nothing put aside. what a failed write leaves unwritten is put aside
 /// again.
 pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     let dir = super::blobs::dir()?;
-    // Held over the writes: one save at a time.
+    // held over the writes: one save at a time.
     let mut disk = DISK.lock().unwrap_or_else(|e| e.into_inner());
     let disk = match disk.as_mut() {
         Some(disk) => disk,
         None if !waiting() => return None,
-        // A metadata checkpoint can beat the first blob writer, and some
-        // drivers never return a blob. The history needs its own directory.
+        // a metadata checkpoint can beat the first blob writer, and some
+        // drivers never return a blob. the history needs its own directory.
         None => match std::fs::create_dir_all(dir).and_then(|()| load_disk(dir)) {
             Ok(index) => disk.insert(index),
             Err(e) => return Some(Err(e)),
@@ -498,8 +498,8 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     Some(Ok((count, disk.keys.len())))
 }
 
-// Bound both the payload and the number of records awaiting hashing.
-// Duplicate containers can be released between batches, even in a long file.
+// bound both the payload and the number of records awaiting hashing.
+// duplicate containers can be released between batches, even in a long file.
 const BATCH_BYTES: usize = 16 * IO_BUFFER;
 const BATCH_RECORDS: usize = 4096;
 
@@ -512,7 +512,7 @@ fn parse_shaders(
     let mut bytes = 0;
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
     let whole = read_records(input, SHADERS_TAG, |body| {
-        // Do not pin spare capacity from incremental growth in a shared shader.
+        // do not pin spare capacity from incremental growth in a shared shader.
         body.shrink_to_fit();
         bytes += body.len();
         batch.push(std::mem::take(body));
@@ -526,7 +526,7 @@ fn parse_shaders(
     Ok((stored, whole))
 }
 
-/// Hash large batches in parallel, then insert in file order. A repeated
+/// hash large batches in parallel, then insert in file order. a repeated
 /// short key must always select the last complete record, even across batches.
 fn index_shader_batch(
     stored: &mut HashMap<String, StoredShader>,
@@ -568,9 +568,9 @@ fn index_shader_batch(
     }
 }
 
-/// A listed shader may be used by thousands of pipelines. The listing thread
+/// a listed shader may be used by thousands of pipelines. the listing thread
 /// hands over its bytes once and caches the shared shader for this replay.
-/// The short key identifies a record in this file. The shared table still
+/// the short key identifies a record in this file. the shared table still
 /// compares full content hashes with shaders supplied by the title.
 pub(crate) enum StoredShader {
     Bytes(blake3::Hash, Vec<u8>),
@@ -590,13 +590,13 @@ impl StoredShader {
     }
 }
 
-/// The container of every shader a listed creation names, by its hash as
+/// the container of every shader a listed creation names, by its hash as
 /// logged; empty with no cache folder or no file.
 pub(crate) fn containers() -> HashMap<String, StoredShader> {
     load_containers(None)
 }
 
-/// Keep only requested containers between batches. Later records can
+/// keep only requested containers between batches. later records can
 /// replace an earlier short hash, so a nonempty request scans to the end.
 pub(crate) fn selected_containers(needed: &HashSet<&str>) -> HashMap<String, StoredShader> {
     if needed.is_empty() {
@@ -705,7 +705,7 @@ mod replay_tests {
         container(&stored, b"");
         container(&stored, b"middle");
 
-        // An empty pipeline is invalid. Do not skip ahead to a later valid record.
+        // an empty pipeline is invalid. do not skip ahead to a later valid record.
         let mut pipelines = TAG.to_vec();
         push(&mut pipelines, b"");
         push(&mut pipelines, &Record::new(false).body());
@@ -755,7 +755,7 @@ mod replay_tests {
             let mut stored = HashMap::new();
             for _ in 0..2 {
                 let mut batch: Vec<_> = (0..257).map(|i| vec![(i % 128) as u8; 2048]).collect();
-                // Equal bytes have equal hashes. Track allocations to tell which copy won.
+                // equal bytes have equal hashes. track allocations to tell which copy won.
                 let last = batch.last().unwrap().as_ptr();
                 index_shader_batch(&mut stored, &mut batch, 257 * 2048, 4, filter);
                 assert!(batch.is_empty());
@@ -800,14 +800,14 @@ mod replay_tests {
     }
 }
 
-/// The keys of the pipelines a draw of some run asked a quad mask variant
+/// the keys of the pipelines a draw of some run asked a quad mask variant
 /// of.
 pub(crate) fn quads() -> HashSet<String> {
     let Some(dir) = super::blobs::dir() else { return HashSet::new() };
     read_keys(&dir.join(QUADS_FILE))
 }
 
-/// The keys of the graphics pipelines actually drawn in earlier runs.
+/// the keys of the graphics pipelines actually drawn in earlier runs.
 pub(crate) fn drawn() -> HashSet<String> {
     let Some(dir) = super::blobs::dir() else { return HashSet::new() };
     read_keys(&dir.join(DRAWN_FILE))
@@ -815,11 +815,11 @@ pub(crate) fn drawn() -> HashSet<String> {
 
 type Shaders = Vec<(&'static str, String)>;
 
-/// One creation read back from the file.
+/// one creation read back from the file.
 pub(crate) struct Listed {
-    /// Stage and container hash, as `Shader` has them.
+    /// stage and container hash, as `Shader` has them.
     pub(crate) shaders: Shaders,
-    /// Validated subobjects in file order. An empty stream is distinct from no stream.
+    /// validated subobjects in file order. an empty stream is distinct from no stream.
     state: Option<Rc<Stream>>,
 }
 
@@ -828,10 +828,10 @@ pub(super) fn replay_record(record: &Record) -> Listed {
     listed(&record.body(), &mut HashMap::new()).unwrap()
 }
 
-/// Adapted from @frizzynero's Whiskey v0.1.1. A previous draw predicts
+/// adapted from @frizzynero's Whiskey v0.1.1. a previous draw predicts
 /// alternate state only for the *entire* ordered set of graphics stages.
-/// Collect families before selecting so a late draw can seed an earlier
-/// creation. Borrow the names and return only bounded, distinct PSO keys.
+/// collect families before selecting so a late draw can seed an earlier
+/// creation. borrow the names and return only bounded, distinct PSO keys.
 pub(super) fn sibling_keys(list: &[Listed], drawn: &HashSet<String>, limit: usize) -> HashSet<String> {
     if limit == 0 || drawn.is_empty() {
         return HashSet::new();
@@ -852,8 +852,8 @@ pub(super) fn sibling_keys(list: &[Listed], drawn: &HashSet<String>, limit: usiz
     keys
 }
 
-/// The reader shares byte-identical streams within one file. A pending
-/// pipeline keeps the decoded state alive. The index only needs a weak
+/// the reader shares byte-identical streams within one file. a pending
+/// pipeline keeps the decoded state alive. the index only needs a weak
 /// reference so a key lookup alone never pins a full description.
 struct Stream {
     bytes: Box<[u8]>,
@@ -885,7 +885,7 @@ impl Stream {
                 }
                 drop(names);
             } else {
-                // The type, then the data as the title had it at +4; the
+                // the type, then the data as the title had it at +4; the
                 // room of the largest subobject, so a short record reads
                 // zeros.
                 let mut subobject = [0u8; 4 + 336];
@@ -913,15 +913,15 @@ impl Listed {
         Some(state)
     }
 
-    /// The key the title pipeline has across runs (`make::key_of`).
+    /// the key the title pipeline has across runs (`make::key_of`).
     pub(crate) fn key(&self) -> String {
-        // Decode by value so key-only scans leave no Arc allocations behind.
+        // decode by value so key-only scans leave no Arc allocations behind.
         let graphics = self.state.as_ref().and_then(|stream| Stream::decode(&stream.bytes));
         record_key(&self.shaders, graphics.as_ref())
     }
 }
 
-/// An input layout's names and elements from a record's data.
+/// an input layout's names and elements from a record's data.
 fn input_layout(data: &[u8]) -> Option<(Vec<CString>, Vec<D3D12_INPUT_ELEMENT_DESC>)> {
     let mut at = Reader(data);
     let count = at.u32()?;
@@ -976,7 +976,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Both readers use the same header. The remaining bytes belong to the stream.
+/// both readers use the same header. the remaining bytes belong to the stream.
 fn header(body: &[u8]) -> Option<(Shaders, Option<&[u8]>)> {
     let mut at = Reader(body);
     let count = at.u8()?;
@@ -992,7 +992,7 @@ fn record_key(shaders: &[(&str, String)], graphics: Option<&GraphicsState>) -> S
     super::make::key_of(shaders.iter().map(|(stage, hash)| (*stage, hash.as_str())), graphics)
 }
 
-/// The save index reuses the record buffer. Decode directly from that borrow.
+/// the save index reuses the record buffer. decode directly from that borrow.
 fn indexed_key(body: &[u8]) -> Option<String> {
     let (shaders, bytes) = header(body)?;
     let graphics = match bytes {
@@ -1005,7 +1005,7 @@ fn indexed_key(body: &[u8]) -> Option<String> {
 fn listed<'a>(body: &'a [u8], streams: &mut HashMap<&'a [u8], Rc<Stream>>) -> Option<Listed> {
     let (shaders, bytes) = header(body)?;
     let state = if let Some(bytes) = bytes {
-        // Validate before interning so replay stops at the same record as the save index.
+        // validate before interning so replay stops at the same record as the save index.
         let mut at = Reader(bytes);
         while !at.0.is_empty() {
             at.subobject()?;
@@ -1017,10 +1017,10 @@ fn listed<'a>(body: &'a [u8], streams: &mut HashMap<&'a [u8], Rc<Stream>>) -> Op
     Some(Listed { shaders, state })
 }
 
-/// The records of a file's bytes, and the length up to the last whole one
+/// the records of a file's bytes, and the length up to the last whole one
 /// (0 for a file of another tag, or none).
 fn parse(bytes: &[u8]) -> (Vec<Listed>, u64) {
-    // Borrow the keys from the input. Only complete stream bytes survive parsing.
+    // borrow the keys from the input. only complete stream bytes survive parsing.
     let mut streams = HashMap::new();
     let mut records = Vec::new();
     if !bytes.starts_with(TAG) {
@@ -1185,7 +1185,7 @@ mod stream_tests {
     }
 }
 
-/// Every creation the file holds; empty with no cache
+/// every creation the file holds; empty with no cache
 /// folder or no file.
 pub(crate) fn list() -> Vec<Listed> {
     let Some(dir) = super::blobs::dir() else { return Vec::new() };
@@ -1269,7 +1269,7 @@ mod tests {
 
         let a = "0123456789abcdef0123456789abcdef";
         let b = "fedcba9876543210fedcba9876543210";
-        // The error arrives after 32 bytes but before an actual delimiter or EOF.
+        // the error arrives after 32 bytes but before an actual delimiter or EOF.
         for suffix in [b, &"x".repeat(128)] {
             let input = format!("{a}\n{suffix}");
             let reader = BufReader::with_capacity(3, input.as_bytes().chain(Failed));
@@ -1297,7 +1297,7 @@ mod tests {
         let whole = "0123456789abcdef0123456789abcdef";
         let last = "00112233445566778899aabbccddeeff";
         let next = "fedcba9876543210fedcba9876543210".to_owned();
-        // Cut after the first newline, anywhere in the second key, or just before its newline.
+        // cut after the first newline, anywhere in the second key, or just before its newline.
         for end in 0..=last.len() {
             let prefix = format!("{whole}\n{}", &last[..end]);
             std::fs::write(&path, &prefix)?;

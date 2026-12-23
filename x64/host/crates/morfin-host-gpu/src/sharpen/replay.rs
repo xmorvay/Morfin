@@ -1,7 +1,7 @@
-//! Opt-in, one-dispatch GPU replay. Only the production direct linear RCAS
-//! variant is a supported capture. The pass has no persistent mutable inputs,
-//! no samplers and writes every texel. An unrelated recording cannot supply
-//! its state. See docs/gpu-replay.md for the measurements and exclusions.
+//! opt-in, one-dispatch GPU replay. only the production direct linear RCAS
+//! variant is a supported capture. the pass has no persistent mutable inputs,
+//! no samplers and writes every texel. an unrelated recording cannot supply
+//! its state. see docs/gpu-replay.md for the measurements and exclusions.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -72,8 +72,8 @@ fn candidate(path: Option<&Path>) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-// A valid write-only compute program with the same root layout and group size.
-// Its full zero image must disagree with any admitted reference image.
+// a valid write-only compute program with the same root layout and group size.
+// its full zero image must disagree with any admitted reference image.
 const WRONG: &str = r#"
 cbuffer Params : register(b0) { uint width; uint height; float strength; uint pad; };
 RWTexture2D<float4> dst : register(u0);
@@ -112,8 +112,8 @@ fn order(block: u32) -> [usize; 4] {
     }
 }
 
-// Repeat both orderings of the identical-code control and real comparison
-// within each 16-dispatch cycle. The real scene advances between samples.
+// repeat both orderings of the identical-code control and real comparison
+// within each 16-dispatch cycle. the real scene advances between samples.
 fn live_arm(index: usize) -> (&'static str, bool) {
     let phase = index / 4 % 2;
     let arm = order((index / 8 % 2) as u32)[index % 4];
@@ -155,8 +155,8 @@ pub(super) fn live<'a>(
     Some((if use_tile { tiled } else { baseline }, name))
 }
 
-/// Runs in its own process. No title, game assets, profile or cache is required.
-/// Trusted local DXIL is optional. Pipeline creation failure or a single changed
+/// runs in its own process. no title, game assets, profile or cache is required.
+/// trusted local DXIL is optional. pipeline creation failure or a single changed
 /// output rejects the whole comparison before the samples file is written.
 pub fn run(path: &Path, out: &Path, shader: Option<&Path>, blocks: u32) -> Result<(), String> {
     let start = Instant::now();
@@ -194,7 +194,7 @@ pub fn run(path: &Path, out: &Path, shader: Option<&Path>, blocks: u32) -> Resul
     let clock = telemetry::Clock::new(device);
     let hashes = [blake3::hash(baseline), blake3::hash(&replacement)];
     let frequency = engine.frequency();
-    // Use separate PSOs for the identical-code control. Never time a fallback.
+    // use separate PSOs for the identical-code control. never time a fallback.
     for (variant, label) in [(0, "captured"), (1, "identical"), (2, "candidate")] {
         verify(label, &engine.run(variant)?.1, pass)?;
     }
@@ -209,7 +209,7 @@ pub fn run(path: &Path, out: &Path, shader: Option<&Path>, blocks: u32) -> Resul
     let mut rows = String::from(
         "phase,block,slot,variant,ticks,frequency,match,clock_mhz,vram_used_mib,vram_budget_mib,capture_hash,shader_hash\n",
     );
-    // Give the GPU time to leave its idle clock and NVML to refresh. Do
+    // give the GPU time to leave its idle clock and NVML to refresh. do
     // this only once, before either phase and outside the measured samples.
     let warm = Instant::now();
     let mut conditioning = 0u64;

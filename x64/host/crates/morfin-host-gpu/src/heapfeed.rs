@@ -1,48 +1,48 @@
-//! The title's graphics heap as one buffer in the card's memory, fed from
+//! the title's graphics heap as one buffer in the card's memory, fed from
 //! title memory at the moments the title states a range of it written.
 //!
-//! Title memory stays what the title reads and writes. The heap's title
+//! title memory stays what the title reads and writes. the heap's title
 //! buffer (the title's resource over its transient pool, frame heaps and
 //! pools) gets one buffer in the card's memory, which shaders bind and
 //! which is the layer's only copy of it (`crate::shadow`, the fed heap).
-//! Its whole range goes up once when it is made ([`fill`]). After that the
+//! its whole range goes up once when it is made ([`fill`]). after that the
 //! title-side hooks call [`written`] with each range the title announces:
 //! the bytes are taken from title memory into upload memory at once, on the
 //! caller's thread, and a copy of them into the card buffer is queued.
-//! Before each host submission, `Host::heap_send` sends pending writes via
+//! before each host submission, `Host::heap_send` sends pending writes via
 //! graphics scatter or the copy queue and orders the submission behind
-//! them. Nothing comes back from the card
+//! them. nothing comes back from the card
 //! and nothing is compared: the card's own writes live in the card buffer
 //! alone, and the ranges the card alone writes (the title's frame heaps 4
 //! and 5, [`cards_own`]) are never a copy's destination.
 //!
-//! The feed knows nothing of the title's structures: the hooks turn the
+//! the feed knows nothing of the title's structures: the hooks turn the
 //! title's calls into byte ranges.
 //!
-//! The feed's lock protects what the feed holds; upload memory is made with
+//! the feed's lock protects what the feed holds; upload memory is made with
 //! no lock held, since every submission takes the lock, and the range it
 //! was made for is worked out again under the lock before it is cut
 //! (`Feed`).
 //!
-//! Diagnostics builds, `MORFIN_HEAP_CHECK=1`: the feed keeps a model in
+//! diagnostics builds, `MORFIN_HEAP_CHECK=1`: the feed keeps a model in
 //! the PC's memory of every byte it queued, the first fill's included, and
 //! at each flip ([`flipped`]) compares title memory with it over the heap's
 //! range but the transient pool ([`transient_pool`]), whose pages of
-//! contexts still recording differ rightly. A difference is a CPU write no
+//! contexts still recording differ rightly. a difference is a CPU write no
 //! announcement carried; one in the card's own ranges is a CPU write where
-//! the design has the CPU write nothing. And at each list's submission
+//! the design has the CPU write nothing. and at each list's submission
 //! ([`Reads`]) it compares title memory with the model over the ranges of
 //! the heap the list's binds read, the transient pool's included: a
 //! difference there is bytes a list is sent to read that had not gone up
 //! as they are, announced after the list or written after their
 //! announcement.
 //!
-//! Such a difference is one of three things, which the submission alone
+//! such a difference is one of three things, which the submission alone
 //! cannot tell apart: bytes the title wrote for the list's frame and
 //! announced only after the submission (the card is stale for the list);
 //! bytes inside a wide view that no shader of the list reads; bytes the
 //! title already wrote for a later frame, or a list submitted late (a part
-//! a queue held behind a wait). So each differing range is said with the
+//! a queue held behind a wait). so each differing range is said with the
 //! list's host queue, whether it is a released part, how many frame-heap
 //! flips lie between the recording of its binds and its submission, the
 //! program whose bind asked and the runs of differing bytes in it (where in
@@ -63,7 +63,7 @@ use crate::staging::{Made, Piece, Staging, Want};
 /// `MORFIN_HEAP_DIRECT`: write announcements in place on supported hosts.
 mod direct;
 
-// Most announcements cover a single range. Spill only when the card's
+// most announcements cover a single range. spill only when the card's
 // own ranges split a write into more than four pieces.
 type InPlace = smallvec::SmallVec<[(usize, *mut u8, usize); 4]>;
 
@@ -73,15 +73,15 @@ pub(crate) fn direct_wanted() -> bool {
     direct::wanted()
 }
 
-/// Whether the fed heap may be made in card memory the CPU maps
+/// whether the fed heap may be made in card memory the CPU maps
 /// ([`direct::mapped_heap_allowed`]).
 pub(crate) fn mapped_heap_allowed(upload_heaps: bool) -> bool {
     direct::mapped_heap_allowed(upload_heaps)
 }
 
-/// A requested mapping must track submissions before its first fill too:
+/// a requested mapping must track submissions before its first fill too:
 /// the execute guard always advances, even when there is no heap yet.
-/// Once the heap is published we know whether mapping succeeded.
+/// once the heap is published we know whether mapping succeeded.
 fn track_heap_cuts(requested: bool, heap: &OnceLock<Arc<Shadow>>) -> bool {
     requested && heap.get().is_none_or(|shadow| shadow.fed_mapping().is_some())
 }
@@ -91,14 +91,14 @@ fn track_heap_cuts(requested: bool, heap: &OnceLock<Arc<Shadow>>) -> bool {
 /// (`crate::shadow::owned_sends`): host submission `number` is cut, and a
 /// write in place decided from here on is first seen by the next one; waits
 /// for the bytes of those decided before ([`direct`]).
-/// Nothing with `MORFIN_HEAP_DIRECT` and `MORFIN_OBJECT_DIRECT` off (two loads).
+/// nothing with `MORFIN_HEAP_DIRECT` and `MORFIN_OBJECT_DIRECT` off (two loads).
 pub(crate) fn cut(number: u64) {
     let heap = track_heap_cuts(direct::wanted(), &FED);
     let obj = crate::bufobj::direct_wanted();
     if !heap && !obj {
         return;
     }
-    // The heap's cut, under the feed's lock while heap-direct writes are
+    // the heap's cut, under the feed's lock while heap-direct writes are
     // decided there (without them the numbering alone still moves, as
     // before, since object-direct stamps read it).
     let epoch = if heap {
@@ -116,76 +116,76 @@ pub(crate) fn cut(number: u64) {
     }
 }
 
-/// Submission `number`'s lists were handed to the card (`Host::submit`,
+/// submission `number`'s lists were handed to the card (`Host::submit`,
 /// right after `send_groups` / `send_lists`, on every path past [`cut`]
 /// via a guard): closes the post-cut window ([`direct`]).
 pub(crate) fn executed(number: u64) {
     direct::executed(number);
 }
 
-/// Whether a cut submission has not been handed to the card yet: writes in
+/// whether a cut submission has not been handed to the card yet: writes in
 /// place must fall back to their queued copies meanwhile ([`direct`]).
 pub(crate) fn post_cut() -> bool {
     direct::post_cut()
 }
 
-/// The cut's second epoch bump for object-direct closes
+/// the cut's second epoch bump for object-direct closes
 /// (`crate::shadow`, which holds `OWNED_SENDS` across it).
 pub(crate) fn bump_direct_epoch() -> u64 {
     direct::bump_epoch_locked()
 }
 
-/// An object-direct close enters the shared write epoch: `n` writes decided
+/// an object-direct close enters the shared write epoch: `n` writes decided
 /// (call with `OWNED_SENDS` held, before dropping it).
 pub(crate) fn direct_write_enter(n: usize) -> u64 {
     direct::writing(n)
 }
 
-/// The `n` writes of `epoch` entered by [`direct_write_enter`] have landed.
+/// the `n` writes of `epoch` entered by [`direct_write_enter`] have landed.
 pub(crate) fn direct_write_done(epoch: u64, n: usize) {
     direct::written(epoch, n)
 }
 
-/// The newest host submission past its cut ([`cut`]): a write in place now
+/// the newest host submission past its cut ([`cut`]): a write in place now
 /// is first seen by the next one.
 pub(crate) fn direct_cut() -> u64 {
     direct::cut_now()
 }
 
-/// The rule of a write in place ([`direct`]), for the buffer objects'
+/// the rule of a write in place ([`direct`]), for the buffer objects'
 /// (`crate::shadow`, `MORFIN_OBJECT_DIRECT`): marks `copy` and `direct`
 /// against the submissions finished and cut.
 pub(crate) fn direct_may_write(copy: u64, direct: u64, finished: u64, cut: u64) -> bool {
     direct::may_write(copy, direct, finished, cut)
 }
 
-/// What the title's announcement was (for the counts only).
+/// what the title's announcement was (for the counts only).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
-    /// A cache write-back of cached heap memory.
+    /// a cache write-back of cached heap memory.
     WriteBack,
-    /// The frame heaps' flip: what was allocated after the write-back job.
+    /// the frame heaps' flip: what was allocated after the write-back job.
     Flip,
-    /// A transient page released.
+    /// a transient page released.
     TransientRelease,
-    /// A kept transient page at a kick, up to its cursor.
+    /// a kept transient page at a kick, up to its cursor.
     TransientKick,
-    /// A transient page its context retired and still holds, at the enqueue
+    /// a transient page its context retired and still holds, at the enqueue
     /// of lists that read it.
     TransientRetired,
-    /// The material constants pool.
+    /// the material constants pool.
     Material,
-    /// The record pool.
+    /// the record pool.
     RecordPool,
-    /// The instance lists a view's finish job fills (frame heap 5).
+    /// the instance lists a view's finish job fills (frame heap 5).
     InstanceLists,
-    /// A write of the layer's own into title memory ([`layer_wrote`]).
+    /// a write of the layer's own into title memory ([`layer_wrote`]).
     Layer,
 }
 
 #[cfg(feature = "diagnostics")]
 impl Event {
-    /// The announcement in words, for the check's lines.
+    /// the announcement in words, for the check's lines.
     fn words(self) -> &'static str {
         match self {
             Event::WriteBack => "a cache write-back",
@@ -201,31 +201,31 @@ impl Event {
     }
 }
 
-/// How many [`Event`]s there are.
+/// how many [`Event`]s there are.
 const EVENTS: usize = 9;
 
-/// Whether the title-side hooks are all in ([`hooked`]).
+/// whether the title-side hooks are all in ([`hooked`]).
 static HOOKED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the heap is not fed: said once, at the first ask for its title
+/// whether the heap is not fed: said once, at the first ask for its title
 /// buffer that finds it cannot be ([`feeding`], [`refused`]).
 static NOT_FED: AtomicBool = AtomicBool::new(false);
 
-/// The title-side hooks are all in: announcements will come. Without this
+/// the title-side hooks are all in: announcements will come. without this
 /// the heap is not fed.
 pub fn hooked() {
     HOOKED.store(true, Ordering::Relaxed);
 }
 
-/// Whether the heap is fed here (or is to be, once its title buffer is
+/// whether the heap is fed here (or is to be, once its title buffer is
 /// asked for): otherwise a hook has nothing to tell.
 #[inline]
 pub fn on() -> bool {
     HOOKED.load(Ordering::Relaxed) && !NOT_FED.load(Ordering::Acquire)
 }
 
-/// A title buffer `[start, start + len)` of the graphics heap is asked for
-/// a copy (`crate::shadow`): whether the heap is fed. Says once why not.
+/// a title buffer `[start, start + len)` of the graphics heap is asked for
+/// a copy (`crate::shadow`): whether the heap is fed. says once why not.
 pub(crate) fn feeding(start: u64, len: u64) -> bool {
     if NOT_FED.load(Ordering::Acquire) {
         return false;
@@ -249,7 +249,7 @@ pub(crate) fn feeding(start: u64, len: u64) -> bool {
     true
 }
 
-/// The heap is not fed from now on, for `why`: each title buffer in it has
+/// the heap is not fed from now on, for `why`: each title buffer in it has
 /// a host copy of its own, as other title memory (said once).
 pub(crate) fn refused(start: u64, len: u64, why: &str) {
     if !NOT_FED.swap(true, Ordering::AcqRel) {
@@ -257,12 +257,12 @@ pub(crate) fn refused(start: u64, len: u64, why: &str) {
     }
 }
 
-/// Whether the card buffer is made ([`fill`]).
+/// whether the card buffer is made ([`fill`]).
 pub(crate) fn made() -> bool {
     RANGE[1].load(Ordering::Acquire) != 0
 }
 
-/// A title buffer `[start, start + len)` of the graphics heap that the fed
+/// a title buffer `[start, start + len)` of the graphics heap that the fed
 /// heap does not hold has a host copy of its own beside it (said once: the
 /// heap has one title buffer over all of it, and that is what is fed).
 pub(crate) fn beside(start: u64, len: u64) {
@@ -274,7 +274,7 @@ pub(crate) fn beside(start: u64, len: u64) {
     });
 }
 
-/// A named part of the heap's title memory, `[from, to)`, for the check's
+/// a named part of the heap's title memory, `[from, to)`, for the check's
 /// report ([`regions`]).
 #[derive(Clone, Copy, Debug)]
 pub struct Region {
@@ -283,8 +283,8 @@ pub struct Region {
     pub to: usize,
 }
 
-/// Each sharded chunk owns one resource reference in send's pieces vector.
-/// Indices survive reallocation and sorting the queue across conflict epochs.
+/// each sharded chunk owns one resource reference in send's pieces vector.
+/// indices survive reallocation and sorting the queue across conflict epochs.
 enum Upload {
     Direct { buffer: ID3D12Resource, data: usize },
     Chunk(usize),
@@ -299,11 +299,11 @@ impl Upload {
     }
 }
 
-/// A copy queued: `len` bytes from `offset` of upload buffer `source` (cut
+/// a copy queued: `len` bytes from `offset` of upload buffer `source` (cut
 /// from arena `arena`, `crate::staging::Piece`), to offset `at` of the card
 /// buffer.
 struct Queued {
-    /// Its place among all copies queued, whichever shard queued it
+    /// its place among all copies queued, whichever shard queued it
     /// ([`SEQ`]): copies go to the card in this order.
     seq: u64,
     source: Upload,
@@ -311,22 +311,22 @@ struct Queued {
     arena: Option<usize>,
     at: u64,
     len: u64,
-    /// Number of staging cuts this copy holds.
+    /// number of staging cuts this copy holds.
     pieces: u32,
-    /// Mapped bytes available through the end of the last cut's padding.
+    /// mapped bytes available through the end of the last cut's padding.
     room: u64,
 }
 
-/// A later upload can update the last staged snapshot in place if it
+/// a later upload can update the last staged snapshot in place if it
 /// starts inside it or directly after it and fits its arena reservation
-/// (`Staging::cut` rounds arena pieces to 16 bytes). A gap would copy
+/// (`Staging::cut` rounds arena pieces to 16 bytes). a gap would copy
 /// unannounced bytes over the card's data.
 fn staged_offset(at: u64, len: u64, room: u64, next: u64, bytes: u64) -> Option<u64> {
     let offset = next.checked_sub(at)?;
     (offset <= len && bytes <= room - offset).then_some(offset)
 }
 
-/// Extending into staging padding bypasses push_queued. Protect the new
+/// extending into staging padding bypasses push_queued. protect the new
 /// tail too, since its destination can be in the next 64 KiB stripe.
 fn extend_staged(
     at: u64,
@@ -345,36 +345,36 @@ fn extend_staged(
     Some(offset)
 }
 
-/// The card buffer and what it is of.
+/// the card buffer and what it is of.
 struct Heap {
-    /// Title memory `[start, end)`: the heap's title buffer.
+    /// title memory `[start, end)`: the heap's title buffer.
     start: usize,
     end: usize,
-    /// Its copy, the fed heap (`Shadow::fed`), which holds the card buffer.
+    /// its copy, the fed heap (`Shadow::fed`), which holds the card buffer.
     #[allow(dead_code)]
     shadow: Arc<Shadow>,
 }
 
-/// Maximum announcement size buffered into cached RAM for coalescing before
+/// maximum announcement size buffered into cached RAM for coalescing before
 /// upload staging (`heapfeed` small-write coalescer).
 const SMALL_MAX: usize = 4096;
-/// Copy-queue default maximum gap between two small fed-heap writes that may be
+/// copy-queue default maximum gap between two small fed-heap writes that may be
 /// bridged (from CPU title memory, only when outside `cards_own`) into a single
 /// sequential staging write and `CopyBufferRegion`.
-/// City-spin `MORFIN_CARD_TIMES` showed ~2,000–3,100 fed-heap copies/frame with
+/// city-spin `MORFIN_CARD_TIMES` showed ~2,000–3,100 fed-heap copies/frame with
 /// ~593 B average gap (`> 512 B`), stalling the graphics queue 0.73 ms behind
 /// the copy queue; 2048 B + 1 MiB budget cuts copy-queue waits nearly in half.
 const COALESCE_GAP: u64 = 2048;
-/// Maximum cached-RAM scratch buffered before forcing a flush to upload staging.
+/// maximum cached-RAM scratch buffered before forcing a flush to upload staging.
 const SCRATCH_CAP: usize = 4 << 20;
-/// Maximum cached-RAM scratch buffered per shard between submissions before
+/// maximum cached-RAM scratch buffered per shard between submissions before
 /// falling back to the unlocked direct staging path for that piece.
 const SHARD_SCRATCH_CAP: usize = 1 << 20;
-/// Maximum length of a single coalesced upload span (caps both `block_buf` and
+/// maximum length of a single coalesced upload span (caps both `block_buf` and
 /// per-block upload staging allocation even under sparse 1-byte writes).
 const MAX_SPAN_BYTES: u64 = 256 << 10;
 const CHUNK_BUDGET: usize = MAX_SPAN_BYTES as usize;
-/// Maximum total gap bytes bridged across one flush batch.
+/// maximum total gap bytes bridged across one flush batch.
 const MAX_BRIDGED_GAP_BYTES: u64 = 1024 << 10;
 
 static HEAP_SCATTER_FAILED: AtomicBool = AtomicBool::new(false);
@@ -383,7 +383,7 @@ pub(crate) fn note_heap_scatter_failed() {
     HEAP_SCATTER_FAILED.store(true, Ordering::Release);
 }
 
-/// Use one switch for graphics scatter, drain scheduling and the gap default.
+/// use one switch for graphics scatter, drain scheduling and the gap default.
 pub(crate) fn heap_scatter_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     let on = *ON.get_or_init(|| scatter_requested(std::env::var("MORFIN_HEAP_SCATTER").ok().as_deref()));
@@ -410,8 +410,8 @@ fn scatter_defaults_off_to_copy_queue_and_opt_in_enables_zero_gap() {
     }
 }
 
-// Scatter can consume a direct arena piece without an intermediate RAM
-// snapshot. Keep small writes in cached RAM for cross-shard coalescing.
+// scatter can consume a direct arena piece without an intermediate RAM
+// snapshot. keep small writes in cached RAM for cross-shard coalescing.
 fn scratch_limit(scatter: bool) -> usize {
     if scatter { 255 } else { SMALL_MAX }
 }
@@ -423,7 +423,7 @@ fn coalesce_gap() -> u64 {
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
     });
-    // Scatter entries are cheap. Avoid reading and staging unwritten bytes.
+    // scatter entries are cheap. avoid reading and staging unwritten bytes.
     explicit.unwrap_or_else(|| default_gap(heap_scatter_enabled()))
 }
 
@@ -436,7 +436,7 @@ fn coalesce_on() -> bool {
     })
 }
 
-/// Common interface for snapshotted small writes (`SmallWrite` in the single-lock
+/// common interface for snapshotted small writes (`SmallWrite` in the single-lock
 /// feed and `ShardedSmallWrite` in the 8-shard path) so both share the exact
 /// same coalescing and block-assembly logic.
 trait SmallEntry: Copy {
@@ -445,8 +445,8 @@ trait SmallEntry: Copy {
     fn order_key(&self) -> u64;
 }
 
-/// A snapshotted small fed-heap write buffered in `Feed::scratch`.
-/// Every entry has `len > 0`, so `scratch_off` is strictly monotonically
+/// a snapshotted small fed-heap write buffered in `Feed::scratch`.
+/// every entry has `len > 0`, so `scratch_off` is strictly monotonically
 /// increasing in chronological capture order across partial flush retries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SmallWrite {
@@ -470,7 +470,7 @@ impl SmallEntry for SmallWrite {
     }
 }
 
-/// A snapshotted small fed-heap write buffered in a shard's cached-RAM scratch
+/// a snapshotted small fed-heap write buffered in a shard's cached-RAM scratch
 /// buffer, tagged with its global [`SEQ`] number and owning shard index so
 /// cross-shard coalescing preserves exact chronological last-writer-wins order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -497,7 +497,7 @@ impl SmallEntry for ShardedSmallWrite {
     }
 }
 
-/// A coalesced `[start, end)` upload span referencing a contiguous slice
+/// a coalesced `[start, end)` upload span referencing a contiguous slice
 /// `writes[first..first + count]` inside the sorted `writes` buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CoalescedBlock {
@@ -508,7 +508,7 @@ struct CoalescedBlock {
     has_overlap: bool,
 }
 
-/// Start the subtraction at the first intersecting interval. The usual
+/// start the subtraction at the first intersecting interval. the usual
 /// writeback or released page is wholly outside the card-owned heaps.
 #[inline]
 fn intersecting_tail(from: usize, to: usize, skip: &[(usize, usize)]) -> Option<&[(usize, usize)]> {
@@ -523,13 +523,13 @@ fn intersects_sorted(from: usize, to: usize, skip: &[(usize, usize)]) -> bool {
     intersecting_tail(from, to, skip).is_some()
 }
 
-/// Groups `writes` in-place into strictly disjoint coalesced `[start, end)`
+/// groups `writes` in-place into strictly disjoint coalesced `[start, end)`
 /// blocks appended to `out`.
 ///
-/// Strictly overlapping writes (`w.at < last.end`) always merge into the active
+/// strictly overlapping writes (`w.at < last.end`) always merge into the active
 /// block so adjacent emitted blocks never overlap (preserving chronological
-/// last-writer-wins across `copy_runs`). Touching writes merge while the span
-/// stays within `max_span`. Gaps up to `max_gap` merge when `max_gap > 0`, the
+/// last-writer-wins across `copy_runs`). touching writes merge while the span
+/// stays within `max_span`. gaps up to `max_gap` merge when `max_gap > 0`, the
 /// title-memory gap `[heap_start + last.end, heap_start + w.at)` does not
 /// intersect `cards_own`, the resulting span stays within `max_span`, and
 /// cumulative bridged gap bytes stay within `max_total_gap` (reserving 25% of
@@ -599,7 +599,7 @@ fn coalesce_spans_into<W: SmallEntry>(
             out.push(CoalescedBlock { start: w_at, end: w_end, first: idx, count: 1, has_overlap: false });
         }
     }
-    // Split any oversized overlap chain into strictly disjoint `<= max_span`
+    // split any oversized overlap chain into strictly disjoint `<= max_span`
     // windows so `block_buf` and upload staging stay bounded while preserving
     // chronological last-writer-wins semantics across the shared `group`.
     let cap = max_span.max(1);
@@ -627,10 +627,10 @@ fn coalesce_spans_into<W: SmallEntry>(
     }
 }
 
-/// Assembles the exact bytes for coalesced block `[span_start, span_end)` into
+/// assembles the exact bytes for coalesced block `[span_start, span_end)` into
 /// `out`: scans `group` to fill uncovered gaps via `read_gap(heap_offset, dst)`
 /// (only called for gaps verified outside `cards_own`, where title memory is
-/// CPU-owned). Replay in chronological `order_key` order, clipping the
+/// CPU-owned). replay in chronological `order_key` order, clipping the
 /// snapshotted writes to `[span_start, span_end)` so later
 /// overlapping writes win byte-for-byte.
 fn assemble_block_with<'a, W: SmallEntry>(
@@ -642,8 +642,8 @@ fn assemble_block_with<'a, W: SmallEntry>(
     mut read_gap: impl FnMut(u64, &mut [u8]),
 ) {
     debug_assert_eq!(out.len(), (span_end - span_start) as usize);
-    // A pair covering this exact window needs neither a gap scan nor a sort.
-    // Clipped pairs still go through the window replay below.
+    // a pair covering this exact window needs neither a gap scan nor a sort.
+    // clipped pairs still go through the window replay below.
     if let [a, b] = group
         && a.at() == span_start
         && b.at() <= a.at() + u64::from(a.len())
@@ -656,9 +656,9 @@ fn assemble_block_with<'a, W: SmallEntry>(
         }
         return;
     }
-    // Split windows share the whole address-sorted group. Only a small
+    // split windows share the whole address-sorted group. only a small
     // write starting within SMALL_MAX bytes of the window can reach it
-    // from the left. Keep the full group for retries and queue sequencing.
+    // from the left. keep the full group for retries and queue sequencing.
     debug_assert!(group.is_sorted_by_key(|w| w.at()));
     debug_assert!(group.iter().all(|w| w.len() as usize <= SMALL_MAX));
     let floor = span_start.saturating_sub(SMALL_MAX as u64);
@@ -674,8 +674,8 @@ fn assemble_block_with<'a, W: SmallEntry>(
     };
     let more = last < group.len();
     let group = &mut group[first..last];
-    // When address order is also capture order, fill gaps as we copy.
-    // Otherwise discover gaps before replay changes the address order.
+    // when address order is also capture order, fill gaps as we copy.
+    // otherwise discover gaps before replay changes the address order.
     let ordered = group.is_sorted_by_key(|w| w.order_key());
     let mut cursor = span_start;
     if !ordered {
@@ -708,7 +708,7 @@ fn assemble_block_with<'a, W: SmallEntry>(
     if cursor < span_end {
         read_gap(cursor, &mut out[(cursor - span_start) as usize..]);
     }
-    // Restore address order for the next window even when the only
+    // restore address order for the next window even when the only
     // remaining bytes come from a write that straddles this boundary.
     if !ordered && (more || cursor > span_end) {
         group.sort_unstable_by_key(|w| w.at());
@@ -734,7 +734,7 @@ fn assemble_block(
     );
 }
 
-/// Compacts `scratch` in-place to retain only the bytes referenced by `pending`,
+/// compacts `scratch` in-place to retain only the bytes referenced by `pending`,
 /// preserving chronological `scratch_off` ordering.
 fn compact_pending_writes(pending: &mut [SmallWrite], scratch: &mut Vec<u8>) {
     if pending.is_empty() {
@@ -755,7 +755,7 @@ fn compact_pending_writes(pending: &mut [SmallWrite], scratch: &mut Vec<u8>) {
     scratch.truncate(new_off);
 }
 
-/// Returns whether a direct write `[rel_from, rel_to)` intersects any buffered
+/// returns whether a direct write `[rel_from, rel_to)` intersects any buffered
 /// small write or lies within `pad` bytes of one (which could be bridged during
 /// coalescing). `[min_at, max_end)` is the bounding envelope of `pending`.
 fn pending_conflicts(
@@ -774,7 +774,7 @@ fn pending_conflicts(
     pending.iter().any(|w| w.at < hi && w.at + u64::from(w.len) > lo)
 }
 
-/// Keeps the unflushed bytes, including the tail of a split overlap group.
+/// keeps the unflushed bytes, including the tail of a split overlap group.
 fn retain_unflushed_writes(writes: &mut Vec<SmallWrite>, first: usize, start: u64) {
     writes.drain(..first);
     writes.retain_mut(|write| {
@@ -791,18 +791,18 @@ fn retain_unflushed_writes(writes: &mut Vec<SmallWrite>, first: usize, start: u6
     });
 }
 
-/// What the feed holds, under one lock: an announcement takes its bytes and
+/// what the feed holds, under one lock: an announcement takes its bytes and
 /// queues its copy under it, so the copies are queued in the order the
 /// bytes were taken, whatever threads announce.
 ///
-/// The lock protects what the feed holds; the host's calls that make memory
+/// the lock protects what the feed holds; the host's calls that make memory
 /// (upload memory, `crate::staging`) are made with no lock held, since every
-/// submission takes this lock ([`send`]). Where a range needs upload memory
+/// submission takes this lock ([`send`]). where a range needs upload memory
 /// not yet made, the announcement lets the lock go, has it made, takes the
 /// lock again and goes on from that range ([`written`], [`fill`]).
 struct Feed {
     heap: Option<Heap>,
-    /// Announcements before the heap was published. The unlocked first
+    /// announcements before the heap was published. the unlocked first
     /// fill must be discarded if even one was dropped during its read.
     before_fill: u64,
     /// `MORFIN_HEAP_DIRECT`: where the CPU maps the card buffer, when
@@ -816,17 +816,17 @@ struct Feed {
     scratch: Vec<u8>,
     block_buf: Vec<u8>,
     staging: Staging,
-    /// The ranges the card alone writes, `[from, to)`, sorted and apart
+    /// the ranges the card alone writes, `[from, to)`, sorted and apart
     /// ([`cards_own`]).
     cards_own: Vec<(usize, usize)>,
-    /// The heap's named parts ([`regions`]), for the check's report.
+    /// the heap's named parts ([`regions`]), for the check's report.
     #[cfg(feature = "diagnostics")]
     regions: Vec<Region>,
-    /// With the check ([`check_on`]): the heap's bytes as the feed queued
+    /// with the check ([`check_on`]): the heap's bytes as the feed queued
     /// them, from the heap's start.
     #[cfg(feature = "diagnostics")]
     model: Option<Vec<u8>>,
-    /// With the check: the differing ranges of lists' reads being followed
+    /// with the check: the differing ranges of lists' reads being followed
     /// to the announcements that cover them.
     #[cfg(feature = "diagnostics")]
     follow: Follow,
@@ -853,10 +853,10 @@ static FEED: Mutex<Feed> = Mutex::new(Feed {
     follow: Follow::new(),
 });
 
-/// The transient pool's title range `[from, to)` ([`transient_pool`]).
+/// the transient pool's title range `[from, to)` ([`transient_pool`]).
 static TRANSIENT: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
-/// The title's transient pool is `[range.0, range.1)` of title memory: the
+/// the title's transient pool is `[range.0, range.1)` of title memory: the
 /// check leaves it out ([`flipped`]).
 pub fn transient_pool(range: (usize, usize)) {
     TRANSIENT[0].store(range.0 as u64, Ordering::Relaxed);
@@ -875,7 +875,7 @@ fn feed() -> std::sync::MutexGuard<'static, Feed> {
     FEED.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Releases idle upload arenas of the feed and of its shards ([`shards`]).
+/// releases idle upload arenas of the feed and of its shards ([`shards`]).
 pub(crate) fn trim_uploads(finished: u64, now: u64) {
     let mut released = match FEED.try_lock() {
         Ok(mut feed) => feed.staging.trim(finished, now).len(),
@@ -894,11 +894,11 @@ pub(crate) fn trim_uploads(finished: u64, now: u64) {
     }
 }
 
-/// The heap's title range `[start, end)` once its card buffer is made (0, 0
-/// before): asked with no lock. Set once, under the feed's lock.
+/// the heap's title range `[start, end)` once its card buffer is made (0, 0
+/// before): asked with no lock. set once, under the feed's lock.
 static RANGE: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
-// fill publishes the end last. Seeing a nonzero end must precede reading
+// fill publishes the end last. seeing a nonzero end must precede reading
 // the base used to convert a title address to a GPU buffer offset.
 #[inline]
 fn published_range(range: &[AtomicU64; 2]) -> (usize, usize) {
@@ -909,10 +909,10 @@ fn published_range(range: &[AtomicU64; 2]) -> (usize, usize) {
     (range[0].load(Ordering::Relaxed) as usize, end as usize)
 }
 
-/// Whether copies are queued (asked at every submission).
+/// whether copies are queued (asked at every submission).
 static QUEUED: AtomicBool = AtomicBool::new(false);
 
-/// Since the last frame line: per [`Event`], copies queued and their bytes;
+/// since the last frame line: per [`Event`], copies queued and their bytes;
 /// then ranges refused (in the card's own memory) and their bytes; ranges
 /// dropped before the card buffer was made and their bytes; reads of title
 /// memory that faulted and went through the kernel; microseconds the
@@ -924,7 +924,7 @@ const FAULTED: usize = 2 * EVENTS + 4;
 #[cfg(feature = "diagnostics")]
 const HELD_US: usize = 2 * EVENTS + 5;
 
-/// Keep clock reads and the timing counter out of both hot lock paths
+/// keep clock reads and the timing counter out of both hot lock paths
 /// unless diagnostics are built in.
 struct FeedTimer(#[cfg(feature = "diagnostics")] std::time::Instant);
 
@@ -946,7 +946,7 @@ fn count(at: usize, n: u64) {
     COUNTS[at].fetch_add(n, Ordering::Relaxed);
 }
 
-/// Upload buffers made for the feed since the start: arenas, buffers of
+/// upload buffers made for the feed since the start: arenas, buffers of
 /// their own; and their bytes.
 static MADE: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
@@ -957,8 +957,8 @@ fn uploads_made(arena: bool, bytes: u64) {
     MADE[2 + i].fetch_add(bytes, Ordering::Relaxed);
 }
 
-/// Copies `len` bytes of title memory at `src` into `dst` (upload memory
-/// of ours). The source lies in the heap's range, which the runtime's views
+/// copies `len` bytes of title memory at `src` into `dst` (upload memory
+/// of ours). the source lies in the heap's range, which the runtime's views
 /// showed whole when the card buffer was made and which stays reserved for
 /// the run, so it is read where it is; a fault all the same goes to the
 /// kernel's read, and a range the kernel cannot read either is zeros.
@@ -969,7 +969,7 @@ fn take(src: usize, dst: *mut u8, len: usize) {
     take_through_kernel(src, dst, len);
 }
 
-// read_title can retry the very same guarded copy. After a fault go
+// read_title can retry the very same guarded copy. after a fault go
 // straight to the kernel, keeping the destination raw until initialized.
 #[cold]
 fn take_through_kernel(src: usize, dst: *mut u8, len: usize) {
@@ -983,7 +983,7 @@ fn take_through_kernel(src: usize, dst: *mut u8, len: usize) {
     let mut done = 0;
     let ok = crate::vmcalls::timed(
         // SAFETY: the private staging cut or mapped destination has len
-        // writable bytes. The kernel validates the source.
+        // writable bytes. the kernel validates the source.
         || unsafe { ReadProcessMemory(GetCurrentProcess(), src as _, dst.cast(), len, &mut done) },
         |_| crate::vmcalls::Vm::Read,
     );
@@ -994,7 +994,7 @@ fn take_through_kernel(src: usize, dst: *mut u8, len: usize) {
     }
 }
 
-/// Appends `len` bytes of title memory at `src` into `scratch` without
+/// appends `len` bytes of title memory at `src` into `scratch` without
 /// zero-filling the newly reserved tail first, returning the start offset.
 #[inline]
 fn append_taken(scratch: &mut Vec<u8>, src: usize, len: usize) -> usize {
@@ -1010,7 +1010,7 @@ fn append_taken(scratch: &mut Vec<u8>, src: usize, len: usize) -> usize {
     off
 }
 
-/// Whether a consecutive queued copy `(arena, offset, at, len)` from the same
+/// whether a consecutive queued copy `(arena, offset, at, len)` from the same
 /// staging arena buffer can be coalesced into the previous entry `(prev_arena,
 /// prev_offset, prev_at, prev_len, prev_pieces)` without introducing any gap.
 #[inline]
@@ -1051,8 +1051,8 @@ impl Feed {
         }
     }
 
-    /// Flushes `pending_small` into `self.queued` as coalesced sequential
-    /// upload-staging writes. Returns `Err(want)` if upload staging needs a new
+    /// flushes `pending_small` into `self.queued` as coalesced sequential
+    /// upload-staging writes. returns `Err(want)` if upload staging needs a new
     /// buffer; remaining blocks stay in `pending_small` to resume on retry.
     fn flush_pending(&mut self, made: &mut Option<Made>) -> Result<(), Want> {
         if self.pending_small.is_empty() {
@@ -1075,7 +1075,7 @@ impl Feed {
                 false
             }
         };
-        // Keep gap bridging disabled while `cards_own` is empty (before the first
+        // keep gap bridging disabled while `cards_own` is empty (before the first
         // frame-heap flip registers GPU-written heaps 4 & 5) or when MORFIN_HEAP_CHECK=1
         // is active, so CPU-side gap reads can never overwrite GPU-owned ranges.
         let max_gap = if self.cards_own.is_empty() || check_active { 0 } else { coalesce_gap() };
@@ -1095,7 +1095,7 @@ impl Feed {
             let piece = match self.staging.cut_from(block_len as u64, made) {
                 Ok(p) => p,
                 Err(want) => {
-                    // Keep remaining un-flushed writes in `pending_small` so
+                    // keep remaining un-flushed writes in `pending_small` so
                     // retrying after `want.make()` emits them in exact order.
                     retain_unflushed_writes(&mut writes, block.first, block.start);
                     compact_pending_writes(&mut writes, &mut self.scratch);
@@ -1109,7 +1109,7 @@ impl Feed {
             let data = piece.data;
             let group = &mut writes[block.first..block.first + block.count];
             if !block.has_overlap {
-                // Non-overlapping writes are already sorted by `w.at`: stream
+                // non-overlapping writes are already sorted by `w.at`: stream
                 // strictly sequentially into write-combined upload memory.
                 let mut cursor = block.start;
                 for w in group.iter() {
@@ -1163,12 +1163,12 @@ impl Feed {
         Ok(())
     }
 
-    /// Appends a queued copy, coalescing with the previous entry when both
+    /// appends a queued copy, coalescing with the previous entry when both
     /// come from the same staging arena and touch contiguously in both upload
     /// offset and card-buffer destination.
     fn push_queued(&mut self, piece: Piece, at: u64, len: u64) {
         let Piece { buffer, offset, data, arena } = piece;
-        // An appended piece may cross into a new stripe. Mark every
+        // an appended piece may cross into a new stripe. mark every
         // piece, even if it won't get its own queue entry.
         if self.direct != 0 {
             direct::queued(at as usize, (at + len) as usize);
@@ -1199,7 +1199,7 @@ impl Feed {
         }
     }
 
-    /// Title bytes `[from, to)` of the heap into upload memory, and their
+    /// title bytes `[from, to)` of the heap into upload memory, and their
     /// copy queued, in this one section of the feed's lock. `made`: upload
     /// memory made for this range's [`Want`] with the lock let go, taken
     /// first; what of it is not used stays there for the caller to drop
@@ -1230,7 +1230,7 @@ impl Feed {
             }
             return Ok(());
         }
-        // Preserve strict chronological ordering only when the direct large
+        // preserve strict chronological ordering only when the direct large
         // write overlaps or lies within a bridgeable gap of buffered writes.
         let rel_from = (from - start) as u64;
         let rel_to = (to - start) as u64;
@@ -1262,8 +1262,8 @@ impl Feed {
             self.push_queued(piece, at, len);
             data
         };
-        // With the check: take into the model first, then upload memory.
-        // A queued snapshot remains private until send takes the feed lock.
+        // with the check: take into the model first, then upload memory.
+        // a queued snapshot remains private until send takes the feed lock.
         #[cfg(feature = "diagnostics")]
         if let Some(model) = &mut self.model {
             let beside = &mut model[from - start..to - start];
@@ -1278,13 +1278,13 @@ impl Feed {
     }
 
     /// `MORFIN_HEAP_DIRECT`: title bytes `[from, to)` of the heap to be written
-    /// in place into the card buffer, where [`direct::may`] allows it. The
+    /// in place into the card buffer, where [`direct::may`] allows it. the
     /// decision and the stripes' marks are made in this section of the
     /// feed's lock, so in order with the copies queued around it (never the
     /// shard path: announcements travel the feed's lock while in use); the bytes
     /// themselves are written by the caller once the lock is let go
     /// (`later`, counted in [`direct::writing`] so a cut waits for them).
-    /// With the check they are written here, through the model. False: not
+    /// with the check they are written here, through the model. False: not
     /// taken (always, with the switch off); the caller queues the range.
     fn put_direct(
         &mut self,
@@ -1297,7 +1297,7 @@ impl Feed {
         if self.direct == 0 {
             return Ok(false);
         }
-        // Buffered small writes hold older bytes: queue them first (marked
+        // buffered small writes hold older bytes: queue them first (marked
         // pending, so `may` below holds the stripe if they overlap).
         self.flush_pending(made)?;
         if !direct::may(from - start, to - start) {
@@ -1305,7 +1305,7 @@ impl Feed {
         }
         let dst = (self.direct + (from - start)) as *mut u8;
         direct::wrote(from - start, to - start);
-        // With the check: take into the model first, then the card buffer
+        // with the check: take into the model first, then the card buffer
         // (write-combined: not read back).
         #[cfg(feature = "diagnostics")]
         if let Some(model) = &mut self.model {
@@ -1321,12 +1321,12 @@ impl Feed {
     }
 }
 
-/// Cache-line-isolated counter for cross-shard copy ordering so hot `SEQ`
+/// cache-line-isolated counter for cross-shard copy ordering so hot `SEQ`
 /// increments do not false-share with `QUEUED`, `RANGE` or `GENERATION`.
 #[repr(align(64))]
 struct AlignedU64(AtomicU64);
 
-/// The order of every copy queued, across the feed and its shards.
+/// the order of every copy queued, across the feed and its shards.
 static SEQ: AlignedU64 = AlignedU64(AtomicU64::new(0));
 
 #[inline]
@@ -1334,7 +1334,7 @@ fn next_seq() -> u64 {
     SEQ.0.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Merges a copy numbered `seq` into `queue`'s last copy (`merge`, which
+/// merges a copy numbered `seq` into `queue`'s last copy (`merge`, which
 /// changes it only when it returns true) when `seq` directly follows that
 /// copy's number: a merged copy keeps the earlier number, so it may merge only
 /// when no copy anywhere was numbered between the two.
@@ -1346,7 +1346,7 @@ fn merge_if_next<T>(queue: &mut [T], seq: u64, seq_of: impl Fn(&T) -> u64, merge
 }
 
 // ---------------------------------------------------------------------------
-// Shards (larpcity/larp#3859). Each title thread announces through one shard
+// shards (larpcity/larp#3859). each title thread announces through one shard
 // of its own choosing (round robin at its first announcement): a lock, upload
 // memory and a queue of its own, so title job threads announcing thousands of
 // ranges a frame do not all contend on one global lock, and copies happen
@@ -1357,7 +1357,7 @@ const SHARDS_MADE: usize = 8;
 struct Shard {
     staging: Staging,
     queued: Vec<Queued>,
-    /// Small announcements (`<= SMALL_MAX`) snapshotted into cached RAM under
+    /// small announcements (`<= SMALL_MAX`) snapshotted into cached RAM under
     /// this shard's uncontended lock, then coalesced across all shards at
     /// `send()` time into a handful of large sequential `CopyBufferRegion`s.
     pending_small: Vec<ShardedSmallWrite>,
@@ -1369,8 +1369,8 @@ struct Shard {
     counts: [u64; 2 * EVENTS + 6],
 }
 
-/// Submitter-side coalescer for sharded small writes (`written_sharded`).
-/// Lives behind its own mutex so coalescing, gap bridging, and upload-staging
+/// submitter-side coalescer for sharded small writes (`written_sharded`).
+/// lives behind its own mutex so coalescing, gap bridging, and upload-staging
 /// bursts run completely outside `FEED` and all 8 `Shard` locks.
 struct SubmitCoalescer {
     staging: Staging,
@@ -1400,9 +1400,9 @@ static SUBMIT_COALESCE: Mutex<SubmitCoalescer> = Mutex::new(SubmitCoalescer {
     cards_own: None,
 });
 
-/// Merges `cards_own` with every large `queued` write's title-address span (and
+/// merges `cards_own` with every large `queued` write's title-address span (and
 /// any `extra` small-write spans) into sorted, disjoint non-bridgeable barrier
-/// ranges in `out`. Passing `out` to `coalesce_spans_into` guarantees no bridged
+/// ranges in `out`. passing `out` to `coalesce_spans_into` guarantees no bridged
 /// gap can ever overwrite `cards_own` OR an adjacent large/overlapping write,
 /// allowing full `COALESCE_GAP` coalescing even when large writes sit right next
 /// to small writes.
@@ -1446,11 +1446,11 @@ fn build_skip_ranges(
     out.truncate(write + 1);
 }
 
-/// Each queued copy is (start, exclusive end, sequence number). Keep the
+/// each queued copy is (start, exclusive end, sequence number). keep the
 /// actual queue in capture order and sort only the intersecting spans.
-/// Partitions `writes` in-place into:
+/// partitions `writes` in-place into:
 /// - `writes` (clean): small writes strictly disjoint from every large write in
-///   `queued` AND from every write moved to `overlap_out`. These commute with
+///   `queued` AND from every write moved to `overlap_out`. these commute with
 ///   everything and coalesce in one pass with full `COALESCE_GAP` (using
 ///   `build_skip_ranges` to avoid bridging across `queued` or `overlap_out`).
 /// - `overlap_out`: the rare small writes that literally overlap a large write
@@ -1479,13 +1479,13 @@ fn partition_overlapping_small_writes(
     if spans.is_empty() {
         return;
     }
-    // A lone queued copy in a hole is cheaper to reject with one scan.
+    // a lone queued copy in a hole is cheaper to reject with one scan.
     if let &[(lo, hi, _)] = spans.as_slice()
         && !writes.iter().any(|w| w.at + u64::from(w.len) > lo && w.at < hi)
     {
         return;
     }
-    // All copies cover the whole batch: no address sorting or copying needed.
+    // all copies cover the whole batch: no address sorting or copying needed.
     if spans.iter().all(|&(lo, hi, _)| lo <= small_min && hi >= small_max) {
         conflict_seqs.extend(spans.iter().map(|s| s.2));
         conflict_seqs.sort_unstable();
@@ -1500,7 +1500,7 @@ fn partition_overlapping_small_writes(
     let mut clean = 0;
     let mut i = 0;
     while i < writes.len() {
-        // Strict overlaps form a continuous component. Touching endpoints
+        // strict overlaps form a continuous component. touching endpoints
         // alone must not move the next write into a different epoch.
         let first = i;
         let start = writes[i].at;
@@ -1510,7 +1510,7 @@ fn partition_overlapping_small_writes(
             end = end.max(writes[i].at + u64::from(writes[i].len));
             i += 1;
         }
-        // A queued copy can meet many components. Record it once and
+        // a queued copy can meet many components. record it once and
         // carry only the farthest end forward to the next component.
         while let Some(&(_, hi, seq)) = queued.next_if(|s| s.0 < end) {
             if hi > start {
@@ -1521,7 +1521,7 @@ fn partition_overlapping_small_writes(
         if start < covered_to {
             overlap_out.extend_from_slice(&writes[first..i]);
         } else if queued.peek().is_none() {
-            // No remaining copy reaches this component or the sorted tail.
+            // no remaining copy reaches this component or the sorted tail.
             if clean != first {
                 writes.copy_within(first.., clean);
             }
@@ -1539,7 +1539,7 @@ fn partition_overlapping_small_writes(
     conflict_seqs.dedup();
 }
 
-/// Split windows are consecutive and share a complete group. Cache the
+/// split windows are consecutive and share a complete group. cache the
 /// newest snapshot, not its index, because replay can reorder the group.
 #[derive(Default)]
 struct GroupSequence {
@@ -1561,7 +1561,7 @@ impl GroupSequence {
         self.latest
     }
 
-    // Tequila v0.2.0 (#669). When the newest write covers this entire
+    // tequila v0.2.0 (#669). when the newest write covers this entire
     // window, copy from the shard directly and leave block_buf untouched.
     fn overlap_bytes<'a>(
         &mut self,
@@ -1589,8 +1589,8 @@ impl GroupSequence {
     }
 }
 
-/// The full-coverage path can swap the clean and overlapping vectors.
-/// Apply the same retention limit whichever vector received the burst.
+/// the full-coverage path can swap the clean and overlapping vectors.
+/// apply the same retention limit whichever vector received the burst.
 fn clear_submit_batch<T>(batch: &mut Vec<T>) {
     batch.clear();
     if batch.capacity() > 65_536 {
@@ -1631,7 +1631,7 @@ impl ChunkStaging for SubmitUploads<'_> {
         let Piece { offset, data, arena, .. } = piece;
         self.chunks.push(piece);
         // SAFETY: this fresh cut is exclusively writable for the duration
-        // of the borrow. Its mapping may contain uninitialized padding.
+        // of the borrow. its mapping may contain uninitialized padding.
         let data = unsafe { std::slice::from_raw_parts_mut(data.cast(), bytes) };
         Some(ChunkCut { index, offset, arena, data })
     }
@@ -1645,7 +1645,7 @@ fn shard_bytes<'a>(scratches: &'a [Vec<u8>], w: &ShardedSmallWrite) -> &'a [u8] 
     &scratches[usize::from(w.shard)][w.scratch_off as usize..][..usize::from(w.len)]
 }
 
-/// Coalesces one conflict-free epoch. Only the final contiguous copy of a
+/// coalesces one conflict-free epoch. only the final contiguous copy of a
 /// chunk touches write-combined memory. GPU copies exclude alignment padding.
 #[allow(clippy::too_many_arguments)]
 fn flush_sharded_batch(
@@ -1674,7 +1674,7 @@ fn flush_sharded_batch(
             bytes += padded;
             count += 1;
         }
-        // Coalescing splits even long overlap chains at MAX_SPAN_BYTES.
+        // coalescing splits even long overlap chains at MAX_SPAN_BYTES.
         debug_assert!(count > 0);
         let (chunk, rest) = remaining.split_at(count);
         remaining = rest;
@@ -1684,7 +1684,7 @@ fn flush_sharded_batch(
         };
         let direct = count == 1 && !chunk[0].has_overlap && chunk[0].count == 1;
         if !direct && block_buf.len() < bytes {
-            // Retain the high-water length across epochs. Never zero padding
+            // retain the high-water length across epochs. never zero padding
             // again or grow geometrically beyond the submit retention cap.
             block_buf.reserve_exact(CHUNK_BUDGET - block_buf.len());
             block_buf.resize(bytes, 0);
@@ -1743,14 +1743,14 @@ fn flush_sharded_batch(
         let src = borrowed.unwrap_or_else(|| &block_buf[..bytes]);
         let dst = &mut data[..src.len()];
         // SAFETY: src is either the one snapshot or the complete assembled
-        // chunk. The separate mapped cut has room for all padded blocks.
+        // chunk. the separate mapped cut has room for all padded blocks.
         unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), dst.as_mut_ptr().cast(), src.len()) };
         staging.taken(arena, number);
     }
     blocks.clear();
 }
 
-/// Writers of a shard still taking bytes, by the parity of their generation.
+/// writers of a shard still taking bytes, by the parity of their generation.
 #[repr(align(128))]
 struct ShardWriting([std::sync::atomic::AtomicUsize; 2]);
 
@@ -1758,7 +1758,7 @@ static SHARD_WRITING: [ShardWriting; MAX_SHARDS] =
     [const { ShardWriting([const { std::sync::atomic::AtomicUsize::new(0) }; 2]) }; MAX_SHARDS];
 const MAX_SHARDS: usize = 32;
 
-/// Whether [`CARDS_OWN`] holds any range: when not, an announcement skips it.
+/// whether [`CARDS_OWN`] holds any range: when not, an announcement skips it.
 static CARDS_OWN_ANY: AtomicBool = AtomicBool::new(false);
 
 impl Shard {
@@ -1774,7 +1774,7 @@ impl Shard {
         }
     }
 
-    /// Snapshot and number a small write under the same shard lock. If
+    /// snapshot and number a small write under the same shard lock. if
     /// scratch is full the caller stages it without dropping that lock.
     #[inline]
     fn snapshot(&mut self, index: usize, start: usize, from: usize, len: usize, event: Event) -> bool {
@@ -1811,7 +1811,7 @@ fn shards() -> &'static Shards {
     })
 }
 
-/// This thread's shard, and its index.
+/// this thread's shard, and its index.
 fn my_shard(shards: &'static Shards) -> (usize, &'static Mutex<Shard>) {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     thread_local! {
@@ -1827,10 +1827,10 @@ fn my_shard(shards: &'static Shards) -> (usize, &'static Mutex<Shard>) {
     (i, &shards[i])
 }
 
-/// The card's own ranges as last told ([`cards_own`]), read without the feed's lock.
+/// the card's own ranges as last told ([`cards_own`]), read without the feed's lock.
 static CARDS_OWN: std::sync::RwLock<Option<Arc<Vec<(usize, usize)>>>> = std::sync::RwLock::new(None);
 
-/// Moved each time [`CARDS_OWN`] changes (after it is written).
+/// moved each time [`CARDS_OWN`] changes (after it is written).
 static CARDS_OWN_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// `f` given [`CARDS_OWN`] as this thread last took it, refreshed when
@@ -1854,7 +1854,7 @@ fn cards_own_mine<R>(f: impl FnOnce(Option<&[(usize, usize)]>) -> R) -> R {
 /// already loaded from `RANGE` by [`written`], `stop != 0`):
 /// false when the shards are off (the caller goes the feed's way).
 fn written_sharded(address: usize, end: usize, start: usize, stop: usize, event: Event) -> bool {
-    // Direct marks are ordered under the feed lock. Check after range publication.
+    // Direct marks are ordered under the feed lock. check after range publication.
     if direct::in_use() || !outside_lock() {
         return false;
     }
@@ -1890,7 +1890,7 @@ fn written_sharded(address: usize, end: usize, start: usize, stop: usize, event:
     let (index, shard) = my_shard(shards);
     let limit = if coalesce_on() { scratch_limit(heap_scatter_enabled()) } else { 0 };
     let mut held = shard.lock().unwrap_or_else(|e| e.into_inner());
-    // Draw records and other unsplit small writes need neither an upload
+    // draw records and other unsplit small writes need neither an upload
     // allocation nor the pending writer array and retry loop.
     if split.is_none() && to - from <= limit && held.snapshot(index, start, from, to - from, event) {
         publish_queued();
@@ -1907,7 +1907,7 @@ fn publish_queued() {
     }
 }
 
-/// Large and split announcements. Keep the first lock through the first
+/// large and split announcements. keep the first lock through the first
 /// cut, then release it before copying or obtaining new staging memory.
 fn stage_pieces(
     first: std::sync::MutexGuard<'static, Shard>,
@@ -1991,11 +1991,11 @@ fn stage_pieces(
     }
 }
 
-/// Every shard's large-write queue and small-write scratch, taken for submission
+/// every shard's large-write queue and small-write scratch, taken for submission
 /// `number` with all shards held briefly and released immediately; large writes
 /// are merged into `feed_queued` in [`SEQ`] order, while small writes are moved
 /// into `sc` to be coalesced completely outside the shard locks.
-/// Returns `(generation, small_min_at, small_max_end)`.
+/// returns `(generation, small_min_at, small_max_end)`.
 fn take_all(number: u64, feed_queued: &mut Vec<Queued>, sc: &mut SubmitCoalescer) -> (usize, u64, u64) {
     let shards = shards();
     if sc.scratch_pool.len() < shards.len() {
@@ -2015,7 +2015,7 @@ fn take_all(number: u64, feed_queued: &mut Vec<Queued>, sc: &mut SubmitCoalescer
         }
         feed_queued.reserve(large);
         sc.writes.reserve(small);
-        // All shards were held at the generation cut. Once a shard's old
+        // all shards were held at the generation cut. once a shard's old
         // queues are detached, its next writer can use the new generation
         // even while the remaining shards are being drained.
         for (idx, mut guard) in held.into_iter().enumerate() {
@@ -2054,7 +2054,7 @@ fn take_all(number: u64, feed_queued: &mut Vec<Queued>, sc: &mut SubmitCoalescer
     (generation, small_min, small_max)
 }
 
-/// The feed's queue (`into`) with the shards' queues merged in, in [`SEQ`] order.
+/// the feed's queue (`into`) with the shards' queues merged in, in [`SEQ`] order.
 #[cfg_attr(not(test), allow(dead_code))]
 fn merge_in_seq<T>(into: &mut Vec<T>, queues: impl IntoIterator<Item = Vec<T>>, seq: impl Fn(&T) -> u64) {
     let mut sources = usize::from(!into.is_empty());
@@ -2069,7 +2069,7 @@ fn merge_in_seq<T>(into: &mut Vec<T>, queues: impl IntoIterator<Item = Vec<T>>, 
     }
 }
 
-/// A range queued under a shard's lock whose bytes are copied with the lock released.
+/// a range queued under a shard's lock whose bytes are copied with the lock released.
 struct Pending {
     src: usize,
     dst: *mut u8,
@@ -2084,7 +2084,7 @@ impl Pending {
     }
 }
 
-/// Whether announcements use the 8-shard unlocked-copy path: `MORFIN_OPT_FEED_UNLOCKED`,
+/// whether announcements use the 8-shard unlocked-copy path: `MORFIN_OPT_FEED_UNLOCKED`,
 /// on by default; set `=0` to fall back to the single-lock feed coalescer.
 fn outside_lock() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -2099,9 +2099,9 @@ fn outside_lock() -> bool {
     })
 }
 
-/// The queue's generation: moved on by each submission that takes the queue.
+/// the queue's generation: moved on by each submission that takes the queue.
 static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-/// Writers still taking bytes, by the parity of their generation.
+/// writers still taking bytes, by the parity of their generation.
 static WRITING: [std::sync::atomic::AtomicUsize; 2] =
     [const { std::sync::atomic::AtomicUsize::new(0) }; 2];
 
@@ -2109,14 +2109,14 @@ fn next_generation() -> usize {
     GENERATION.fetch_add(1, Ordering::Relaxed) & 1
 }
 
-/// Only submissions past the spin and yield phases register here.
+/// only submissions past the spin and yield phases register here.
 struct WriterWaiters(AtomicUsize);
 
 static WRITER_WAITERS: WriterWaiters = WriterWaiters(AtomicUsize::new(0));
 
 impl WriterWaiters {
     fn finish(&self, writing: &AtomicUsize, wake: impl FnOnce(*const std::ffi::c_void)) {
-        // Pair with the registration and recheck below. Either the final writer
+        // pair with the registration and recheck below. either the final writer
         // sees a waiter, or the waiter sees the completed copy before sleeping.
         if writing.fetch_sub(1, Ordering::SeqCst) == 1 && self.0.load(Ordering::SeqCst) != 0 {
             wake(writing.as_ptr().cast());
@@ -2131,7 +2131,7 @@ impl WriterWaiters {
                 break;
             }
             // SAFETY: Both values are live, aligned and the same width for this
-            // call. Keep the old 1 ms backoff if address waits are unavailable.
+            // call. keep the old 1 ms backoff if address waits are unavailable.
             unsafe {
                 crate::fence::wait_on_address(
                     writing.as_ptr().cast(),
@@ -2145,7 +2145,7 @@ impl WriterWaiters {
     }
 }
 
-/// With the locks released: waits until every writer of `generation` has
+/// with the locks released: waits until every writer of `generation` has
 /// finished copying its bytes into upload memory.
 fn writers_done(generation: usize) {
     let active_shards = &SHARD_WRITING[..SHARDS_MADE.min(MAX_SHARDS)];
@@ -2163,7 +2163,7 @@ fn writers_done(generation: usize) {
             since.get_or_insert_with(std::time::Instant::now);
             std::thread::yield_now();
         } else {
-            // Block so a lower-priority writer can finish (#266). Recheck
+            // block so a lower-priority writer can finish (#266). recheck
             // all active shards once the selected counter drains.
             if let Some(writing) = std::iter::once(&WRITING[generation])
                 .chain(active_shards.iter().map(|w| &w.0[generation]))
@@ -2196,22 +2196,22 @@ fn waited_long(waited: std::time::Duration) {
     });
 }
 
-/// No upload memory could be made for a range of the heap: it did not go
+/// no upload memory could be made for a range of the heap: it did not go
 /// up (said once).
 fn no_upload_memory() {
     static SAID: std::sync::Once = std::sync::Once::new();
     SAID.call_once(|| tracing::warn!("the fed graphics heap: no upload memory; a range did not go up (said once)"));
 }
 
-/// First fill adapted from ka1qux/clancy-larp 25f21397. The caller owns
-/// the only reference until publication. Snapshot without holding FEED,
-/// then validate under FEED before publishing. A concurrent announcement
+/// first fill adapted from ka1qux/clancy-larp 25f21397. the caller owns
+/// the only reference until publication. snapshot without holding FEED,
+/// then validate under FEED before publishing. a concurrent announcement
 /// either invalidates this snapshot or sees the published heap.
 fn mapped_fill(shadow: &mut Arc<Shadow>, start: usize, len: usize) -> Option<u64> {
     let dst = Arc::get_mut(shadow)?.fed_mapping()?;
     #[cfg(feature = "diagnostics")]
     if check_on() {
-        return None; // The queued fill also initializes the diagnostic model.
+        return None; // the queued fill also initializes the diagnostic model.
     }
     let version = {
         let feed = feed();
@@ -2221,14 +2221,14 @@ fn mapped_fill(shadow: &mut Arc<Shadow>, start: usize, len: usize) -> Option<u64
         feed.before_fill
     };
     take(start, dst, len);
-    // No submission can reference this private buffer. Drain the WC
+    // no submission can reference this private buffer. drain the WC
     // stores once before publishing it, without entering a shared epoch.
     std::sync::atomic::fence(Ordering::SeqCst);
     Some(version)
 }
 
-/// Under FEED, just before publication. Only an unchanged private
-/// snapshot can skip staging. A failed fallback must retry before the
+/// under FEED, just before publication. only an unchanged private
+/// snapshot can skip staging. a failed fallback must retry before the
 /// heap or its stripe marks become visible.
 fn first_fill<E>(
     snapshot: Option<u64>,
@@ -2243,10 +2243,10 @@ fn first_fill<E>(
     Ok(false)
 }
 
-/// Without a current mapped snapshot, queue the whole range under the
-/// feed's lock. Its upload memory is made first with no lock held
+/// without a current mapped snapshot, queue the whole range under the
+/// feed's lock. its upload memory is made first with no lock held
 /// ([`Feed`]); the lock is then taken again, and if another fill came first
-/// what was made is dropped with the lock let go. False if no upload memory
+/// what was made is dropped with the lock let go. false if no upload memory
 /// could be had for it (the heap is then not fed), or if another fill came
 /// first.
 pub(crate) fn fill(shadow: &mut Arc<Shadow>) -> bool {
@@ -2292,7 +2292,7 @@ pub(crate) fn fill(shadow: &mut Arc<Shadow>) -> bool {
             );
         }
         feed.heap = Some(Heap { start, end, shadow: shadow.clone() });
-        // A staged fill starts with every stripe pending. A mapped fill
+        // a staged fill starts with every stripe pending. a mapped fill
         // has no copy in flight (submission 0) and a real first-use mark.
         if let Some(mapped) = shadow.fed_mapping() {
             feed.direct = mapped as usize;
@@ -2320,20 +2320,20 @@ pub(crate) fn fill(shadow: &mut Arc<Shadow>) -> bool {
     }
 }
 
-/// The fed heap, if it holds title memory `[start, start + len)`: another
-/// title buffer inside the heap's shares its copy. Lock-free via [`FED`] and
+/// the fed heap, if it holds title memory `[start, start + len)`: another
+/// title buffer inside the heap's shares its copy. lock-free via [`FED`] and
 /// [`RANGE`] (set once in [`fill`] before [`RANGE`] is published).
 pub(crate) fn holding(start: u64, len: u64) -> Option<Arc<Shadow>> {
     holds(start, len).then(|| FED.get().cloned()).flatten()
 }
 
-/// Whether title memory `[at, at + len)` lies in the fed heap (two loads).
+/// whether title memory `[at, at + len)` lies in the fed heap (two loads).
 pub(crate) fn holds(at: u64, len: u64) -> bool {
     let end = RANGE[1].load(Ordering::Acquire);
     end != 0 && at >= RANGE[0].load(Ordering::Acquire) && at.saturating_add(len) <= end
 }
 
-/// Frame heaps 4 and 5 are GPU-written. Until the first flip publishes their
+/// frame heaps 4 and 5 are GPU-written. until the first flip publishes their
 /// ranges, a nonempty read must use the card's copy of the fed heap.
 pub(crate) fn touches_cards_own(at: u64, len: u64) -> bool {
     if len == 0 {
@@ -2355,7 +2355,7 @@ fn touches_card_ranges(at: u64, len: u64, ranges: &[(usize, usize)]) -> bool {
     ranges.is_empty() || ranges.iter().any(|&(a, b)| a < to && b > from)
 }
 
-/// The fed heap's copy once its card buffer is made, with no lock: it is
+/// the fed heap's copy once its card buffer is made, with no lock: it is
 /// made once and never let go (the feed holds it for the run), so what
 /// is made on its buffer or answers with it needs no count of its own.
 static FED: OnceLock<Arc<Shadow>> = OnceLock::new();
@@ -2368,8 +2368,8 @@ pub(crate) fn copy_holding(at: u64, len: u64) -> Option<&'static Arc<Shadow>> {
     FED.get()
 }
 
-/// The card buffer, with the title range it is of (start, bytes), once it
-/// is made. Lock-free: `fill` initializes [`FED`] and `RANGE[0]` before
+/// the card buffer, with the title range it is of (start, bytes), once it
+/// is made. lock-free: `fill` initializes [`FED`] and `RANGE[0]` before
 /// releasing `RANGE[1]`.
 pub(crate) fn card_buffer() -> Option<(ID3D12Resource, u64, u64)> {
     let end = RANGE[1].load(Ordering::Acquire);
@@ -2383,7 +2383,7 @@ pub(crate) fn card_buffer() -> Option<(ID3D12Resource, u64, u64)> {
 
 const OUTSIDE_INLINE: usize = 4;
 
-/// Keep the usual splits inline, with a contiguous slice for staging
+/// keep the usual splits inline, with a contiguous slice for staging
 /// even when a large announcement spills beyond four pieces.
 type OutsidePieces = smallvec::SmallVec<[(usize, usize); OUTSIDE_INLINE]>;
 
@@ -2419,18 +2419,18 @@ fn outside(from: usize, to: usize, skip: &[(usize, usize)]) -> OutsidePieces {
     out
 }
 
-/// These bytes of title memory, `[address, address + len)`, are final now
-/// (`event`: what the title's announcement was). Cut to the heap's range:
+/// these bytes of title memory, `[address, address + len)`, are final now
+/// (`event`: what the title's announcement was). cut to the heap's range:
 /// their copy into the card buffer is queued, with the bytes as they are
 /// now, ahead of the next host submission; what lies in the card's own
-/// ranges ([`cards_own`]) is refused (counted). Before the card buffer is
-/// made they are dropped (counted): its first fill carries them. Called
+/// ranges ([`cards_own`]) is refused (counted). before the card buffer is
+/// made they are dropped (counted): its first fill carries them. called
 /// from any title thread.
 ///
-/// Where a range needs upload memory not yet made, the feed's lock is let
+/// where a range needs upload memory not yet made, the feed's lock is let
 /// go while it is made ([`Feed`]) and the announcement goes on from that
 /// range with the lock taken again, the ranges worked out again with the
-/// card's own ranges as they are then. Each range's bytes are taken and
+/// card's own ranges as they are then. each range's bytes are taken and
 /// its copy queued in one section of the lock, so a later copy of the same
 /// bytes holds later bytes.
 pub fn written(address: usize, len: usize, event: Event) {
@@ -2438,7 +2438,7 @@ pub fn written(address: usize, len: usize, event: Event) {
         return;
     }
     let end = address.saturating_add(len);
-    // Outside the heap, once its range is known: no lock.
+    // outside the heap, once its range is known: no lock.
     let (start, stop) = published_range(&RANGE);
     if stop != 0 && (address >= stop || end <= start) {
         return;
@@ -2447,11 +2447,11 @@ pub fn written(address: usize, len: usize, event: Event) {
     if stop != 0 && written_sharded(address, end, start, stop, event) {
         return;
     }
-    // Where the bytes not yet queued begin, and upload memory made for the
+    // where the bytes not yet queued begin, and upload memory made for the
     // range there.
     let mut at = address;
     let mut made: Option<Made> = None;
-    // Whether this announcement is counted among those refused in part.
+    // whether this announcement is counted among those refused in part.
     let mut refused = false;
     // `MORFIN_HEAP_DIRECT`: ranges taken for writing in place, written once the lock is let go.
     let mut in_place = InPlace::new();
@@ -2467,7 +2467,7 @@ pub fn written(address: usize, len: usize, event: Event) {
             return;
         };
         let (start, from, to) = (heap.start, at.max(heap.start), end.min(heap.end));
-        // The range that wants upload memory, and where it begins.
+        // the range that wants upload memory, and where it begins.
         let mut wanted: Option<(Want, usize)> = None;
         if from < to {
             let pieces = outside(from, to, &feed.cards_own);
@@ -2493,14 +2493,14 @@ pub fn written(address: usize, len: usize, event: Event) {
                     kept += b - a;
                     count(2 * event as usize, 1);
                     count(2 * event as usize + 1, (b - a) as u64);
-                    // With the check: the differing runs this covers are stated.
+                    // with the check: the differing runs this covers are stated.
                     #[cfg(feature = "diagnostics")]
                     if let Feed { follow, model: Some(model), .. } = &mut *feed {
                         follow.stated(a, b, event, model, start);
                     }
                 }
             }
-            // The card's own bytes passed over in this section.
+            // the card's own bytes passed over in this section.
             let passed = wanted.as_ref().map_or(to, |w| w.1) - from;
             if kept < passed {
                 if !refused {
@@ -2531,7 +2531,7 @@ pub fn written(address: usize, len: usize, event: Event) {
             drop(order);
             in_place.clear();
         }
-        // Made for a range that came out otherwise: dropped unlocked.
+        // made for a range that came out otherwise: dropped unlocked.
         drop(made.take());
         let Some((want, a)) = wanted else { return };
         match want.make() {
@@ -2545,7 +2545,7 @@ pub fn written(address: usize, len: usize, event: Event) {
     }
 }
 
-/// The layer itself wrote title memory `[at, at + len)` on the CPU (a value
+/// the layer itself wrote title memory `[at, at + len)` on the CPU (a value
 /// a title list writes when it has run, what a card wrote put back, a title
 /// copy carried out in memory: `crate::watch::our_write`,
 /// `crate::queue::Written`): what of it lies in the fed heap goes up to the
@@ -2572,13 +2572,13 @@ fn canonical_card_ranges(ranges: &[(usize, usize)]) -> OutsidePieces {
     joined
 }
 
-/// The set of title address ranges `[from, to)` the card alone writes (the
+/// the set of title address ranges `[from, to)` the card alone writes (the
 /// title's frame heaps 4 and 5) is now `ranges`: what an announcement holds
-/// there is refused ([`written`]). The hooks tell it at each frame flip.
+/// there is refused ([`written`]). the hooks tell it at each frame flip.
 pub fn cards_own(ranges: &[(usize, usize)]) {
     let joined = canonical_card_ranges(ranges);
     {
-        // Told at every frame flip, mostly unchanged: avoid taking the write
+        // told at every frame flip, mostly unchanged: avoid taking the write
         // lock and `FEED` mutex when the canonicalized ranges match.
         let shared = CARDS_OWN.read().unwrap_or_else(|e| e.into_inner());
         if shared.as_deref().map(Vec::as_slice) == Some(joined.as_slice()) {
@@ -2597,9 +2597,9 @@ pub fn cards_own(ranges: &[(usize, usize)]) {
     feed().cards_own = joined.into_vec();
 }
 
-/// The heap's named parts are now `named` (the title's frame heaps' buffers
+/// the heap's named parts are now `named` (the title's frame heaps' buffers
 /// and pools, as the hooks know them): the check reports the bytes that
-/// differ by them. The hooks tell it at each frame flip.
+/// differ by them. the hooks tell it at each frame flip.
 pub fn regions(named: &[Region]) {
     #[cfg(feature = "diagnostics")]
     if check_on() {
@@ -2612,7 +2612,7 @@ pub fn regions(named: &[Region]) {
     let _ = named;
 }
 
-/// The title's frame heaps flipped (after the flip's own [`written`]
+/// the title's frame heaps flipped (after the flip's own [`written`]
 /// calls): with the check, title memory is compared with what went up, the
 /// flip is counted ([`FLIPS`]), and the differing ranges of lists' reads
 /// that are followed far enough are settled ([`Follow::flipped`]).
@@ -2630,15 +2630,15 @@ pub fn flipped() {
     }
 }
 
-/// The check's counts since the last report: flips checked, bytes that
+/// the check's counts since the last report: flips checked, bytes that
 /// differed, the 4 KiB pages they lay in, and of the bytes those in the
 /// card's own ranges.
 #[cfg(feature = "diagnostics")]
 static CHECKED: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
-/// At a flip, with the check: title memory over the heap's range but the
+/// at a flip, with the check: title memory over the heap's range but the
 /// transient pool against the model, under the feed's lock (no announcement
-/// changes either meanwhile). One line when something differs: the bytes,
+/// changes either meanwhile). one line when something differs: the bytes,
 /// the 4 KiB pages they lie in, those in the card's own ranges, and the
 /// first sixteen differing bytes with what went up and what is there now.
 #[cfg(feature = "diagnostics")]
@@ -2647,12 +2647,12 @@ fn check() {
     let feed = feed();
     let (Some(heap), Some(model)) = (&feed.heap, &feed.model) else { return };
     let transient = (TRANSIENT[0].load(Ordering::Relaxed) as usize, TRANSIENT[1].load(Ordering::Relaxed) as usize);
-    // Not before the transient pool is known: its pages would be compared.
+    // not before the transient pool is known: its pages would be compared.
     if transient.0 >= transient.1 {
         return;
     }
     let skip = [transient];
-    // The bytes that differ, by named part; the last count is of those in
+    // the bytes that differ, by named part; the last count is of those in
     // none.
     let mut by_part = vec![0u64; feed.regions.len() + 1];
     let own = |at: usize| {
@@ -2662,7 +2662,7 @@ fn check() {
     let mut now = vec![0u8; CHUNK];
     let (mut bytes, mut pages, mut in_own, mut unread) = (0u64, 0u64, 0u64, 0u64);
     let mut last_page = usize::MAX;
-    // The first differing bytes: the address, what went up, what title
+    // the first differing bytes: the address, what went up, what title
     // memory holds.
     let mut first: Vec<(usize, u8, u8)> = Vec::new();
     for (a, b) in outside(heap.start, heap.end, &skip) {
@@ -2717,15 +2717,15 @@ fn check() {
     }
 }
 
-/// The frame heaps' flips since the check began ([`flipped`]): the clock
-/// the check measures lists and announcements by. The title records the
+/// the frame heaps' flips since the check began ([`flipped`]): the clock
+/// the check measures lists and announcements by. the title records the
 /// lists of frame k between the flip that begins k and the next one, and
 /// states frame k's frame-heap bytes final at its write-back job (after
 /// the first flip) and at the next flip's ranges.
 #[cfg(feature = "diagnostics")]
 static FLIPS: AtomicU64 = AtomicU64::new(0);
 
-/// A program whose bind asked for a range: its stage and the first 8 bytes
+/// a program whose bind asked for a range: its stage and the first 8 bytes
 /// of its hash, as other lines print programs.
 #[cfg(feature = "diagnostics")]
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2744,25 +2744,25 @@ fn program_words(program: Option<Program>) -> String {
 
 #[cfg(feature = "diagnostics")]
 thread_local! {
-    /// With the check: the program whose stage this thread binds
+    /// with the check: the program whose stage this thread binds
     /// ([`Binding`]).
     static PROGRAM: std::cell::Cell<Option<Program>> = const { std::cell::Cell::new(None) };
-    /// With the check: the submission this thread prepares: its host
+    /// with the check: the submission this thread prepares: its host
     /// queue ([`Submitting`], `usize::MAX` none), and whether its lists are
     /// a part a queue held behind a wait and released ([`Released`]).
     static SUBMITTING: std::cell::Cell<(usize, bool)> = const { std::cell::Cell::new((usize::MAX, false)) };
 }
 
-/// With the check, while a stage of a draw or dispatch is bound
+/// with the check, while a stage of a draw or dispatch is bound
 /// (`crate::draw`, `State::bind`): the asks of the fed heap this thread
-/// makes meanwhile are that stage's program's. Nothing without the check.
+/// makes meanwhile are that stage's program's. nothing without the check.
 #[cfg(feature = "diagnostics")]
 #[must_use]
 pub(crate) struct Binding(Option<Option<Program>>);
 
 #[cfg(feature = "diagnostics")]
 impl Binding {
-    /// The stage `stage` of the program whose hash is `hash` (as logged).
+    /// the stage `stage` of the program whose hash is `hash` (as logged).
     pub(crate) fn stage(stage: &'static str, hash: &str) -> Binding {
         if !check_on() {
             return Binding(None);
@@ -2781,7 +2781,7 @@ impl Drop for Binding {
     }
 }
 
-/// With the check, while `Host::submit` prepares a submission on this
+/// with the check, while `Host::submit` prepares a submission on this
 /// thread: the host queue its lists go to (`crate::queues`).
 #[cfg(feature = "diagnostics")]
 #[must_use]
@@ -2808,7 +2808,7 @@ impl Drop for Submitting {
     }
 }
 
-/// With the check, while a part a queue held behind a wait is submitted
+/// with the check, while a part a queue held behind a wait is submitted
 /// (`crate::queue::release_held`): its lists are such a part.
 #[cfg(feature = "diagnostics")]
 #[must_use]
@@ -2835,24 +2835,24 @@ impl Drop for Released {
     }
 }
 
-/// Who asked for a range: the bind's kind (`crate::askwhy`), and the
+/// who asked for a range: the bind's kind (`crate::askwhy`), and the
 /// program whose bind it was.
 #[cfg(feature = "diagnostics")]
 type Asker = (&'static str, Option<Program>);
 
-/// With the check: the ranges of the fed heap a list's binds read (each
+/// with the check: the ranges of the fed heap a list's binds read (each
 /// ask of the fed heap's copy, `Shadow::refresh`), each once, compared with
-/// the model at the list's submission ([`Reads::check`]). Left out: asks
+/// the model at the list's submission ([`Reads::check`]). left out: asks
 /// that declare no size, asks of what the card writes (unordered views, a
 /// copy's destination), asks spanning a whole copy, and asks of more than
 /// [`reads::WIDEST`] bytes (a view of a pool, a frame heap or the heap
 /// itself that its stage reads a part of by an index: most of it is other
-/// lists' memory, some still being written), each counted. A range asked
+/// lists' memory, some still being written), each counted. a range asked
 /// for twice in a list is its first asker's.
 #[cfg(feature = "diagnostics")]
 #[derive(Default)]
 pub(crate) struct Reads {
-    /// The first address, the bytes, and who asked.
+    /// the first address, the bytes, and who asked.
     ranges: Vec<(u64, u64, Asker)>,
     seen: std::collections::HashSet<(u64, u64)>,
     /// [`FLIPS`] when the first range was noted: the frame the list's
@@ -2860,7 +2860,7 @@ pub(crate) struct Reads {
     recorded: u64,
 }
 
-/// The reads' counts since the last report: ranges compared and their
+/// the reads' counts since the last report: ranges compared and their
 /// bytes; ranges that differed, their differing bytes, and of the ranges
 /// those in the transient pool; asks left out for no size, for their kind;
 /// ranges cut for the card's own memory; ranges that could not be read;
@@ -2879,20 +2879,20 @@ mod reads {
     pub(super) const OWN: usize = 7;
     pub(super) const UNREAD: usize = 8;
     pub(super) const WIDE: usize = 9;
-    /// The bytes of the widest ask compared.
+    /// the bytes of the widest ask compared.
     pub(super) const WIDEST: u64 = 1 << 20;
-    /// The differing ranges said in full between two reports, at most:
+    /// the differing ranges said in full between two reports, at most:
     /// this many for each part of the heap, none of them said before (the
     /// ranges of a run's start do not use up the world's).
     pub(super) const SAID_MOST: u32 = 8;
-    /// And in a whole run, at most: each differing range is looked for
+    /// and in a whole run, at most: each differing range is looked for
     /// among those said.
     pub(super) const SAID_IN_ALL: usize = 1024;
-    /// The readers the report names, the most differing ranges first.
+    /// the readers the report names, the most differing ranges first.
     pub(super) const READERS_SAID: usize = 16;
 }
 
-/// The list being submitted, for the check ([`Reads::check`]): its host
+/// the list being submitted, for the check ([`Reads::check`]): its host
 /// queue (`usize::MAX`: not known), whether it is a part a queue held and
 /// released, its submission's number (`crate::host::started`), and
 /// [`FLIPS`] when its binds were recorded.
@@ -2905,18 +2905,18 @@ struct Sent {
     recorded: u64,
 }
 
-/// A reader of a differing range in the tally: who asked, the heap's part,
+/// a reader of a differing range in the tally: who asked, the heap's part,
 /// the host queue, whether the list was a released part, and whether it was
 /// submitted after a flip that followed the recording of its binds.
 #[cfg(feature = "diagnostics")]
 type ReaderKey = (Asker, &'static str, usize, bool, bool);
 
-/// The differing ranges and their differing bytes since the last report, by
+/// the differing ranges and their differing bytes since the last report, by
 /// reader.
 #[cfg(feature = "diagnostics")]
 static READS_BY: Mutex<Vec<(ReaderKey, (u64, u64))>> = Mutex::new(Vec::new());
 
-/// The differing ranges said in full so far (their first address and
+/// the differing ranges said in full so far (their first address and
 /// bytes), and how many of each part of the heap since the last report
 /// ([`reads::SAID_MOST`]).
 #[cfg(feature = "diagnostics")]
@@ -2924,7 +2924,7 @@ type Said = (Vec<(usize, usize)>, Vec<(&'static str, u32)>);
 #[cfg(feature = "diagnostics")]
 static READS_SAID: Mutex<Said> = Mutex::new((Vec::new(), Vec::new()));
 
-/// Whether the differing range `[a, b)` in `part` is to be said in full:
+/// whether the differing range `[a, b)` in `part` is to be said in full:
 /// not said before, and its part's count not full.
 #[cfg(feature = "diagnostics")]
 fn say(a: usize, b: usize, part: &'static str) -> bool {
@@ -2950,7 +2950,7 @@ fn say(a: usize, b: usize, part: &'static str) -> bool {
 
 #[cfg(feature = "diagnostics")]
 impl Reads {
-    /// A bind asks for `len` bytes at title address `address` of the fed
+    /// a bind asks for `len` bytes at title address `address` of the fed
     /// heap (cut to the heap's end), by `ask`, for the program this thread
     /// binds ([`Binding`]).
     pub(crate) fn note(&mut self, address: u64, len: u64, ask: crate::askwhy::Ask) {
@@ -2976,7 +2976,7 @@ impl Reads {
         }
     }
 
-    /// At the list's submission, before the copies queued are sent: each
+    /// at the list's submission, before the copies queued are sent: each
     /// range's bytes in title memory against the model, the submission
     /// as this thread prepares it ([`Submitting`], [`Released`]).
     pub(crate) fn check(&mut self) {
@@ -2988,7 +2988,7 @@ impl Reads {
         self.seen.clear();
     }
 
-    /// At the list's reset.
+    /// at the list's reset.
     pub(crate) fn reuse(&mut self) {
         use crate::host::Reuse;
         self.ranges.reuse();
@@ -2996,42 +2996,42 @@ impl Reads {
     }
 }
 
-/// Differing bytes less than this far apart are one run.
+/// differing bytes less than this far apart are one run.
 #[cfg(feature = "diagnostics")]
 const RUN_GAP: usize = 16;
-/// The runs of a differing range said and followed, at most: its first.
+/// the runs of a differing range said and followed, at most: its first.
 #[cfg(feature = "diagnostics")]
 const RUNS: usize = 8;
-/// The bytes of title memory kept from a run's start at the submission,
+/// the bytes of title memory kept from a run's start at the submission,
 /// against which an announcement's are held ([`Stated::same`]).
 #[cfg(feature = "diagnostics")]
 const SAMPLE: usize = 16;
-/// The flips after a submission over which its differing ranges are
+/// the flips after a submission over which its differing ranges are
 /// followed: as many as a frame heap has buffers at most, so a range of a
 /// frame heap is not followed into its buffer's next frame.
 #[cfg(feature = "diagnostics")]
 const FOLLOW_FLIPS: u64 = 3;
-/// The differing ranges followed at once, at most; more are counted.
+/// the differing ranges followed at once, at most; more are counted.
 #[cfg(feature = "diagnostics")]
 const FOLLOW_MOST: usize = 4096;
 
-/// An announcement ([`written`]) that covered the first byte of a run of
+/// an announcement ([`written`]) that covered the first byte of a run of
 /// differing bytes after the list's submission.
 #[cfg(feature = "diagnostics")]
 #[derive(Clone, Copy)]
 struct Stated {
     event: Event,
-    /// Whether the list's flight had landed (`crate::host::finished`).
+    /// whether the list's flight had landed (`crate::host::finished`).
     landed: bool,
-    /// Flips between the submission and the announcement.
+    /// flips between the submission and the announcement.
     flips: u64,
-    /// Whether the announcement carried, from the run's start, the bytes
+    /// whether the announcement carried, from the run's start, the bytes
     /// title memory held at the submission: the bytes the list was sent
     /// beside are the ones the title stated final then.
     same: bool,
 }
 
-/// A run of differing bytes of a followed range: title memory `[from, to)`,
+/// a run of differing bytes of a followed range: title memory `[from, to)`,
 /// the first [`SAMPLE`] bytes from `from` at the submission (`n` of them),
 /// and the first announcement that covered `from`.
 #[cfg(feature = "diagnostics")]
@@ -3043,16 +3043,16 @@ struct Run {
     stated: Option<Stated>,
 }
 
-/// A differing range of a list's reads, followed from the list's
+/// a differing range of a list's reads, followed from the list's
 /// submission until each of its runs is stated or [`FOLLOW_FLIPS`] flips
 /// have passed.
 #[cfg(feature = "diagnostics")]
 struct Followed {
-    /// Its number in the lines.
+    /// its number in the lines.
     id: u64,
-    /// Whether the range was said in full: its outcome is said too.
+    /// whether the range was said in full: its outcome is said too.
     said: bool,
-    /// Title memory `[at, at + len)`, in the heap's part `part`.
+    /// title memory `[at, at + len)`, in the heap's part `part`.
     at: usize,
     len: usize,
     part: &'static str,
@@ -3061,13 +3061,13 @@ struct Followed {
     /// [`FLIPS`] at the submission.
     flip: u64,
     runs: Vec<Run>,
-    /// The range's runs beyond those followed.
+    /// the range's runs beyond those followed.
     more: u32,
 }
 
 #[cfg(feature = "diagnostics")]
 impl Followed {
-    /// The line said when a range said in full is settled.
+    /// the line said when a range said in full is settled.
     fn line(&self) -> String {
         let stated = self.runs.iter().filter(|r| r.stated.is_some()).count();
         let runs: Vec<String> = self
@@ -3105,7 +3105,7 @@ impl Followed {
     }
 }
 
-/// The outcome of a settled range, by its first run: stated before the
+/// the outcome of a settled range, by its first run: stated before the
 /// list's flight landed (the same bytes, other bytes), after it landed and
 /// before the next flip (same, other), by flip [`FOLLOW_FLIPS`] (same,
 /// other), or not by then.
@@ -3122,7 +3122,7 @@ fn outcome(stated: Option<Stated>) -> usize {
     }
 }
 
-/// The ranges settled since the last report, by the heap's part, whether
+/// the ranges settled since the last report, by the heap's part, whether
 /// the list was submitted after a flip that followed its recording, and
 /// whether it was a released part ([`outcome`]); and the differing ranges
 /// not followed ([`FOLLOW_MOST`]).
@@ -3133,7 +3133,7 @@ static SETTLED: Mutex<Vec<(OutcomeKey, [u64; OUTCOMES])>> = Mutex::new(Vec::new(
 #[cfg(feature = "diagnostics")]
 static UNFOLLOWED: AtomicU64 = AtomicU64::new(0);
 
-/// The differing ranges being followed, under the feed's lock: a range is
+/// the differing ranges being followed, under the feed's lock: a range is
 /// added at its list's submission ([`compare`]), every announcement queued
 /// marks the runs whose first byte it covers ([`Follow::stated`]), and at
 /// each flip the ranges whose runs are all stated, or whose
@@ -3141,7 +3141,7 @@ static UNFOLLOWED: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "diagnostics")]
 struct Follow {
     ranges: Vec<Followed>,
-    /// Each followed run's first byte, its range's place in `ranges` and
+    /// each followed run's first byte, its range's place in `ranges` and
     /// its place in that range's runs; sorted by the first byte when
     /// `sorted`.
     index: Vec<(usize, u32, u8)>,
@@ -3155,9 +3155,9 @@ impl Follow {
         Follow { ranges: Vec::new(), index: Vec::new(), sorted: true, next: 0 }
     }
 
-    /// A differing range `[at, at + now.len())` of a list's reads at its
+    /// a differing range `[at, at + now.len())` of a list's reads at its
     /// submission: `runs` its first runs of differing bytes (offsets from
-    /// `at`), `more` the others, `now` title memory over it. Its number,
+    /// `at`), `more` the others, `now` title memory over it. its number,
     /// unless [`FOLLOW_MOST`] are followed already.
     #[allow(clippy::too_many_arguments)]
     fn add(
@@ -3206,7 +3206,7 @@ impl Follow {
         Some(id)
     }
 
-    /// An announcement `event` of `[from, to)` was queued, its bytes now in
+    /// an announcement `event` of `[from, to)` was queued, its bytes now in
     /// `model` (the heap's from `start`): each followed run whose first
     /// byte it covers and that nothing stated yet is stated by it.
     fn stated(&mut self, from: usize, to: usize, event: Event, model: &[u8], start: usize) {
@@ -3236,7 +3236,7 @@ impl Follow {
         }
     }
 
-    /// Flip `now` ([`FLIPS`]): the ranges whose runs are all stated, or
+    /// flip `now` ([`FLIPS`]): the ranges whose runs are all stated, or
     /// whose [`FOLLOW_FLIPS`] flips have passed, are settled and counted;
     /// the lines of those said in full come back.
     fn flipped(&mut self, now: u64) -> Vec<String> {
@@ -3274,10 +3274,10 @@ impl Follow {
     }
 }
 
-/// The ranges a list being submitted reads in the fed heap (the first
+/// the ranges a list being submitted reads in the fed heap (the first
 /// address, the bytes, who asked), outside the card's own: title memory now
 /// against the model, under the feed's lock (every announcement so far is
-/// in the model, and its copy goes ahead of the submission). A range that
+/// in the model, and its copy goes ahead of the submission). a range that
 /// differs is counted by its reader ([`ReaderKey`]), followed ([`Follow`]),
 /// and the first [`reads::SAID_MOST`] apart ones of each part since the
 /// last report are said with
@@ -3315,7 +3315,7 @@ fn compare(ranges: &[(u64, u64, Asker)], sent: Sent) {
             if now.as_slice() == went {
                 continue;
             }
-            // The differing bytes, and their runs (offsets from `a`): the
+            // the differing bytes, and their runs (offsets from `a`): the
             // first [`RUNS`] kept, the others counted.
             let mut runs: Vec<(usize, usize)> = Vec::new();
             let (mut differing, mut more, mut end, mut kept) = (0u64, 0u32, None::<usize>, false);
@@ -3387,13 +3387,13 @@ fn compare(ranges: &[(u64, u64, Asker)], sent: Sent) {
     }
 }
 
-/// A host queue's name for the check's lines.
+/// a host queue's name for the check's lines.
 #[cfg(feature = "diagnostics")]
 fn queue_words(queue: usize) -> &'static str {
     if queue == usize::MAX { "unknown" } else { crate::queues::name(queue) }
 }
 
-/// The diagnostics report's lines of the check ([`CHECKED`], [`READS`],
+/// the diagnostics report's lines of the check ([`CHECKED`], [`READS`],
 /// [`SETTLED`]), per frame.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
@@ -3479,7 +3479,7 @@ pub(crate) fn report(frames: f64) {
     );
 }
 
-/// For the frame line, when the heap is fed: per frame, the copies queued
+/// for the frame line, when the heap is fed: per frame, the copies queued
 /// and their megabytes by [`Event`], the ranges refused and dropped, and
 /// the microseconds announcements held the feed's lock. (What the copy
 /// queue was sent, and the submissions put behind it: `crate::host`
@@ -3552,7 +3552,7 @@ pub(crate) fn line(frames: f64) {
     direct::line(frames);
 }
 
-/// How the copies of the sends since the last line lie in the card buffer
+/// how the copies of the sends since the last line lie in the card buffer
 /// ([`lie`]): sends, their copies; of the copies, sorted by where they go
 /// in their send and each held against the furthest byte those before it
 /// reach, those that begin before it, at it (and of these, those whose
@@ -3563,7 +3563,7 @@ static LIE: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 const LIE_NEAR: u64 = 64;
 const LIE_CLOSE: u64 = 4096;
 
-/// Counts how the copies of one send lie in the card buffer ([`LIE`]), for
+/// counts how the copies of one send lie in the card buffer ([`LIE`]), for
 /// what fewer and larger copies could be: copies that touch are one copy
 /// if their upload pieces touch as well; copies with a gap between are one
 /// only by a copy that writes the gap too.
@@ -3572,7 +3572,7 @@ fn lie(queued: &[Queued], chunks: &[Piece]) {
     order.sort_unstable_by_key(|q| q.at);
     let mut counts = [0u64; 10];
     (counts[0], counts[1]) = (1, order.len() as u64);
-    // The copy before that reaches furthest.
+    // the copy before that reaches furthest.
     let mut reach: Option<&Queued> = None;
     for q in order {
         if let Some(r) = reach {
@@ -3600,7 +3600,7 @@ fn lie(queued: &[Queued], chunks: &[Piece]) {
     }
 }
 
-/// Behind [`line`], where sends were counted ([`lie`]).
+/// behind [`line`], where sends were counted ([`lie`]).
 fn lie_line(frames: f64) {
     let c = LIE.each_ref().map(|c| c.swap(0, Ordering::Relaxed) as f64 / frames);
     if c[0] == 0.0 {
@@ -3622,12 +3622,12 @@ fn lie_line(frames: f64) {
     );
 }
 
-/// Whether copies wait for a submission ([`send`]).
+/// whether copies wait for a submission ([`send`]).
 pub(crate) fn queued() -> bool {
     QUEUED.load(Ordering::Acquire)
 }
 
-/// Invokes `on_taken(arena)` once per original staging cut represented by
+/// invokes `on_taken(arena)` once per original staging cut represented by
 /// `queued` (accounting for coalesced [`Queued::pieces`]).
 fn take_queued_pieces<T>(
     queued: &[T],
@@ -3642,7 +3642,7 @@ fn take_queued_pieces<T>(
     }
 }
 
-/// Sends the queued heap bytes ahead of submission `number`. Staging cuts
+/// sends the queued heap bytes ahead of submission `number`. staging cuts
 /// remain alive until that submission finishes on its own queue.
 pub(crate) fn send(number: u64, send: impl FnOnce(&[CopyUp<&ID3D12Resource>])) {
     if !QUEUED.load(Ordering::Acquire) {
@@ -3667,7 +3667,7 @@ pub(crate) fn send(number: u64, send: impl FnOnce(&[CopyUp<&ID3D12Resource>])) {
             Some(upload) => made = Some(upload),
             None => {
                 no_upload_memory();
-                // Leave the unflushed writes buffered for the next drain.
+                // leave the unflushed writes buffered for the next drain.
                 let guard = feed();
                 break (guard, FeedTimer::start());
             }
@@ -3726,7 +3726,7 @@ pub(crate) fn send(number: u64, send: impl FnOnce(&[CopyUp<&ID3D12Resource>])) {
         );
         clear_submit_batch(queued_spans);
         if !writes.is_empty() {
-            // Merge `cards_own`, all large `queued` spans, and any `overlap_writes`
+            // merge `cards_own`, all large `queued` spans, and any `overlap_writes`
             // spans into non-bridgeable barriers so every clean small write gets
             // full `COALESCE_GAP` coalescing in one pass without ever crossing a
             // large or overlapping write.
@@ -3750,7 +3750,7 @@ pub(crate) fn send(number: u64, send: impl FnOnce(&[CopyUp<&ID3D12Resource>])) {
             );
         }
         if !overlap_writes.is_empty() {
-            // Only the rare small writes that literally overlap a large write
+            // only the rare small writes that literally overlap a large write
             // are epoch-partitioned around conflicting `q.seq`s with `max_gap = 0`.
             overlap_writes.sort_unstable_by_key(|w| w.seq);
             let mut cursor = 0usize;
@@ -3849,7 +3849,7 @@ pub(crate) fn send(number: u64, send: impl FnOnce(&[CopyUp<&ID3D12Resource>])) {
             .collect();
         send(&copies);
     }
-    // A buffer of its own is kept until this submission has finished (its
+    // a buffer of its own is kept until this submission has finished (its
     // queue ran behind the copy); an arena's piece by its arena.
     for q in queued.drain(..) {
         if q.arena.is_none() && q.pieces > 0 && let Upload::Direct { buffer, .. } = q.source {
@@ -3954,7 +3954,7 @@ mod coalesce_tests {
         let mut expected = heap;
         let mut writes = Vec::new();
         let mut scratches = [Vec::new(), Vec::new()];
-        // The first two blocks have a protected gap between them. Within
+        // the first two blocks have a protected gap between them. within
         // the first, bridge a readable gap and preserve touching snapshots.
         for (i, (at, len)) in [(31, 8), (9, 5), (26, 10), (2, 4), (81, 1), (80, 3), (29, 3), (14, 4)]
             .into_iter().enumerate()
@@ -4034,15 +4034,15 @@ mod coalesce_tests {
         let cards_own = vec![(heap_start + 500, heap_start + 600)];
         let mut writes = vec![
             SmallWrite { at: 0, scratch_off: 0, len: 64 },
-            // Overlaps first write (later scratch_off wins)
+            // overlaps first write (later scratch_off wins)
             SmallWrite { at: 32, scratch_off: 64, len: 64 },
-            // Gap of 128 bytes (<= 512, outside cards_own) -> merges
+            // gap of 128 bytes (<= 512, outside cards_own) -> merges
             SmallWrite { at: 224, scratch_off: 128, len: 64 },
-            // Gap crosses cards_own [500, 600) -> MUST NOT merge
+            // gap crosses cards_own [500, 600) -> MUST NOT merge
             SmallWrite { at: 620, scratch_off: 192, len: 32 },
-            // Touching [620, 652) -> merges
+            // touching [620, 652) -> merges
             SmallWrite { at: 652, scratch_off: 224, len: 32 },
-            // Gap > 512 -> separate block
+            // gap > 512 -> separate block
             SmallWrite { at: 2000, scratch_off: 256, len: 16 },
         ];
         let mut blocks = Vec::new();
@@ -4070,7 +4070,7 @@ mod coalesce_tests {
     #[test]
     fn assemble_block_replays_snapshots_chronologically_and_bridges_gaps() {
         let heap_start = 0x2000_0000usize;
-        // Simulated CPU title memory (mutated after snapshots to prove snapshot isolation).
+        // simulated CPU title memory (mutated after snapshots to prove snapshot isolation).
         let mut title_mem = vec![0xAAu8; 64];
         // cards_own covers [40, 48): must never be bridged or read.
         let cards_own = vec![(heap_start + 40, heap_start + 48)];
@@ -4090,12 +4090,12 @@ mod coalesce_tests {
         let w2 = push_write(20, &[0x33; 8]);
         // 3: late write landing inside the gap [14..18) = 0x44 (must override gap read!)
         let w3 = push_write(14, &[0x44; 4]);
-        // Touching write [28..32) = 0x55
+        // touching write [28..32) = 0x55
         let w4 = push_write(28, &[0x55; 4]);
-        // Separate write after cards_own [50..54) = 0x66
+        // separate write after cards_own [50..54) = 0x66
         let w5 = push_write(50, &[0x66; 4]);
 
-        // Mutate title_mem at snapshotted offsets to prove snapshots (not live memory) win.
+        // mutate title_mem at snapshotted offsets to prove snapshots (not live memory) win.
         title_mem[0..12].fill(0xEE);
         title_mem[14..18].fill(0xEE);
         title_mem[20..32].fill(0xEE);
@@ -4114,7 +4114,7 @@ mod coalesce_tests {
             gap_reads.push((at, at + dst.len() as u64));
             dst.copy_from_slice(&title_mem[at as usize..at as usize + dst.len()]);
         });
-        // Only uncovered gaps [12..14) and [18..20) are read from title_mem (never [40..48)).
+        // only uncovered gaps [12..14) and [18..20) are read from title_mem (never [40..48)).
         assert_eq!(gap_reads, vec![(12, 14), (18, 20)]);
         let mut expected = Vec::new();
         expected.extend_from_slice(&[0x11; 4]); // [0..4)
@@ -4171,11 +4171,11 @@ mod coalesce_tests {
         let mut blocks = Vec::new();
         coalesce_spans_into(&mut pending, heap_start, &[], 0, MAX_SPAN_BYTES, MAX_BRIDGED_GAP_BYTES, &mut blocks);
         assert_eq!(blocks.len(), 5);
-        // Simulate Err(want) on block index 3: keep remaining tail [3..].
+        // simulate Err(want) on block index 3: keep remaining tail [3..].
         retain_unflushed_writes(&mut pending, blocks[3].first, blocks[3].start);
         assert_eq!(pending.len(), 2);
 
-        // While the Feed lock is dropped for want.make(), another thread writes
+        // while the Feed lock is dropped for want.make(), another thread writes
         // newer bytes overlapping the pending write at 10_000.
         push(&mut pending, &mut scratch, 10_000, &[0xCC; 16]);
 
@@ -4199,23 +4199,23 @@ mod coalesce_tests {
             scratch.extend_from_slice(bytes);
             SmallWrite { at, scratch_off: off, len: bytes.len() as u32 }
         };
-        // Older write straddling the max_span boundary [104..144) = 0x11
+        // older write straddling the max_span boundary [104..144) = 0x11
         let w_old = push(104, &[0x11; 40]);
-        // Leading write [0..96) = 0x22
+        // leading write [0..96) = 0x22
         let w_head = push(0, &[0x22; 96]);
-        // Newer write [96..120) = 0x99 (touching w_head, overlapping w_old on [104..120))
+        // newer write [96..120) = 0x99 (touching w_head, overlapping w_old on [104..120))
         let w_new = push(96, &[0x99; 24]);
 
         let mut writes = vec![w_old, w_head, w_new];
         let mut blocks = Vec::new();
         coalesce_spans_into(&mut writes, heap_start, &[], 0, max_span, MAX_BRIDGED_GAP_BYTES, &mut blocks);
 
-        // Emitted blocks must be strictly disjoint so copy_runs never reorders overlaps.
+        // emitted blocks must be strictly disjoint so copy_runs never reorders overlaps.
         for pair in blocks.windows(2) {
             assert!(pair[0].end <= pair[1].start, "emitted blocks overlapped: {:?} vs {:?}", pair[0], pair[1]);
         }
 
-        // Apply all blocks sequentially to a simulated GPU buffer and verify byte-for-byte result.
+        // apply all blocks sequentially to a simulated GPU buffer and verify byte-for-byte result.
         let mut gpu = vec![0u8; 160];
         let mut out = Vec::new();
         for b in &blocks {
@@ -4238,7 +4238,7 @@ mod coalesce_tests {
     fn scatter_staging_boundary_preserves_misaligned_bytes_and_empty_batches() {
         assert_eq!(scratch_limit(false), SMALL_MAX);
         assert_eq!(scratch_limit(true), 255);
-        // A direct 257-byte piece leaves arena padding. It must not merge
+        // a direct 257-byte piece leaves arena padding. it must not merge
         // with a touching destination or count the padding as payload.
         assert_eq!(can_coalesce_span(Some(0), 0, 3, 257, 1, Some(0), 272, 260, 1), None);
         assert_eq!(can_coalesce_span(Some(0), 0, 3, 256, 1, Some(0), 256, 259, 1), Some(257));
@@ -4273,7 +4273,7 @@ mod coalesce_tests {
 
     #[test]
     fn zero_gap_mode_merges_touching_and_overlapping_with_zero_gap_reads() {
-        // Capture order differs from address order. The final write wins
+        // capture order differs from address order. the final write wins
         // across the middle of two touching snapshots, leaving byte 8 alone.
         let mut writes = [
             SmallWrite { at: 4, scratch_off: 0, len: 4 },
@@ -4310,7 +4310,7 @@ mod coalesce_tests {
         let off2 = scratch.len() as u32;
         scratch.extend_from_slice(&[0x22; 12]);
 
-        // Unsorted by scratch_off (e.g. after coalesce_spans_into sorted by `at`)
+        // unsorted by scratch_off (e.g. after coalesce_spans_into sorted by `at`)
         let mut pending = vec![
             SmallWrite { at: 10, scratch_off: off2, len: 12 },
             SmallWrite { at: 500, scratch_off: off1, len: 8 },
@@ -4329,12 +4329,12 @@ mod coalesce_tests {
             SmallWrite { at: 1000, scratch_off: 0, len: 64 },
             SmallWrite { at: 5000, scratch_off: 64, len: 32 },
         ];
-        // Far away in both directions -> no flush needed (O(1) envelope skip)
+        // far away in both directions -> no flush needed (O(1) envelope skip)
         assert!(!pending_conflicts(&pending, 1000, 5032, 20_000, 30_000, 512));
         assert!(!pending_conflicts(&pending, 1000, 5032, 0, 400, 512));
-        // Strictly outside pad (1064 + 512 = 1576) -> no conflict
+        // strictly outside pad (1064 + 512 = 1576) -> no conflict
         assert!(!pending_conflicts(&pending, 1000, 5032, 1576, 4488, 512));
-        // Within pad of [1000, 1064) -> conflict
+        // within pad of [1000, 1064) -> conflict
         assert!(pending_conflicts(&pending, 1000, 5032, 1500, 4000, 512));
         // Direct overlap with [5000, 5032) even with pad == 0 -> conflict
         assert!(pending_conflicts(&pending, 1000, 5032, 5016, 12_000, 0));
@@ -4364,7 +4364,7 @@ mod coalesce_tests {
                 }
                 retain_unflushed_writes(&mut writes, 0, cut);
                 compact_pending_writes(&mut writes, &mut scratch);
-                // A new snapshot arriving during retry must win over the clipped tails.
+                // a new snapshot arriving during retry must win over the clipped tails.
                 writes.push(SmallWrite { at: cut, scratch_off: scratch.len() as u32, len: 1 });
                 scratch.push(0xFF);
                 let mut blocks = Vec::new();
@@ -4407,7 +4407,7 @@ mod coalesce_tests {
             let end = |w: &ShardedSmallWrite| w.at + u64::from(w.len);
             let min = writes.iter().map(|w| w.at).min().unwrap();
             let max = writes.iter().map(end).max().unwrap();
-            // Independent fixed point: expand from directly conflicting byte
+            // independent fixed point: expand from directly conflicting byte
             // ranges until no remaining snapshot overlaps a marked range.
             let mut marks = Vec::new();
             let mut expected_seqs = std::collections::BTreeSet::new();
@@ -4506,7 +4506,7 @@ mod coalesce_tests {
         let mut writes = Vec::new();
         let mut scratches = [Vec::new(), Vec::new()];
         let mut expected = vec![0xAA; cap * 3];
-        // Start out of address order. Bridge one gap, then cross each
+        // start out of address order. bridge one gap, then cross each
         // boundary with a snapshot and overwrite part of it from the other shard.
         let ranges = [
             (cap - 1, SMALL_MAX),
@@ -4552,7 +4552,7 @@ mod coalesce_tests {
             assert_eq!(bytes, &expected[block.start as usize..block.end as usize]);
         }
         assert_eq!(gaps, [(16, 16)]);
-        // A following group of the same size must not inherit the previous maximum.
+        // a following group of the same size must not inherit the previous maximum.
         for w in &mut writes {
             w.seq += 10;
         }
@@ -4568,7 +4568,7 @@ mod coalesce_tests {
         let mut writes = Vec::new();
         let mut expected = vec![0u8; 512];
 
-        // Build an overlapping staircase [0..448) > 3 * max_span, then add an
+        // build an overlapping staircase [0..448) > 3 * max_span, then add an
         // older write straddling a split boundary followed by a newer override.
         for i in 0..27u64 {
             let at = i * 16;
@@ -4579,7 +4579,7 @@ mod coalesce_tests {
             writes.push(SmallWrite { at, scratch_off: off, len: 32 });
             expected[at as usize..at as usize + 32].fill(val);
         }
-        // Newer write straddling the 128-byte and 256-byte boundaries ([120..264)).
+        // newer write straddling the 128-byte and 256-byte boundaries ([120..264)).
         let override_bytes = [0xFEu8; 144];
         let off = scratch.len() as u32;
         scratch.extend_from_slice(&override_bytes);
@@ -4692,24 +4692,24 @@ mod tests {
 
     #[test]
     fn outside_stack_first_matches_reference_and_avoids_heap_alloc() {
-        // Common no-overlap fast path: 0 heap allocation.
+        // common no-overlap fast path: 0 heap allocation.
         let skip = [(0x1000, 0x2000), (0x5000, 0x6000)];
         let pieces = outside(0x2000, 0x5000, &skip);
         assert!(!pieces.spilled());
         assert_eq!(pieces.into_iter().collect::<Vec<_>>(), vec![(0x2000, 0x5000)]);
 
-        // Empty range or fully skipped range.
+        // empty range or fully skipped range.
         assert!(outside(0x1200, 0x1800, &skip).into_iter().collect::<Vec<_>>().is_empty());
         assert!(outside(0x3000, 0x3000, &skip).into_iter().collect::<Vec<_>>().is_empty());
 
-        // Spill past OUTSIDE_INLINE (7 disjoint pieces).
+        // spill past OUTSIDE_INLINE (7 disjoint pieces).
         let many_skip: Vec<(usize, usize)> = (0..6).map(|i| (100 + i * 20, 110 + i * 20)).collect();
         let got: Vec<_> = outside(90, 230, &many_skip).into_iter().collect();
         let expected = old_outside(90, 230, &many_skip);
         assert_eq!(got, expected);
         assert_eq!(got.len(), 7);
 
-        // Randomized equivalence over 500 cases.
+        // randomized equivalence over 500 cases.
         let mut seed = 0xCAFE_BABE_1357_2468u64;
         let mut next = || {
             seed ^= seed << 13;
@@ -4741,22 +4741,22 @@ mod tests {
 
     #[test]
     fn coalesce_span_merges_only_contiguous_arena_copies_and_tracks_pieces() {
-        // Touching arena cuts merge cleanly.
+        // touching arena cuts merge cleanly.
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 256, 1, Some(0), 256, 1280, 512), Some(768));
-        // Non-16-aligned previous length -> next staging cut padded, offset does not touch -> no merge.
+        // non-16-aligned previous length -> next staging cut padded, offset does not touch -> no merge.
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 20, 1, Some(0), 32, 1044, 16), None);
-        // Destination gap -> no merge (never overwrites gap bytes).
+        // destination gap -> no merge (never overwrites gap bytes).
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 256, 1, Some(0), 256, 1280 + 64, 256), None);
-        // Overlapping / out-of-order destination -> no merge.
+        // overlapping / out-of-order destination -> no merge.
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 256, 1, Some(0), 256, 1024, 256), None);
-        // Different staging arena -> no merge.
+        // different staging arena -> no merge.
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 256, 1, Some(1), 256, 1280, 256), None);
-        // Standalone upload buffer (`arena: None`) -> never merged (each must retire separately).
+        // standalone upload buffer (`arena: None`) -> never merged (each must retire separately).
         assert_eq!(can_coalesce_span(None, 0, 1024, 256, 1, None, 256, 1280, 256), None);
-        // Piece count saturation guard.
+        // piece count saturation guard.
         assert_eq!(can_coalesce_span(Some(0), 0, 1024, 256, u32::MAX, Some(0), 256, 1280, 256), None);
 
-        // Simulate a stream of cuts and verify total `pieces` equals total cuts (preserving Staging::waiting).
+        // simulate a stream of cuts and verify total `pieces` equals total cuts (preserving Staging::waiting).
         struct FakeQueued {
             arena: Option<usize>,
             offset: u64,
@@ -4789,7 +4789,7 @@ mod tests {
 
     #[test]
     fn staging_taken_decremented_once_per_coalesced_cut() {
-        // Mirrors `Staging::cut_current` (+1 waiting per cut) and `Staging::taken`
+        // mirrors `Staging::cut_current` (+1 waiting per cut) and `Staging::taken`
         // (-1 waiting per call) across 2 arenas plus standalone (`arena: None`) cuts,
         // exercising the exact `take_queued_pieces` drain helper used by `send`.
         struct Entry {
@@ -4835,13 +4835,13 @@ mod tests {
         for i in 0..5u64 {
             push_cut(Some(0), 0x1000 + i * 256, 256);
         }
-        // Standalone cut (`arena: None`) -> never merges.
+        // standalone cut (`arena: None`) -> never merges.
         push_cut(None, 0x1500, 256);
         // 4 contiguous cuts in arena 1 -> coalesced into 1 entry with pieces == 4.
         for i in 0..4u64 {
             push_cut(Some(1), 0x4000 + i * 512, 512);
         }
-        // Non-16-aligned tail merges into the preceding aligned run, while the cut
+        // non-16-aligned tail merges into the preceding aligned run, while the cut
         // AFTER it (offset padded to 16 bytes) does NOT merge across the 12-byte pad.
         push_cut(Some(1), 0x4800, 20);
         push_cut(Some(1), 0x4814, 64);
@@ -4876,10 +4876,10 @@ mod tests {
     fn queued_mirror_concurrent_append_and_drain_never_hides_nonempty_queue() {
         use std::sync::atomic::AtomicUsize;
 
-        // Mirrors the exact `FEED` + `QUEUED` protocol:
-        // - Producers hold mutex, either coalesce into `last_mut()` or push and
+        // mirrors the exact `FEED` + `QUEUED` protocol:
+        // - producers hold mutex, either coalesce into `last_mut()` or push and
         //   set `flag.store(true, Release)` only when transitioning empty -> non-empty.
-        // - Drainers gate on `flag.load(Acquire)`, take mutex, store `flag.store(false, Release)`,
+        // - drainers gate on `flag.load(Acquire)`, take mutex, store `flag.store(false, Release)`,
         //   and drain via `mem::take`.
         struct MockFeed {
             flag: AtomicBool,
@@ -4925,7 +4925,7 @@ mod tests {
                 for i in 0..ITEMS_PER_PRODUCER {
                     let mut q = f.queue.lock().unwrap();
                     let at = ((tid * ITEMS_PER_PRODUCER + i) as u64) * 256;
-                    // Exercise both the coalescing branch (no flag write) and the empty -> non-empty branch.
+                    // exercise both the coalescing branch (no flag write) and the empty -> non-empty branch.
                     if let Some(prev) = q.last_mut()
                         && prev.0 + prev.1 == at
                     {
@@ -4950,7 +4950,7 @@ mod tests {
             c.join().unwrap();
         }
 
-        // One final check using ONLY the `QUEUED` mirror: if anything remained in the queue,
+        // one final check using ONLY the `QUEUED` mirror: if anything remained in the queue,
         // `flag` MUST be true (never hidden behind `false`).
         if feed.flag.load(Ordering::Acquire) {
             let batch = {
@@ -5192,7 +5192,7 @@ mod tests {
             assert_eq!(first.join().unwrap(), 2);
             assert_eq!(second.join().unwrap(), 2);
         });
-        // The last writer can also finish before registration.
+        // the last writer can also finish before registration.
         waiters.wait(&writing);
         assert_eq!(waiters.0.load(Ordering::Relaxed), 0);
     }
@@ -5269,7 +5269,7 @@ mod tests {
         title_mem[12..20].fill(0x77);
         let cards_own = vec![(heap_start + 40, heap_start + 48)];
 
-        // Two independent shard scratch buffers
+        // two independent shard scratch buffers
         let mut scratches = vec![Vec::<u8>::new(), Vec::<u8>::new()];
         let mut push = |shard: u8, seq: u64, at: u64, bytes: &[u8]| -> ShardedSmallWrite {
             let buf = &mut scratches[usize::from(shard)];
@@ -5278,17 +5278,17 @@ mod tests {
             ShardedSmallWrite { at, seq, scratch_off: off, len: bytes.len() as u16, shard }
         };
 
-        // Shard 1 writes [4..12) at seq 20 (LATER than shard 0's seq 10, even though
+        // shard 1 writes [4..12) at seq 20 (LATER than shard 0's seq 10, even though
         // shard 1's scratch_off is 0 and shard 0's scratch_off is 0!)
         let w0 = push(0, 10, 0, &[0x11; 8]);
         let w1 = push(1, 20, 4, &[0x22; 8]);
-        // Shard 0 writes [20..28) at seq 25 (bridges [12..20) outside cards_own)
+        // shard 0 writes [20..28) at seq 25 (bridges [12..20) outside cards_own)
         let w2 = push(0, 25, 20, &[0x33; 8]);
-        // Shard 1 writes [14..18) at seq 30 (lands inside gap, must beat gap read!)
+        // shard 1 writes [14..18) at seq 30 (lands inside gap, must beat gap read!)
         let w3 = push(1, 30, 14, &[0x44; 4]);
-        // Shard 0 writes [4..8) AGAIN at seq 35 (later than shard 1's seq 20!)
+        // shard 0 writes [4..8) AGAIN at seq 35 (later than shard 1's seq 20!)
         let w4 = push(0, 35, 4, &[0x55; 4]);
-        // Shard 1 writes [50..58) across cards_own [40..48) -> must split
+        // shard 1 writes [50..58) across cards_own [40..48) -> must split
         let w5 = push(1, 40, 50, &[0x66; 8]);
 
         let mut writes = vec![w5, w3, w1, w4, w0, w2];
@@ -5325,7 +5325,7 @@ mod tests {
 
     #[test]
     fn sharded_epoch_partitioning_matches_strict_seq_order_with_interleaved_large_writes() {
-        // Simulate interleaved small writes (across 2 shards) and large writes:
+        // simulate interleaved small writes (across 2 shards) and large writes:
         //   seq 10: small [0..16) = 0x11
         //   seq 20: LARGE [8..24) = 0xAA  (overlaps small!)
         //   seq 30: small [16..32) = 0x22 (overlaps LARGE on [16..24)!)
@@ -5343,10 +5343,10 @@ mod tests {
             push(1, 30, 16, &[0x22; 16]),
             push(0, 10, 0, &[0x11; 16]),
         ];
-        // Large write metadata: (seq, at, len, byte)
+        // large write metadata: (seq, at, len, byte)
         let larges: Vec<(u64, u64, u64, u8)> = vec![(20, 8, 16, 0xAA), (40, 40, 20, 0xBB)];
 
-        // Compute exact reference by replaying every event in strict seq order.
+        // compute exact reference by replaying every event in strict seq order.
         let mut expected = [0u8; 64];
         expected[0..16].fill(0x11);  // seq 10
         expected[8..24].fill(0xAA);  // seq 20
@@ -5354,7 +5354,7 @@ mod tests {
         expected[0..4].fill(0x33);   // seq 35
         expected[40..60].fill(0xBB); // seq 40
 
-        // Partition small writes around conflicting large seq = 20 (seq 40 does not overlap [0..32))
+        // partition small writes around conflicting large seq = 20 (seq 40 does not overlap [0..32))
         let mut boundaries = Vec::new();
         let mut overlapping = Vec::new();
         partition_overlapping_small_writes(

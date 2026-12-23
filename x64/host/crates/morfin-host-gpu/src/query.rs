@@ -1,11 +1,11 @@
-//! Query heaps, and the title's occlusion queries on the host GPU.
+//! query heaps, and the title's occlusion queries on the host GPU.
 //!
-//! A title heap keeps one answer per query ([`Answers`]). The title's
+//! a title heap keeps one answer per query ([`Answers`]). the title's
 //! occlusion queries run as host queries in segments ([`OnList`]): at every
 //! title Begin or End the host query open on the host list is ended, and if
 //! title queries are still open a new one is begun, so at most one host
 //! occlusion query is active at a time although the title nests them
-//! (Vulkan forbids two active queries of one type). Each segment's count is
+//! (Vulkan forbids two active queries of one type). each segment's count is
 //! added to every title query that was open for it when the list has run;
 //! the title's `ResolveQueryData` stores the answers into its buffer when
 //! the resolving list has run (`crate::list` `resolve_queries`).
@@ -37,7 +37,7 @@ pub(crate) const PIPELINE_STATISTICS: u32 = 3;
 /// D3D12's occlusion heap type.
 const HEAP_OCCLUSION: u32 = 0;
 
-/// The answer of an occlusion query the host did not count: a million
+/// the answer of an occlusion query the host did not count: a million
 /// samples, visible to every test.
 pub(crate) const OLD: u64 = 1 << 20;
 
@@ -49,9 +49,9 @@ pub(crate) struct Desc {
     nodes: u32,
 }
 
-/// A heap's answers, one per query: the answer, then (diagnostics) a word
+/// a heap's answers, one per query: the answer, then (diagnostics) a word
 /// that is not 0 from the recording of the query's End until the list that
-/// ended it has run. Held by the heap and by every host list whose steps
+/// ended it has run. held by the heap and by every host list whose steps
 /// name them, until it is reset.
 pub(crate) struct Answers {
     words: Box<[[AtomicU64; 2]]>,
@@ -74,7 +74,7 @@ struct Heap {
     answers: Arc<Answers>,
 }
 
-/// Our query heap behind `this`, if it is one.
+/// our query heap behind `this`, if it is one.
 fn heap<'a>(this: This) -> Option<&'a Heap> {
     if this.is_null() {
         return None;
@@ -85,7 +85,7 @@ fn heap<'a>(this: This) -> Option<&'a Heap> {
     ours.then(|| unsafe { &*this.cast::<Heap>() })
 }
 
-/// The occlusion heap behind `this` and query `index` in it, if the layer
+/// the occlusion heap behind `this` and query `index` in it, if the layer
 /// answers it (an occlusion heap, `index` in it).
 fn occlusion<'a>(this: This, index: u32) -> Option<&'a Heap> {
     let heap = heap(this).filter(|h| h.desc.kind == HEAP_OCCLUSION)?;
@@ -96,7 +96,7 @@ fn occlusion<'a>(this: This, index: u32) -> Option<&'a Heap> {
     Some(heap)
 }
 
-/// Device method.
+/// device method.
 pub(crate) extern "system" fn create(
     _: This,
     desc: *const Desc,
@@ -138,7 +138,7 @@ static FUNCTIONS: Table<24> = {
     Table(f)
 };
 
-/// The title's `ResolveQueryData(heap, OCCLUSION, first, n)` with the
+/// the title's `ResolveQueryData(heap, OCCLUSION, first, n)` with the
 /// queries answered: the heap's answers (to be held by the resolving list)
 /// and the address of each answer of `first..first + n` that is in the heap
 /// (the rest are not resolved, counted). `None`: not one the layer answers.
@@ -156,7 +156,7 @@ pub(crate) fn resolved(this: This, kind: u32, first: u32, n: u32) -> Option<(Arc
     Some((heap.answers.clone(), at))
 }
 
-/// The answer at `at` (one of [`Answers`]), as the resolving list's landing
+/// the answer at `at` (one of [`Answers`]), as the resolving list's landing
 /// stores it into the title's buffer (`crate::queue::Written::Answer`);
 /// counted by value (diagnostics).
 pub(crate) fn landed(at: usize) -> u64 {
@@ -180,18 +180,18 @@ pub(crate) fn landed(at: usize) -> u64 {
     value
 }
 
-/// Host queries a chunk of a list's slots holds.
+/// host queries a chunk of a list's slots holds.
 const CHUNK: u32 = 512;
 
-/// The most title queries open on one host list at once; a Begin beyond is
+/// the most title queries open on one host list at once; a Begin beyond is
 /// not counted (the old answer).
 const OPEN_MOST: usize = 64;
 
-/// A host list's occlusion queries (`crate::host::HostList::queries`).
+/// a host list's occlusion queries (`crate::host::HostList::queries`).
 #[derive(Default)]
 pub(crate) struct OnList {
     state: std::sync::Mutex<Queries>,
-    /// A title query is open on the list: its draws are told
+    /// a title query is open on the list: its draws are told
     /// ([`drawn`]).
     open: std::sync::atomic::AtomicBool,
 }
@@ -200,7 +200,7 @@ impl OnList {
     pub(crate) fn open(&self) -> bool {
         self.open.load(Ordering::Relaxed)
     }
-    /// The list's steps name `answers` (a resolve's): held until its reset.
+    /// the list's steps name `answers` (a resolve's): held until its reset.
     pub(crate) fn hold(&self, answers: Arc<Answers>) {
         self.state().hold(&answers);
     }
@@ -211,15 +211,15 @@ impl OnList {
 
 #[derive(Default)]
 struct Queries {
-    /// Owned until reset, including repeated executions of one recording.
+    /// owned until reset, including repeated executions of one recording.
     chunks: Vec<Chunk>,
-    /// Slots taken since the reset, from the first chunk's first on.
+    /// slots taken since the reset, from the first chunk's first on.
     used: u32,
-    /// The title queries open on the list.
+    /// the title queries open on the list.
     open: Vec<Open>,
-    /// The host slot of the segment open now.
+    /// the host slot of the segment open now.
     segment: Option<u32>,
-    /// Answers the list's steps name, each once.
+    /// answers the list's steps name, each once.
     held: Vec<Arc<Answers>>,
 }
 
@@ -247,7 +247,7 @@ impl<T> ChunkPool<T> {
 
     fn acquire(&self, make: impl FnOnce() -> Option<T>) -> Option<T> {
         let idle = self.idle.lock().unwrap_or_else(|e| e.into_inner()).pop();
-        // A driver allocation must never block another list's reset.
+        // a driver allocation must never block another list's reset.
         idle.or_else(make)
     }
 
@@ -260,7 +260,7 @@ impl<T> ChunkPool<T> {
             let keep = chunks.len().min(MAX_POOLED_CHUNKS - idle.len());
             idle.extend(chunks.drain(chunks.len() - keep..));
         }
-        // Release excess driver resources outside the pool lock.
+        // release excess driver resources outside the pool lock.
         chunks.clear();
     }
 
@@ -278,28 +278,28 @@ impl<T> ChunkPool<T> {
     }
 }
 
-/// Optional gameplay startup warmup, after the host device is published.
+/// optional gameplay startup warmup, after the host device is published.
 pub(crate) fn prewarm(count: usize) {
     CHUNK_POOL.prewarm(count, chunk);
 }
 
-/// A title query open on a host list.
+/// a title query open on a host list.
 pub(crate) struct Open {
     answers: Arc<Answers>,
     index: u32,
-    /// The title's draws while it was open, and those that reached the
+    /// the title's draws while it was open, and those that reached the
     /// host.
     draws: u64,
     recorded: u64,
-    /// The host slots of its segments on this list whose steps are not
+    /// the host slots of its segments on this list whose steps are not
     /// recorded yet ([`Queries::flush`]).
     slots: Vec<u32>,
-    /// Begun on this list, its step from zero not recorded yet.
+    /// begun on this list, its step from zero not recorded yet.
     fresh: bool,
     segments: u32,
-    /// It was begun in an earlier part of its title list ([`hand_over`]).
+    /// it was begun in an earlier part of its title list ([`hand_over`]).
     cut: bool,
-    /// A segment could not be had for it (no host slot).
+    /// a segment could not be had for it (no host slot).
     lost: bool,
 }
 
@@ -310,9 +310,9 @@ impl Queries {
         }
     }
 
-    /// The steps that give query `o` its count on this list, done when the
+    /// the steps that give query `o` its count on this list, done when the
     /// list has run: from zero if it was begun here, then each segment's
-    /// count added. Recorded when it ends or goes on in the next part, not
+    /// count added. recorded when it ends or goes on in the next part, not
     /// at each segment: a query the title never ends on the list (the
     /// per-item queries of a context whose +0xC is not 1) gets only the old
     /// answer at the close.
@@ -329,7 +329,7 @@ impl Queries {
         }
     }
 
-    /// Ends the open segment, if any: its count goes to every open query.
+    /// ends the open segment, if any: its count goes to every open query.
     fn end_segment(&mut self, list: &crate::host::HostList) {
         let Some(slot) = self.segment.take() else { return };
         let chunk = &self.chunks[(slot / CHUNK) as usize];
@@ -344,7 +344,7 @@ impl Queries {
         }
     }
 
-    /// Begins a segment for the open queries, if there are any.
+    /// begins a segment for the open queries, if there are any.
     fn begin_segment(&mut self, list: &crate::host::HostList) {
         if self.open.is_empty() {
             return;
@@ -378,7 +378,7 @@ impl Queries {
     }
 }
 
-/// Query `q`, no longer open on `list`, is answered: the old answer if the
+/// query `q`, no longer open on `list`, is answered: the old answer if the
 /// host could not count it.
 fn finish(list: &crate::host::HostList, q: &Open) {
     #[cfg(feature = "diagnostics")]
@@ -406,7 +406,7 @@ fn finish(list: &crate::host::HostList, q: &Open) {
     }
 }
 
-/// A chunk of host slots: an occlusion heap and a mapped read-back buffer.
+/// a chunk of host slots: an occlusion heap and a mapped read-back buffer.
 fn chunk() -> Option<Chunk> {
     use windows::Win32::Graphics::Direct3D12::*;
     use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
@@ -456,7 +456,7 @@ fn chunk() -> Option<Chunk> {
     Some(Chunk { heap: heap?, back: back?, data: data.cast() })
 }
 
-/// The title's `BeginQuery(heap, kind, index)` on host list `list`.
+/// the title's `BeginQuery(heap, kind, index)` on host list `list`.
 pub(crate) fn begin(list: &crate::host::HostList, heap: This, kind: u32, index: u32) {
     count(C_BEGINS + type_place(kind), 1);
     if kind != OCCLUSION {
@@ -466,7 +466,7 @@ pub(crate) fn begin(list: &crate::host::HostList, heap: This, kind: u32, index: 
     let mut q = list.queries().state();
     q.hold(&heap.answers);
     q.end_segment(list);
-    // Begun again while open: what it counted so far is not its answer.
+    // begun again while open: what it counted so far is not its answer.
     if let Some(at) = q.open.iter().position(|o| Arc::ptr_eq(&o.answers, &heap.answers) && o.index == index) {
         q.open.remove(at);
         count(C_TWICE, 1);
@@ -497,7 +497,7 @@ pub(crate) fn begin(list: &crate::host::HostList, heap: This, kind: u32, index: 
     list.queries().open.store(true, Ordering::Relaxed);
 }
 
-/// The title's `EndQuery(heap, kind, index)` on host list `list`.
+/// the title's `EndQuery(heap, kind, index)` on host list `list`.
 pub(crate) fn end(list: &crate::host::HostList, heap: This, kind: u32, index: u32) {
     count(C_ENDS + type_place(kind), 1);
     if kind != OCCLUSION {
@@ -508,7 +508,7 @@ pub(crate) fn end(list: &crate::host::HostList, heap: This, kind: u32, index: u3
     q.hold(&heap.answers);
     match q.open.iter().position(|o| Arc::ptr_eq(&o.answers, &heap.answers) && o.index == index) {
         None => {
-            // Begun on another list, or not at all: not counted here.
+            // begun on another list, or not at all: not counted here.
             count(C_UNBEGUN, 1);
             list.defer_write(heap.answers.answer(index) as *mut u8, crate::queue::Written::Own(OLD), 8);
         }
@@ -529,7 +529,7 @@ pub(crate) fn end(list: &crate::host::HostList, heap: This, kind: u32, index: u3
     }
 }
 
-/// A title draw on `list` (`ran`: recorded on the host), with title
+/// a title draw on `list` (`ran`: recorded on the host), with title
 /// queries open there: they note it. `what` describes the host pipeline
 /// and targets it drew with (diagnostics).
 pub(crate) fn drawn(list: &crate::host::HostList, ran: bool, what: impl FnOnce() -> String) {
@@ -557,7 +557,7 @@ pub(crate) fn drawn(list: &crate::host::HostList, ran: bool, what: impl FnOnce()
     let _ = what;
 }
 
-/// Records `work`, a draw of the layer's own, into `list` outside the
+/// records `work`, a draw of the layer's own, into `list` outside the
 /// title's queries: the open segment ends before it and another begins
 /// after, so no query counts its samples.
 pub(crate) fn outside(list: &crate::host::HostList, work: impl FnOnce()) {
@@ -584,7 +584,7 @@ pub(crate) fn hand_over(list: &crate::host::HostList) -> Vec<Open> {
     open
 }
 
-/// The queries `open` of the part before `list` go on in it.
+/// the queries `open` of the part before `list` go on in it.
 pub(crate) fn take_over(list: &crate::host::HostList, open: Vec<Open>) {
     if open.is_empty() {
         return;
@@ -598,14 +598,14 @@ pub(crate) fn take_over(list: &crate::host::HostList, open: Vec<Open>) {
     list.queries().open.store(true, Ordering::Relaxed);
 }
 
-/// Consume open query records while retaining the per-list vector allocation.
+/// consume open query records while retaining the per-list vector allocation.
 fn drain_open<T>(open: &mut Vec<T>, mut finish: impl FnMut(T)) {
     for item in open.drain(..) {
         finish(item);
     }
 }
 
-/// Before `list` closes: its open segment ends, queries still open get the
+/// before `list` closes: its open segment ends, queries still open get the
 /// old answer, and the counts are resolved into the chunks' buffers.
 pub(crate) fn close(list: &crate::host::HostList) {
     use windows::Win32::Graphics::Direct3D12::D3D12_QUERY_TYPE_OCCLUSION;
@@ -645,8 +645,8 @@ pub(crate) fn reset(list: &crate::host::HostList) {
     q.segment = None;
     q.open.clear();
     q.held.clear();
-    // Deferred Written::Add steps borrow mapped addresses. Only reset after
-    // landing may recycle them. An unreset list drops its chunks outright.
+    // deferred Written::Add steps borrow mapped addresses. only reset after
+    // landing may recycle them. an unreset list drops its chunks outright.
     CHUNK_POOL.release(&mut q.chunks);
     list.queries().open.store(false, Ordering::Relaxed);
 }
@@ -716,7 +716,7 @@ mod tests {
     }
 }
 
-// The counters (diagnostics builds).
+// the counters (diagnostics builds).
 const C_BEGINS: usize = 0;
 const C_ENDS: usize = 5;
 const C_RESOLVES: usize = 10;
@@ -754,14 +754,14 @@ const COUNTERS: usize = 41;
 #[cfg(feature = "diagnostics")]
 static C: [AtomicU64; COUNTERS] = [const { AtomicU64::new(0) }; COUNTERS];
 
-/// The most slots one host list took, the deepest nesting (since the last
+/// the most slots one host list took, the deepest nesting (since the last
 /// report).
 #[cfg(feature = "diagnostics")]
 static SLOTS_MOST: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "diagnostics")]
 static DEEPEST: AtomicU64 = AtomicU64::new(0);
 
-/// The host pipelines and targets of draws inside queries, by description
+/// the host pipelines and targets of draws inside queries, by description
 /// (since the last report).
 #[cfg(feature = "diagnostics")]
 static INSIDE: std::sync::Mutex<std::collections::BTreeMap<String, u64>> =
@@ -774,7 +774,7 @@ fn count(at: usize, n: u64) {
     let _ = (at, n);
 }
 
-/// A query type's place among the counters of each kind: the four types,
+/// a query type's place among the counters of each kind: the four types,
 /// then the rest.
 fn type_place(kind: u32) -> usize {
     match kind {
@@ -783,7 +783,7 @@ fn type_place(kind: u32) -> usize {
     }
 }
 
-/// The report's line (diagnostics).
+/// the report's line (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     let c: Vec<u64> = C.iter().map(|v| v.swap(0, Ordering::Relaxed)).collect();

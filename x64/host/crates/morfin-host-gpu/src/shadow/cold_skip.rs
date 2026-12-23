@@ -1,21 +1,21 @@
-//! Refreshes of host copies that pass over title memory nothing was written in
+//! refreshes of host copies that pass over title memory nothing was written in
 //! (`MORFIN_COLD_SKIP=0` disables, `MORFIN_COLD_SKIP=alt` alternates; on by default).
 //!
-//! A refresh walks every 64 KiB page of its range and compares the asking the
+//! a refresh walks every 64 KiB page of its range and compares the asking the
 //! copy last took the page at with the asking that last found it written
-//! (`crate::shadow::Shadow::copy_stale`). A large copy that many submissions
+//! (`crate::shadow::Shadow::copy_stale`). a large copy that many submissions
 //! refresh is walked whole each time, mostly to find nothing.
 //!
-//! Each journal shard keeps, per 2 MiB chunk (`CHUNK_PAGES` 64 KiB pages,
+//! each journal shard keeps, per 2 MiB chunk (`CHUNK_PAGES` 64 KiB pages,
 //! aligned inside each 64 MiB shard), a monotonic mark of its last write note.
-//! A copy keeps per chunk the mark seen when a walk of the whole chunk left
-//! every page [`fresh`]. While that mark has not moved, no page of the chunk
+//! a copy keeps per chunk the mark seen when a walk of the whole chunk left
+//! every page [`fresh`]. while that mark has not moved, no page of the chunk
 //! can be stale, so the chunk is skipped in O(1).
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-/// Pages of a chunk: 2 MiB of 64 KiB pages.
+/// pages of a chunk: 2 MiB of 64 KiB pages.
 pub(crate) const CHUNK_PAGES: usize = 32;
 
 /// `MORFIN_COLD_SKIP`: 0 off, 1 on (default), 2 alternating (`alt`).
@@ -31,13 +31,13 @@ pub(crate) fn mode() -> u8 {
     })
 }
 
-/// Whether a page taken at asking `taken` (0: never) holds its last write,
+/// whether a page taken at asking `taken` (0: never) holds its last write,
 /// found at asking `write` (0: none).
 pub(crate) fn fresh(taken: u64, write: u64) -> bool {
     taken != 0 && write <= taken
 }
 
-/// A journal shard's written pages (`page -> asking`) together with per-2 MiB
+/// a journal shard's written pages (`page -> asking`) together with per-2 MiB
 /// chunk write marks when `MORFIN_COLD_SKIP` is active.
 pub(crate) struct Written {
     pages: BTreeMap<usize, u64>,
@@ -46,7 +46,7 @@ pub(crate) struct Written {
 }
 
 impl Written {
-    /// Creates an empty journal shard.
+    /// creates an empty journal shard.
     pub(crate) const fn new() -> Self {
         Written {
             pages: BTreeMap::new(),
@@ -55,12 +55,12 @@ impl Written {
         }
     }
 
-    /// Notes `page` found written at `asking`, returning any prior asking.
+    /// notes `page` found written at `asking`, returning any prior asking.
     pub(crate) fn insert(&mut self, page: usize, asking: u64) -> Option<u64> {
         self.note(page, asking, mode() != 0)
     }
 
-    /// Clears tracked pages and chunk marks overlapping `[first, last)` in tests.
+    /// clears tracked pages and chunk marks overlapping `[first, last)` in tests.
     #[cfg(test)]
     pub(crate) fn clear_range(&mut self, first: usize, last: usize) {
         if first >= last {
@@ -85,7 +85,7 @@ impl Written {
         self.pages.insert(page, asking)
     }
 
-    /// Appends `[first, last)` written `(page, asking)` entries into `out` and,
+    /// appends `[first, last)` written `(page, asking)` entries into `out` and,
     /// when `marks` is `Some`, appends the covering `(chunk, mark)` pairs.
     pub(crate) fn extend_noted(
         &self,
@@ -110,14 +110,14 @@ impl std::ops::Deref for Written {
     }
 }
 
-/// Pages `[first, last]` split at 2 MiB chunk boundaries.
+/// pages `[first, last]` split at 2 MiB chunk boundaries.
 pub(crate) fn spans(first: usize, last: usize) -> impl Iterator<Item = Range<usize>> {
     (first / CHUNK_PAGES..=last / CHUNK_PAGES).map(move |chunk| {
         (chunk * CHUNK_PAGES).max(first)..((chunk + 1) * CHUNK_PAGES).min(last + 1)
     })
 }
 
-/// Per-chunk verification cursor for a single `copy_stale` pass.
+/// per-chunk verification cursor for a single `copy_stale` pass.
 pub(crate) struct Chunks<'a> {
     pages: Range<usize>,
     verified: &'a mut Vec<u64>,
@@ -125,7 +125,7 @@ pub(crate) struct Chunks<'a> {
 }
 
 impl<'a> Chunks<'a> {
-    /// Initializes a chunk cursor over `pages` using `verified` and journal `marks`.
+    /// initializes a chunk cursor over `pages` using `verified` and journal `marks`.
     pub(crate) fn new(
         verified: &'a mut Vec<u64>,
         pages: Range<usize>,
@@ -152,14 +152,14 @@ impl<'a> Chunks<'a> {
         (chunk.saturating_sub(self.pages.start / CHUNK_PAGES), mark)
     }
 
-    /// True if every page of `span` was verified fresh and its chunk mark has
+    /// true if every page of `span` was verified fresh and its chunk mark has
     /// not advanced since.
     pub(crate) fn unchanged(&self, span: &Range<usize>) -> bool {
         let (at, mark) = self.of(span.start);
         self.verified.get(at).is_some_and(|&v| v != 0 && mark < v)
     }
 
-    /// Records completion of `span`: stores `mark + 1` if all pages in the
+    /// records completion of `span`: stores `mark + 1` if all pages in the
     /// copy's slice of this chunk were walked and left fresh.
     pub(crate) fn walked(&mut self, span: &Range<usize>, all_fresh: bool) {
         let chunk = span.start / CHUNK_PAGES;

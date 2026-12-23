@@ -1,9 +1,9 @@
 //! DLSS Ray Reconstruction (`NVSDK_NGX_Feature_SuperSamplingDenoising = 13`) in place of
 //! DLSS Super Resolution when `MORFIN_RR=1` or `settings.ini` enables `ray_reconstruction`.
 //!
-//! Converts the title's G-buffer targets into linear diffuse albedo (`RGBA16F`),
+//! converts the title's G-buffer targets into linear diffuse albedo (`RGBA16F`),
 //! integrated specular albedo (`RGBA16F`, `EnvBRDFApprox2`), and world-space normals + linear
-//! roughness (`RGBA16F`, decoded from 24-bit octahedral normals and `1 - gloss`). Falls back to
+//! roughness (`RGBA16F`, decoded from 24-bit octahedral normals and `1 - gloss`). falls back to
 //! DLSS Super Resolution transparently on any frame whose G-buffer or HDR input is absent.
 
 mod convert;
@@ -21,8 +21,8 @@ pub const BUILT_IN: &str = "pass:29/28/28/28/34/28,albedo:0,specular:2f0sq,norma
 const FFX_HDR: u32 = 1 << 0;
 const GIVE_UP_AFTER: u64 = 30;
 
-// Tequila 94e3ef8 lets fades reuse guides for up to 600 frames. These
-// caches hold title addresses, not resource identities. Allow a tighter
+// tequila 94e3ef8 lets fades reuse guides for up to 600 frames. these
+// caches hold title addresses, not resource identities. allow a tighter
 // window but never extend the existing four-frame lifetime.
 const MAX_FRESH_FRAMES: u64 = 4;
 
@@ -35,7 +35,7 @@ fn fresh_frames() -> u64 {
     *LIMIT.get_or_init(|| guide_age_limit(&std::env::var("MORFIN_RR_FRESH_FRAMES").unwrap_or_default()))
 }
 
-/// Override from `settings.rs`: 0 = unset (use env), 1 = off, 2 = on.
+/// override from `settings.rs`: 0 = unset (use env), 1 = off, 2 = on.
 static ASKED_OVERRIDE: AtomicU8 = AtomicU8::new(0);
 static GIVEN_UP: AtomicBool = AtomicBool::new(false);
 static FAILED_IN_A_ROW: AtomicU64 = AtomicU64::new(0);
@@ -331,7 +331,7 @@ impl View {
             return None;
         }
         let mut world_to_view = rotation;
-        // Row-vector convention (`v_row * M`): row 3 holds `-pos * R` so `[pos, 1] * WTV == [0, 0, 0, 1]`.
+        // row-vector convention (`v_row * M`): row 3 holds `-pos * R` so `[pos, 1] * WTV == [0, 0, 0, 1]`.
         for j in 0..3 {
             world_to_view[3][j] = -(position[0] * rotation[0][j] + position[1] * rotation[1][j] + position[2] * rotation[2][j]);
         }
@@ -354,7 +354,7 @@ pub(crate) fn note_hit_distance(resource: usize) {
     *HIT.lock().unwrap_or_else(|e| e.into_inner()) = Some((resource, crate::queue::presented() + 1));
 }
 
-/// Whether `MORFIN_RR_<name>` (or `DARNER_RR_<name>`) turns a part of the
+/// whether `MORFIN_RR_<name>` (or `DARNER_RR_<name>`) turns a part of the
 /// guides off: read once, as the environment is the launch's.
 fn turned_off(cell: &OnceLock<bool>, morfin: &str, darner: Option<&str>) -> bool {
     *cell.get_or_init(|| env_flag(morfin).or_else(|| darner.and_then(env_flag)) == Some(false))
@@ -389,7 +389,7 @@ fn view(fresh: &std::ops::RangeInclusive<u64>) -> Option<View> {
     Some(v)
 }
 
-// Both SR and RR call took() on success. This survives the periodic reset
+// both SR and RR call took() on success. this survives the periodic reset
 // of the DLSS diagnostics counters, including during a G-buffer probe.
 fn has_evaluated() -> bool {
     LAST_TAKEN.load(Relaxed) != 0
@@ -421,7 +421,7 @@ pub(crate) fn creation_failed() {
     let _ = fallback("NGX could not create the Ray Reconstruction feature");
 }
 
-// The dispatch reset arrives after this frame's bindings. Keep them on
+// the dispatch reset arrives after this frame's bindings. keep them on
 // a camera cut, but discard every address before a target rebuild.
 pub(crate) fn reset_guides(keep_frame: Option<u64>) {
     gbuffer::reset(keep_frame);
@@ -587,7 +587,7 @@ pub(crate) fn gather(
             Ok(m) => m,
             Err(why) => return fallback(&why),
         };
-        // The hit distance and reactive mask are made only where their input is.
+        // the hit distance and reactive mask are made only where their input is.
         let convert::Outputs { albedo, specular, normals, hit, reactive } = made;
         return Some(Guides {
             albedo,

@@ -1,29 +1,29 @@
 //! `MORFIN_MIP_BIAS`: an opt-in texture LOD bias added to the samplers the title
-//! makes (`CreateSampler` and `CreateSamplerX`), off by default. Unset or
-//! empty: no extra offset. For D3D12 console samplers the default is the
-//! world texture rule below. Set MORFIN_MIP_BIAS=0 for the title's own bias.
+//! makes (`CreateSampler` and `CreateSamplerX`), off by default. unset or
+//! empty: no extra offset. for D3D12 console samplers the default is the
+//! world texture rule below. set MORFIN_MIP_BIAS=0 for the title's own bias.
 //!
 //! - `auto`: NVIDIA's advice for DLSS (Programming Guide 3.5, `DlssMipLevelBias
 //!   = NativeBias + log2(render width / display width) - 1.0`): the title's
 //!   bias plus `log2(ratio) - 1`, only while an upscaler (DLSS/FSR) is active
-//!   (else nothing). At 720 to 1080, 1440, 2160: -1.585, -2.0, -2.585.
+//!   (else nothing). at 720 to 1080, 1440, 2160: -1.585, -2.0, -2.585.
 //! - `auto-soft`: `log2(ratio)` only (the guide's bound when `auto` flickers;
-//!   Intel's XeSS / AMD FSR formula): -0.585, -1.0, -1.585.
+//!   intel's XeSS / AMD FSR formula): -0.585, -1.0, -1.585.
 //! - a number (`-1.5`, `0.5`): that offset.
 //!
-//! The offset is added to the title's incoming `desc.MipLODBias` (so it stacks
+//! the offset is added to the title's incoming `desc.MipLODBias` (so it stacks
 //! on top of any in-game `manual_mip_bias` or title upscaler bias already
 //! written into the descriptor) and the sum is clamped to the D3D12 range.
-//! Kept as the title made them: comparison samplers, minimum and maximum
+//! kept as the title made them: comparison samplers, minimum and maximum
 //! reduction samplers, samplers whose LOD range is flat (no mip filter, or
 //! `min_lod >= max_lod`), and point samplers (point minification and
 //! magnification, not anisotropic).
 //!
 //! Timing: `auto` and `auto-soft` read the active render/display ratio at the
 //! moment `host::make` builds the sampler (`dlss::resetting` / `dlss::dispatch`
-//! populate the ratio). Samplers created before the first upscaler reset or
+//! populate the ratio). samplers created before the first upscaler reset or
 //! dispatch receive offset `0.0` until recreated; static samplers in root
-//! signatures are not touched. One INFO line logs the mode; once, after 30 s
+//! signatures are not touched. one INFO line logs the mode; once, after 30 s
 //! or 256 samplers, a second logs the histogram of incoming title biases and
 //! changed/kept counts, after which the enabled path is lock-free.
 
@@ -33,19 +33,19 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
-/// The environment variable name.
+/// the environment variable name.
 pub(crate) const SWITCH: &str = "MORFIN_MIP_BIAS";
 
-/// Samplers seen after which the summary is logged (or [`SUMMARY_AFTER`]).
+/// samplers seen after which the summary is logged (or [`SUMMARY_AFTER`]).
 const SUMMARY_SAMPLERS: u64 = 256;
 const SUMMARY_AFTER: Duration = Duration::from_secs(30);
-/// The most an offset can be (the D3D12 range's size).
+/// the most an offset can be (the D3D12 range's size).
 const MAX_OFFSET: f32 = 16.0;
 
-/// The scene's width over the display's width while DLSS/FSR is active, as f32
-/// bits (`0`: upscaler off or unknown). Updated by `crate::dlss` via [`set_scale`].
+/// the scene's width over the display's width while DLSS/FSR is active, as f32
+/// bits (`0`: upscaler off or unknown). updated by `crate::dlss` via [`set_scale`].
 static RENDER_RATIO: AtomicU32 = AtomicU32::new(0);
-/// Set once the one-time histogram summary has been logged so steady-state
+/// set once the one-time histogram summary has been logged so steady-state
 /// sampler creation never touches the stats mutex.
 static SUMMARISED: AtomicBool = AtomicBool::new(false);
 
@@ -57,7 +57,7 @@ pub(crate) enum Mode {
     Offset(f32),
 }
 
-/// The mode a value names; anything unreadable is off.
+/// the mode a value names; anything unreadable is off.
 pub(crate) fn parse(value: &str) -> Mode {
     let value = value.trim();
     if value.eq_ignore_ascii_case("auto") {
@@ -72,14 +72,14 @@ pub(crate) fn parse(value: &str) -> Mode {
     }
 }
 
-/// The mode configured by `MORFIN_MIP_BIAS` at startup.
+/// the mode configured by `MORFIN_MIP_BIAS` at startup.
 fn mode() -> Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
     *MODE.get_or_init(|| std::env::var(SWITCH).map_or(Mode::Off, |v| parse(&v)))
 }
 
-/// Updates the render-to-display width ratio used by `MORFIN_MIP_BIAS=auto`
-/// and `auto-soft`. Pass `Some(render_width / display_width)` while an
+/// updates the render-to-display width ratio used by `MORFIN_MIP_BIAS=auto`
+/// and `auto-soft`. pass `Some(render_width / display_width)` while an
 /// upscaler is active, or `None` when off.
 pub(crate) fn set_scale(ratio: Option<f32>) {
     let bits = ratio.filter(|r| r.is_finite() && *r > 0.0).map_or(0, f32::to_bits);
@@ -100,8 +100,8 @@ fn describe(mode: Mode) -> String {
     }
 }
 
-/// The offset to add for `mode`, given the scene's width over the display's
-/// (`None`: upscaler off). Always finite.
+/// the offset to add for `mode`, given the scene's width over the display's
+/// (`None`: upscaler off). always finite.
 pub(crate) fn offset(mode: Mode, ratio: Option<f32>) -> f32 {
     let log = |ratio: Option<f32>| ratio.filter(|r| r.is_finite() && *r > 0.0).map(f32::log2);
     let v = match mode {
@@ -117,11 +117,11 @@ pub(crate) fn offset(mode: Mode, ratio: Option<f32>) -> f32 {
     }
 }
 
-/// What became of one sampler.
+/// what became of one sampler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Verdict {
     Changed,
-    /// The offset was 0 or the sum clamped back to the same bias.
+    /// the offset was 0 or the sum clamped back to the same bias.
     Same,
     Comparison,
     Reduction,
@@ -134,7 +134,7 @@ enum Verdict {
 fn apply(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> (D3D12_SAMPLER_DESC, Verdict) {
     let filter = desc.Filter.0;
     let reduction = (filter >> 7) & 3;
-    // D3D12 selects comparison sampling through Filter. Ordinary filters can carry
+    // D3D12 selects comparison sampling through Filter. ordinary filters can carry
     // an unused ComparisonFunc, including ALWAYS from CreateSamplerX.
     let verdict = if reduction == 1 {
         Verdict::Comparison
@@ -159,7 +159,7 @@ fn apply(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> (D3D12_SAMPLER_DESC, Verd
     (desc, verdict)
 }
 
-/// Bucket edges of the title's own biases (upper bounds, the last open).
+/// bucket edges of the title's own biases (upper bounds, the last open).
 const EDGES: [f32; 6] = [-1.0, -0.5, -0.01, 0.01, 0.5, 1.0];
 const LABELS: [&str; 7] = ["<-1", "-1..-0.5", "-0.5..0", "0", "0..0.5", "0.5..1", ">1"];
 
@@ -209,9 +209,9 @@ fn stats() -> &'static Mutex<Stats> {
     STATS.get_or_init(Mutex::default)
 }
 
-/// Reuse the PengVIn world texture rule. Its input is the primary bias.
-/// Console samplers may also carry a negative upscaling correction in
-/// word 12. Adding the scale to that correction again causes shimmer.
+/// reuse the PengVIn world texture rule. its input is the primary bias.
+/// console samplers may also carry a negative upscaling correction in
+/// word 12. adding the scale to that correction again causes shimmer.
 fn world_sampler(
     mut desc: D3D12_SAMPLER_DESC,
     words: &[u32; 27],
@@ -275,7 +275,7 @@ pub(crate) fn adjust_console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
     out
 }
 
-/// The sampler the title made, with the switch's offset on its bias. Off (the
+/// the sampler the title made, with the switch's offset on its bias. off (the
 /// default): `desc` as it came, at the cost of one `OnceLock` read.
 pub(crate) fn adjust(desc: D3D12_SAMPLER_DESC) -> D3D12_SAMPLER_DESC {
     let mode = mode();
@@ -395,7 +395,7 @@ mod tests {
         assert!(close(offset(Mode::AutoSoft, r(720.0, 1080.0)), -0.585));
         assert!(close(offset(Mode::AutoSoft, r(720.0, 1440.0)), -1.0));
         assert!(close(offset(Mode::AutoSoft, r(720.0, 2160.0)), -1.585));
-        // Without upscaler, or an unusable ratio: nothing.
+        // without upscaler, or an unusable ratio: nothing.
         for ratio in [None, Some(0.0), Some(-1.0), Some(f32::NAN), Some(f32::INFINITY)] {
             assert_eq!(offset(Mode::Auto, ratio), 0.0, "{ratio:?}");
             assert_eq!(offset(Mode::AutoSoft, ratio), 0.0, "{ratio:?}");
@@ -410,7 +410,7 @@ mod tests {
         let own = desc(|w| w[11] = (-0.5f32).to_bits());
         let (d, v) = apply(own, -1.5);
         assert_eq!((d.MipLODBias, v), (-2.0, Verdict::Changed));
-        // Everything else is as it was.
+        // everything else is as it was.
         let mut back = d;
         back.MipLODBias = own.MipLODBias;
         assert_eq!(format!("{back:?}"), format!("{own:?}"));
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(d.MipLODBias, D3D12_MIP_LOD_BIAS_MAX);
         let (d, v) = apply(own, 0.0);
         assert_eq!((d.MipLODBias, v), (-0.5, Verdict::Same));
-        // A bias already at the end the offset pushes towards stays.
+        // a bias already at the end the offset pushes towards stays.
         let at_min = desc(|w| w[11] = (-16.0f32).to_bits());
         assert_eq!(apply(at_min, -1.0).1, Verdict::Same);
     }
@@ -481,12 +481,12 @@ mod tests {
         kept(desc(|w| (w[11], w[3]) = (bias, 0)), Verdict::FlatLod);
         kept(desc(|w| (w[11], w[9], w[10]) = (bias, 3.0f32.to_bits(), 3.0f32.to_bits())), Verdict::FlatLod);
         kept(desc(|w| (w[11], w[1], w[2]) = (bias, 0, 0)), Verdict::Point);
-        // Point magnification alone, or anisotropic, are biased.
+        // point magnification alone, or anisotropic, are biased.
         assert_eq!(apply(desc(|w| (w[11], w[1], w[2]) = (bias, 0, 1)), -2.0).1, Verdict::Changed);
         assert_eq!(apply(desc(|w| (w[11], w[1], w[2], w[13]) = (bias, 3, 3, 8)), -2.0).1, Verdict::Changed);
     }
 
-    /// Off (the default) hands the description back as it came.
+    /// off (the default) hands the description back as it came.
     #[test]
     fn unset_leaves_the_descriptor_alone() {
         if mode() != Mode::Off {

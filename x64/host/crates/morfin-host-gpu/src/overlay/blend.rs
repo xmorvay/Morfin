@@ -1,4 +1,4 @@
-//! Host-only overlay composition. No translated shaders or title pipeline cache.
+//! host-only overlay composition. no translated shaders or title pipeline cache.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -44,8 +44,8 @@ float4 texel(float4 at : SV_Position) : SV_Target {
 }
 "#;
 
-// One immutable descriptor per live texture, including pooled and retiring
-// textures. Never overwrite an in-flight view, even after a long queue stall.
+// one immutable descriptor per live texture, including pooled and retiring
+// textures. never overwrite an in-flight view, even after a long queue stall.
 pub(super) struct Pass {
     views: ID3D12DescriptorHeap,
     free: AtomicU64,
@@ -113,7 +113,7 @@ impl Pass {
             ..Default::default()
         };
         // SAFETY: the description points at the live parameters and range.
-        // The blob's bytes are used before it is dropped; plain
+        // the blob's bytes are used before it is dropped; plain
         // heap creation and queries.
         unsafe {
             let mut blob: Option<windows::Win32::Graphics::Direct3D::ID3DBlob> = None;
@@ -143,7 +143,7 @@ impl Pass {
         }).ok()?;
         let slot = mask.trailing_zeros();
         // SAFETY: this slot is exclusively held until the last reference
-        // retires. A typed, single-mip RGBA texture needs no custom view.
+        // retires. a typed, single-mip RGBA texture needs no custom view.
         unsafe {
             let mut cpu = self.views.GetCPUDescriptorHandleForHeapStart();
             cpu.ptr += (slot * self.step) as usize;
@@ -219,7 +219,7 @@ impl Pass {
     }
 
     pub fn begin(&self, list: &ID3D12GraphicsCommandList, target: D3D12_CPU_DESCRIPTOR_HANDLE, pipeline: &ID3D12PipelineState) {
-        // SAFETY: open present list, back in RENDER_TARGET. Pass objects
+        // SAFETY: open present list, back in RENDER_TARGET. pass objects
         // and pipeline live for the process, as for the display planes.
         unsafe {
             list.SetDescriptorHeaps(&[Some(self.views.clone())]);
@@ -236,7 +236,7 @@ impl View<'_> {
         let (x, y) = (fit.x, fit.y);
         let (w, h) = size;
         let constants = [x, y, white.to_bits(), u32::from(format == DXGI_FORMAT_R16G16B16A16_FLOAT)];
-        // SAFETY: begin bound the heap and target. The panel's texture is
+        // SAFETY: begin bound the heap and target. the panel's texture is
         // shader-readable and the caller retains its view through retirement.
         unsafe {
             let mut gpu = self.pass.views.GetGPUDescriptorHandleForHeapStart();

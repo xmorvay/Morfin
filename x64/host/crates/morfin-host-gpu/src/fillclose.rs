@@ -1,9 +1,9 @@
-//! Fills of table constant views done at the list's close, on the thread
+//! fills of table constant views done at the list's close, on the thread
 //! that records it, instead of by the submitting thread at submission.
-//! A fill the close does not take stays a step of the submission.
+//! a fill the close does not take stays a step of the submission.
 //!
-//! A table's constant view reads its bytes from the list's scratch memory,
-//! filled from title memory (`draw.rs` `table_constants`). A fill whose
+//! a table's constant view reads its bytes from the list's scratch memory,
+//! filled from title memory (`draw.rs` `table_constants`). a fill whose
 //! source lies in the transient pool, the one reservation labelled GPU
 //! execute-read (`crate::regions::in_execute_read`), is done when the
 //! title closes the list (`HostList::close`, at the title's Close or at a
@@ -18,7 +18,7 @@
 #[cfg(feature = "diagnostics")]
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-/// Since the last report: fills done at a close and their bytes, their
+/// since the last report: fills done at a close and their bytes, their
 /// microseconds summed over threads, the closes that did any; fills left
 /// to the submission with the source outside the transient pool, and the
 /// bytes of those left; fills held for a
@@ -49,10 +49,10 @@ fn add(i: usize, n: u64) {
 
 type Fill = (usize, usize, usize);
 
-// Adapted from SnakeD's larpcity/larp #5409 (07309a08, GPL-3.0-or-later).
-// Only consecutive fills whose sources touch or overlap can share a check.
-// The union stays a single interval, so no unrelated mapping is held across
-// a gap. Keep recording order, including when scratch destinations overlap.
+// adapted from SnakeD's larpcity/larp #5409 (07309a08, GPL-3.0-or-later).
+// only consecutive fills whose sources touch or overlap can share a check.
+// the union stays a single interval, so no unrelated mapping is held across
+// a gap. keep recording order, including when scratch destinations overlap.
 #[cfg(any(not(feature = "diagnostics"), test))]
 fn copy_fills<G>(
     mut fills: &[Fill],
@@ -79,7 +79,7 @@ fn copy_fills<G>(
                 }
             }
         }
-        // The mapping guard is non-reentrant. Release it before retrying a
+        // the mapping guard is non-reentrant. release it before retrying a
         // partial copy and the rest of its run through the usual path.
         for &fill in &fills[copied..n] {
             mapped(fill);
@@ -94,7 +94,7 @@ enum Readable {
     Views { _held: crate::watch::Reading },
 }
 
-/// The two whole-range proofs used by safecopy::read. If neither succeeds,
+/// the two whole-range proofs used by safecopy::read. if neither succeeds,
 /// leave the individual read-only checks and kernel fallback to copy_mapped.
 #[cfg(not(feature = "diagnostics"))]
 fn readable(start: usize, len: usize) -> Option<Readable> {
@@ -108,7 +108,7 @@ fn readable(start: usize, len: usize) -> Option<Readable> {
     crate::titleviews::shown(start, len).then_some(Readable::Views { _held: held })
 }
 
-/// A list's fills held for its close: (destination in its scratch memory,
+/// a list's fills held for its close: (destination in its scratch memory,
 /// source in title memory, bytes); with the check, the bytes each copied
 /// and where they are kept.
 #[derive(Default)]
@@ -122,7 +122,7 @@ pub(crate) struct AtClose {
 }
 
 impl AtClose {
-    /// Whether a fill of `len` bytes from `src` (made by `from`) is held for
+    /// whether a fill of `len` bytes from `src` (made by `from`) is held for
     /// the close, then held; else it stays a step of the submission.
     pub(crate) fn hold(&mut self, dst: usize, src: usize, len: usize, from: crate::host::StepFrom) -> bool {
         if from != crate::host::StepFrom::FillTable {
@@ -141,7 +141,7 @@ impl AtClose {
         true
     }
 
-    /// The held fills, done now on this thread: at the list's close, or
+    /// the held fills, done now on this thread: at the list's close, or
     /// (`closed` false) by the submission for a list that came to it
     /// without one.
     pub(crate) fn run(&mut self, closed: bool) {
@@ -153,10 +153,10 @@ impl AtClose {
         let started = std::time::Instant::now();
         #[cfg(feature = "diagnostics")]
         for &(dst, src, len) in &self.fills {
-            // Its source in place where views the runtime mapped show it
+            // its source in place where views the runtime mapped show it
             // (`crate::safecopy::read`), as the step at submission reads it.
             let read = crate::safecopy::step();
-            // With the check, the bytes are kept for [`Self::check`].
+            // with the check, the bytes are kept for [`Self::check`].
             {
                 let offset = self.kept.len();
                 self.kept.resize(offset + len, 0);
@@ -197,7 +197,7 @@ impl AtClose {
         self.fills.clear();
     }
 
-    /// Diagnostics builds, at the list's submission: each fill's bytes, kept
+    /// diagnostics builds, at the list's submission: each fill's bytes, kept
     /// at the close, against its source now, which the fill at submission
     /// would copy.
     #[cfg(feature = "diagnostics")]
@@ -210,7 +210,7 @@ impl AtClose {
         for &(src, len, offset) in &self.copied {
             now.clear();
             now.resize(len, 0);
-            // Read as the fill at submission reads it.
+            // read as the fill at submission reads it.
             let read = crate::safecopy::step();
             crate::host::copy_mapped(now.as_mut_ptr(), src as *const u8, len, false);
             drop(read);
@@ -234,12 +234,12 @@ impl AtClose {
         self.copied.clear();
     }
 
-    /// Whether no fill is held.
+    /// whether no fill is held.
     pub(crate) fn is_empty(&self) -> bool {
         self.fills.is_empty()
     }
 
-    /// At the list's reset.
+    /// at the list's reset.
     pub(crate) fn reuse(&mut self) {
         use crate::host::Reuse;
         self.fills.reuse();
@@ -294,8 +294,8 @@ mod tests {
             }
         }
 
-        // Touching sources in reverse order, an overlap, a gap and a single
-        // fill. Overlapping destinations make out-of-order retries observable.
+        // touching sources in reverse order, an overlap, a gap and a single
+        // fill. overlapping destinations make out-of-order retries observable.
         let fills = [(0, 8, 4), (2, 4, 4), (4, 10, 6), (8, 20, 3), (10, 22, 4), (13, 37, 1)];
         let src: [u8; 40] = std::array::from_fn(|i| i as u8);
         let mut expected = [0; 16];

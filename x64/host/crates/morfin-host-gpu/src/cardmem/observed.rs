@@ -1,5 +1,5 @@
-//! Best-effort session record. The frame thread only publishes a completed
-//! window. Settings lookup, medians, serialization and replacement run here.
+//! best-effort session record. the frame thread only publishes a completed
+//! window. settings lookup, medians, serialization and replacement run here.
 use super::{ASKED, Figures};
 use crate::overlay::advisor::vram::{Settings, VramObserved};
 use std::collections::BTreeMap;
@@ -75,7 +75,7 @@ impl Window {
         self.pressure = self.pressure.max(level);
         self.used = (f.used >> 20) as u32;
         self.peak = self.peak.max(self.used);
-        // Preserve DXGI's uncapped allowance. A later launch can remove a cap.
+        // preserve DXGI's uncapped allowance. a later launch can remove a cap.
         self.budget = (f.system >> 20) as u32;
     }
 

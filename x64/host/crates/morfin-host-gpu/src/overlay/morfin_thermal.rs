@@ -1,4 +1,4 @@
-//! Optional NVML temperature of the rendering adapter.
+//! optional NVML temperature of the rendering adapter.
 
 use std::ffi::c_void;
 use std::ptr::null_mut;
@@ -42,8 +42,8 @@ pub(super) struct Thermometer {
     read: ReadTemperature,
 }
 
-// NVML indices and DXGI enumeration order are independent. Some Windows
-// drivers do not export nvmlDeviceGetLuid. Require a single NVIDIA board
+// NVML indices and DXGI enumeration order are independent. some Windows
+// drivers do not export nvmlDeviceGetLuid. require a single NVIDIA board
 // in both enumerations and match the selected D3D device by LUID in DXGI.
 fn only_nvidia(target: LUID) -> Option<bool> {
     // SAFETY: the factory owns its adapter references throughout enumeration.
@@ -68,7 +68,7 @@ fn only_nvidia(target: LUID) -> Option<bool> {
 
 impl Thermometer {
     pub(super) fn new(device: &ID3D12Device) -> Option<Self> {
-        // SAFETY: the borrowed D3D12 device is live. Linked nodes share a LUID.
+        // SAFETY: the borrowed D3D12 device is live. linked nodes share a LUID.
         let (target, nodes) = unsafe { (device.GetAdapterLuid(), device.GetNodeCount()) };
         if nodes != 1 || target == LUID::default() || !only_nvidia(target)? {
             return None;
@@ -91,7 +91,7 @@ impl Thermometer {
         macro_rules! symbol {
             ($name:literal, $ty:ty) => {{
                 // SAFETY: each name below is paired with its NVML C signature.
-                // The guard owns the module throughout lookup and use.
+                // the guard owns the module throughout lookup and use.
                 unsafe {
                     let proc = GetProcAddress(module, windows_sys::s!($name))?;
                     std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(proc)
@@ -104,7 +104,7 @@ impl Thermometer {
         let by_index = symbol!("nvmlDeviceGetHandleByIndex_v2", ByIndex);
         let read = symbol!("nvmlDeviceGetTemperature", ReadTemperature);
 
-        // SAFETY: NVML is initialized before enumeration. All outputs are writable.
+        // SAFETY: NVML is initialized before enumeration. all outputs are writable.
         unsafe {
             if init() != 0 {
                 return None;

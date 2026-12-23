@@ -1,8 +1,8 @@
-//! Developer-only replay of the layout decoder, without a game, GPU or title
-//! addresses. Set MORFIN_TABLE_REPLAY_CAPTURE to a fresh absolute .vkt path.
+//! developer-only replay of the layout decoder, without a game, GPU or title
+//! addresses. set MORFIN_TABLE_REPLAY_CAPTURE to a fresh absolute .vkt path.
 //! MORFIN_TABLE_REPLAY_AFTER skips that many successful calls (default 0).
-//! Wait for "table replay capture saved" before closing the isolated run.
-//! Capture serializes recording briefly. Never use the capture run for timing.
+//! wait for "table replay capture saved" before closing the isolated run.
+//! capture serializes recording briefly. never use the capture run for timing.
 
 use super::{Layout, decode};
 use std::collections::HashMap;
@@ -51,9 +51,9 @@ impl Recorder {
     }
 }
 
-// VKTABLE1 is little endian. A fixed count and skip precede the ordered
-// calls. No ThreadId, raw layout padding, unconsumed word bits or addresses
-// leave the process. A BLAKE3 digest covers the entire body.
+// VKTABLE1 is little endian. a fixed count and skip precede the ordered
+// calls. no ThreadId, raw layout padding, unconsumed word bits or addresses
+// leave the process. a BLAKE3 digest covers the entire body.
 struct Batch {
     bytes: Vec<u8>,
     lanes: HashMap<ThreadId, (u32, u32)>,
@@ -128,7 +128,7 @@ pub(super) fn record(
     if ticket < u64::from(r.after) || ticket >= limit {
         return;
     }
-    // Serialize only the snapshot. Publication follows the last completed
+    // serialize only the snapshot. publication follows the last completed
     // append, even if the thread with the highest ticket arrived first.
     let mut pending = r.batch.lock().unwrap_or_else(|e| e.into_inner());
     let Some(batch) = pending.as_mut() else {
@@ -144,7 +144,7 @@ pub(super) fn record(
     }
     let batch = pending.take().unwrap();
     drop(pending);
-    // entries() may still hold a table rewrite guard. Never wait for disk.
+    // entries() may still hold a table rewrite guard. never wait for disk.
     if let Err(e) = thread::Builder::new()
         .name("table-replay-save".into())
         .spawn(move || match publish(&r.path, batch.bytes) {
@@ -156,7 +156,7 @@ pub(super) fn record(
     }
 }
 
-// A same-directory hard link atomically publishes a complete, closed file
+// a same-directory hard link atomically publishes a complete, closed file
 // without replacing a capture created by another process.
 fn publish(path: &Path, mut bytes: Vec<u8>) -> std::io::Result<()> {
     bytes.extend(blake3::hash(&bytes).as_bytes());
@@ -293,9 +293,9 @@ struct Timings {
     growths: usize,
 }
 
-// Each worker owns all calls of its assigned lanes in capture order. Waking
-// workers is part of wall time. Worker time covers only the loop over calls.
-// Check every output outside timing, with the same retained scratch vector.
+// each worker owns all calls of its assigned lanes in capture order. waking
+// workers is part of wall time. worker time covers only the loop over calls.
+// check every output outside timing, with the same retained scratch vector.
 fn measure(trace: &Trace<'_>, batches: usize) -> Result<Timings, String> {
     use std::sync::mpsc::sync_channel;
     let mut times = Timings {
@@ -373,7 +373,7 @@ fn paired(wall: &[u64]) -> Vec<f64> {
         .collect()
 }
 
-/// Compare identical decoder batches in alternating ABBA/BAAB order. The
+/// compare identical decoder batches in alternating ABBA/BAAB order. the
 /// output measures decoder throughput and A/A noise, never frame rate.
 pub fn run(path: &Path, out: &Path, iterations: u32, workers: usize) -> Result<(), String> {
     let started = Instant::now();

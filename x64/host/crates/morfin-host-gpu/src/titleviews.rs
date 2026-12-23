@@ -1,11 +1,11 @@
-//! The title's views of its physical pages, as the runtime maps them
+//! the title's views of its physical pages, as the runtime maps them
 //! (`morfin_host_hle` xmem: each allocation of physical pages a section, each
 //! mapping a view of consecutive pages of it): which title memory views
 //! show now ([`shown`], what makes it readable in place), and which other
 //! addresses show the same bytes ([`aliases_of_block`], [`aliases_of_range`],
 //! for the write guards).
 //!
-//! Adapted from Mae McConigly and vanya890, larpcity/larp#1260 (d1393cc2).
+//! adapted from Mae McConigly and vanya890, larpcity/larp#1260 (d1393cc2).
 
 use std::collections::BTreeMap;
 use std::sync::RwLock;
@@ -14,11 +14,11 @@ use std::sync::atomic::{
     Ordering::{Acquire, Relaxed, Release},
 };
 
-/// The unit of [`Views::by_section`]: the write guards' block.
+/// the unit of [`Views::by_section`]: the write guards' block.
 const ALIAS_BLOCK: usize = 64 << 10;
 
-/// Maximum number of coalesced contiguous spans published in the lock-free
-/// [`SHOWN`] cache. Beyond this, [`shown`] falls back to [`VIEWS`]'s read lock.
+/// maximum number of coalesced contiguous spans published in the lock-free
+/// [`SHOWN`] cache. beyond this, [`shown`] falls back to [`VIEWS`]'s read lock.
 const SHOWN_INLINE: usize = 64;
 
 #[inline]
@@ -37,19 +37,19 @@ fn aligned_blocks(at: usize, len: usize, offset: u64) -> Option<(u64, usize)> {
     (blocks > 0).then_some((offset / ALIAS_BLOCK as u64, blocks))
 }
 
-/// View-level index of one section's block-aligned mappings, bucketed by
+/// view-level index of one section's block-aligned mappings, bucketed by
 /// power-of-two block count (`block_count.ilog2()`).
 #[derive(Default)]
 struct SectionIndex {
-    /// Active size classes sorted by `class = block_count.ilog2()`, each
+    /// active size classes sorted by `class = block_count.ilog2()`, each
     /// mapping `(section_block, view_base) -> block_count`.
     classes: Vec<(u8, BTreeMap<(u64, usize), usize>)>,
     count: usize,
-    /// Active non-empty views in this section not fully covered by `classes`
-    /// (unaligned base/offset or non-block-multiple length). While > 0,
+    /// active non-empty views in this section not fully covered by `classes`
+    /// (unaligned base/offset or non-block-multiple length). while > 0,
     /// `insert_view` conservatively keeps `watch::views_mapped` enabled.
     unindexed: usize,
-    /// True once any two indexed views in this section overlap in section-block
+    /// true once any two indexed views in this section overlap in section-block
     /// space; cleared whenever `count <= 1`.
     has_overlap: bool,
 }
@@ -59,7 +59,7 @@ impl SectionIndex {
         self.count == 0 && self.unindexed == 0
     }
 
-    // A class-k view has at most 2^(k+1)-1 blocks. Include every start
+    // a class-k view has at most 2^(k+1)-1 blocks. include every start
     // that could still reach the query, even behind shorter, later views
     // or another mapping at the same section offset.
     fn each_overlapping(&self, start: u64, end: u64, mut f: impl FnMut(u64, u64, usize) -> bool) {
@@ -76,7 +76,7 @@ impl SectionIndex {
         }
     }
 
-    /// Inserts an aligned view and returns whether it overlapped an existing one.
+    /// inserts an aligned view and returns whether it overlapped an existing one.
     fn insert(&mut self, sec_block: u64, view_at: usize, block_count: usize) -> bool {
         debug_assert!(block_count > 0);
         let mut overlaps = false;
@@ -133,23 +133,23 @@ impl SectionIndex {
             }
             true
         });
-        // Each disjoint virtual view contributes at most one address.
+        // each disjoint virtual view contributes at most one address.
         out.sort_unstable();
         out
     }
 }
 
-/// Lock-free seqlock cache of coalesced `[start, end)` mapped spans for [`shown`].
+/// lock-free seqlock cache of coalesced `[start, end)` mapped spans for [`shown`].
 ///
-/// Adjacent views (e.g. hundreds of 4 MiB views across a 6.1 GiB region)
-/// coalesce into a handful of contiguous spans. Readers verify an even
+/// adjacent views (e.g. hundreds of 4 MiB views across a 6.1 GiB region)
+/// coalesce into a handful of contiguous spans. readers verify an even
 /// sequence number with zero locks and zero atomic RMWs, falling back to
 /// [`VIEWS`]'s read lock while a writer updates or if `spans.len() > SHOWN_INLINE`.
 ///
-/// The first acquire pairs with the previous even publication. If any
+/// the first acquire pairs with the previous even publication. if any
 /// relaxed payload load observes a later write, the release/acquire fences
 /// synchronize through that slot (or count), so the final sequence load
-/// must see at least that writer's odd value. All slots are atomic and
+/// must see at least that writer's odd value. all slots are atomic and
 /// permanently allocated, even when a reader discards a mixed snapshot.
 #[repr(align(64))]
 struct ShownCache {
@@ -167,7 +167,7 @@ impl ShownCache {
         }
     }
 
-    /// Publishes `spans` into the lock-free snapshot (caller holds `VIEWS` write lock).
+    /// publishes `spans` into the lock-free snapshot (caller holds `VIEWS` write lock).
     fn publish(&self, spans: &BTreeMap<usize, usize>) {
         let n = spans.len();
         if n > SHOWN_INLINE && self.count.load(Relaxed) == usize::MAX {
@@ -217,13 +217,13 @@ impl ShownCache {
 }
 
 struct Views {
-    /// xmem lifts a virtual view before replacing any part of it. Virtual
+    /// xmem lifts a virtual view before replacing any part of it. virtual
     /// ranges are disjoint, but their section ranges can overlap arbitrarily.
-    /// By address: bytes, the section's handle, the offset in it.
+    /// by address: bytes, the section's handle, the offset in it.
     views: BTreeMap<usize, (usize, usize, u64)>,
-    /// Maximal coalesced contiguous non-empty `[start, end)` spans of `views`.
+    /// maximal coalesced contiguous non-empty `[start, end)` spans of `views`.
     spans: BTreeMap<usize, usize>,
-    /// By section handle: block-aligned views of that section (e.g. Bink's
+    /// by section handle: block-aligned views of that section (e.g. Bink's
     /// video planes mapped at more than one address for [`aliases_of_block`]).
     by_section: BTreeMap<usize, SectionIndex>,
 }
@@ -271,7 +271,7 @@ impl Views {
         }
     }
 
-    /// Join the at most two adjacent spans of a newly mapped virtual range.
+    /// join the at most two adjacent spans of a newly mapped virtual range.
     fn add_span(&mut self, at: usize, end: usize) {
         let mut start = at;
         if let Some((&left, &stop)) = self.spans.range(..at).next_back()
@@ -284,7 +284,7 @@ impl Views {
         self.spans.insert(start, stop);
     }
 
-    /// Removes the entire view and splits its covering span at both edges.
+    /// removes the entire view and splits its covering span at both edges.
     fn retire(&mut self, base: usize) {
         let view = self.views.remove(&base).unwrap();
         self.remove_index(base, view);
@@ -299,19 +299,19 @@ impl Views {
         }
     }
 
-    /// Inserts or replaces a view and returns (coverage changed, notify guards).
+    /// inserts or replaces a view and returns (coverage changed, notify guards).
     fn insert_view(&mut self, at: usize, len: usize, section: usize, offset: u64) -> (bool, bool) {
         let Some(end) = at.checked_add(len).filter(|&end| end > at) else {
             return (false, false);
         };
         let view = (len, section, offset);
-        // A same-size replacement changes reverse lookups but not coverage.
+        // a same-size replacement changes reverse lookups but not coverage.
         if let Some(old) = self.views.get_mut(&at).filter(|old| old.0 == len) {
             let old = std::mem::replace(old, view);
             self.remove_index(at, old);
             return (false, self.add_index(at, view));
         }
-        // Normally xmem has already retired these. Handle address reuse
+        // normally xmem has already retired these. handle address reuse
         // here too, so no replaced tail survives in either index.
         self.remove_views(at, len);
         self.views.insert(at, view);
@@ -319,14 +319,14 @@ impl Views {
         (true, self.add_index(at, view))
     }
 
-    /// Forget every touching view, including one starting before the cut.
+    /// forget every touching view, including one starting before the cut.
     fn remove_views(&mut self, at: usize, len: usize) -> bool {
         let end = at.saturating_add(len);
         if at >= end || self.views.is_empty() {
             return false;
         }
         let mut changed = false;
-        // Walk backwards so the common single-view cut needs no allocation.
+        // walk backwards so the common single-view cut needs no allocation.
         while let Some((&base, &(bytes, ..))) = self.views.range(..end).next_back() {
             if base + bytes <= at {
                 break;
@@ -396,8 +396,8 @@ impl Views {
             if from >= to {
                 continue;
             }
-            // Unaligned sources can still name an aligned section block.
-            // Match the scalar query for these and for partial tails.
+            // unaligned sources can still name an aligned section block.
+            // match the scalar query for these and for partial tails.
             if !is_whole_aligned(base, bytes, offset) {
                 for b in from..to {
                     let found = self.aliases_of_block(b * ALIAS_BLOCK);
@@ -407,7 +407,7 @@ impl Views {
                 }
                 continue;
             }
-            // Query the section once per source view. The threshold is per
+            // query the section once per source view. the threshold is per
             // block, since each alias can cover a different part of the run.
             let sec = offset / ALIAS_BLOCK as u64 + (from - base / ALIAS_BLOCK) as u64;
             overlaps.clear();
@@ -440,7 +440,7 @@ impl Views {
     }
 }
 
-/// The other addresses (block starts) whose views show the same section
+/// the other addresses (block starts) whose views show the same section
 /// bytes as the block at `block` (a block start), if a view holds it.
 pub(crate) fn aliases_of_block(block: usize) -> Vec<usize> {
     if !HAS_VIEWS.load(Acquire) {
@@ -449,10 +449,10 @@ pub(crate) fn aliases_of_block(block: usize) -> Vec<usize> {
     views_read().aliases_of_block(block)
 }
 
-/// For each block of `[at, at + len)` (block starts, from the one `at`
+/// for each block of `[at, at + len)` (block starts, from the one `at`
 /// lies in): the other addresses that show its bytes, as
 /// [`aliases_of_block`] gives them, where they are fewer than `fewer_than`
-/// (else none). One look at the views for the whole range.
+/// (else none). one look at the views for the whole range.
 pub(crate) fn aliases_of_range(at: usize, len: usize, fewer_than: usize, each: impl FnMut(usize)) {
     if !HAS_VIEWS.load(Acquire) {
         return;
@@ -468,8 +468,8 @@ fn views_write() -> std::sync::RwLockWriteGuard<'static, Views> {
     VIEWS.write().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The runtime mapped `[at, at + len)` as a view of `section` from
-/// `offset` on. Call after [`crate::title_memory_remapped`] of the range.
+/// the runtime mapped `[at, at + len)` as a view of `section` from
+/// `offset` on. call after [`crate::title_memory_remapped`] of the range.
 pub fn title_memory_view(at: usize, len: usize, section: usize, offset: u64) {
     let needs_notify = {
         let mut v = views_write();
@@ -481,14 +481,14 @@ pub fn title_memory_view(at: usize, len: usize, section: usize, offset: u64) {
         notify
     };
     if needs_notify {
-        // Writable from now on: guarded blocks at other addresses of these
+        // writable from now on: guarded blocks at other addresses of these
         // bytes are noted written (`crate::watch`; not under our lock, which
         // the guards take after their own).
         crate::watch::views_mapped(at, len);
     }
 }
 
-/// What `[at, at + len)` showed is gone ([`crate::title_memory_remapped`]):
+/// what `[at, at + len)` showed is gone ([`crate::title_memory_remapped`]):
 /// the views that touch it are forgotten (the runtime tells again those it
 /// maps anew).
 pub(crate) fn views_gone(at: usize, len: usize) {
@@ -502,9 +502,9 @@ pub(crate) fn views_gone(at: usize, len: usize) {
     }
 }
 
-/// Whether views the runtime mapped show every byte of `[at, at + len)`
+/// whether views the runtime mapped show every byte of `[at, at + len)`
 /// now (`crate::safecopy::read`: what makes a step's source readable
-/// in place). Holds only while the caller excludes changes of the mapping
+/// in place). holds only while the caller excludes changes of the mapping
 /// over the range (`crate::watch::title_memory_reading_now`).
 pub(crate) fn shown(at: usize, len: usize) -> bool {
     let Some(end) = at.checked_add(len.max(1)) else {
@@ -520,7 +520,7 @@ mod tests {
     use super::*;
     use std::sync::Barrier;
 
-    /// Maps `[at, at + len)` as a view of `section` from `offset`, as
+    /// maps `[at, at + len)` as a view of `section` from `offset`, as
     /// [`title_memory_view`] does, without telling the write guards.
     fn map(at: usize, len: usize, section: usize, offset: u64) {
         let mut v = views_write();
@@ -530,7 +530,7 @@ mod tests {
         HAS_VIEWS.store(!v.views.is_empty(), Release);
     }
 
-    /// What [`aliases_of_range`] gives, as the blocks' own answers would.
+    /// what [`aliases_of_range`] gives, as the blocks' own answers would.
     fn by_block(at: usize, len: usize, fewer_than: usize) -> Vec<usize> {
         (at / ALIAS_BLOCK..(at + len).div_ceil(ALIAS_BLOCK))
             .flat_map(|b| {
@@ -554,13 +554,13 @@ mod tests {
     fn a_range_gives_what_its_blocks_give() {
         let (section, base) = (0x5ec7_1001, 0x7400_0000_0000);
         let b = ALIAS_BLOCK;
-        // Two views of 8 blocks, the second an alias of the first's last 4
+        // two views of 8 blocks, the second an alias of the first's last 4
         // and 4 blocks of their own; a third view at an unaligned address;
         // and a hole between the views.
         map(base, 8 * b, section, 0);
         map(base + 16 * b, 8 * b, section, 4 * b as u64);
         map(base + 30 * b + 0x1000, 2 * b, section, 0);
-        // A block shown at 5 other addresses: listed under 6, not under 5.
+        // a block shown at 5 other addresses: listed under 6, not under 5.
         for i in 0..5 {
             map(base + (40 + i) * b, b, section, 2 * b as u64);
         }
@@ -579,7 +579,7 @@ mod tests {
                 );
             }
         }
-        // The second view's first 4 blocks show the first view's last 4.
+        // the second view's first 4 blocks show the first view's last 4.
         assert_eq!(
             by_range(base + 16 * b, 4 * b, 64),
             (4..8).map(|i| base + i * b).collect::<Vec<_>>()
@@ -611,12 +611,12 @@ mod tests {
                 mapped.push((range, section, offset));
             } else {
                 views_gone(at, len);
-                // Even a partial cut retires the whole view until xmem
+                // even a partial cut retires the whole view until xmem
                 // announces the surviving pieces separately.
                 mapped.retain(|(r, ..)| r.end <= range.start || r.start >= range.end);
             }
 
-            // Rebuild from scratch, without either of the two indexes.
+            // rebuild from scratch, without either of the two indexes.
             let mut pages = [None; BLOCKS];
             for (r, section, offset) in &mapped {
                 for (delta, i) in r.clone().enumerate() {
@@ -652,8 +652,8 @@ mod tests {
             );
         };
 
-        // Keep both sources visible so stale reverse entries are observable
-        // even when the middle is empty. Insert enough scattered views to
+        // keep both sources visible so stale reverse entries are observable
+        // even when the middle is empty. insert enough scattered views to
         // exercise more than one tree node, then retire them in one sweep.
         update(0..8, Some((a, 0)));
         update(24..32, Some((b, 0)));
@@ -675,14 +675,14 @@ mod tests {
             update(13..16, None);
             update(8..16, Some((a, 0)));
         }
-        // A shorter replacement at the same base must drop the old tail.
+        // a shorter replacement at the same base must drop the old tail.
         update(8..11, Some((b, 4)));
         update(0..BLOCKS, None);
     }
 
-    /// Not a check: how long the views of a frame reset take to look up, by
+    /// not a check: how long the views of a frame reset take to look up, by
     /// block and by range (`cargo test --release -p morfin-host-gpu -- --ignored
-    /// --nocapture titleviews`). The shape measured in game: about 28,000
+    /// --nocapture titleviews`). the shape measured in game: about 28,000
     /// views, most of 5 to 33 or more blocks, most blocks shown at a few
     /// other addresses.
     #[test]
@@ -694,7 +694,7 @@ mod tests {
         let mut ranges = Vec::new();
         for i in 0..views_n {
             let at = base + i * (blocks + 1) * b;
-            // Every `shown_at` views show the same bytes.
+            // every `shown_at` views show the same bytes.
             map(
                 at,
                 blocks * b,
@@ -726,8 +726,8 @@ mod tests {
         let mut v = Views::new();
         let b = ALIAS_BLOCK;
         let sec = 17;
-        // A long view reaches the queried block behind several shorter
-        // views. Two have identical offsets. One ends just before it.
+        // a long view reaches the queried block behind several shorter
+        // views. two have identical offsets. one ends just before it.
         assert!(!v.insert_view(b, 63 * b, sec, 0).1);
         for (base, len, off) in [
             (80, 2, 61),
@@ -802,7 +802,7 @@ mod tests {
 
     #[test]
     fn concurrent_publications_never_bridge_a_gap_or_lose_a_migrating_span() {
-        // In A the last range lives in slot 1, in B in slot 0. A torn
+        // in A the last range lives in slot 1, in B in slot 0. a torn
         // start from A and end from B could cover the gap in both.
         let a = BTreeMap::from([(0, 4), (8, 12)]);
         let b = BTreeMap::from([(6, 10)]);

@@ -1,5 +1,5 @@
-//! Each visible place has a latest view, at most one outstanding redraw
-//! and a cached result (including "does not fit"). Only presents request
+//! each visible place has a latest view, at most one outstanding redraw
+//! and a cached result (including "does not fit"). only presents request
 //! redraws, so input polls between two frames coalesce.
 
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
@@ -22,7 +22,7 @@ pub(super) enum Place {
     Signature,
 }
 
-// Notices avoid the panels recorded before them. F10 has the advisor's
+// notices avoid the panels recorded before them. F10 has the advisor's
 // information already and must stay above the non-interactive F9 panel.
 pub(super) const PLACES: [Place; 6] = [
     Place::Sight, Place::Corner, Place::Top, Place::Alert, Place::Signature, Place::Middle,
@@ -68,9 +68,9 @@ impl Place {
         let mut guard = self.slot();
         let scene = Arc::new(scene);
         if let Some(slot) = guard.as_mut() {
-            // Ordinary settings changes (a drag in particular) can arrive
+            // ordinary settings changes (a drag in particular) can arrive
             // faster than a redraw, and so can samples on a busy machine.
-            // Let the redraw under way reach the screen unless its tab or
+            // let the redraw under way reach the screen unless its tab or
             // notice was replaced.
             let follows = match (&*slot.scene, &*scene) {
                 (Scene::Settings(a), Scene::Settings(b)) => a.tab == b.tab,
@@ -104,10 +104,10 @@ impl Place {
         let room = if matches!(self, Self::Top | Self::Alert) { room } else { Room::default() };
         if let Some(job) = slot.request(output, room) {
             if matches!(self, Self::Middle | Self::Corner) && let Some(worker) = worker() {
-                // A full channel already guarantees a scan of both slots.
+                // a full channel already guarantees a scan of both slots.
                 let _ = worker.try_send(());
             } else {
-                // Small notices, or a machine where thread creation failed.
+                // small notices, or a machine where thread creation failed.
                 drop(guard);
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.draw(host)))
                     .unwrap_or_else(|_| {
@@ -115,8 +115,8 @@ impl Place {
                         Ok(None)
                     });
                 guard = self.slot();
-                // Another present may have replaced this request while we
-                // were unlocked. Never draw its result into this back buffer.
+                // another present may have replaced this request while we
+                // were unlocked. never draw its result into this back buffer.
                 if !guard.as_mut()?.finish(job, result) {
                     return None;
                 }
@@ -130,9 +130,9 @@ impl Place {
 impl Slot {
     fn request(&mut self, output: Output, room: Room) -> Option<Arc<Job>> {
         let current = |job: &Job| job.output == output && job.room == room;
-        // While dragging a slider, let one in-flight raster finish. Keep
+        // while dragging a slider, let one in-flight raster finish. keep
         // the last visible panel until its replacement is ready, including
-        // its exact pointer transform. Never reuse it across a resize or move.
+        // its exact pointer transform. never reuse it across a resize or move.
         let compatible = |job: &Job| job.output.size == output.size
             && job.output.position == output.position && job.room == room;
         if self.pending.as_ref().is_some_and(|job| compatible(job)) {
@@ -154,7 +154,7 @@ impl Slot {
     }
 
     fn finish(&mut self, job: Arc<Job>, result: Result<Option<Arc<Prepared>>, ()>) -> bool {
-        // Never publish an upload from a previous session, resize or corner.
+        // never publish an upload from a previous session, resize or corner.
         if self.pending.as_ref().is_none_or(|pending| !Arc::ptr_eq(pending, &job)) {
             return false;
         }
@@ -168,7 +168,7 @@ impl Slot {
 }
 
 impl Job {
-    /// A frame-generation list rejected by cadence never moves hit targets.
+    /// a frame-generation list rejected by cadence never moves hit targets.
     pub fn presented(self: Arc<Self>) {
         if let Some(slot) = Place::Middle.slot().as_mut()
             && Arc::ptr_eq(&slot.pool, &self.pool)
@@ -177,7 +177,7 @@ impl Job {
         }
     }
 
-    /// A failure to fit or a caught panic is cached. Transient failures retry next present.
+    /// a failure to fit or a caught panic is cached. transient failures retry next present.
     fn draw(&self, host: &Host) -> Result<Option<Arc<Prepared>>, ()> {
         let size = self.output.size;
         let fit = match &*self.scene {
@@ -250,7 +250,7 @@ pub fn show_settings(view: SettingsView) {
     Place::Middle.show(Scene::Settings(view));
 }
 
-/// A drag can retain the transform from its press even as F10 resizes.
+/// a drag can retain the transform from its press even as F10 resizes.
 #[derive(Clone, Copy)]
 pub struct SettingsTransform {
     size: (u32, u32),
@@ -272,7 +272,7 @@ pub fn settings_point(cursor: [f32; 2]) -> Option<Point> {
     Some(settings_transform()?.point(cursor))
 }
 
-/// Whether the latest view has the same control at `point` as the picture on
+/// whether the latest view has the same control at `point` as the picture on
 /// screen, so a replacement cannot receive a click meant for the old one.
 pub fn settings_point_is_current(point: Point) -> bool {
     let (presented, latest) = {
@@ -296,8 +296,8 @@ fn same_target(old: &SettingsView, new: &SettingsView, point: Point) -> bool {
     if target != new.target(point) {
         return false;
     }
-    // A setting can appear or disappear without changing the number of
-    // rows. Reset can also move to another selection at the same position.
+    // a setting can appear or disappear without changing the number of
+    // rows. reset can also move to another selection at the same position.
     let row = match target {
         Some(Target::Reset) if old.selected == new.selected => old.selected,
         Some(Target::Reset) => return false,
@@ -337,7 +337,7 @@ pub(crate) fn hide_alert() {
     Place::Alert.hide();
 }
 
-/// The progress card is at the top of the picture.
+/// the progress card is at the top of the picture.
 pub(crate) fn top_shown() -> bool {
     SHOWN.load(Ordering::Acquire) & (1 << Place::Top as u32) != 0
 }
@@ -354,7 +354,7 @@ pub(super) fn show_signature() {
     Place::Signature.show(Scene::Signature);
 }
 
-// The static credit never needs to start the card utilization sampler.
+// the static credit never needs to start the card utilization sampler.
 pub(crate) fn panels_shown() -> bool {
     SHOWN.load(Ordering::Acquire) & !(1 << Place::Signature as u32) != 0
 }

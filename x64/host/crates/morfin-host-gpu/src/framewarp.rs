@@ -1,16 +1,16 @@
-//! Experimental NVIDIA Reflex 2 Frame Warp (`nvngx_latewarp.dll`, NGX Feature ID 15).
+//! experimental NVIDIA Reflex 2 Frame Warp (`nvngx_latewarp.dll`, NGX Feature ID 15).
 //!
-//! The look latch and pad polls publish coherent watermarks. At presentation,
+//! the look latch and pad polls publish coherent watermarks. at presentation,
 //! estimate only the motion newer than the rendered view, with a radial angle
-//! budget and an orbit inferred from recent camera positions. Keep UI unwarped.
+//! budget and an orbit inferred from recent camera positions. keep UI unwarped.
 //!
 //! Attribution:
-//! - Disabled texture retirement is adapted from @NebulaeTUT (PR #3741).
-//! - The online axis calibrator and trust gate are ported from
+//! - disabled texture retirement is adapted from @NebulaeTUT (PR #3741).
+//! - the online axis calibrator and trust gate are ported from
 //!   `chasmlol/reflex2-framewarp-reshade`.
-//! - The camera tuning controls, mirrored margins and field experiment adapt
+//! - the camera tuning controls, mirrored margins and field experiment adapt
 //!   `tomk134/vodka-fw` v0.7.0-fw4 (`02792df`, GPL-3.0-or-later).
-//! - The stick velocity predictor (`cam_rate`, `stick_mean`), the mouse
+//! - the stick velocity predictor (`cam_rate`, `stick_mean`), the mouse
 //!   slow-pan smoother (`mouse_rate`, exact/rate blend), warp timing
 //!   normalization (`span`), `slow_fade`, the eased calibrator weight and the
 //!   enabled-mode defaults are adapted from `tomk134/vodka-fw` Build 21
@@ -39,11 +39,11 @@ mod margin;
 /// NVIDIA NGX Feature ID 15 (`NVSDK_NGX_Feature_Reserved15` = Reflex 2 Latewarp).
 const NGX_FEATURE_LATEWARP: i32 = 15;
 
-/// Selection mode (`settings.ini` `frame_warp`).
+/// selection mode (`settings.ini` `frame_warp`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Mode {
-    /// Disabled (default): zero overhead.
+    /// disabled (default): zero overhead.
     Off = 0,
     /// Enabled: NVIDIA Reflex 2 Frame Warp (`nvngx_latewarp.dll`, NGX Feature 15).
     On = 1,
@@ -71,14 +71,14 @@ impl Mode {
     }
 }
 
-/// Active mode (off until selected in settings.ini).
+/// active mode (off until selected in settings.ini).
 static MODE: AtomicU8 = AtomicU8::new(Mode::Off as u8);
 static ENV_INIT: OnceLock<CameraTuning> = OnceLock::new();
 
-// Adapted from tomk134/vodka-fw v0.7.0-fw4 (02792df) with the Build 21
+// adapted from tomk134/vodka-fw v0.7.0-fw4 (02792df) with the Build 21
 // defaults (0ede3b2), both GPL-3.0-or-later.
-// Both controls apply to prediction only. Keep training on the full observed motion.
-// Both default to 0: moving the eye around the pivot uncovers a strip beside
+// both controls apply to prediction only. keep training on the full observed motion.
+// both default to 0: moving the eye around the pivot uncovers a strip beside
 // near objects (the character first) that the warp cannot fill, and a stick
 // pushed sideways is rarely level, so its foretold pitch pushes a band without
 // a picture onto the top or bottom of the screen.
@@ -100,8 +100,8 @@ impl CameraTuning {
     }
 }
 
-/// An on/off environment switch: `0|off|false|no` and `1|on|true|yes`.
-/// Anything else (or unset) keeps `default`.
+/// an on/off environment switch: `0|off|false|no` and `1|on|true|yes`.
+/// anything else (or unset) keeps `default`.
 fn switch(value: Option<&str>, default: bool) -> bool {
     match value.map(|v| v.trim().to_ascii_lowercase()) {
         Some(v) if matches!(v.as_str(), "0" | "off" | "false" | "no") => false,
@@ -110,16 +110,16 @@ fn switch(value: Option<&str>, default: bool) -> bool {
     }
 }
 
-/// Tunables (initialized once from `MORFIN_FRAME_WARP_*`, live-updatable).
-/// On unless `MORFIN_FRAME_WARP_WITH_FG` disables it: with DLSS-G running and this
+/// tunables (initialized once from `MORFIN_FRAME_WARP_*`, live-updatable).
+/// on unless `MORFIN_FRAME_WARP_WITH_FG` disables it: with DLSS-G running and this
 /// off, no warp is ever recorded.
 static WITH_FG: AtomicBool = AtomicBool::new(true);
-/// Default 1.9 deg keeps `nvngx_latewarp.dll` on its clean single-pass gather kernel (<2.0 deg).
+/// default 1.9 deg keeps `nvngx_latewarp.dll` on its clean single-pass gather kernel (<2.0 deg).
 const DEFAULT_REACH_DEG: f32 = 1.9;
 static MAX_DEG_BITS: AtomicU32 = AtomicU32::new(DEFAULT_REACH_DEG.to_bits());
 static INPUT_DELAY_MS_BITS: AtomicU32 = AtomicU32::new(0.0f32.to_bits());
 
-/// Parses `MORFIN_FRAME_WARP_MAX_DEG` using the same finite-and-clamped policy
+/// parses `MORFIN_FRAME_WARP_MAX_DEG` using the same finite-and-clamped policy
 /// across both the GPU runtime and the F10 settings display.
 pub fn parse_reach_env(text: &str) -> Option<f32> {
     text.trim()
@@ -129,9 +129,9 @@ pub fn parse_reach_env(text: &str) -> Option<f32> {
         .map(|d| d.clamp(0.5, 15.0))
 }
 
-/// The most the warp turns a frame (degrees, before the camera's, frame rate's
+/// the most the warp turns a frame (degrees, before the camera's, frame rate's
 /// and zoom's shares): a valid `MORFIN_FRAME_WARP_MAX_DEG` wins, then the
-/// setting, then 1.9. Always within `0.5..=15`.
+/// setting, then 1.9. always within `0.5..=15`.
 fn resolve_reach(env: Option<&str>, setting: Option<f32>) -> f32 {
     env.and_then(parse_reach_env)
         .or(setting.filter(|d| d.is_finite()))
@@ -149,14 +149,14 @@ pub fn set_reach(degrees: Option<f32>) {
     }
 }
 
-/// Why Frame Warp is or is not warping, as of the last presented frame.
+/// why Frame Warp is or is not warping, as of the last presented frame.
 /// F9 and F10 read it so neither claims calibration while the warp is blocked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum WarpState {
     /// Armed: nothing to warp on the last frame (a still camera or a reset).
     Ready = 0,
-    /// The last frame was warped.
+    /// the last frame was warped.
     Active = 1,
     /// `nvngx_latewarp.dll` was not found.
     MissingDll = 2,
@@ -166,9 +166,9 @@ pub(crate) enum WarpState {
     BlockedByFg = 4,
     /// Streamline refused the distortion field (until resize).
     FieldRefused = 5,
-    /// The picture is stretched to the window, which bypasses the warp.
+    /// the picture is stretched to the window, which bypasses the warp.
     Stretched = 6,
-    /// Mouse input is in use and its scale is not yet known.
+    /// mouse input is in use and its scale is not yet known.
     CalibratingMouse = 7,
 }
 
@@ -186,7 +186,7 @@ impl WarpState {
         }
     }
 
-    /// The warp still runs (or would, on the next turn).
+    /// the warp still runs (or would, on the next turn).
     #[cfg(test)]
     pub(crate) fn working(self) -> bool {
         matches!(self, Self::Ready | Self::Active)
@@ -197,14 +197,14 @@ static STATE: AtomicU8 = AtomicU8::new(WarpState::Ready as u8);
 /// NGX allocation failed, or feature creation/evaluation failed on the main path.
 static NGX_FAILED: AtomicBool = AtomicBool::new(false);
 
-/// Records why the last frame was (not) warped. Ignored while Frame Warp is off.
+/// records why the last frame was (not) warped. ignored while Frame Warp is off.
 pub(crate) fn note(state: WarpState) {
     if active() {
         STATE.store(state as u8, Ordering::Relaxed);
     }
 }
 
-/// A resize clears a refused field; the next frame states its own reason.
+/// a resize clears a refused field; the next frame states its own reason.
 pub(crate) fn clear_field_refused() {
     let _ = STATE.compare_exchange(
         WarpState::FieldRefused as u8,
@@ -224,7 +224,7 @@ fn backend_blocker(dll_present: bool, failed: bool) -> Option<WarpState> {
     }
 }
 
-/// The reason with the conditions that hold regardless of the last frame.
+/// the reason with the conditions that hold regardless of the last frame.
 fn current_state() -> WarpState {
     if let Some(reason) = backend_blocker(latewarp_dll().is_some(), NGX_FAILED.load(Ordering::Relaxed)) {
         return reason;
@@ -235,7 +235,7 @@ fn current_state() -> WarpState {
     WarpState::from_u8(STATE.load(Ordering::Relaxed))
 }
 
-/// Lock states:
+/// lock states:
 /// - `BLOCK_LOCKED`: set by `mouselook` when `LookInputBlock` locks camera look (cutscenes/minigames).
 /// - `MENU_LOCKED`: set by `gameinput` while F10 settings menu or startup pipeline hold is active.
 static BLOCK_LOCKED: AtomicBool = AtomicBool::new(false);
@@ -254,7 +254,7 @@ fn look_locked() -> bool {
     BLOCK_LOCKED.load(Ordering::Acquire) || MENU_LOCKED.load(Ordering::Acquire)
 }
 
-/// Live telemetry counters (lock-free reads for expanded F9 overlay & F10 status).
+/// live telemetry counters (lock-free reads for expanded F9 overlay & F10 status).
 static TIMING_PUBLICATION: Mutex<()> = Mutex::new(());
 static LAST_GPU_US: AtomicU32 = AtomicU32::new(0);
 static LAST_AGE_MS_X10: AtomicU32 = AtomicU32::new(0);
@@ -262,7 +262,7 @@ static LAST_WARP_DEG_X100: AtomicU32 = AtomicU32::new(0);
 static WARPED_FRAMES: AtomicU64 = AtomicU64::new(0);
 static SKIPPED_FRAMES: AtomicU64 = AtomicU64::new(0);
 
-/// Initializes optional tuning overrides from `MORFIN_FRAME_WARP*` environment variables once.
+/// initializes optional tuning overrides from `MORFIN_FRAME_WARP*` environment variables once.
 pub fn init_from_env() {
     camera_tuning();
 }
@@ -301,7 +301,7 @@ fn camera_tuning() -> &'static CameraTuning {
     })
 }
 
-/// Selected only by the manual frame_warp entry in settings.ini.
+/// selected only by the manual frame_warp entry in settings.ini.
 pub fn set_mode(mode: Mode) {
     init_from_env();
     let _publication = TIMING_PUBLICATION.lock().unwrap_or_else(|e| e.into_inner());
@@ -309,7 +309,7 @@ pub fn set_mode(mode: Mode) {
     if prev != mode as u8 {
         GENERATION.fetch_add(1, Ordering::AcqRel);
         tracing::info!(mode = mode.label(), "frame warp: mode changed");
-        // Each frame states its own reason again; sticky failures stay.
+        // each frame states its own reason again; sticky failures stay.
         STATE.store(WarpState::Ready as u8, Ordering::Relaxed);
         if mode == Mode::Off {
             WARPED_FRAMES.store(0, Ordering::Relaxed);
@@ -322,32 +322,32 @@ pub fn set_mode(mode: Mode) {
     }
 }
 
-/// Current Frame Warp mode.
+/// current Frame Warp mode.
 #[inline]
 pub fn mode() -> Mode {
     init_from_env();
     Mode::from_u8(MODE.load(Ordering::Relaxed))
 }
 
-/// Fast-path check: true when Reflex 2 Frame Warp is enabled.
+/// fast-path check: true when Reflex 2 Frame Warp is enabled.
 #[inline]
 pub fn active() -> bool {
     MODE.load(Ordering::Relaxed) != Mode::Off as u8
 }
 
-/// Whether `dlssfg::dispatched` should capture depth + camera inputs for Frame Warp.
+/// whether `dlssfg::dispatched` should capture depth + camera inputs for Frame Warp.
 #[inline]
 pub(crate) fn wants_inputs() -> bool {
     active() && backend_blocker(latewarp_dll().is_some(), NGX_FAILED.load(Ordering::Relaxed)).is_none()
 }
 
-/// Whether Frame Warp should also warp the HUDless frame when DLSS FG / MFG is on.
+/// whether Frame Warp should also warp the HUDless frame when DLSS FG / MFG is on.
 #[inline]
 pub(crate) fn with_fg_active() -> bool {
     active() && WITH_FG.load(Ordering::Relaxed)
 }
 
-/// The optional field describes a rotation around the eye. A translated
+/// the optional field describes a rotation around the eye. a translated
 /// view needs depth-dependent disocclusion handling and cannot use it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum WarpPath {
@@ -378,19 +378,19 @@ pub(crate) fn generation_path(refused: bool) -> Option<WarpPath> {
 }
 
 /// DLSS-G bidirectional distortion field (`MORFIN_FRAME_WARP_FG_FIELD`, on unless
-/// `0|off|false|no`). Without it DLSS-G pairs a warped picture with unwarped
+/// `0|off|false|no`). without it DLSS-G pairs a warped picture with unwarped
 /// depth and motion vectors.
 fn fg_field() -> bool {
     static FIELD: OnceLock<bool> = OnceLock::new();
     *FIELD.get_or_init(|| switch(std::env::var("MORFIN_FRAME_WARP_FG_FIELD").ok().as_deref(), true))
 }
 
-/// Default mirrored margin per edge, in output pixels.
+/// default mirrored margin per edge, in output pixels.
 const DEFAULT_EDGE_PAD: u32 = 96;
 
 fn margin_pixels(value: Option<&str>) -> u32 {
-    // Output pixels per edge (96 unless set; 0 disables), aligned to whole
-    // compute groups. A value that is not a whole number keeps the default.
+    // output pixels per edge (96 unless set; 0 disables), aligned to whole
+    // compute groups. a value that is not a whole number keeps the default.
     value
         .and_then(|s| s.trim().parse::<u32>().ok())
         .unwrap_or(DEFAULT_EDGE_PAD)
@@ -404,10 +404,10 @@ fn edge_pad() -> u32 {
     *PAD.get_or_init(|| margin_pixels(std::env::var("MORFIN_FRAME_WARP_EDGE_PAD").ok().as_deref()))
 }
 
-/// Snapshot of live Reflex 2 Frame Warp metrics for the expanded F9 overlay.
+/// snapshot of live Reflex 2 Frame Warp metrics for the expanded F9 overlay.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct OverlayStats {
-    /// Why the last frame was (not) warped.
+    /// why the last frame was (not) warped.
     pub(crate) state: WarpState,
     /// `MORFIN_FRAME_WARP_WITH_FG` (distinguishes the reasons for [`WarpState::BlockedByFg`]).
     pub(crate) with_fg: bool,
@@ -427,7 +427,7 @@ impl OverlayStats {
         }
     }
 
-    /// The F10 status line.
+    /// the F10 status line.
     fn status(&self) -> String {
         match self.state {
             WarpState::MissingDll => "nvngx_latewarp.dll missing (Launcher -> Get Runtimes or copy to dlss/)".to_owned(),
@@ -449,25 +449,25 @@ impl OverlayStats {
     }
 }
 
-/// Lock-free live snapshot for the expanded overlay (`None` when Frame Warp is Off).
+/// lock-free live snapshot for the expanded overlay (`None` when Frame Warp is Off).
 #[inline]
 pub(crate) fn overlay_stats() -> Option<OverlayStats> {
     active().then(OverlayStats::now)
 }
 
-/// Live status string for the in-game F10 menu.
+/// live status string for the in-game F10 menu.
 pub fn status() -> String {
     overlay_stats().map(|s| s.status()).unwrap_or_default()
 }
 
 // ============================================================================
-// 1. Live Raw Mouse + Controller Input Tracker & Online Camera Calibration
+// 1. live Raw Mouse + Controller Input Tracker & Online Camera Calibration
 // ============================================================================
 
-/// Fixed-point scale for integrated controller stick units (`sx * dt`, 1e-6 precision).
+/// fixed-point scale for integrated controller stick units (`sx * dt`, 1e-6 precision).
 const STICK_SCALE: f64 = 1_000_000.0;
 
-/// The longest interval over which one poll can stand for the held stick.
+/// the longest interval over which one poll can stand for the held stick.
 const STICK_FRESH_NS: u64 = 50_000_000;
 
 static EPOCH: OnceLock<Instant> = OnceLock::new();
@@ -477,13 +477,13 @@ fn now_ns() -> u64 {
     EPOCH.get_or_init(Instant::now).elapsed().as_nanos() as u64
 }
 
-/// Snapshot of consumed raw mouse + stick totals captured right beside a frame's
+/// snapshot of consumed raw mouse + stick totals captured right beside a frame's
 /// camera in `dlssfg::dispatched()`.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct ConsumedInput {
     mouse_ts: u64,
     stick_ts: u64,
-    /// Changes when a poll seeds a new continuous run of stick reports.
+    /// changes when a poll seeds a new continuous run of stick reports.
     stick_epoch: u64,
     scale: [f64; 2],
     generation: u64,
@@ -496,7 +496,7 @@ pub(crate) struct ConsumedInput {
     pub(crate) stick_y: i64,
 }
 
-/// Snapshot both axes and both devices under one lock at viewport capture.
+/// snapshot both axes and both devices under one lock at viewport capture.
 pub(crate) fn snapshot_consumed() -> ConsumedInput {
     if !active() {
         return ConsumedInput::default();
@@ -511,7 +511,7 @@ pub(crate) fn snapshot_consumed() -> ConsumedInput {
     }
 }
 
-/// Called from `morfin-host-hle::mouselook`'s dedicated raw-input thread on every `WM_INPUT`
+/// called from `morfin-host-hle::mouselook`'s dedicated raw-input thread on every `WM_INPUT`
 /// mouse motion event while the mouse is captured and look is unlocked.
 #[inline]
 pub fn record_mouse_counts(dx: i32, dy: i32) {
@@ -541,7 +541,7 @@ pub fn discard_mouse() {
     }
 }
 
-/// Called from `morfin-host-hle::mouselook` when `LookInputBlock` locks or unlocks camera look.
+/// called from `morfin-host-hle::mouselook` when `LookInputBlock` locks or unlocks camera look.
 #[inline]
 pub fn set_look_locked(locked: bool) {
     if BLOCK_LOCKED.swap(locked, Ordering::AcqRel) != locked {
@@ -549,7 +549,7 @@ pub fn set_look_locked(locked: bool) {
     }
 }
 
-/// Called from `morfin-host-hle::modules::gameinput` while F10 settings menu or startup hold is active.
+/// called from `morfin-host-hle::modules::gameinput` while F10 settings menu or startup hold is active.
 #[inline]
 pub fn set_menu_locked(locked: bool) {
     if MENU_LOCKED.swap(locked, Ordering::AcqRel) != locked {
@@ -557,13 +557,13 @@ pub fn set_menu_locked(locked: bool) {
     }
 }
 
-/// Called from `morfin-host-hle::firstperson` when switching between 1st-person and 3rd-person.
+/// called from `morfin-host-hle::firstperson` when switching between 1st-person and 3rd-person.
 #[inline]
 pub fn set_first_person(on: bool) {
     FIRST_PERSON.store(on, Ordering::Relaxed);
 }
 
-/// Called from `morfin-host-hle::modules::gameinput` whenever a real controller state
+/// called from `morfin-host-hle::modules::gameinput` whenever a real controller state
 /// is polled (`rx`, `ry` in `-1.0..=1.0`, up positive).
 pub fn record_stick(rx: f32, ry: f32) {
     if !active() || look_locked() {
@@ -576,7 +576,7 @@ pub fn record_stick(rx: f32, ry: f32) {
     }
 }
 
-/// Radial deadzone + gentle quadratic curve for analog stick input.
+/// radial deadzone + gentle quadratic curve for analog stick input.
 fn stick_curve(rx: f32, ry: f32) -> (f64, f64) {
     const DEADZONE: f64 = 0.12;
     let x = f64::from(rx);
@@ -591,7 +591,7 @@ fn stick_curve(rx: f32, ry: f32) -> (f64, f64) {
     (x * scale, y * scale)
 }
 
-/// Median-window online axis calibrator with trust gate (ported from
+/// median-window online axis calibrator with trust gate (ported from
 /// `chasmlol/reflex2-framewarp-reshade`).
 const CAL_WINDOW: usize = 15;
 const CAL_MIN_SAMPLES: usize = 8;
@@ -601,14 +601,14 @@ const TRUST_CUT: i32 = 3;
 
 #[derive(Clone, Debug)]
 pub(crate) struct AxisCalibrator {
-    /// Learned radians per input unit (signed: automatically captures axis sign & Y-invert).
+    /// learned radians per input unit (signed: automatically captures axis sign & Y-invert).
     per_unit: f64,
     known: bool,
     window: [f64; CAL_WINDOW],
     count: usize,
     next: usize,
     trust: i32,
-    /// The weight the scale is used at (0 to 1): the trust's smoothstep, eased
+    /// the weight the scale is used at (0 to 1): the trust's smoothstep, eased
     /// so trust won and lost a frame at a time does not shake the prediction
     /// (tomk134/vodka-fw Build 21).
     eased: f64,
@@ -666,7 +666,7 @@ impl AxisCalibrator {
         self.per_unit * self.eased
     }
 
-    /// Updates calibration from one observed frame transition (`delta` input units
+    /// updates calibration from one observed frame transition (`delta` input units
     /// produced `angle` radians of camera rotation), then eases the weight
     /// toward the trust's smoothstep: halfway down, 35% up per frame.
     pub(crate) fn measure(&mut self, delta: f64, angle: f64) {
@@ -678,7 +678,7 @@ impl AxisCalibrator {
 
     fn judge(&mut self, delta: f64, angle: f64) {
         if delta.abs() < 1e-9 {
-            // Camera turned on its own (cutscene, auto-center, vehicle, smoothing tail).
+            // camera turned on its own (cutscene, auto-center, vehicle, smoothing tail).
             if angle.abs() > 0.01 {
                 self.trust = (self.trust - TRUST_CUT).max(0);
             }
@@ -714,7 +714,7 @@ impl AxisCalibrator {
             .filter(|&&v| (v - middle).abs() <= 0.15 * middle.abs())
             .count();
         if middle.abs() >= self.min_abs_per_unit && agree * 10 >= self.count * 6 {
-            // A smoothed camera can lag input by several frames. Do not let
+            // a smoothed camera can lag input by several frames. do not let
             // that transient reverse a known mouse axis or amplify it wildly.
             if self.known && self.min_delta >= 1.0 && !(0.15..=3.0).contains(&(middle / self.per_unit)) {
                 return;
@@ -744,27 +744,27 @@ struct PoseTracker {
     stick_generation: u64,
     stick_rx: f32,
     stick_ry: f32,
-    /// Online calibrators for raw mouse counts (yaw from dx, pitch from dy).
+    /// online calibrators for raw mouse counts (yaw from dx, pitch from dy).
     mouse_yaw: AxisCalibrator,
     mouse_pitch: AxisCalibrator,
-    /// The title's own camera turn rate (radians/s, right and up), smoothed
-    /// the more the slower it turns, and when it was last measured. The stick
+    /// the title's own camera turn rate (radians/s, right and up), smoothed
+    /// the more the slower it turns, and when it was last measured. the stick
     /// is predicted from it: the title eases and accelerates its stick camera
     /// in ways no fixed stick gain follows (tomk134/vodka-fw Build 21).
     cam_rate: [f64; 2],
     cam_rate_ns: u64,
-    /// Smoothed time between rendered frames (seconds, 0 before the first).
+    /// smoothed time between rendered frames (seconds, 0 before the first).
     frame_s: f64,
-    /// Mean shaped stick deflection over the last frame (right and up).
+    /// mean shaped stick deflection over the last frame (right and up).
     stick_mean: [f64; 2],
-    /// Non-zero (`+1.0` or `-1.0`) when a stick reversal happened while camera
+    /// non-zero (`+1.0` or `-1.0`) when a stick reversal happened while camera
     /// inertia was still carrying the old direction; suppresses that old camera
     /// sign across consecutive frames until the camera reverses or stick stops.
     suppressed_cam_sign: [f64; 2],
-    /// Smoothed time from a frame's consumed input to its warp (seconds, 0
+    /// smoothed time from a frame's consumed input to its warp (seconds, 0
     /// before the first), which the prediction is normalized to.
     span: f64,
-    /// Previous real rendered camera & its consumed input snapshot.
+    /// previous real rendered camera & its consumed input snapshot.
     prev_view: Option<View>,
     prev_consumed: Option<ConsumedInput>,
 }
@@ -815,7 +815,7 @@ impl PoseTracker {
             .map_or((base.mouse_x, base.mouse_y), |s| (s.x, s.y))
     }
 
-    /// The previous report holds until this poll. POSE owns the timestamp,
+    /// the previous report holds until this poll. POSE owns the timestamp,
     /// direction and both cumulative totals, so a snapshot sees them together.
     fn integrate_stick(&mut self, ts_ns: u64, generation: u64, rx: f32, ry: f32) {
         let prev_ts = self.consumed.stick_ts;
@@ -824,7 +824,7 @@ impl PoseTracker {
         }
         let elapsed = ts_ns - prev_ts;
         if prev_ts == 0 || generation != self.stick_generation || elapsed > STICK_FRESH_NS {
-            // Never charge the old direction across a pause or a look lock.
+            // never charge the old direction across a pause or a look lock.
             self.consumed.stick_epoch = self.consumed.stick_epoch.wrapping_add(1);
         } else if elapsed != 0 {
             let dt = elapsed as f64 * 1e-9;
@@ -838,7 +838,7 @@ impl PoseTracker {
         self.stick_ry = ry;
     }
 
-    /// Forgets everything learned from the camera's recent motion. Unlike
+    /// forgets everything learned from the camera's recent motion. unlike
     /// tomk134's build, this also clears the stick velocity, frame time and
     /// warp timing estimates, so a missed present or camera cut never lets a
     /// stale rate lead the next frame.
@@ -857,7 +857,7 @@ impl PoseTracker {
         }
     }
 
-    /// The mouse's turn rate (radians/s) from its last reports up to `cutoff`:
+    /// the mouse's turn rate (radians/s) from its last reports up to `cutoff`:
     /// over as many as make 16 counts and at least 8 ms, back to 150 ms, so a
     /// slow pan (a count every few milliseconds) reads as evenly as a fast one.
     /// `None` once the reports have stopped (adapted from tomk134/vodka-fw Build 21).
@@ -901,10 +901,10 @@ impl PoseTracker {
         ])
     }
 
-    /// The stick's turn rate (radians/s): the title camera's own last measured
+    /// the stick's turn rate (radians/s): the title camera's own last measured
     /// rate, scaled per axis by how the stick is held now against its mean over
-    /// that frame. An axis released, reversed or barely held predicts nothing;
-    /// one pushed further predicts up to 25% more. A stick report older than
+    /// that frame. an axis released, reversed or barely held predicts nothing;
+    /// one pushed further predicts up to 25% more. a stick report older than
     /// 50 ms or a camera rate older than 150 ms predicts nothing.
     fn stick_rate(&self, now: u64) -> [f64; 2] {
         if self.consumed.stick_ts == 0
@@ -955,7 +955,7 @@ impl PoseTracker {
             self.mouse_yaw.observe_mouse(mouse[0], yaw, c.scale[0], p.scale[0]);
             self.mouse_pitch.observe_mouse(mouse[1], pitch, c.scale[1], p.scale[1]);
         }
-        // The title camera's own turn rate. A slow pan is smoothed over about a
+        // the title camera's own turn rate. a slow pan is smoothed over about a
         // quarter second and a fast turn over about a frame: a rate's
         // unevenness is all there is to see on a slow pan, while a fast
         // turn's start and stop must be followed.
@@ -968,8 +968,8 @@ impl PoseTracker {
         let quick = ((speed - 4.0) / 36.0).clamp(0.0, 1.0);
         let follow = if fresh { 1.0 - (-seconds / (0.27 - 0.233 * quick)).exp() } else { 1.0 };
         let prev_stick_mean = self.stick_mean;
-        // A frame can span two polls one time and three the next. Only the
-        // mean uses report time. Camera motion still uses the frame interval.
+        // a frame can span two polls one time and three the next. only the
+        // mean uses report time. camera motion still uses the frame interval.
         let continuous = c.stick_epoch == p.stick_epoch && p.stick_ts != 0;
         let sampled = continuous && c.stick_ts > p.stick_ts;
         let unchanged = continuous && c.stick_ts == p.stick_ts && stick == [0.0; 2]
@@ -978,13 +978,13 @@ impl PoseTracker {
             let stick_s = (c.stick_ts - p.stick_ts) as f64 * 1e-9;
             stick.map(|axis| axis / stick_s)
         } else if unchanged {
-            // No new integral is not a release. Keep the last direction for
+            // no new integral is not a release. keep the last direction for
             // reversal suppression, but do not extrapolate it again below.
             prev_stick_mean
         } else if p.stick_ts == 0 && c.stick_ts == 0 {
             stick.map(|axis| axis / seconds)
         } else {
-            // First poll, regressed clock, stale report or a broken span.
+            // first poll, regressed clock, stale report or a broken span.
             [0.0; 2]
         };
         for i in 0..2 {
@@ -993,7 +993,7 @@ impl PoseTracker {
                 if new_stick_mean[i].abs() < 0.02 || stick_reversed {
                     self.suppressed_cam_sign[i] = 0.0;
                 } else if seen[i] * self.suppressed_cam_sign[i] > 0.0 || (unchanged && seen[i] == 0.0) {
-                    // Camera inertia is still turning in the old pre-reversal
+                    // camera inertia is still turning in the old pre-reversal
                     // direction; keep velocity suppressed across consecutive frames.
                     self.cam_rate[i] = 0.0;
                     continue;
@@ -1004,11 +1004,11 @@ impl PoseTracker {
                 }
             }
             if self.cam_rate[i] * seen[i] < 0.0 {
-                // Camera reversed direction on this axis: snap immediately instead of
+                // camera reversed direction on this axis: snap immediately instead of
                 // letting the opposite-sign EMA lead in the old direction.
                 self.cam_rate[i] = seen[i];
             } else if stick_reversed {
-                // Stick reversed while camera inertia still carries the old sign:
+                // stick reversed while camera inertia still carries the old sign:
                 // suppress that old direction until the camera actually reverses.
                 let old_sign = if self.cam_rate[i] != 0.0 {
                     self.cam_rate[i].signum()
@@ -1029,8 +1029,8 @@ impl PoseTracker {
         if !c.first && !c.vehicle {
             self.orbit.observe(&v, view, input_turn);
         }
-        // Prefer a newer validated viewport if the render thread has advanced.
-        // Its consumed watermark replaces the old one for the residual only.
+        // prefer a newer validated viewport if the render thread has advanced.
+        // its consumed watermark replaces the old one for the residual only.
         let newer = self.latest.filter(|(n, b)| {
             let (x, y, d) = observed_camera_delta(view, n);
             delay == 0 && b.compatible(c) && b.frame_ns > c.frame_ns && b.frame_ns <= now
@@ -1042,7 +1042,7 @@ impl PoseTracker {
         let (lx, ly, _) = observed_camera_delta(view, &base);
         let (mx, my) = if delay == 0 { self.live_mouse } else { self.live_mouse_at(now.saturating_sub(delay), b) };
         let remaining = [(mx - b.mouse_x) as f64, (my - b.mouse_y) as f64];
-        // Unconsumed polls plus the held stick's extrapolation: whether the
+        // unconsumed polls plus the held stick's extrapolation: whether the
         // stick still drives the camera, not how far it turns it.
         let mut pad = [(self.consumed.stick_x - b.stick_x) as f64 / STICK_SCALE,
                        (self.consumed.stick_y - b.stick_y) as f64 / STICK_SCALE];
@@ -1056,7 +1056,7 @@ impl PoseTracker {
         let use_mouse = remaining != [0.0; 2] || (pad == [0.0; 2]
             && (mouse != [0.0; 2] || (stick == [0.0; 2] && b.mouse_ts >= b.stick_ts)));
         let ts = if use_mouse { b.mouse_ts } else { b.stick_ts };
-        // The warp runs a few milliseconds earlier or later after the frame's
+        // the warp runs a few milliseconds earlier or later after the frame's
         // input from one frame to the next while frames are shown at an even
         // pace: predict the turn of the smoothed, even time.
         let consumed = if use_mouse { c.mouse_ts } else { c.stick_ts };
@@ -1068,7 +1068,7 @@ impl PoseTracker {
         }
         let mut raw = [lx, ly];
         if ts > 0 && now.saturating_sub(ts) < 100_000_000 {
-            // The even time from the input this is predicted from (this frame's
+            // the even time from the input this is predicted from (this frame's
             // or a newer frame's) to the warp.
             let whole = if self.span > 0.0 { self.span } else { span.min(0.1) };
             let reach = if span > 0.0 {
@@ -1077,7 +1077,7 @@ impl PoseTracker {
                 0.0
             };
             let turn = if use_mouse {
-                // Many counts are the turn itself. A few are one count more or
+                // many counts are the turn itself. a few are one count more or
                 // less from frame to frame, a large part of a slow pan's step:
                 // there the turn is the mouse's rate over the even time.
                 let rate = self.mouse_rate(now.saturating_sub(delay)).unwrap_or([0.0; 2]);
@@ -1097,7 +1097,7 @@ impl PoseTracker {
                 raw[i] += turn[i];
             }
         }
-        // Reduce the spatial budget at longer native frame intervals. Smooth
+        // reduce the spatial budget at longer native frame intervals. smooth
         // changes to the correction, never the underlying rendered camera.
         let response = if c.first { 0.006 } else if c.vehicle { 0.022 } else { 0.013 };
         let alpha = 1.0 - (-seconds / response).exp();
@@ -1117,13 +1117,13 @@ impl PoseTracker {
         if mag > limit {
             self.correction = self.correction.map(|x| x * limit / mag);
         }
-        // The stick needs no calibration. The mouse does, until its scale is
+        // the stick needs no calibration. the mouse does, until its scale is
         // known and held.
         let trusted = newer.is_some() || !use_mouse
             || [&self.mouse_yaw, &self.mouse_pitch].iter().any(|a| a.known && a.eased > 0.05);
-        // At zero, rotate in place. orbit_view still limits the resulting shift to 5 cm.
+        // at zero, rotate in place. orbit_view still limits the resulting shift to 5 cm.
         Prediction { turn: self.correction, radius: self.orbit.effective() * self.tuning.orbit, trusted,
-            // Only a mouse that has ever moved can be calibrating.
+            // only a mouse that has ever moved can be calibrating.
             calibrating: !trusted && !self.mouse_history.is_empty(),
             age_ms: if ts == 0 { 0.0 } else { (now.saturating_sub(ts) as f64 * 1e-6).min(100.0) },
             observed, error, raw, newer: newer.is_some() }
@@ -1145,7 +1145,7 @@ pub(crate) fn publish_view(view: Option<View>, c: ConsumedInput) {
     tracker.latest = view.map(|v| (v, c));
 }
 
-/// A submitted miss reached presentation. An abandoned recording or an
+/// a submitted miss reached presentation. an abandoned recording or an
 /// earlier miss superseded on the same present does not take this path.
 pub(crate) fn missed_present() {
     POSE.lock().unwrap_or_else(|e| e.into_inner()).missed_present();
@@ -1157,7 +1157,7 @@ struct Prediction {
     radius: f64,
     age_ms: f64,
     trusted: bool,
-    /// Mouse input in use, its scale not yet known.
+    /// mouse input in use, its scale not yet known.
     calibrating: bool,
     observed: [f64; 2],
     error: [f64; 2],
@@ -1165,8 +1165,8 @@ struct Prediction {
     newer: bool,
 }
 
-/// The part of a predicted turn that is made, by its speed (radians/s): none
-/// under 1 deg/s, all of it from 4 deg/s, smoothstep between. A lead that small
+/// the part of a predicted turn that is made, by its speed (radians/s): none
+/// under 1 deg/s, all of it from 4 deg/s, smoothstep between. a lead that small
 /// cannot be seen, and its unevenness can (tomk134/vodka-fw Build 21).
 fn slow_fade(speed: f64) -> f64 {
     let t = ((speed.to_degrees() - 1.0) / 3.0).clamp(0.0, 1.0);
@@ -1183,8 +1183,8 @@ fn axis(v: &View, row: usize) -> [f64; 3] {
     std::array::from_fn(|i| v.to_world[row][i])
 }
 
-// For an orbit around a fixed pivot, position = pivot + radius * camera_back.
-// Reject poorly explained translation and inconsistent radius estimates.
+// for an orbit around a fixed pivot, position = pivot + radius * camera_back.
+// reject poorly explained translation and inconsistent radius estimates.
 #[derive(Default)]
 struct Orbit {
     radius: f64,
@@ -1237,7 +1237,7 @@ impl LazyPose {
 }
 
 // ============================================================================
-// 2. Camera Geometry & Matrix Helpers
+// 2. camera Geometry & Matrix Helpers
 // ============================================================================
 
 #[inline]
@@ -1264,7 +1264,7 @@ fn norm3(v: [f64; 3]) -> [f64; 3] {
     }
 }
 
-/// Rodrigues rotation of `v` around unit axis `k` by `angle` radians.
+/// rodrigues rotation of `v` around unit axis `k` by `angle` radians.
 fn rotate_axis(v: [f64; 3], k: [f64; 3], angle: f64) -> [f64; 3] {
     let (s, c) = angle.sin_cos();
     let kxv = cross3(k, v);
@@ -1276,7 +1276,7 @@ fn rotate_axis(v: [f64; 3], k: [f64; 3], angle: f64) -> [f64; 3] {
     ]
 }
 
-/// Soft-knee clamp so fast flicks saturate smoothly below `limit`.
+/// soft-knee clamp so fast flicks saturate smoothly below `limit`.
 #[inline]
 pub(crate) fn soft_clamp(x: f64, limit: f64) -> f64 {
     if limit <= 0.0 {
@@ -1294,7 +1294,7 @@ pub(crate) fn soft_clamp(x: f64, limit: f64) -> f64 {
     }
 }
 
-/// Yaw around world Z and pitch from elevation, matching orbit_view.
+/// yaw around world Z and pitch from elevation, matching orbit_view.
 pub(crate) fn observed_camera_delta(prev: &View, cur: &View) -> (f64, f64, f64) {
     let f_prev = [-prev.to_world[2][0], -prev.to_world[2][1], -prev.to_world[2][2]];
     let f_cur = axis(cur, 2).map(|x| -x);
@@ -1308,7 +1308,7 @@ pub(crate) fn observed_camera_delta(prev: &View, cur: &View) -> (f64, f64, f64) 
     (dyaw, dpitch, (dx * dx + dy * dy + dz * dz).sqrt())
 }
 
-/// Builds a target [`View`] rotated from `rendered` by `(yaw_right_rad, pitch_up_rad)`.
+/// builds a target [`View`] rotated from `rendered` by `(yaw_right_rad, pitch_up_rad)`.
 #[cfg(test)]
 fn build_target_view(rendered: &View, yaw: f64, pitch: f64) -> View {
     orbit_view(rendered, yaw, pitch, 0.0)
@@ -1320,7 +1320,7 @@ fn orbit_view(rendered: &View, yaw_right_rad: f64, pitch_up_rad: f64, radius: f6
     let fwd0 = [-back0[0], -back0[1], -back0[2]];
     let pos0 = [rendered.to_world[3][0], rendered.to_world[3][1], rendered.to_world[3][2]];
 
-    let w_up = [0.0, 0.0, 1.0]; // Z-up even at steep pitch.
+    let w_up = [0.0, 0.0, 1.0]; // z-up even at steep pitch.
     let yaw_angle = -yaw_right_rad;
     let right1 = norm3(rotate_axis(right0, w_up, yaw_angle));
     let fwd1 = norm3(rotate_axis(fwd0, w_up, yaw_angle));
@@ -1335,7 +1335,7 @@ fn orbit_view(rendered: &View, yaw_right_rad: f64, pitch_up_rad: f64, radius: f6
     let right2 = norm3(cross3(fwd2, up2));
     let back2 = [-fwd2[0], -fwd2[1], -fwd2[2]];
 
-    // Keep the inferred pivot stationary. Bound translation at 5 cm even
+    // keep the inferred pivot stationary. bound translation at 5 cm even
     // if a noisy radius estimate coincides with a fast turn.
     let shift = std::array::from_fn(|i| radius * (back2[i] - back0[i]));
     let gain = 0.05 / dot3(shift, shift).sqrt().max(0.05);
@@ -1379,7 +1379,7 @@ fn to_f32_16(m: &[[f64; 4]; 4]) -> [f32; 16] {
 // 3. NVIDIA Reflex 2 (`nvngx_latewarp.dll`) Discovery & Direct NGX Backend
 // ============================================================================
 
-/// Searches standard VODKA and NVIDIA NGX folders for `nvngx_latewarp.dll`.
+/// searches standard VODKA and NVIDIA NGX folders for `nvngx_latewarp.dll`.
 pub fn latewarp_dll_path() -> Option<PathBuf> {
     latewarp_dll().map(Path::to_path_buf)
 }
@@ -1441,7 +1441,7 @@ fn find_file_recursive(dir: &Path, target: &str, max_depth: usize) -> Option<Pat
     None
 }
 
-/// Directory containing `nvngx_latewarp.dll`, used by `dlss::prepare` to add it
+/// directory containing `nvngx_latewarp.dll`, used by `dlss::prepare` to add it
 /// to NGX's `CommonInfo.PathListInfo`.
 pub(crate) fn latewarp_search_dir() -> Option<String> {
     latewarp_dll_path().and_then(|p| p.parent().map(|d| d.to_string_lossy().into_owned()))
@@ -1453,7 +1453,7 @@ struct NgxLatewarpState {
     width: u32,
     height: u32,
     frame_id: u32,
-    /// Stable storage for the 4 camera matrices passed by pointer to NGX Evaluate.
+    /// stable storage for the 4 camera matrices passed by pointer to NGX Evaluate.
     mats: [[f32; 16]; 4],
     failed: bool,
 }
@@ -1461,7 +1461,7 @@ struct NgxLatewarpState {
 // SAFETY: Accessed strictly under `ENGINE` mutex and `dlss::lock()`.
 unsafe impl Send for NgxLatewarpState {}
 
-// Both paths allocate the same NGX parameters. Distinguish allocation
+// both paths allocate the same NGX parameters. distinguish allocation
 // failure from unsupported margin layouts before considering a fallback.
 fn init_backend<T>(
     dll: Option<&Path>,
@@ -1580,7 +1580,7 @@ impl NgxLatewarpState {
             );
         }
 
-        // Populate the 4 row-major camera matrices and leave `Latewarp.MatrixBuffer`
+        // populate the 4 row-major camera matrices and leave `Latewarp.MatrixBuffer`
         // null so `nvngx_latewarp.dll` selects Kernel D (clean single-pass gather,
         // no scatter holes or blue-noise dither) whenever rotation < 2.0 deg.
         self.mats[0] = to_f32_16(&target.from_world);
@@ -1683,8 +1683,8 @@ impl Drop for NgxLatewarpState {
 // 4. GPU Timestamp Timer & Frame Warp Engine
 // ============================================================================
 
-// Exactly one query pair can be in flight. The list holds a unique ticket
-// and the engine owns the slot. Dropping a list never locks the engine.
+// exactly one query pair can be in flight. the list holds a unique ticket
+// and the engine owns the slot. dropping a list never locks the engine.
 #[derive(Debug, PartialEq, Eq)]
 enum Gate<F> {
     Reserved,
@@ -1702,12 +1702,12 @@ impl<F: PartialEq> Gate<F> {
 
     fn direct_ready(&mut self, live: bool, started: u64, finished: u64) -> bool {
         if let Self::Direct { before } = *self {
-            // This is the next serialized host present. Its predecessor
+            // this is the next serialized host present. its predecessor
             // unconditionally submitted the copy after recording the warp.
             *self = if live && started > before && started != u64::MAX {
                 Self::Sealed(started)
             } else {
-                // Drop/reset alone proves nothing. Only resize settlement
+                // drop/reset alone proves nothing. only resize settlement
                 // may release an unproven direct recording.
                 Self::Quarantined
             };
@@ -1783,7 +1783,7 @@ impl GpuTimer {
             if !sample.abandoned() {
                 return None;
             }
-            // A private recording abandoned before submission.
+            // a private recording abandoned before submission.
             self.pending = None;
         }
         let ticket = Arc::new(Ticket {
@@ -1805,8 +1805,8 @@ impl GpuTimer {
         Some(ticket)
     }
 
-    // Called exactly once after the matching completion proof, before the
-    // private work hold is dropped. Failure consumes the sample too.
+    // called exactly once after the matching completion proof, before the
+    // private work hold is dropped. failure consumes the sample too.
     fn harvest(&mut self) {
         let Some(sample) = self.pending.take() else { return };
         let generation = GENERATION.load(Ordering::Acquire);
@@ -1853,7 +1853,7 @@ impl GpuTimer {
     }
 }
 
-/// Inputs captured from `dlssfg` for a single presenting frame.
+/// inputs captured from `dlssfg` for a single presenting frame.
 pub(crate) struct WarpFrameInputs {
     pub(crate) depth: ID3D12Resource,
     pub(crate) depth_size: [u32; 2],
@@ -1863,7 +1863,7 @@ pub(crate) struct WarpFrameInputs {
     pub(crate) consumed: ConsumedInput,
 }
 
-/// Keep even a rejected warp's recorded resources until this list completes.
+/// keep even a rejected warp's recorded resources until this list completes.
 #[derive(Default)]
 pub(crate) struct WarpWork {
     pub(crate) output: Option<ID3D12Resource>,
@@ -1935,8 +1935,8 @@ struct FrameWarpEngine {
 // SAFETY: Accessed strictly under `ENGINE` mutex.
 unsafe impl Send for FrameWarpEngine {}
 
-/// Compare with a live previous owner. A cloned hold or cache hit incurs
-/// no new charge. Host memory accounting follows the final COM release.
+/// compare with a live previous owner. a cloned hold or cache hit incurs
+/// no new charge. host memory accounting follows the final COM release.
 pub(crate) fn tag_new<T: PartialEq>(previous: Option<&T>, current: Option<&T>, tag: impl FnOnce(&T)) {
     if let Some(texture) = current && previous != Some(texture) {
         tag(texture);
@@ -2021,7 +2021,7 @@ impl FrameWarpEngine {
 static ENGINE: OnceLock<Mutex<FrameWarpEngine>> = OnceLock::new();
 static TRIM_DISABLED: AtomicBool = AtomicBool::new(false);
 
-/// WarpWork owns the output for each recorded list. Keep busy margin slots
+/// WarpWork owns the output for each recorded list. keep busy margin slots
 /// visible across rapid toggles and retry until their fence holds drain.
 pub(crate) fn trim_disabled() {
     if !TRIM_DISABLED.load(Ordering::Acquire) || active() {
@@ -2041,9 +2041,9 @@ pub(crate) fn trim_disabled() {
     drop(output);
 }
 
-/// Releases resolution-dependent Frame Warp textures before swapchain resize.
+/// releases resolution-dependent Frame Warp textures before swapchain resize.
 pub(crate) fn before_resize() {
-    // A previously active engine can still own the old size after a toggle.
+    // a previously active engine can still own the old size after a toggle.
     if let Some(engine) = ENGINE.get() && let Ok(mut eng) = engine.lock() {
         eng.before_resize();
     }
@@ -2076,8 +2076,8 @@ fn transition(
     }
 }
 
-/// A recorded margin pass owns the list even on failure. Only a pass that
-/// recorded nothing can fall back this frame. Keep the main handle lazy.
+/// a recorded margin pass owns the list even on failure. only a pass that
+/// recorded nothing can fall back this frame. keep the main handle lazy.
 fn evaluate_with_fallback<T>(
     padded: Option<bool>,
     main: &mut Option<T>,
@@ -2105,11 +2105,11 @@ fn evaluate_with_fallback<T>(
     ok
 }
 
-/// Records NVIDIA Reflex 2 Frame Warp on `list`, warping the HUDless 3D scene
+/// records NVIDIA Reflex 2 Frame Warp on `list`, warping the HUDless 3D scene
 /// (original layouts restored on exit) into a UAV output
 /// texture left in `COPY_SOURCE` for the caller to copy to the swapchain back
-/// buffer before HUD/UI compositing. Only a returned target view authorizes
-/// using work.output. Retain work through the submission fence on all paths.
+/// buffer before HUD/UI compositing. only a returned target view authorizes
+/// using work.output. retain work through the submission fence on all paths.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn record_warp(
     host: &Host,
@@ -2141,7 +2141,7 @@ pub(crate) fn record_warp(
             || c.first != FIRST_PERSON.load(Ordering::Relaxed) || c.vehicle != VEHICLE.load(Ordering::Relaxed);
         tracker.predict(&inputs.view, c, now, delay_ns, reset)
     };
-    // Until this frame is warped: a sticky failure, a mouse being learned, or
+    // until this frame is warped: a sticky failure, a mouse being learned, or
     // armed and waiting for a turn.
     note(if NGX_FAILED.load(Ordering::Relaxed) {
         WarpState::NgxFailed
@@ -2167,7 +2167,7 @@ pub(crate) fn record_warp(
     }
 
     let mut eng = ENGINE.get_or_init(|| Mutex::new(FrameWarpEngine::new())).lock().unwrap_or_else(|e| e.into_inner());
-    // Off may have trimmed the engine while this frame was predicting motion.
+    // off may have trimmed the engine while this frame was predicting motion.
     if !active() {
         return None;
     }
@@ -2290,7 +2290,7 @@ mod tests {
 
     #[test]
     fn disabling_before_the_first_warp_does_not_initialize_the_engine() {
-        // As in the telemetry tests, leave the process-wide mode off.
+        // as in the telemetry tests, leave the process-wide mode off.
         TRIM_DISABLED.store(true, Ordering::Release);
         trim_disabled();
         TRIM_DISABLED.store(false, Ordering::Release);
@@ -2393,7 +2393,7 @@ mod tests {
         assert_eq!(WarpPath::Direct.radius(2.0), 2.0);
         assert_eq!(WarpPath::FrameGeneration.radius(2.0), 2.0);
         assert_eq!(WarpPath::RotationField.radius(2.0), 0.0);
-        // Unset or not a whole number: the 96 px default. Explicit 0 disables.
+        // unset or not a whole number: the 96 px default. explicit 0 disables.
         for value in [None, Some(""), Some("-96"), Some("NaN"), Some("bad")] {
             assert_eq!(margin_pixels(value), 96, "{value:?}");
         }
@@ -2468,13 +2468,13 @@ mod tests {
             last = w;
         }
         assert!(cal.is_trusted() && last > 0.99 && steps >= 4, "{last} after {steps} steps");
-        // Misses cut trust by 3 a frame; the weight then decays at most
+        // misses cut trust by 3 a frame; the weight then decays at most
         // halfway a frame instead of dropping to zero.
         let mut fell = false;
         for _ in 0..24 {
             cal.measure(20.0, -20.0 * scale);
             let w = cal.weighted_scale() / scale;
-            // Trust above the gate still holds the weight for the first misses.
+            // trust above the gate still holds the weight for the first misses.
             assert!(w >= 0.5 * last - 1e-12, "{last} -> {w}");
             fell |= w < last;
             last = w;
@@ -2507,7 +2507,7 @@ mod tests {
         assert!(ready_after_warp.status().contains("ready"));
         let warped = OverlayStats { state: WarpState::Active, ..ready_after_warp };
         assert!(warped.status().contains("120 us GPU"));
-        // The F10 status row is 74 columns wide.
+        // the F10 status row is 74 columns wide.
         let widest = OverlayStats { gpu_us: 50_000, age_ms: 100.0, warp_deg: 15.0, ..warped };
         for s in (0..8).map(|v| OverlayStats { state: WarpState::from_u8(v), ..widest }).chain([env_off]) {
             assert!(s.status().chars().count() <= 74, "{}", s.status());
@@ -2596,7 +2596,7 @@ mod tests {
         assert!(cal.is_trusted());
         assert!((cal.per_unit() - true_scale).abs() < 1e-6);
 
-        // Sudden unpredicted camera jump (cutscene / smoothing mismatch) cuts trust.
+        // sudden unpredicted camera jump (cutscene / smoothing mismatch) cuts trust.
         for _ in 0..5 {
             cal.measure(20.0, 20.0 * true_scale * 2.5);
         }

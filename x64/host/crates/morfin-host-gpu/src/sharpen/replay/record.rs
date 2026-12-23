@@ -1,4 +1,4 @@
-//! One pair of full-resolution readbacks bracketing the live RCAS dispatch.
+//! one pair of full-resolution readbacks bracketing the live RCAS dispatch.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -18,8 +18,8 @@ struct Request {
     seen: AtomicU64,
 }
 
-// At most one recording owns the request. A command list can be reset
-// without submission. In that case dropping its callback releases the claim
+// at most one recording owns the request. a command list can be reset
+// without submission. in that case dropping its callback releases the claim
 // for the next eligible recording, without repeating the initial delay.
 struct Claim<'a> {
     request: &'a Request,
@@ -110,8 +110,8 @@ fn copy(list: &HostList, texture: &ID3D12Resource) -> Option<Readback> {
     let copied = crate::capture::read_back(&host.device, &list.list, texture);
     barriers::record_textures(&list.list, &[to_uav]);
     let (buffer, footprint) = copied?;
-    // The command survives a failed second allocation and may run again
-    // after the first capture. Keep its resources until the recording resets.
+    // the command survives a failed second allocation and may run again
+    // after the first capture. keep its resources until the recording resets.
     list.keep(texture);
     list.keep(&buffer);
     Some(Readback { buffer, footprint })
@@ -134,7 +134,7 @@ pub(in crate::sharpen) fn begin(
         return None;
     }
     super::image_len(params.width, params.height, params.strength).ok()?;
-    // SAFETY: both resources belong to this live dispatch. The pass creates
+    // SAFETY: both resources belong to this live dispatch. the pass creates
     // the scratch texture as a separate committed resource.
     let (input, expected) = unsafe { (src.GetDesc(), output.GetDesc()) };
     if !matches_texture(input, params) || !matches_texture(expected, params) {
@@ -150,7 +150,7 @@ pub(in crate::sharpen) fn begin(
     }
     let mut claim = request.claim()?;
     let Some(input) = copy(list, src) else {
-        claim.submitted = true; // Do not retry a failed allocation every frame.
+        claim.submitted = true; // do not retry a failed allocation every frame.
         tracing::warn!("RCAS replay could not record the input readback");
         return None;
     };
@@ -161,7 +161,7 @@ pub(in crate::sharpen) fn begin(
     })
 }
 
-// The recording ID changes at every reset. Publish only at submission, so
+// the recording ID changes at every reset. publish only at submission, so
 // abandoning an unsubmitted recording also frees both readbacks.
 static SUBMITTED: OnceLock<(u64, Mutex<Option<(Pending, Readback)>>)> = OnceLock::new();
 
@@ -196,7 +196,7 @@ impl Pending {
     }
 }
 
-/// Called by the host after this list's fence, before it can be reused.
+/// called by the host after this list's fence, before it can be reused.
 pub(crate) fn land(list: &HostList) {
     let Some((id, pair)) = SUBMITTED.get() else {
         return;
@@ -219,8 +219,8 @@ pub(crate) fn land(list: &HostList) {
     }
 }
 
-/// Copyable footprints can end at the last texel, before the final row's
-/// pitch padding. Never map or read beyond that texel.
+/// copyable footprints can end at the last texel, before the final row's
+/// pitch padding. never map or read beyond that texel.
 fn readback_lengths(
     params: &Params,
     footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
@@ -255,7 +255,7 @@ impl Readback {
         bytes.try_reserve_exact(len).map_err(|e| e.to_string())?;
         let mut data = std::ptr::null_mut();
         let range = D3D12_RANGE { Begin: 0, End: end };
-        // SAFETY: the GPU copy has completed. The validated footprint fits
+        // SAFETY: the GPU copy has completed. the validated footprint fits
         // the buffer, and only initialized texels enter the CPU slices.
         unsafe {
             self.buffer

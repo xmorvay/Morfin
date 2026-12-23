@@ -1,7 +1,7 @@
-//! Adapted from MrHumanRebel's VODKA #947 (LarpCity #5698, 660b25f9,
-//! f886c7f6). An optional worker places destinations without publishing. A loaded
+//! adapted from MrHumanRebel's VODKA #947 (LarpCity #5698, 660b25f9,
+//! f886c7f6). an optional worker places destinations without publishing. a loaded
 //! handle can expose its resource directly to a title object, so keep the
-//! switch and the drain together in Host::mips_send. No extra GPU queue.
+//! switch and the drain together in Host::mips_send. no extra GPU queue.
 
 use super::*;
 
@@ -16,7 +16,7 @@ enum Caller {
 }
 
 impl Caller {
-    // Only the worker may wait behind storage. It takes no other locks
+    // only the worker may wait behind storage. it takes no other locks
     // into this wait, and never skips a whole frame on a busy wakeup.
     fn acquire_read(
         self,
@@ -47,9 +47,9 @@ impl Caller {
     }
 }
 
-/// At most one pending wake and one batch of unsubmitted destinations.
-/// A slow worker samples the current frame, never a backlog of old budgets.
-/// Worker placement is the default so D3D12MA/CreatePlacedResource work never
+/// at most one pending wake and one batch of unsubmitted destinations.
+/// a slow worker samples the current frame, never a backlog of old budgets.
+/// worker placement is the default so D3D12MA/CreatePlacedResource work never
 /// blocks the frame submission thread; `MORFIN_COMPACT_TEXTURES=sync` restores
 /// inline submission-thread placement with a tight per-frame time budget.
 pub(super) fn submit(frame: u64) {
@@ -103,7 +103,7 @@ pub(super) fn submit(frame: u64) {
             })
         });
         if let Some(worker) = worker {
-            // A full queue already has a wake pending.
+            // a full queue already has a wake pending.
             if LAST_REQUEST.swap(frame, Relaxed) == frame || worker.give(()) != Given::Stopped {
                 return;
             }
@@ -117,7 +117,7 @@ pub(super) fn submit(frame: u64) {
     }
 }
 
-// Optimized replay builds filter debug messages. Avoid timing and logging
+// optimized replay builds filter debug messages. avoid timing and logging
 // each batch in scored runs, and omit this instrumentation from releases.
 #[cfg(feature = "replay")]
 fn timing() -> bool {
@@ -140,8 +140,8 @@ fn prepare(caller: Caller) {
     };
     #[cfg(feature = "replay")]
     let allocating = start.map(|_| std::time::Instant::now());
-    // Neither the handles lock nor the ready batch is held during driver
-    // calls. A racing submit can leave the next pass to the active caller.
+    // neither the handles lock nor the ready batch is held during driver
+    // calls. a racing submit can leave the next pass to the active caller.
     static HISTORY: OnceLock<Mutex<Refusals>> = OnceLock::new();
     let Ok(mut history) = HISTORY.get_or_init(Default::default).try_lock() else { return };
     let limits = Limits::for_pass(caller, sparse.pressure);
@@ -189,7 +189,7 @@ struct Group {
 
 struct Member {
     handle: u64,
-    // Reject a change that opened and closed while placing, even if it
+    // reject a change that opened and closed while placing, even if it
     // found the same texture again, and a transient loaded object.
     next_change: u64,
     row_epoch: Option<u64>,
@@ -283,7 +283,7 @@ fn candidates(lock: &RwLock<Option<Mips>>, sparse: &[u64], caller: Caller) -> Op
         .map(|(_, group)| group)
         .collect();
     drop(guard);
-    // Keep the continuation after a full refusal budget stable even
+    // keep the continuation after a full refusal budget stable even
     // though the map groups aliases in arbitrary iteration order.
     order.sort_unstable_by_key(|group| (group.rank, group.handles[0].handle));
     Some(order)
@@ -296,7 +296,7 @@ enum Attempt {
 }
 
 // HailLucifer666 #1678 and hodenbaer #1580: skip individual refusals,
-// never the whole pass. No entry holds a GPU resource alive.
+// never the whole pass. no entry holds a GPU resource alive.
 #[derive(Clone, Copy)]
 enum Refusal {
     NoFit,
@@ -317,18 +317,18 @@ impl Refusal {
 #[derive(Default)]
 struct Refusals {
     pressure: Pressure,
-    // (heap, hosted identity) -> (pool revision, retry frame). At most
+    // (heap, hosted identity) -> (pool revision, retry frame). at most
     // four additions per frame, retained for at most sixteen frames.
     seen: HashMap<(u64, usize), (u64, u64)>,
-    // A visit to another allocator page must not erase the continuation
-    // for this one. Each cursor holds only numeric identities.
+    // a visit to another allocator page must not erase the continuation
+    // for this one. each cursor holds only numeric identities.
     resume_after: Vec<Option<(u64, usize)>>,
 }
 
-/// Per-pass compaction work slice. When VRAM is healthy (`!over_target` and
+/// per-pass compaction work slice. when VRAM is healthy (`!over_target` and
 /// `level == 0`), keep slices smaller so `Host::mips_send` does not absorb a
 /// 48-texture / 32 MiB copy & descriptor-remake burst in a single frame.
-/// Synchronous submission-thread passes also carry a tight wall-clock deadline.
+/// synchronous submission-thread passes also carry a tight wall-clock deadline.
 const COMPACT_SYNC_CALM_US: u64 = 1_000;
 const COMPACT_SYNC_PRESSURE_US: u64 = 3_000;
 
@@ -399,7 +399,7 @@ impl Refusals {
         }
         self.seen.retain(|_, &mut (_, retry)| retry > frame);
         let identity = |group: &Group| (group.hosted.heap(), Arc::as_ptr(&group.hosted) as usize);
-        // If the prefix is larger than the retry window (or mutates
+        // if the prefix is larger than the retry window (or mutates
         // every frame), expiring the oldest refusals could starve the tail.
         if self.resume_after.len() <= sparse.page {
             self.resume_after.resize(sparse.page + 1, None);
@@ -472,7 +472,7 @@ fn place_limited(
         if source.hosted.bytes().is_some_and(|bytes| bytes > remaining) {
             continue;
         }
-        // A failed driver call can consume the entire synchronous slice.
+        // a failed driver call can consume the entire synchronous slice.
         attempted = true;
         match relocate(&source) {
             Attempt::Skip => continue,
@@ -509,8 +509,8 @@ fn still_movable(m: &mut Mips, g: &Group) -> bool {
         })
 }
 
-/// If a storage worker is publishing, leave the batch for the next split.
-/// Never wait for placement or a title read. Drop stale destinations after
+/// if a storage worker is publishing, leave the batch for the next split.
+/// never wait for placement or a title read. drop stale destinations after
 /// releasing both locks so their retirement cannot delay a storage worker.
 fn publish_ready(ready: &Mutex<Vec<Placement>>, lock: &RwLock<Option<Mips>>) -> bool {
     #[cfg(feature = "replay")]
@@ -558,7 +558,7 @@ fn publish_ready(ready: &Mutex<Vec<Placement>>, lock: &RwLock<Option<Mips>>) -> 
     true
 }
 
-/// Revalidation and all exchanges are one critical section. Each alias
+/// revalidation and all exchanges are one critical section. each alias
 /// switches to the same destination, after a single copy for the group.
 fn publish(
     m: &mut Mips,
@@ -648,7 +648,7 @@ mod refusal_tests {
 
     #[test]
     fn allocator_pages_reach_the_only_movable_heap_after_a_blocked_prefix() {
-        // Two full pages, then a single candidate. Exercise both empty
+        // two full pages, then a single candidate. exercise both empty
         // handle lists and perpetual driver refusals on the earlier pages.
         let ids: Vec<_> = (1..=2 * COMPACT_HEAPS as u64 + 1).collect();
         let sources = ids.iter().copied().map(Hosted::for_compaction_test).collect::<Vec<_>>();
@@ -729,7 +729,7 @@ mod refusal_tests {
         };
         assert_eq!(probe(&sparse, 0), [1, 2]);
         assert!(probe(&sparse, 1).is_empty());
-        // Allocation, placement of a move and release all advance the
+        // allocation, placement of a move and release all advance the
         // affected pool's revision, even if total bytes stay the same.
         for frame in 2..=4 {
             sparse.revisions[0] += 1;

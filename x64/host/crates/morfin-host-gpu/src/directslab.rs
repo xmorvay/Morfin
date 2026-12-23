@@ -1,21 +1,21 @@
-//! Sub-allocator for small CPU-visible VRAM (`GPU_UPLOAD`) buffers.
+//! sub-allocator for small CPU-visible VRAM (`GPU_UPLOAD`) buffers.
 //!
-//! Adapted from LMB v0.6.3. Pack small uploaded and taken buffers into shared
+//! adapted from LMB v0.6.3. pack small uploaded and taken buffers into shared
 //! 4 MiB resources instead of paying a 64 KiB allocation per buffer.
 //!
 //! - `1536 = LCM(512, 256, 16, 12, 8, 4, 2, 1)`, so every slice base offset
 //!   and rounded slice length simultaneously satisfies CBV 256-byte alignment,
 //!   `CopyTextureRegion` 512-byte placed footprint alignment, 12-byte
 //!   `R32G32B32` typed views, and 16-byte/4-byte structured/raw views.
-//! - Uploaded buffer objects (`PoolKind::Uploaded`) and taken WC buffers
+//! - uploaded buffer objects (`PoolKind::Uploaded`) and taken WC buffers
 //!   (`PoolKind::Taken`) use separate slab pools so different lifetimes do not
 //!   interleave and pin each other's `4 MiB` slabs.
-//! - Freed slices are held in a fence-gated retire queue until
+//! - freed slices are held in a fence-gated retire queue until
 //!   `host::finished() >= retired_at` before returning to their slab's free
-//!   list. Reused slices are zero-initialized on the CPU (followed by
+//!   list. reused slices are zero-initialized on the CPU (followed by
 //!   `_mm_sfence()` for write-combined memory) before handover so D3D12's
 //!   zero-initialized buffer invariant holds identically.
-//! - Completely empty `4 MiB` slabs (`live == 0 && retiring == 0`) are dropped
+//! - completely empty `4 MiB` slabs (`live == 0 && retiring == 0`) are dropped
 //!   immediately outside the pool lock, returning VRAM to WDDM.
 
 use std::cell::RefCell;
@@ -24,38 +24,38 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 
-/// Alignment of every slice base offset and length:
+/// alignment of every slice base offset and length:
 /// `LCM(512, 256, 16, 12, 8, 4, 2, 1) = 1536` bytes.
 pub(crate) const ALIGN: u64 = 1536;
 
-/// Size of each backing `GPU_UPLOAD` committed buffer (`4 MiB`, multiple of 64 KiB).
+/// size of each backing `GPU_UPLOAD` committed buffer (`4 MiB`, multiple of 64 KiB).
 const SLAB_SIZE: u64 = 4 << 20;
 
-/// Largest usable extent inside a slab that is an exact multiple of [`ALIGN`].
+/// largest usable extent inside a slab that is an exact multiple of [`ALIGN`].
 const USABLE: u64 = (SLAB_SIZE / ALIGN) * ALIGN;
 
-/// Largest allocation including typed view slack (`48 KiB = 32 * 1536`).
-/// Larger buffers already achieve >= 75% efficiency in their own 64 KiB committed
+/// largest allocation including typed view slack (`48 KiB = 32 * 1536`).
+/// larger buffers already achieve >= 75% efficiency in their own 64 KiB committed
 /// allocation and would fragment `4 MiB` slabs.
 const MAX_SLICE: u64 = 48 << 10;
 
-/// The typed view tail (#5522) must stay inside the slice, even at the cap.
+/// the typed view tail (#5522) must stay inside the slice, even at the cap.
 pub(crate) const MAX_PAYLOAD: u64 = MAX_SLICE - crate::descriptor::host::VIEW_SLACK;
 
 // memory.rs builds page-wide views with resource and copy bases both at zero.
 const _: () = assert!(MAX_SLICE < crate::pager::PAGE as u64);
 
-/// Lifetime-separated pool tag.
+/// lifetime-separated pool tag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PoolKind {
     Uploaded,
     Taken,
 }
 
-/// Pure free-span tracker for a single slab (coalesces adjacent spans).
+/// pure free-span tracker for a single slab (coalesces adjacent spans).
 #[derive(Default)]
 struct FreeRuns {
-    /// Offset -> length, strictly disjoint and non-adjacent.
+    /// offset -> length, strictly disjoint and non-adjacent.
     spans: BTreeMap<u64, u64>,
     bytes: u64,
 }
@@ -101,7 +101,7 @@ struct Slab {
 
 #[derive(Default)]
 struct SlabRanges {
-    /// Bytes past this offset have never been used.
+    /// bytes past this offset have never been used.
     bump: u64,
     free: FreeRuns,
     live: u32,
@@ -128,7 +128,7 @@ impl SlabRanges {
         self.retiring += 1;
     }
 
-    /// Returns whether the slab is empty, once this retirement is complete.
+    /// returns whether the slab is empty, once this retirement is complete.
     fn reclaim(&mut self, offset: u64, len: u64) -> bool {
         self.retiring -= 1;
         self.free.give(offset, len);
@@ -168,11 +168,11 @@ impl SlabPool {
         }
     }
 
-    /// Drains all fence-completed retired slices back into their slabs and
+    /// drains all fence-completed retired slices back into their slabs and
     /// extracts any completely empty slabs to be dropped outside the lock.
     fn drain_retired(&mut self, finished: u64, dropped: &mut Vec<Slab>) {
-        // Fence numbers are sampled under the same lock as insertion.
-        // Stop at the first busy slice instead of rescanning every pending
+        // fence numbers are sampled under the same lock as insertion.
+        // stop at the first busy slice instead of rescanning every pending
         // retirement on each new allocation.
         while self.retired.front().is_some_and(|item| item.ready(finished)) {
             let item = self.retired.pop_front().expect("queued direct slab slice");
@@ -183,8 +183,8 @@ impl SlabPool {
         }
     }
 
-    /// Tries to allocate `alloc_len` from an existing slab (oldest first so
-    /// newest slabs empty and release first). Returns `(slab_id, offset,
+    /// tries to allocate `alloc_len` from an existing slab (oldest first so
+    /// newest slabs empty and release first). returns `(slab_id, offset,
     /// buffer, data, gpu, needs_zero)`.
     fn try_take(&mut self, alloc_len: u64) -> Option<(u64, u64, ID3D12Resource, *mut u8, u64, bool)> {
         for (&slab_id, slab) in &mut self.slabs {
@@ -213,7 +213,7 @@ fn pool_for(kind: PoolKind) -> &'static Mutex<SlabPool> {
     }
 }
 
-/// The last owner retires this slice behind the next submission so a
+/// the last owner retires this slice behind the next submission so a
 /// command list still being recorded cannot race reuse.
 pub(crate) struct DirectLease {
     kind: PoolKind,
@@ -227,8 +227,8 @@ impl Drop for DirectLease {
         let mut pool = pool_for(self.kind).lock().unwrap_or_else(|e| e.into_inner());
         let slab = pool.slabs.get_mut(&self.slab_id).expect("live direct slab");
         slab.ranges.retire();
-        // The command list being recorded may not yet have incremented
-        // started(). Keep the range until that next submission finishes.
+        // the command list being recorded may not yet have incremented
+        // started(). keep the range until that next submission finishes.
         pool.retired.push_back(Retired {
             slab_id: self.slab_id,
             offset: self.offset,
@@ -238,7 +238,7 @@ impl Drop for DirectLease {
     }
 }
 
-/// Result of a successful sub-allocation from [`alloc`].
+/// result of a successful sub-allocation from [`alloc`].
 pub(crate) struct DirectAlloc {
     pub(crate) buffer: ID3D12Resource,
     pub(crate) gpu: u64,
@@ -247,7 +247,7 @@ pub(crate) struct DirectAlloc {
     pub(crate) lease: Arc<DirectLease>,
 }
 
-// A staged descriptor can outlive its Shadow. Capture the exact lease used
+// a staged descriptor can outlive its Shadow. capture the exact lease used
 // to form the GPU address, even if resolving the view again finds a new copy.
 thread_local! {
     static VIEW_LEASE: RefCell<Option<Option<Arc<DirectLease>>>> = const { RefCell::new(None) };
@@ -262,7 +262,7 @@ impl Drop for ViewLeaseScope {
 }
 
 pub(crate) fn capture_view_lease<R>(make: impl FnOnce() -> R) -> (R, Option<Arc<DirectLease>>) {
-    // The first view can itself allocate the first slice.
+    // the first view can itself allocate the first slice.
     if ENABLED.get() == Some(&false) {
         return (make(), None);
     }
@@ -297,12 +297,12 @@ fn enabled(host: &crate::host::Host) -> bool {
 }
 
 fn enabled_for(asked: Option<bool>, dedicated: u64) -> bool {
-    // Match heaps::heap_size_for. A lower launch budget alone should
+    // match heaps::heap_size_for. a lower launch budget alone should
     // not opt a card with 10 GiB or more into sub-allocation.
     asked.unwrap_or(dedicated != 0 && dedicated < (10 << 30))
 }
 
-/// Rounded slice length for a title buffer of `len` bytes, or `None` if it
+/// rounded slice length for a title buffer of `len` bytes, or `None` if it
 /// exceeds [`MAX_SLICE`] and should use a standalone buffer.
 #[inline]
 fn slice_len(len: u64) -> Option<u64> {
@@ -312,8 +312,8 @@ fn slice_len(len: u64) -> Option<u64> {
     Some((len + crate::descriptor::host::VIEW_SLACK).next_multiple_of(ALIGN))
 }
 
-/// Sub-allocates a zero-initialized CPU-visible VRAM slice for a small title
-/// buffer (`len <= MAX_PAYLOAD`). Returns `None` if the padded size exceeds the cap or if the
+/// sub-allocates a zero-initialized CPU-visible VRAM slice for a small title
+/// buffer (`len <= MAX_PAYLOAD`). returns `None` if the padded size exceeds the cap or if the
 /// host does not expose CPU-visible VRAM (`GPU_UPLOAD`).
 pub(crate) fn alloc(kind: PoolKind, len: u64, readback: bool) -> Option<DirectAlloc> {
     let alloc_len = eligible_slice(len, readback)?;
@@ -341,7 +341,7 @@ fn alloc_slice(host: &crate::host::Host, kind: PoolKind, alloc_len: u64) -> Opti
     let (slab_id, offset, buffer, slab_data, gpu, needs_zero) = match hit {
         Some(h) => h,
         None => {
-            // Allocate a fresh 4 MiB GPU_UPLOAD buffer outside the pool lock.
+            // allocate a fresh 4 MiB GPU_UPLOAD buffer outside the pool lock.
             let (buf, data) = host
                 .direct_slab_buffer(SLAB_SIZE)
                 .filter(|(_, data)| !data.is_null())?;
@@ -352,8 +352,8 @@ fn alloc_slice(host: &crate::host::Host, kind: PoolKind, alloc_len: u64) -> Opti
             // SAFETY: a live buffer.
             let base_gpu = unsafe { buf.GetGPUVirtualAddress() };
             let mut pool = pool_for(kind).lock().unwrap_or_else(|e| e.into_inner());
-            // Another recording thread may have created a slab while the
-            // device call ran. Pack into it and drop our unused buffer after
+            // another recording thread may have created a slab while the
+            // device call ran. pack into it and drop our unused buffer after
             // unlocking rather than pinning 4 MiB with a single live slice.
             if let Some(hit) = pool.try_take(alloc_len) {
                 hit
@@ -406,7 +406,7 @@ fn alloc_slice(host: &crate::host::Host, kind: PoolKind, alloc_len: u64) -> Opti
 
 /// SAFETY: the caller owns `len` writable bytes at `data`, with no pending GPU access.
 unsafe fn zero_slice(data: *mut u8, len: usize) {
-    // SAFETY: by the contract. The fence flushes the write-combined mapping.
+    // SAFETY: by the contract. the fence flushes the write-combined mapping.
     unsafe {
         std::ptr::write_bytes(data, 0, len);
         #[cfg(target_arch = "x86_64")]
@@ -414,7 +414,7 @@ unsafe fn zero_slice(data: *mut u8, len: usize) {
     }
 }
 
-/// Reclaims fence-completed retired slices and drops completely empty `4 MiB`
+/// reclaims fence-completed retired slices and drops completely empty `4 MiB`
 /// slabs across both pools (called periodically from submission trim).
 pub(crate) fn reclaim() {
     let finished = crate::host::finished();
@@ -458,7 +458,7 @@ pub(crate) mod tests {
     #[test]
     fn free_runs_coalesce_left_right_and_both_neighbors() {
         let mut f = FreeRuns::default();
-        // Give three adjacent spans out of order: left, right, middle.
+        // give three adjacent spans out of order: left, right, middle.
         f.give(0, ALIGN);
         f.give(2 * ALIGN, ALIGN);
         assert_eq!(f.spans.len(), 2);
@@ -469,13 +469,13 @@ pub(crate) mod tests {
         assert_eq!(f.spans.get(&0), Some(&(3 * ALIGN)));
         assert_eq!(f.bytes, 3 * ALIGN);
 
-        // Take a 2-unit slice and verify remainder.
+        // take a 2-unit slice and verify remainder.
         assert_eq!(f.take(2 * ALIGN), Some(0));
         assert_eq!(f.spans.len(), 1);
         assert_eq!(f.spans.get(&(2 * ALIGN)), Some(&ALIGN));
         assert_eq!(f.bytes, ALIGN);
 
-        // Take the final unit.
+        // take the final unit.
         assert_eq!(f.take(ALIGN), Some(2 * ALIGN));
         assert!(f.spans.is_empty());
         assert_eq!(f.bytes, 0);
@@ -580,7 +580,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn isolated_gpu_test(test: impl FnOnce(&crate::host::Host)) {
-        // Isolate global pools and enable the same path on larger test adapters.
+        // isolate global pools and enable the same path on larger test adapters.
         const CHILD: &str = "MORFIN_TEST_DIRECTSLAB_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let status = std::process::Command::new(std::env::current_exe().unwrap())

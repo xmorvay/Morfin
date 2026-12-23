@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-/// Counters since the last line.
+/// counters since the last line.
 pub(crate) enum C {
     Submissions,
     Copies,
@@ -21,87 +21,87 @@ pub(crate) enum C {
     QueryUs,
     MoveUs,
     Unmapped,
-    /// Write-watch askings and their time.
+    /// write-watch askings and their time.
     Watches,
     WatchUs,
-    /// Bytes of watched ranges checked, and of those found unchanged.
+    /// bytes of watched ranges checked, and of those found unchanged.
     Checked,
     Unchanged,
-    /// Copies that met an unmapped page.
+    /// copies that met an unmapped page.
     Fallbacks,
-    /// Writes taken by the guard on view memory.
+    /// writes taken by the guard on view memory.
     GuardFaults,
-    /// Frames presented since the last line (what the line divides by).
+    /// frames presented since the last line (what the line divides by).
     Frames,
-    /// Calls of list methods that record into a host list, and the
+    /// calls of list methods that record into a host list, and the
     /// nanoseconds they took, summed over the title's recording threads.
     RecordCalls,
     RecordNs,
-    /// Waiting for host pipelines being made (`pipeline::make`).
+    /// waiting for host pipelines being made (`pipeline::make`).
     PipelineWaitUs,
-    /// Dynamic descriptor slots: runs asked for, refused (no free run),
+    /// dynamic descriptor slots: runs asked for, refused (no free run),
     /// and the nanoseconds of the searches.
     DynamicAsked,
     DynamicRefused,
     DynamicNs,
-    /// Marker texts for device-removed data (`HostList::note`).
+    /// marker texts for device-removed data (`HostList::note`).
     NoteNs,
-    /// Ranges given to shaders (steps), their snapshots, and the bytes
+    /// ranges given to shaders (steps), their snapshots, and the bytes
     /// compared after the submission.
     GpuWrites,
     SnapshotUs,
     BackCompared,
-    /// Reading around unmapped pages after a failed bulk read.
+    /// reading around unmapped pages after a failed bulk read.
     SparseUs,
-    /// Guarding view memory (part of the write-watch askings' time).
+    /// guarding view memory (part of the write-watch askings' time).
     GuardUs,
-    /// Bytes copied whole because their memory is neither write-watched
+    /// bytes copied whole because their memory is neither write-watched
     /// nor a view (`Shadow::update_free`).
     WholeBytes,
-    /// Submissions with ranges shaders write (they need the GPU's results
+    /// submissions with ranges shaders write (they need the GPU's results
     /// before they return).
     BackSubmissions,
-    /// The title's frame waits (`frame::wait`) and the time slept in them,
+    /// the title's frame waits (`frame::wait`) and the time slept in them,
     /// over all its threads.
     PaceWaits,
     PaceUs,
-    /// After a present: until the title's first list call and until its
+    /// after a present: until the title's first list call and until its
     /// first submission; and from its last submission to its next present.
     UntilRecordUs,
     UntilSubmitUs,
     TailUs,
-    /// Resetting host lists (`HostList::reset`).
+    /// resetting host lists (`HostList::reset`).
     ResetNs,
-    /// What shaders wrote: finding the 64 KiB pieces that differ, how many
+    /// what shaders wrote: finding the 64 KiB pieces that differ, how many
     /// do, and putting them into title memory.
     BackScanUs,
     BackDiffer,
     BackSyncUs,
-    /// Held submissions a present ran although their waits were not met.
+    /// held submissions a present ran although their waits were not met.
     Forced,
-    /// Ranges named through unordered access views by shaders that cannot
+    /// ranges named through unordered access views by shaders that cannot
     /// store to buffers, not given to shaders as written, and their bytes.
     GpuWritesLeftOut,
     GpuWritesLeftOutBytes,
-    /// Waits for memory values looked at (`list::ValueWait::met`) and the
+    /// waits for memory values looked at (`list::ValueWait::met`) and the
     /// nanoseconds the looks took, on every thread.
     WaitChecks,
     WaitCheckNs,
-    /// Host lists made (`Host::new_list`: for the lists a queue holds and
+    /// host lists made (`Host::new_list`: for the lists a queue holds and
     /// for the parts of lists cut at waits) and the nanoseconds that took.
     HostLists,
     HostListNs,
-    /// Host lists that ran and were dropped, not kept for another recording
+    /// host lists that ran and were dropped, not kept for another recording
     /// (`crate::list::recycle`): ones their submission did not run, and
     /// ones over the pool's count or bytes.
     HostListsNotRun,
     HostListsOver,
-    /// Parts of held submissions that ran while the part behind them could
+    /// parts of held submissions that ran while the part behind them could
     /// have run with them (its waits were met already).
     PartsTogether,
-    /// Microseconds of the copies counted in `WholeBytes`.
+    /// microseconds of the copies counted in `WholeBytes`.
     WholeUs,
-    /// Submissions by how long the card was waited for (under 2 ms, 2-8,
+    /// submissions by how long the card was waited for (under 2 ms, 2-8,
     /// 8-32, longer), and the microseconds waited in each class.
     CardUnder2,
     Card2To8,
@@ -111,28 +111,28 @@ pub(crate) enum C {
     Card2To8Us,
     Card8To32Us,
     CardOver32Us,
-    /// Submissions that hand nothing back to the title (no range shaders
+    /// submissions that hand nothing back to the title (no range shaders
     /// write, no value written when done), and the microseconds the card
     /// was waited for them.
     NothingBack,
     NothingBackUs,
-    /// Waits for every earlier shader write recorded into host lists: for
+    /// waits for every earlier shader write recorded into host lists: for
     /// the title's barrier groups, for its barriers on buffers, and the
     /// indirect commands bounded (each a dispatch of ours between two such
     /// waits).
     WaitsForGroups,
     WaitsForBuffers,
     IndirectBounded,
-    /// Timing run: lists run and waited for on their own.
+    /// timing run: lists run and waited for on their own.
     TimedGroups,
-    /// Timing run: what the waits for them took past their timestamped
+    /// timing run: what the waits for them took past their timestamped
     /// commands (µs): submission and wake-up, the list's start before its
     /// first command, commands past the timestamps; the first list of a
     /// submission ([`C::TimedOutsideFirstUs`]) also holds the card copies'
     /// list sent ahead of it.
     TimedOutsideUs,
     TimedOutsideFirstUs,
-    /// Timing run: commands past a list's timestamps (not timed).
+    /// timing run: commands past a list's timestamps (not timed).
     UntimedCommands,
 }
 const COUNTERS: usize = 80;
@@ -142,16 +142,16 @@ pub(crate) fn add(c: C, n: u64) {
     COUNT[c as usize].fetch_add(n, Relaxed);
 }
 
-/// Counter `c` since the last [`log`] took it (for the profiler's plots).
+/// counter `c` since the last [`log`] took it (for the profiler's plots).
 pub(crate) fn count(c: C) -> u64 {
     COUNT[c as usize].load(Relaxed)
 }
 
-/// Per source range (start, length): copies, bytes, microseconds, memory type.
+/// per source range (start, length): copies, bytes, microseconds, memory type.
 type Ranges = HashMap<(usize, usize), (u64, u64, u64, u32)>;
 static RANGES: Mutex<Option<Ranges>> = Mutex::new(None);
 
-/// Per range copied whole because its memory is not watched (start,
+/// per range copied whole because its memory is not watched (start,
 /// length): copies and microseconds.
 static WHOLE: Mutex<Option<HashMap<(usize, usize), (u64, u64)>>> = Mutex::new(None);
 
@@ -165,15 +165,15 @@ pub(crate) fn whole(src: usize, len: usize, us: u64) {
     e.1 += us;
 }
 
-/// The longest wait for the card since the last line: microseconds, and
+/// the longest wait for the card since the last line: microseconds, and
 /// what ran (lists and pipelines).
 static LONGEST: Mutex<(u64, String)> = Mutex::new((0, String::new()));
 
-/// The waits for the card since the last line by what ran (lists and
+/// the waits for the card since the last line by what ran (lists and
 /// pipelines): how many, and their microseconds.
 static WAITS_BY_WORK: Mutex<Option<HashMap<String, (u64, u64)>>> = Mutex::new(None);
 
-/// GPU timestamps can be less than a microsecond apart. Keep nanoseconds
+/// GPU timestamps can be less than a microsecond apart. keep nanoseconds
 /// through all the sums, converting to milliseconds only for the report.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct CommandTiming {
@@ -203,24 +203,24 @@ impl CommandTiming {
     }
 }
 
-/// With `MORFIN_GPU_TIMING`: the commands' time on the card since the last
+/// with `MORFIN_GPU_TIMING`: the commands' time on the card since the last
 /// line by what they ran (a pipeline, or the kind of command).
 static COMMANDS_BY_WORK: Mutex<Option<HashMap<String, CommandTiming>>> = Mutex::new(None);
 
-/// What the timing run's commands read, as `State::placements` names it.
-/// The last four are the host's own buffers of programs that read title
+/// what the timing run's commands read, as `State::placements` names it.
+/// the last four are the host's own buffers of programs that read title
 /// memory by address or pick buffers from the view heap: the directory of
 /// title memory by address in the PC's or the card's memory, the fault
 /// notes (PC memory), the element strides by heap slot in the PC's
 /// memory.
 const MEM_WORDS: [&str; 9] = ["pcw", "pcb", "mapped", "card", "up", "dir-pc", "dir-card", "faults-pc", "strides-pc"];
 
-/// The words of [`MEM_WORDS`] that a program reads in the PC's memory on
+/// the words of [`MEM_WORDS`] that a program reads in the PC's memory on
 /// its common path (every access, not only a miss): host copies there,
 /// and our directory or stride table there.
 const PC_WORDS: [&str; 4] = ["pcw", "pcb", "dir-pc", "strides-pc"];
 
-/// The timing run's commands by where what they read lives: reading some
+/// the timing run's commands by where what they read lives: reading some
 /// host copy in the PC's memory, the others; then by [`PC_WORDS`], binding
 /// anything in the PC's memory read on the common path, and the others;
 /// then those reading each of [`MEM_WORDS`] (a command may count in
@@ -228,19 +228,19 @@ const PC_WORDS: [&str; 4] = ["pcw", "pcb", "dir-pc", "strides-pc"];
 static MEM_TIMED: Mutex<[CommandTiming; 4 + MEM_WORDS.len()]> =
     Mutex::new([CommandTiming { calls: 0, ns: 0, longest_ns: 0 }; 4 + MEM_WORDS.len()]);
 
-/// How many of the timing run's slowest programs (by card time a frame,
+/// how many of the timing run's slowest programs (by card time a frame,
 /// as the report ranks them) get their bindings said in the report.
 const WHERE_COUNT: usize = 24;
 
-/// The keys ([`command_key`]) of the slowest programs of the last report,
+/// the keys ([`command_key`]) of the slowest programs of the last report,
 /// whose commands note what they bind ([`where_note`]) until the next one.
 static WHERE_WANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// What the commands of [`WHERE_WANTED`] bind, by key: the last command's
+/// what the commands of [`WHERE_WANTED`] bind, by key: the last command's
 /// text, and how many commands noted one since the last report.
 static WHERE_SEEN: Mutex<Option<HashMap<String, (String, u64)>>> = Mutex::new(None);
 
-/// Whether the command whose note is `op` is one of the slowest programs
+/// whether the command whose note is `op` is one of the slowest programs
 /// of the last report: then the caller says what it binds ([`where_note`]).
 pub(crate) fn where_wanted(op: &str) -> Option<String> {
     let wanted = WHERE_WANTED.lock().unwrap_or_else(|e| e.into_inner());
@@ -251,7 +251,7 @@ pub(crate) fn where_wanted(op: &str) -> Option<String> {
     wanted.contains(&key).then_some(key)
 }
 
-/// What a command of a slowest program binds ([`where_wanted`]).
+/// what a command of a slowest program binds ([`where_wanted`]).
 pub(crate) fn where_note(key: String, text: String) {
     let mut seen = WHERE_SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let e = seen.get_or_insert_with(HashMap::new).entry(key).or_insert((String::new(), 0));
@@ -259,11 +259,11 @@ pub(crate) fn where_note(key: String, text: String) {
     e.1 += 1;
 }
 
-/// A command took `ms` on the card (timing run). `op` is its note: the
+/// a command took `ms` on the card (timing run). `op` is its note: the
 /// kind and size first, then the pipeline in brackets, then what it binds.
 pub(crate) fn command_took(op: &str, ms: f64) {
     let sample = CommandTiming::sample(ms);
-    // By where what it reads lives (`State::placements`, the note's
+    // by where what it reads lives (`State::placements`, the note's
     // `{mem ...}`).
     if let Some(at) = op.rfind("{mem ") {
         let list = op[at + 5..].split('}').next().unwrap_or("");
@@ -292,7 +292,7 @@ pub(crate) fn command_took(op: &str, ms: f64) {
     by.get_or_insert_with(HashMap::new).entry(command_key(op)).or_default().merge(sample);
 }
 
-/// What a command's note is summed under: its pipeline (`[compute ...]`,
+/// what a command's note is summed under: its pipeline (`[compute ...]`,
 /// `[mesh ..., pixel ...]`) with the command's first word, or without a
 /// pipeline its first two words.
 fn command_key(op: &str) -> String {
@@ -313,7 +313,7 @@ struct IndirectTimings {
     total: CommandTiming,
 }
 
-/// Classify the complete command keys by the first pipeline stage. Keep
+/// classify the complete command keys by the first pipeline stage. keep
 /// distinct pixel shader pairs intact for the per-pipeline ranking.
 fn indirect_timings(by: &[(String, CommandTiming)]) -> IndirectTimings {
     let mut groups = IndirectTimings::default();
@@ -334,7 +334,7 @@ fn indirect_timings(by: &[(String, CommandTiming)]) -> IndirectTimings {
     groups
 }
 
-/// The card was waited for `us` for a submission; `what` names it if it is
+/// the card was waited for `us` for a submission; `what` names it if it is
 /// the longest since the last line.
 pub(crate) fn card_waited(us: u64, what: impl FnOnce() -> String) {
     let (n, t) = match us {
@@ -345,7 +345,7 @@ pub(crate) fn card_waited(us: u64, what: impl FnOnce() -> String) {
     };
     add(n, 1);
     add(t, us);
-    // Every submission is named (some forty a frame): the same lists run
+    // every submission is named (some forty a frame): the same lists run
     // every frame, and the eight longest waits of a line were one list
     // eight times.
     let text = what();
@@ -361,7 +361,7 @@ pub(crate) fn card_waited(us: u64, what: impl FnOnce() -> String) {
     }
 }
 
-/// Per range compared after a submission (start, length): times, and the
+/// per range compared after a submission (start, length): times, and the
 /// bytes of it written back to the title.
 static COMPARED: Mutex<Option<HashMap<(usize, usize), (u64, u64)>>> = Mutex::new(None);
 
@@ -375,7 +375,7 @@ pub(crate) fn compared(src: usize, len: usize, written: usize) {
     e.1 += written as u64;
 }
 
-/// A copy of `len` bytes from `src` (memory type `kind`) took `us`.
+/// a copy of `len` bytes from `src` (memory type `kind`) took `us`.
 pub(crate) fn range(src: usize, len: usize, us: u64, kind: u32) {
     crate::regions::refreshed(src, len, us);
     let mut map = RANGES.lock().unwrap_or_else(|e| e.into_inner());
@@ -388,17 +388,17 @@ pub(crate) fn range(src: usize, len: usize, us: u64, kind: u32) {
     e.2 += us;
 }
 
-/// Our own allocations alive now, by size of block (under 4 KiB, to 64 KiB,
+/// our own allocations alive now, by size of block (under 4 KiB, to 64 KiB,
 /// to 1 MiB, larger): bytes, then blocks. "Our own" is the Rust code of
 /// every crate in the process: in diagnostics builds [`Counting`] stands in
-/// front of the system's heap. The memory map's "process heap segments"
+/// front of the system's heap. the memory map's "process heap segments"
 /// hold the blocks under about half a megabyte of ours, of the graphics
 /// runtime and of the driver alike (3.5 GB in one run's gameplay, growing by
 /// some 2 MB a frame, and nothing said whose): this says which part is
-/// ours. Bigger blocks are allocations of their own in the map.
+/// ours. bigger blocks are allocations of their own in the map.
 static OWN: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
 
-/// The class of [`OWN`] a block of `size` bytes counts in.
+/// the class of [`OWN`] a block of `size` bytes counts in.
 fn block_class(size: usize) -> usize {
     match size {
         0..0x1000 => 0,
@@ -419,8 +419,8 @@ fn own(size: usize, made: bool) {
     }
 }
 
-/// Our own blocks of [`BIG`] bytes and more alive now: where each is (0:
-/// none) and its bytes. The memory map lists the process's big allocations
+/// our own blocks of [`BIG`] bytes and more alive now: where each is (0:
+/// none) and its bytes. the memory map lists the process's big allocations
 /// by size without saying whose they are (one run: one of 544 MB, one of
 /// 401 MB, two of 174 MB, two of 115 MB); the sizes here say which of them
 /// are ours.
@@ -428,7 +428,7 @@ static BIG_AT: [std::sync::atomic::AtomicUsize; 64] = [const { std::sync::atomic
 static BIG_BYTES: [AtomicU64; 64] = [const { AtomicU64::new(0) }; 64];
 const BIG: usize = 32 << 20;
 
-/// A block of [`BIG`] bytes or more was made at `at`, or released there.
+/// a block of [`BIG`] bytes or more was made at `at`, or released there.
 fn big(at: *mut u8, size: usize, made: bool) {
     if size < BIG {
         return;
@@ -447,7 +447,7 @@ fn big(at: *mut u8, size: usize, made: bool) {
     }
 }
 
-/// The sizes of our own big blocks alive, largest first, in MB.
+/// the sizes of our own big blocks alive, largest first, in MB.
 fn big_blocks() -> String {
     let mut sizes: Vec<u64> = BIG_BYTES.iter().map(|b| b.load(Relaxed)).filter(|&b| b != 0).collect();
     sizes.sort_unstable_by(|a, b| b.cmp(a));
@@ -455,8 +455,8 @@ fn big_blocks() -> String {
     if text.is_empty() { "none".into() } else { text.join(", ") }
 }
 
-/// An allocator with every block counted in [`OWN`] (two atomic additions
-/// per allocation and per release: diagnostics builds only). The `morfin`
+/// an allocator with every block counted in [`OWN`] (two atomic additions
+/// per allocation and per release: diagnostics builds only). the `morfin`
 /// binary makes it its global allocator around mimalloc; a library never
 /// does, so the binary alone picks what stands behind it.
 pub struct Counting<A>(pub A);
@@ -504,7 +504,7 @@ unsafe impl<A: std::alloc::GlobalAlloc> std::alloc::GlobalAlloc for Counting<A> 
     }
 }
 
-/// The process's memory in bytes: in physical memory, and committed
+/// the process's memory in bytes: in physical memory, and committed
 /// (private bytes).
 fn process_memory() -> (u64, u64) {
     use windows_sys::Win32::System::ProcessStatus::{
@@ -520,7 +520,7 @@ fn process_memory() -> (u64, u64) {
     (c.WorkingSetSize as u64, c.PagefileUsage as u64)
 }
 
-/// The PC's memory in bytes: physical memory free, and what is left to
+/// the PC's memory in bytes: physical memory free, and what is left to
 /// commit.
 fn system_memory() -> (u64, u64) {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -532,7 +532,7 @@ fn system_memory() -> (u64, u64) {
     (m.ullAvailPhys, m.ullAvailPageFile)
 }
 
-/// Asks which of the pages in `asked` (address, answer) are in physical
+/// asks which of the pages in `asked` (address, answer) are in physical
 /// memory and adds the bytes each stands for (kind, bytes) to its kind.
 fn in_memory(asked: &mut Vec<[usize; 2]>, stands: &mut Vec<(usize, u64)>, present: &mut [u64; 10]) {
     use windows_sys::Win32::System::ProcessStatus::K32QueryWorkingSetEx;
@@ -544,7 +544,7 @@ fn in_memory(asked: &mut Vec<[usize; 2]>, stands: &mut Vec<(usize, u64)>, presen
     } != 0;
     if ok {
         for (a, &(kind, bytes)) in asked.iter().zip(stands.iter()) {
-            // Bit 0 of the answer: the page is in the process's memory.
+            // bit 0 of the answer: the page is in the process's memory.
             if a[1] & 1 != 0 {
                 present[kind] += bytes;
             }
@@ -554,11 +554,11 @@ fn in_memory(asked: &mut Vec<[usize; 2]>, stands: &mut Vec<(usize, u64)>, presen
     stands.clear();
 }
 
-/// Logs what the process has committed by kind, from a walk of its address
+/// logs what the process has committed by kind, from a walk of its address
 /// space, and how much of each kind is in physical memory (one page in
-/// sixteen is asked about). The kinds tell the title's own memory from
+/// sixteen is asked about). the kinds tell the title's own memory from
 /// ours: the title's heaps and page views lie at console addresses (below
-/// 1 TiB), everything the host allocates lies far above. One run, seen
+/// 1 TiB), everything the host allocates lies far above. one run, seen
 /// from outside at 18.0 GB private: 4.6 GB the title's heaps, 2.6 GB in
 /// 162 segments of the process heap, 2.7 GB in 707 allocations of 4 MiB
 /// (windows of title memory), 0.46 GB the pipeline library's file; mapped
@@ -585,12 +585,12 @@ fn log_memory_map() {
         "files and other mappings at host addresses",
         "programs and libraries",
     ];
-    /// Console addresses lie below this.
+    /// console addresses lie below this.
     const HOST: usize = 1 << 40;
-    /// One page asked about stands for this much.
+    /// one page asked about stands for this much.
     const STEP: usize = 64 << 10;
     let started = std::time::Instant::now();
-    // Allocation, start, bytes, committed, type, protection.
+    // allocation, start, bytes, committed, type, protection.
     type Region = (usize, usize, usize, bool, u32, u32);
     let mut regions: Vec<Region> = Vec::new();
     let mut at = 0usize;
@@ -617,7 +617,7 @@ fn log_memory_map() {
         }
         at = next;
     }
-    // Each allocation's whole size, reserved parts included.
+    // each allocation's whole size, reserved parts included.
     let mut whole: HashMap<usize, usize> = HashMap::new();
     for r in &regions {
         *whole.entry(r.0).or_default() += r.2;
@@ -677,10 +677,10 @@ fn log_memory_map() {
         started.elapsed().as_millis(),
         text.join("; ")
     );
-    // The private allocations the kinds above leave as "other" (and the
+    // the private allocations the kinds above leave as "other" (and the
     // write-combined ones), grouped by their size: the sizes name their
     // owners (the pipeline library's file to the byte, a snapshot buffer
-    // of a title heap's size, the driver's blocks). Committed bytes by
+    // of a title heap's size, the driver's blocks). committed bytes by
     // allocation first, then allocations by (kind, whole size).
     let mut by_allocation: HashMap<usize, (usize, u64)> = HashMap::new();
     for r in regions.iter().filter(|r| r.3) {
@@ -717,7 +717,7 @@ fn log_memory_map() {
     );
 }
 
-/// Logs where the memory is: the process and the PC, then what this crate
+/// logs where the memory is: the process and the PC, then what this crate
 /// holds by kind (alive now), then the host buffers made since the start.
 fn log_memory() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -734,12 +734,12 @@ fn log_memory() {
     let card = crate::host::host()
         .and_then(|h| h.video_memory())
         .unwrap_or_default();
-    // Everything the system says of the two memory groups, beside the
+    // everything the system says of the two memory groups, beside the
     // budget and use the lines below print.
     if let Some(h) = crate::host::host() {
         h.log_video_memory("with the memory line");
     }
-    // What else holds memory: the map, on a thread of its own, with every
+    // what else holds memory: the map, on a thread of its own, with every
     // sixth line; and what the shader table keeps.
     static LINES: AtomicU64 = AtomicU64::new(0);
     static WALKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -819,7 +819,7 @@ fn log_memory() {
         "memory, placed textures: {} of them were asked for again with other filler words in their description (one resource and host copy each since the filler left the key)",
         crate::resource::placed_filler_twins()
     );
-    // What the line above leaves open: what is alive of the buffers "made
+    // what the line above leaves open: what is alive of the buffers "made
     // so far", what the windows hold and what holds them, and what our own
     // code has allocated.
     let alive: Vec<u64> = crate::host::ALIVE.iter().map(|a| a.load(Relaxed)).collect();
@@ -858,7 +858,7 @@ fn log_memory() {
         mb(own[3]),
         own[7],
     );
-    // Round 2: what the view table still holds and what goes around it,
+    // round 2: what the view table still holds and what goes around it,
     // what host lists cost, the card's share that is the layer's own or
     // the title's no more, and which big blocks are ours.
     let lists: Vec<u64> = crate::host::LISTS.iter().map(|l| l.load(Relaxed)).collect();
@@ -883,7 +883,7 @@ fn log_memory() {
         mb(census[9]),
         big_blocks(),
     );
-    // Round 3: whether windows hold the same memory more than once (they
+    // round 3: whether windows hold the same memory more than once (they
     // can, once they are cut finer than 4 MiB), and how many host lists
     // the title made and never used.
     tracing::debug!(
@@ -896,7 +896,7 @@ fn log_memory() {
     );
 }
 
-/// Logs what the title textures' host copies are ([`crate::resource::Census`]):
+/// logs what the title textures' host copies are ([`crate::resource::Census`]):
 /// by where the title's object lies, its kind and the host copy's size; the
 /// largest; and the depth textures' twins, made with their texture, set
 /// against those ever asked for.
@@ -959,13 +959,13 @@ fn log_texture_kinds(c: &crate::resource::Census) {
     );
 }
 
-/// Microseconds since the first call.
+/// microseconds since the first call.
 fn now_us() -> u64 {
     static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     EPOCH.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
 }
 
-/// When the last frame was presented and when the last submission returned
+/// when the last frame was presented and when the last submission returned
 /// ([`now_us`]), and whether a list call and a submission followed that
 /// present yet.
 static PRESENTED_AT: AtomicU64 = AtomicU64::new(0);
@@ -973,18 +973,18 @@ static SUBMITTED_AT: AtomicU64 = AtomicU64::new(0);
 static RECORDED_SINCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 static SUBMITTED_SINCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
-/// What a thread that submits did between its submissions and in them
+/// what a thread that submits did between its submissions and in them
 /// (microseconds; list calls in nanoseconds).
 #[derive(Default, Clone, Copy)]
 struct Submitter {
     submissions: u64,
-    /// From a submission's return to the next one's call: wall time, of it
+    /// from a submission's return to the next one's call: wall time, of it
     /// the thread running (user, kernel), and inside our list calls.
     between: u64,
     between_user: u64,
     between_kernel: u64,
     between_ours: u64,
-    /// Waiting for the submission lock itself; from holding it to the
+    /// waiting for the submission lock itself; from holding it to the
     /// preparing (settles for flights in the air, the sweep:
     /// these two were once one figure, "waiting for the submission lock");
     /// running inside submissions; their wall time in all.
@@ -995,21 +995,21 @@ struct Submitter {
     inside_wall: u64,
 }
 
-/// By thread: the submitting threads, and list-call time (nanoseconds,
+/// by thread: the submitting threads, and list-call time (nanoseconds,
 /// calls) of every recording thread.
 static SUBMITTERS: Mutex<Vec<(u32, Submitter)>> = Mutex::new(Vec::new());
 static RECORDERS: Mutex<Vec<(u32, u64, u64)>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// This thread's last submission: when it returned ([`now_us`]) and the
+    /// this thread's last submission: when it returned ([`now_us`]) and the
     /// thread's processor time then (user, kernel).
     static LEFT: std::cell::Cell<Option<(u64, u64, u64)>> = const { std::cell::Cell::new(None) };
-    /// The thread's processor time when its running submission was called,
+    /// the thread's processor time when its running submission was called,
     /// and the time then ([`now_us`]).
     static ENTERED: std::cell::Cell<(u64, u64, u64)> = const { std::cell::Cell::new((0, 0, 0)) };
-    /// List-call nanoseconds of this thread since its last submission.
+    /// list-call nanoseconds of this thread since its last submission.
     static OURS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-    /// List-call time not yet added to `RECORDERS` (nanoseconds, calls).
+    /// list-call time not yet added to `RECORDERS` (nanoseconds, calls).
     static UNSENT: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
 }
 
@@ -1022,7 +1022,7 @@ fn micros(t: windows_sys::Win32::Foundation::FILETIME) -> u64 {
     (u64::from(t.dwHighDateTime) << 32 | u64::from(t.dwLowDateTime)) / 10
 }
 
-/// This thread's processor time so far (user, kernel), in microseconds.
+/// this thread's processor time so far (user, kernel), in microseconds.
 fn thread_times() -> (u64, u64) {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
@@ -1033,7 +1033,7 @@ fn thread_times() -> (u64, u64) {
     (micros(user), micros(kernel))
 }
 
-/// The process's processor time so far (user, kernel), in microseconds.
+/// the process's processor time so far (user, kernel), in microseconds.
 fn process_times() -> (u64, u64) {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
@@ -1055,7 +1055,7 @@ fn submitter(all: &mut Vec<(u32, Submitter)>, id: u32) -> &mut Submitter {
     &mut all[at].1
 }
 
-/// A list call on this thread that began at `started` has returned.
+/// a list call on this thread that began at `started` has returned.
 pub(crate) fn recorded(started: std::time::Instant) {
     let ns = started.elapsed().as_nanos() as u64;
     add(C::RecordCalls, 1);
@@ -1068,7 +1068,7 @@ pub(crate) fn recorded(started: std::time::Instant) {
     OURS.with(|o| o.set(o.get() + ns));
     let (unsent, calls) = UNSENT.with(|u| u.get());
     let (unsent, calls) = (unsent + ns, calls + 1);
-    // By thread, a couple of milliseconds at a time.
+    // by thread, a couple of milliseconds at a time.
     if unsent < 2_000_000 {
         UNSENT.with(|u| u.set((unsent, calls)));
         return;
@@ -1082,7 +1082,7 @@ pub(crate) fn recorded(started: std::time::Instant) {
     }
 }
 
-/// A submission is called on this thread (before it waits for the
+/// a submission is called on this thread (before it waits for the
 /// submission lock).
 pub(crate) fn submission_begins() {
     let now = now_us();
@@ -1102,7 +1102,7 @@ pub(crate) fn submission_begins() {
     }
 }
 
-/// The submission returns; it waited `lock` microseconds for the
+/// the submission returns; it waited `lock` microseconds for the
 /// submission lock, and `before` from then until its preparing began.
 pub(crate) fn submission_ends(lock: u64, before: u64) {
     let now = now_us();
@@ -1121,12 +1121,12 @@ pub(crate) fn submission_ends(lock: u64, before: u64) {
     s.inside_wall += now.saturating_sub(called);
 }
 
-/// The title calls its present (before our own copy to the window runs).
+/// the title calls its present (before our own copy to the window runs).
 pub(crate) fn present_begins() {
     add(C::TailUs, now_us().saturating_sub(SUBMITTED_AT.load(Relaxed)));
 }
 
-/// A frame was presented.
+/// a frame was presented.
 pub(crate) fn presented() {
     add(C::Frames, 1);
     PRESENTED_AT.store(now_us(), Relaxed);
@@ -1148,7 +1148,7 @@ fn page_faults() -> u64 {
     u64::from(c.PageFaultCount)
 }
 
-/// Logs the counters per frame, and the ranges that took most bytes. The
+/// logs the counters per frame, and the ranges that took most bytes. the
 /// counters run from line to line, so they are divided by the frames
 /// presented since the last line, not by `frames` (the frames of the last
 /// second or more: a 4 s frame after an unlogged 4 s frame showed two
@@ -1225,7 +1225,7 @@ pub(crate) fn log(frames: f64) {
          one address",
         crate::watch::MANY_VIEWS
     );
-    // Where the wall clock of a frame goes: the phases of a frame, the
+    // where the wall clock of a frame goes: the phases of a frame, the
     // processor time of the whole process, and what each submitting and
     // recording thread did.
     static CPU: Mutex<(u64, u64)> = Mutex::new((0, 0));
@@ -1262,7 +1262,7 @@ pub(crate) fn log(frames: f64) {
         c[C::HostListsOver as usize],
         c[C::PartsTogether as usize],
     );
-    // What is copied whole, largest first: memory nobody tells us about.
+    // what is copied whole, largest first: memory nobody tells us about.
     let whole = WHOLE.lock().unwrap_or_else(|e| e.into_inner()).take();
     let mut whole: Vec<_> = whole.into_iter().flatten().collect();
     whole.sort_by_key(|&((_, len), (n, _))| std::cmp::Reverse(len as u64 * n));
@@ -1279,7 +1279,7 @@ pub(crate) fn log(frames: f64) {
             us as f64 / 1e3 / frames
         );
     }
-    // The waiting for the card: many short waits or a few long ones, how
+    // the waiting for the card: many short waits or a few long ones, how
     // much of it is for submissions the title gets nothing back from, and
     // the longest one.
     let longest = std::mem::take(&mut *LONGEST.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1315,7 +1315,7 @@ pub(crate) fn log(frames: f64) {
     let by = COMMANDS_BY_WORK.lock().unwrap_or_else(|e| e.into_inner()).take();
     let mut by: Vec<_> = by.into_iter().flatten().collect();
     by.sort_by_key(|(_, timing)| std::cmp::Reverse(timing.ns));
-    // All of them together, and by their first word: the forty lines below
+    // all of them together, and by their first word: the forty lines below
     // are the heaviest only (100 of 226 ms waited in one run), and what the
     // commands do not account for is the layer's own lists (the card
     // copies' passes, preludes) and the waits themselves.
@@ -1373,7 +1373,7 @@ pub(crate) fn log(frames: f64) {
             words.join(", ")
         );
     }
-    // The slowest programs' bindings, noted by their commands since the
+    // the slowest programs' bindings, noted by their commands since the
     // last report; and those whose commands note them until the next.
     let wanted: Vec<String> = by.iter().take(WHERE_COUNT).map(|(what, _)| what.clone()).collect();
     let seen = WHERE_SEEN.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
@@ -1443,7 +1443,7 @@ pub(crate) fn log(frames: f64) {
     crate::formatviews::report(frames);
     crate::halves::report(frames);
     crate::copyback::report(frames);
-    // What is compared after submissions, largest first, and how much of
+    // what is compared after submissions, largest first, and how much of
     // it shaders had written.
     let compared = COMPARED.lock().unwrap_or_else(|e| e.into_inner()).take();
     let mut compared: Vec<_> = compared.into_iter().flatten().collect();
@@ -1490,7 +1490,7 @@ pub(crate) fn log(frames: f64) {
     log_memory();
     let ranges = RANGES.lock().unwrap_or_else(|e| e.into_inner()).take();
     let mut ranges: Vec<_> = ranges.into_iter().flatten().collect();
-    // The same ranges by their time: what a refresh costs is mostly its
+    // the same ranges by their time: what a refresh costs is mostly its
     // askings of the write watch and the guards, not its bytes.
     {
         let (n, us): (u64, u64) = ranges.iter().fold((0, 0), |a, &(_, (n, _, us, _))| (a.0 + n, a.1 + us));
@@ -1541,38 +1541,38 @@ pub(crate) fn log(frames: f64) {
 }
 
 thread_local! {
-    /// The thread is one of ours ([`own_thread`]).
+    /// the thread is one of ours ([`own_thread`]).
     static OWN_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// The calling thread is one of ours (the relay): fence events it sets are
+/// the calling thread is one of ours (the relay): fence events it sets are
 /// counted as set by us, behind flights.
 pub(crate) fn own_thread() {
     OWN_THREAD.with(|o| o.set(true));
 }
 
-/// The title's fence events (`crate::fence`): who asked for each that was
+/// the title's fence events (`crate::fence`): who asked for each that was
 /// not set at once, and when ([`now_us`]).
 static FENCE_ASKS: Mutex<Vec<(usize, u64, u32)>> = Mutex::new(Vec::new());
-/// Since the last report: events set that had waited, their microseconds,
+/// since the last report: events set that had waited, their microseconds,
 /// the longest, those set by a thread of ours (behind flights); frames in
 /// which an event was set between the present and the first list call,
 /// the microseconds from that event to the call, those where the call was
 /// on the thread that had asked for the event.
 static FENCE_STATS: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
-/// By the thread that asked: events, microseconds until they were set.
+/// by the thread that asked: events, microseconds until they were set.
 static FENCE_ASKERS: Mutex<Vec<(u32, u64, u64)>> = Mutex::new(Vec::new());
-/// The last event set that had waited: when, and the thread that asked.
+/// the last event set that had waited: when, and the thread that asked.
 static FENCE_LAST_SET: Mutex<(u64, u32)> = Mutex::new((0, 0));
 
-/// The title asked for `event` at a fence value not reached yet.
+/// the title asked for `event` at a fence value not reached yet.
 pub(crate) fn fence_asked(event: usize) {
     let mut asks = FENCE_ASKS.lock().unwrap_or_else(|e| e.into_inner());
     asks.retain(|a| a.0 != event);
     asks.push((event, now_us(), thread_id()));
 }
 
-/// The fence reached the value `event` waited for: it is set now.
+/// the fence reached the value `event` waited for: it is set now.
 pub(crate) fn fence_set(event: usize) {
     let now = now_us();
     let ask = {
@@ -1599,7 +1599,7 @@ pub(crate) fn fence_set(event: usize) {
     *FENCE_LAST_SET.lock().unwrap_or_else(|e| e.into_inner()) = (now, asker);
 }
 
-/// The first list call after a present began at `began` ([`now_us`]).
+/// the first list call after a present began at `began` ([`now_us`]).
 fn first_call_after_present(began: u64) {
     let (set, asker) = *FENCE_LAST_SET.lock().unwrap_or_else(|e| e.into_inner());
     if set > PRESENTED_AT.load(Relaxed) && set <= began {
@@ -1609,7 +1609,7 @@ fn first_call_after_present(began: u64) {
     }
 }
 
-/// The title's fence events, and by the thread that asked for them.
+/// the title's fence events, and by the thread that asked for them.
 fn log_threads(frames: f64) {
     let per = |us: u64| us as f64 / 1e3 / frames;
     let fence = FENCE_STATS.each_ref().map(|f| f.swap(0, Relaxed));

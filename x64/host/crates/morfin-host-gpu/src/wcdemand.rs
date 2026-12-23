@@ -1,28 +1,28 @@
-//! The title's write-combined heap, committed as it is used.
+//! the title's write-combined heap, committed as it is used.
 //!
-//! The title commits the whole heap at start (`xmem_init_memtype_heaps`,
+//! the title commits the whole heap at start (`xmem_init_memtype_heaps`,
 //! the console's size for it) and its allocator hands out ranges of it;
-//! an allocation that finds no room stops the title at a break. The
+//! an allocation that finds no room stops the title at a break. the
 //! allocator keeps its books beside the heap, not in it, and takes and
 //! frees through two entries of its class (`xmem_extheap_alloc_vfn`,
 //! `xmem_extheap_free_vfn`).
-//! Nothing of the title's needs a byte of the heap
+//! nothing of the title's needs a byte of the heap
 //! outside a live allocation, and none relies on an allocation's memory
 //! being cleared.
 //!
-//! So the heap is only reserved here ([`on_demand`], asked by
+//! so the heap is only reserved here ([`on_demand`], asked by
 //! `XMemVirtualAlloc`), at a size no quality option reaches, and the two
 //! entries are detoured: an allocation's pages are committed when the
 //! allocator hands it out ([`allocated`]), and when it is freed the pages
-//! no neighbour shares are given back ([`freeing`]). The process then
+//! no neighbour shares are given back ([`freeing`]). the process then
 //! holds what the title has allocated, not the console's worst case.
 //!
-//! The pages are given back before the allocator hears of the free: until
+//! the pages are given back before the allocator hears of the free: until
 //! then no other allocation can be handed their range, and one handed a
 //! neighbouring range meanwhile commits its own pages again before its
 //! caller has the address.
 //!
-//! On the console a freed range stays readable. A read or write of the
+//! on the console a freed range stays readable. a read or write of the
 //! heap outside a live allocation (the title's after a free, or one of
 //! ours of a buffer just released) faults here; the handler commits the
 //! page and has the instruction run again, and the count is in the memory
@@ -34,18 +34,18 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_DECOMMIT, VirtualAlloc, VirtualFree};
 
-/// The host's page.
+/// the host's page.
 const PAGE: usize = 4096;
 
-/// The title's allocator object for the heap, 0 until [`arm`].
+/// the title's allocator object for the heap, 0 until [`arm`].
 static ALLOCATOR: AtomicUsize = AtomicUsize::new(0);
-/// The heap's reservation and the protection its pages are committed with,
+/// the heap's reservation and the protection its pages are committed with,
 /// zeros until [`reserved`].
 static RANGE: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 static PROTECT: AtomicUsize = AtomicUsize::new(0);
-/// Live allocations by address: their lengths.
+/// live allocations by address: their lengths.
 static LIVE: Mutex<BTreeMap<usize, usize>> = Mutex::new(BTreeMap::new());
-/// Bytes committed now and at most, pages committed by the handler, and
+/// bytes committed now and at most, pages committed by the handler, and
 /// commits the host refused; then, since [`figures`] last took them, the
 /// commits of [`allocated`], nanoseconds in them, the decommits of
 /// [`freeing`] and nanoseconds in them (each under the live allocations'
@@ -55,23 +55,23 @@ const COMMITS: usize = 4;
 const COMMIT_NS: usize = 5;
 const DECOMMITS: usize = 6;
 const DECOMMIT_NS: usize = 7;
-/// Frames presented when [`figures`] last took the per-frame counts.
+/// frames presented when [`figures`] last took the per-frame counts.
 static FIGURES_FRAME: AtomicU64 = AtomicU64::new(0);
 
-/// The detours on the allocator's entries are in place for the allocator
+/// the detours on the allocator's entries are in place for the allocator
 /// object at `allocator`: from now on the heap's reservation is not
-/// committed. Call before the title runs.
+/// committed. call before the title runs.
 pub fn arm(allocator: usize) {
     ALLOCATOR.store(allocator, Relaxed);
 }
 
-/// Whether a reservation with these arguments of `XMemVirtualAlloc` is the
+/// whether a reservation with these arguments of `XMemVirtualAlloc` is the
 /// heap's and is to be made without its commit.
 pub fn on_demand(kind: u32, flags: u64, protect: u32) -> bool {
     ALLOCATOR.load(Relaxed) != 0 && crate::regions::is_wc_heap(kind, flags, protect)
 }
 
-/// The heap was reserved at `[base, base + len)`, its pages to be
+/// the heap was reserved at `[base, base + len)`, its pages to be
 /// committed with the host protection `protect`.
 pub fn reserved(base: usize, len: usize, protect: u32) {
     PROTECT.store(protect as usize, Relaxed);
@@ -89,7 +89,7 @@ fn live() -> std::sync::MutexGuard<'static, BTreeMap<usize, usize>> {
     LIVE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The allocator object `allocator` handed out `[at, at + len)`: its pages
+/// the allocator object `allocator` handed out `[at, at + len)`: its pages
 /// are committed before the caller has the address.
 pub fn allocated(allocator: usize, at: usize, len: usize) {
     if at == 0 || allocator != ALLOCATOR.load(Relaxed) || !in_range(at) {
@@ -115,7 +115,7 @@ pub fn allocated(allocator: usize, at: usize, len: usize) {
     COUNTS[1].fetch_max(now, Relaxed);
 }
 
-/// The allocator object `allocator` is about to free the allocation at
+/// the allocator object `allocator` is about to free the allocation at
 /// `at`: the pages no live neighbour shares are given back.
 pub fn freeing(allocator: usize, at: usize) {
     if at == 0 || allocator != ALLOCATOR.load(Relaxed) || !in_range(at) {
@@ -129,7 +129,7 @@ pub fn freeing(allocator: usize, at: usize) {
     let above = live.range(at..).next().map_or(usize::MAX, |(&a, _)| a);
     let from = (at & !(PAGE - 1)).max(below.next_multiple_of(PAGE));
     let to = (at + len).next_multiple_of(PAGE).min(above & !(PAGE - 1));
-    // What the commit counted and this does not give back stays counted
+    // what the commit counted and this does not give back stays counted
     // with the neighbours that share it: the figure is pages, not bytes
     // asked for, and a page two allocations share was counted by each.
     COUNTS[0].fetch_sub(((at + len).next_multiple_of(PAGE) - (at & !(PAGE - 1))) as u64, Relaxed);
@@ -144,7 +144,7 @@ pub fn freeing(allocator: usize, at: usize) {
     }
 }
 
-/// Bytes of the heap committed for live allocations now and at most (a
+/// bytes of the heap committed for live allocations now and at most (a
 /// page two allocations share counted for each), pages the handler
 /// committed for an access outside a live allocation, and commits the host
 /// refused; then per frame since the last call, commits, milliseconds in
@@ -163,7 +163,7 @@ pub(crate) fn figures() -> Option<([u64; 4], [f64; 4])> {
     Some((std::array::from_fn(|i| COUNTS[i].load(Relaxed)), per_frame))
 }
 
-/// Installs the handler for an access of the heap outside a live
+/// installs the handler for an access of the heap outside a live
 /// allocation, once.
 fn install() {
     use windows_sys::Win32::Foundation::{EXCEPTION_ACCESS_VIOLATION, NTSTATUS};
@@ -181,7 +181,7 @@ fn install() {
             return EXCEPTION_CONTINUE_SEARCH;
         }
         let page = at & !(PAGE - 1);
-        // SAFETY: a page of the heap's reservation. No lock is taken: a
+        // SAFETY: a page of the heap's reservation. no lock is taken: a
         // free giving the same page back at this moment leaves it to fault
         // once more.
         if unsafe { VirtualAlloc(page as *const _, PAGE, MEM_COMMIT, PROTECT.load(Relaxed) as u32) }.is_null() {

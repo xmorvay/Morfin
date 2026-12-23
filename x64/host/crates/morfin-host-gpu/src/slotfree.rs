@@ -1,48 +1,48 @@
-//! The title's view slots go back to its pool only when no list in flight
+//! the title's view slots go back to its pool only when no list in flight
 //! can name them, and their host slots keep what they showed until then.
 //!
-//! The title gives a view slot back with `desc_view_pool_free`, a lock-free
+//! the title gives a view slot back with `desc_view_pool_free`, a lock-free
 //! push onto a list that is last in, first out, with no frame count and no
 //! fence: the slot freed last is the next one handed out.
-//! Two of its paths free a slot
+//! two of its paths free a slot
 //! while frames in flight still pick it by the index in their data (a
 //! material's parameter change, the mip record's release): lists recorded
 //! before the free, and for the mip record's release lists of the frame
 //! being recorded at the free, recorded after it, carry the index (the same
-//! section). On the console that shows nothing: at most one frame is in
+//! section). on the console that shows nothing: at most one frame is in
 //! flight, and a slot handed out again names nothing until its texture's
-//! reads are complete, then complete memory. Here the slot's next view is of
+//! reads are complete, then complete memory. here the slot's next view is of
 //! a host texture whose bytes are copied in at the next submission, and a
 //! list sent before reads the texture's piece of the heap as it was left.
 //!
-//! So the push waits: [`defer`] (from the detour of `desc_view_pool_free`,
+//! so the push waits: [`defer`] (from the detour of `desc_view_pool_free`,
 //! on the title's thread) queues the slot, and it is pushed ([`send`], and
 //! at each later free) only after a frame wait and a submission fence.
-//! The title can still record the freed index into the next frame. Allow
+//! the title can still record the freed index into the next frame. allow
 //! one frame beyond the swap-chain depth, at least four submit frames.
-//! A free can run on any title thread while detached lists still await
-//! submission, so only [`send`] can stamp a slot. It runs just before the
-//! host increments its submission counter. Wait for that next submission
+//! a free can run on any title thread while detached lists still await
+//! submission, so only [`send`] can stamp a slot. it runs just before the
+//! host increments its submission counter. wait for that next submission
 //! even if the GPU has finished everything started so far.
 //!
 //! [`defer`] clears the record word the push will overwrite with the list's
-//! link. No title code reads a freed slot's record or writes a new view
+//! link. no title code reads a freed slot's record or writes a new view
 //! into it until the pool hands it out again.
 //!
-//! The same wait keeps the host slot: a slot freed while it showed a texture
+//! the same wait keeps the host slot: a slot freed while it showed a texture
 //! of `crate::texevents`' registry keeps showing it while the slot waits here
 //! (`crate::texevents::freed_held`), for the lists above, which may run up to
-//! the push. Just before the push [`send`] ends that hold, and the host slot
+//! the push. just before the push [`send`] ends that hold, and the host slot
 //! is made from its record, null (`crate::texevents::slot_returning`): after
 //! the push the pool may give the slot to a view on any thread at once, and
-//! that view's making must find the hold over. So no record is ever written
+//! that view's making must find the hold over. so no record is ever written
 //! in a slot whose hold stands, and one clock, this module's, ends both.
 //!
-//! The pool has no count of its own and its callers assume a nonempty
-//! list. Warn if the backlog exceeds [`LIMIT`]. Pressure must never let a
+//! the pool has no count of its own and its callers assume a nonempty
+//! list. warn if the backlog exceeds [`LIMIT`]. pressure must never let a
 //! live slot bypass either gate.
 //!
-//! What the push calls is the title's function as it was, which is a
+//! what the push calls is the title's function as it was, which is a
 //! compare-and-exchange loop on the pool's globals and may run on any
 //! thread.
 
@@ -50,8 +50,8 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
 
-// Two-phase retirement adapted from recompdev/tequila 49973e7 (W5A, GPL-3.0).
-/// Follow Streamline when it owns the swap chain. On the plain path
+// two-phase retirement adapted from recompdev/tequila 49973e7 (W5A, GPL-3.0).
+/// follow Streamline when it owns the swap chain. on the plain path
 /// MORFIN_SWAP_BUFFERS selects the retirement depth only.
 pub(crate) fn swap_buffers() -> u64 {
     if !crate::xefg::on() && crate::streamline::active() {
@@ -70,7 +70,7 @@ fn frames_for(buffers: u64) -> u64 {
     buffers.max(3) + 1
 }
 
-/// The worker itself counts as busy until it returns. Its FIFO predecessors
+/// the worker itself counts as busy until it returns. its FIFO predecessors
 /// have already run, so it can stamp even when more work is queued.
 pub(crate) fn may_stamp() -> bool {
     stamp_allowed(crate::submitahead::busy(), crate::submitahead::on_worker)
@@ -80,23 +80,23 @@ fn stamp_allowed(busy: bool, on_worker: impl FnOnce() -> bool) -> bool {
     !busy || on_worker()
 }
 
-/// Warning threshold. The pool holds 327,680 slots, with about 2,800
+/// warning threshold. the pool holds 327,680 slots, with about 2,800
 /// freed per frame in a driven run.
 const LIMIT: usize = 65_536;
 
 struct Waiting {
     slot: u64,
-    /// The frame of the free.
+    /// the frame of the free.
     frame: u64,
-    /// Submission to wait for after the frame grace period, or 0 until stamped.
+    /// submission to wait for after the frame grace period, or 0 until stamped.
     stamp: u64,
 }
 
 struct Queue {
     entries: VecDeque<Waiting>,
-    /// Length of the stamped prefix `entries[0..stamped]` whose entries all
+    /// length of the stamped prefix `entries[0..stamped]` whose entries all
     /// have `stamp != 0`; every entry at `stamped..` still has `stamp == 0`.
-    /// Advancing this cursor avoids rescanning thousands of already-stamped
+    /// advancing this cursor avoids rescanning thousands of already-stamped
     /// entries on every `defer` / `send`.
     stamped: usize,
 }
@@ -113,7 +113,7 @@ impl Queue {
         self.entries.push_back(Waiting { slot, frame, stamp: 0 });
     }
 
-    /// Only the ordered submit path can establish a new fence. The free
+    /// only the ordered submit path can establish a new fence. the free
     /// path can drain the completed prefix without consulting submit state.
     fn stamp(&mut self, frame: u64, started: u64, can_stamp: bool, wait: u64) {
         if !can_stamp {
@@ -142,7 +142,7 @@ impl Queue {
 }
 
 static QUEUE: Mutex<Queue> = Mutex::new(Queue::new());
-/// Lock-free mirror of `!QUEUE.entries.is_empty()` so [`send`] skips locking
+/// lock-free mirror of `!QUEUE.entries.is_empty()` so [`send`] skips locking
 /// `QUEUE` when idle.
 static HAS_WAITING: AtomicBool = AtomicBool::new(false);
 
@@ -154,7 +154,7 @@ const DEFERRED: usize = 0;
 const PUSHED: usize = 1;
 const OVER_LIMIT: usize = 2;
 const WAITED_FRAMES: usize = 3;
-/// Host slots made null while their slot waits here: of texture and other
+/// host slots made null while their slot waits here: of texture and other
 /// views (must be 0: `crate::texevents::freed_held` keeps a registry
 /// texture's), of buffer views (the draws' pass over the buffer views picked
 /// by index, `crate::draw`, looks at a freed one again and makes it null).
@@ -164,9 +164,9 @@ const COUNTS: usize = 6;
 static FRAME: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 static MOST: AtomicU64 = AtomicU64::new(0);
 static LIMIT_SAID: AtomicBool = AtomicBool::new(false);
-/// Adapted from lemonteaau's iceboerg00/larp-amd#209 via vodka-rdna
-/// 1d86ea3. A Radeon draw can still read the descriptor and its stride
-/// after the title has cleared the record. Keep a separate index because
+/// adapted from lemonteaau's iceboerg00/larp-amd#209 via vodka-rdna
+/// 1d86ea3. a Radeon draw can still read the descriptor and its stride
+/// after the title has cleared the record. keep a separate index because
 /// registration must precede that clear, before the slot enters QUEUE.
 #[derive(Default)]
 struct Holds {
@@ -204,27 +204,27 @@ fn track_holds() -> bool {
     cfg!(feature = "diagnostics") || crate::vendor::policy().radeon_descriptor_holds
 }
 
-/// The title pool detour owns the eventual return of every freed slot.
+/// the title pool detour owns the eventual return of every freed slot.
 pub(crate) fn active() -> bool {
     PUSH.load(Relaxed) != 0
 }
 
-/// Whether the slot at `slot` (its record's address) waits here for its push.
+/// whether the slot at `slot` (its record's address) waits here for its push.
 pub(crate) fn waits(slot: u64) -> bool {
     WAITING.contains(slot)
 }
 
-/// The detour is placed: `push` is `desc_view_pool_free` as it was.
+/// the detour is placed: `push` is `desc_view_pool_free` as it was.
 pub fn placed(push: usize) {
     PUSH.store(push, Relaxed);
 }
 
 fn clear_record(slot: u64, holds: Option<&Holds>) {
-    // No holds lock spans a record write, a queue lock or a host call.
+    // no holds lock spans a record write, a queue lock or a host call.
     if let Some(holds) = holds {
         holds.register(slot);
     }
-    // A write of the record, counted as the layer's writes are
+    // a write of the record, counted as the layer's writes are
     // (`crate::descriptor::writing`).
     {
         let _writing = crate::descriptor::writing(slot);
@@ -235,10 +235,10 @@ fn clear_record(slot: u64, holds: Option<&Holds>) {
     }
 }
 
-/// The title freed the view slot at `slot` (its record's address), and the
+/// the title freed the view slot at `slot` (its record's address), and the
 /// layer has been told: the record reads as no view from here on, and the
 /// slot goes back to the title's pool when no list in flight can name it
-/// (module comment). The slots that can go back now do.
+/// (module comment). the slots that can go back now do.
 pub fn defer(slot: u64) {
     clear_record(slot, track_holds().then(|| &*WAITING));
     FRAME[DEFERRED].fetch_add(1, Relaxed);
@@ -267,9 +267,9 @@ pub fn defer(slot: u64) {
     }
 }
 
-/// Pushes the slots whose wait is over (module comment), each after the
+/// pushes the slots whose wait is over (module comment), each after the
 /// layer's hold on its host slot is ended; from [`defer`] and once a
-/// submission (`Host::submit`). The holds are ended outside the queue's
+/// submission (`Host::submit`). the holds are ended outside the queue's
 /// lock: ending one takes the registry's lock and makes the host slot.
 pub(crate) fn send() {
     let push = PUSH.load(Relaxed);
@@ -284,7 +284,7 @@ pub(crate) fn send() {
         }
         let frame = crate::frame::current();
         let out = q.take_ready(frame, crate::host::finished());
-        // Sample started after the FIFO check in case it just went idle.
+        // sample started after the FIFO check in case it just went idle.
         let can_stamp = may_stamp();
         q.stamp(frame, crate::host::started(), can_stamp, frames_for(swap_buffers()));
         if q.entries.is_empty() {
@@ -311,7 +311,7 @@ fn finish_send(push: usize, ready: Vec<u64>, waited_frames: u64) {
     // pool's list, on any thread.
     let push: extern "system" fn(u64) -> u64 = unsafe { std::mem::transmute(push) };
     for slot in ready {
-        // Before the push: once the pool has the slot, a view written there
+        // before the push: once the pool has the slot, a view written there
         // on another thread is made at once and must find no hold.
         crate::texevents::slot_returning(slot);
         crate::descriptor::view_slot_returning(slot);
@@ -320,11 +320,11 @@ fn finish_send(push: usize, ready: Vec<u64>, waited_frames: u64) {
 }
 
 /// Diagnostics: the host slot of the title slot at `handle` was made null;
-/// `buffer`: it held a buffer view. Counted if the slot waits here; of
+/// `buffer`: it held a buffer view. counted if the slot waits here; of
 /// texture and other views, counted by `what` it showed (the texture's
 /// description) for the periodic line, and the first [`SAID`] since the
 /// start or the title's last frame reset ([`frame_reset`]) said with `how`
-/// (who made it null). What it showed, if it was so counted.
+/// (who made it null). what it showed, if it was so counted.
 #[cfg_attr(not(feature = "diagnostics"), allow(unused_variables))]
 pub(crate) fn nulled(handle: u64, buffer: bool, what: impl FnOnce() -> String, how: impl FnOnce() -> String) -> Option<String> {
     #[cfg(feature = "diagnostics")]
@@ -347,7 +347,7 @@ pub(crate) fn nulled(handle: u64, buffer: bool, what: impl FnOnce() -> String, h
     None
 }
 
-/// The title's frame reset begins (`crate::dlss::resetting`): diagnostics
+/// the title's frame reset begins (`crate::dlss::resetting`): diagnostics
 /// builds say the next [`SAID`] nulls of [`nulled`] again, those of what the
 /// reset releases.
 pub(crate) fn frame_reset() {
@@ -358,18 +358,18 @@ pub(crate) fn frame_reset() {
     }
 }
 
-/// The nulls [`nulled`] says at most, from the start and from each frame
+/// the nulls [`nulled`] says at most, from the start and from each frame
 /// reset.
 #[cfg(feature = "diagnostics")]
 const SAID: u64 = 200;
 #[cfg(feature = "diagnostics")]
 static NULLED_SAID: AtomicU64 = AtomicU64::new(0);
-/// Since the last line: the nulls [`nulled`] counted of texture and other
+/// since the last line: the nulls [`nulled`] counted of texture and other
 /// views, by what the slot showed.
 #[cfg(feature = "diagnostics")]
 static NULLED_BY: Mutex<Option<std::collections::HashMap<String, u64>>> = Mutex::new(None);
 
-/// The periodic line (diagnostics builds): per frame, the frees held back
+/// the periodic line (diagnostics builds): per frame, the frees held back
 /// and the slots pushed, how long they waited, frees exceeding the
 /// limit (must be 0), and the host slots made null while they waited
 /// ([`nulled`]), then those of texture and other views by what they showed.
@@ -569,7 +569,7 @@ mod tests {
             }
         };
 
-        // Steady-state frames with staggered submissions & finishes.
+        // steady-state frames with staggered submissions & finishes.
         for step in 0..400u64 {
             if step % 20 == 0 {
                 frame += 1;
@@ -607,7 +607,7 @@ mod tests {
     fn benchmark_slotfree_cursor_vs_full_scan() {
         use std::time::Instant;
 
-        // Driven run: ~2,800 frees/frame x 4 frames queued (~11,200 entries, first 2,800 stamped waiting on GPU finish).
+        // driven run: ~2,800 frees/frame x 4 frames queued (~11,200 entries, first 2,800 stamped waiting on GPU finish).
         let mut fast = Queue::new();
         let mut old: VecDeque<Waiting> = VecDeque::new();
         for f in 1..=4u64 {
@@ -617,7 +617,7 @@ mod tests {
                 old.push_back(Waiting { slot: s, frame: f, stamp: 0 });
             }
         }
-        // Frame 5 stamps frame 1 with submission 11, still in flight.
+        // frame 5 stamps frame 1 with submission 11, still in flight.
         fast.stamp(5, 10, true, frames_for(3));
         let _ = ref_take_ready(&mut old, 5, 10, 9, true);
 

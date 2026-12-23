@@ -1,5 +1,5 @@
-//! Host adapter policy. Only the selected adapter publishes translator settings.
-//! Candidate selection, the guest DXGI shim and offline translation are distinct.
+//! host adapter policy. only the selected adapter publishes translator settings.
+//! candidate selection, the guest DXGI shim and offline translation are distinct.
 use std::env::VarError;
 use std::sync::{LazyLock, OnceLock};
 
@@ -29,7 +29,7 @@ impl From<u32> for Vendor {
 }
 
 impl Vendor {
-    /// DXGI adapters eligible for the NVML temperature probe. Check each
+    /// DXGI adapters eligible for the NVML temperature probe. check each
     /// enumerated adapter independently of the device selected for rendering.
     pub(crate) fn nvml_candidate(self) -> bool {
         matches!(self, Self::Nvidia)
@@ -58,8 +58,8 @@ impl GpuFamily {
     fn detect(vendor: Vendor, device: u32, name: &str) -> Self {
         match vendor {
             Vendor::Amd => match device {
-                // Only the reported Navi 31-33 IDs are known safe for glass.
-                // The RX 7600M XT (73F0) sits inside an older Navi range.
+                // only the reported Navi 31-33 IDs are known safe for glass.
+                // the RX 7600M XT (73F0) sits inside an older Navi range.
                 0x744C | 0x747E | 0x73F0 | 0x7480 | 0x7483 | 0x7499 | 0x749F => Self::Rdna3,
                 0x7550 | 0x7590 => Self::Rdna4,
                 id if emit::rdna2_device(id) => Self::Rdna2,
@@ -91,7 +91,7 @@ impl TranslatorPolicy {
         let enabled = |name| read(name).is_ok_and(|v| v.trim() == "1");
         Self {
             wine,
-            // VGLALALA, vodka-rdna #164. Keep Wine on the original CFG.
+            // VGLALALA, vodka-rdna #164. keep Wine on the original CFG.
             join_edges: match read("MORFIN_JOIN_EDGES").as_deref().map(str::trim) {
                 Ok("1") => true,
                 Ok("0") => false,
@@ -164,7 +164,7 @@ pub(crate) struct HostPolicy {
     pub vendor: Vendor,
     pub device_id: u32,
     pub family: GpuFamily,
-    // Queried only for the native Blackwell shadow workaround.
+    // queried only for the native Blackwell shadow workaround.
     pub driver_version: Option<u64>,
     pub shadow_od: bool,
     pub journal_startup_psos: bool,
@@ -186,7 +186,7 @@ pub(crate) struct HostPolicy {
     pub compact_prebuilt_rt: bool,
     pub keep_updatable_rt_whole: bool,
     pub order_rt_position_copies: bool,
-    // Snapshot for reporting. The translator owns this switch and its override.
+    // snapshot for reporting. the translator owns this switch and its override.
     pub bvh_fences: bool,
 }
 
@@ -208,8 +208,8 @@ impl HostPolicy {
         } else {
             None
         };
-        // VGLALALA #1161, vodka-rdna #27 and v1.3.0 (#41, #47). The breakable-glass
-        // prepass can hang or crash amdxc64 on RDNA 2 and 4. Resolve the override
+        // VGLALALA #1161, vodka-rdna #27 and v1.3.0 (#41, #47). the breakable-glass
+        // prepass can hang or crash amdxc64 on RDNA 2 and 4. resolve the override
         // once for both offline preparation and live creation, even with cached blobs.
         let (glass, glass_setting) = if amd {
             glass_override(read("MORFIN_AMD_GLASS_PREPASS"))
@@ -217,7 +217,7 @@ impl HostPolicy {
             (None, "n/a")
         };
         let setting = |key: &str| read(key).ok();
-        // Native AMD remains opt-in. Pool layout also checks both hardware tiers.
+        // native AMD remains opt-in. pool layout also checks both hardware tiers.
         let tiled_alias_allowed = match setting("MORFIN_ALIAS_TILED").as_deref().map(str::trim) {
             Some("0") => false,
             Some("1") => !wine,
@@ -252,7 +252,7 @@ impl HostPolicy {
             limit_pager_budget: nvidia_wine,
             drop_unbuilt_rt: drop_unbuilt_for(amd, setting("MORFIN_DROP_UNBUILT_RT").as_deref()),
             keep_blas_compaction: amd,
-            // Restrict the default to native NVIDIA. Clancy reported device
+            // restrict the default to native NVIDIA. clancy reported device
             // loss on the RX 9000 series during prebuilt copies.
             compact_prebuilt_rt: match setting("MORFIN_RT_COMPACT_PREBUILT").as_deref().map(str::trim) {
                 Some("0") => false,
@@ -279,9 +279,9 @@ impl HostPolicy {
         self.skip_amd_glass_prepass && hash.eq_ignore_ascii_case("cad3ecfdcdcf2a7d")
     }
 
-    /// Adapted from @lysergia25's larpcity/larp #6204 and @dekrom's #4021.
-    /// On NVIDIA under vkd3d-proton, refitting a compacted structure can fault
-    /// the GPU (Xid 13/109). The size answer and the copy must agree.
+    /// adapted from @lysergia25's larpcity/larp #6204 and @dekrom's #4021.
+    /// on NVIDIA under vkd3d-proton, refitting a compacted structure can fault
+    /// the GPU (Xid 13/109). the size answer and the copy must agree.
     pub(crate) fn keep_whole(&self, updatable: bool) -> bool {
         self.keep_updatable_rt_whole && updatable
     }
@@ -339,7 +339,7 @@ impl HostPolicy {
     }
 }
 
-/// Formats a DXGI UMD driver version and, for NVIDIA adapters, its five-digit
+/// formats a DXGI UMD driver version and, for NVIDIA adapters, its five-digit
 /// consumer release suffix matching the launcher's diagnostics formatter.
 pub(crate) fn driver_labels(vendor: u32, version: Option<u64>) -> (String, Option<String>) {
     let Some(v) = version.filter(|&v| v != 0) else { return ("unknown".into(), None) };
@@ -359,7 +359,7 @@ pub(crate) fn selected() -> bool {
     HOST.get().is_some()
 }
 
-/// Whether the VRAM estimator should apply the non-tiled/uncompacted pool delta.
+/// whether the VRAM estimator should apply the non-tiled/uncompacted pool delta.
 pub(crate) fn vram_model_uncompacted_pool(arch: &str, observed_vendor: Option<u32>) -> bool {
     arch.starts_with("rdna") || observed_vendor == Some(AMD)
 }
@@ -394,7 +394,7 @@ fn publish_translator_facts(policy: &HostPolicy, wave: Option<u32>, null_slot: O
     }
 }
 
-/// Device-free measurement only. Each fixture owns a fresh process.
+/// device-free measurement only. each fixture owns a fresh process.
 pub fn stand_in_for(profile: TranslationProfile) -> Result<(), &'static str> {
     let _guard = PUBLICATION.lock().unwrap();
     if selected() || crate::shader_cache::offline_warp() || std::env::var_os("MORFIN_WARP").is_some() {
@@ -416,27 +416,27 @@ pub fn stand_in_for(profile: TranslationProfile) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Pre-device probes and offline WARP must not initialize or lock in a real host.
+/// pre-device probes and offline WARP must not initialize or lock in a real host.
 pub(crate) fn policy() -> &'static HostPolicy {
-    /// Offline/pre-init fallback only. Assume native execution (wine = false)
+    /// offline/pre-init fallback only. assume native execution (wine = false)
     /// and ignore environment overrides until the host is initialized.
     static UNSELECTED: LazyLock<HostPolicy> =
         LazyLock::new(|| HostPolicy::defaults(Vendor::Other(0), 0, "", false, || None));
     HOST.get().unwrap_or_else(|| &UNSELECTED)
 }
 
-/// For wording only: the host device is on an NVIDIA GPU.
+/// for wording only: the host device is on an NVIDIA GPU.
 pub(crate) fn nvidia() -> bool {
     policy().vendor == Vendor::Nvidia
 }
 
-/// For wording only: the host device is on an RTX 50 GPU, which has every
+/// for wording only: the host device is on an RTX 50 GPU, which has every
 /// DLSS frame generation rate natively.
 pub(crate) fn blackwell_gpu() -> bool {
     policy().family == GpuFamily::NvidiaBlackwell
 }
 
-/// Before any worker, heap probe or cache key (vodka-rdna 830c64b, 48f5910).
+/// before any worker, heap probe or cache key (vodka-rdna 830c64b, 48f5910).
 pub(crate) fn init(
     vendor_id: u32,
     device_id: u32,
@@ -462,8 +462,8 @@ pub(crate) fn init(
     })
 }
 
-// Adapted from VGLALALA/vodka-rdna b6572d08, via iceboerg00/larp-amd
-// be97eb5 (GPL-3.0). Keep the extra ordering opt-in on other adapters.
+// adapted from VGLALALA/vodka-rdna b6572d08, via iceboerg00/larp-amd
+// be97eb5 (GPL-3.0). keep the extra ordering opt-in on other adapters.
 fn new_tiles_after_copies(amd: bool, setting: Option<&str>) -> bool {
     match setting.map(str::trim) {
         Some("0") => false,
@@ -481,9 +481,9 @@ fn probe_large_heap(wine: bool, amd: bool, uncapped: Option<&str>) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ViewAge {
     Unwatched,
-    /// Explicitly disabling MORFIN_VIEW_AGE counts young views without holding slots.
+    /// explicitly disabling MORFIN_VIEW_AGE counts young views without holding slots.
     Counted,
-    /// Prepare views ahead of time and hold slots until older submissions finish.
+    /// prepare views ahead of time and hold slots until older submissions finish.
     Held,
 }
 
@@ -508,7 +508,7 @@ fn view_age_mode_of(value: Option<&str>, wine: bool) -> ViewAge {
     }
 }
 
-// Recording must neither initiate a Wine probe nor cache a pre-device fallback.
+// recording must neither initiate a Wine probe nor cache a pre-device fallback.
 pub(crate) fn view_age_mode() -> ViewAge {
     static MODE: OnceLock<ViewAge> = OnceLock::new();
     if let Some(mode) = MODE.get() {
@@ -679,11 +679,11 @@ mod tests {
         for id in [0x744C, 0x747E, 0x73F0, 0x7480, 0x7483, 0x7499, 0x749F] {
             assert!(!defaults(AMD, id, false).skip_amd_glass_prepass, "{id:#06x}");
         }
-        // Navi 21-24 were previously enabled. The compiler can hang during preparation.
+        // navi 21-24 were previously enabled. the compiler can hang during preparation.
         for id in [0x73A5, 0x73AF, 0x73BF, 0x73DF, 0x73EF, 0x73FF, 0x7424, 0x743F] {
             assert!(defaults(AMD, id, false).skip_glass("cad3ecfdcdcf2a7d"), "{id:#06x}");
         }
-        // Unset, APU, RDNA 1, USB, Instinct, unknown, RX 9070 and RX 9060.
+        // unset, APU, RDNA 1, USB, Instinct, unknown, RX 9070 and RX 9060.
         for id in [0, 0x164E, 0x731F, 0x73A4, 0x7408, 0x74A1, 0x74FF, 0x7550, 0x7590] {
             assert!(defaults(AMD, id, false).skip_amd_glass_prepass, "{id:#06x}");
         }
@@ -888,7 +888,7 @@ mod tests {
 
     #[test]
     fn selection_publishes_once_even_after_an_early_probe() {
-        // Isolate process-global translator settings from other library tests.
+        // isolate process-global translator settings from other library tests.
         const CHILD: &str = "TEST_VENDOR_POLICY_CHILD";
         let Ok(index) = std::env::var(CHILD) else {
             for i in 0..4 {
@@ -1021,7 +1021,7 @@ mod tests {
         }
     }
 
-    // Preserve line numbers, quoted strings and code following nested comments.
+    // preserve line numbers, quoted strings and code following nested comments.
     fn without_comments(source: &str) -> String {
         let mut bytes = source.as_bytes().to_vec();
         let (mut i, mut depth, mut string) = (0, 0, false);
@@ -1063,7 +1063,7 @@ mod tests {
         String::from_utf8(bytes).unwrap()
     }
 
-    // Skip indented test bodies, resuming at the next item even when a test
+    // skip indented test bodies, resuming at the next item even when a test
     // appears in the middle of a production module.
     fn production_lines(source: &str) -> impl Iterator<Item = (usize, &str)> {
         let mut test_attr = false;
@@ -1101,7 +1101,7 @@ mod tests {
                 previous = "";
                 continue;
             }
-            // Match identifiers across whitespace and line breaks, including
+            // match identifiers across whitespace and line breaks, including
             // unqualified imports of the translator's host selectors.
             for word in line
                 .split_inclusive('"')
@@ -1216,9 +1216,9 @@ mod tests {
     #[test]
     fn only_vendor_module_selects_host_policy() {
         use std::{fs, path::Path};
-        // Each exact exception can occur only once.
+        // each exact exception can occur only once.
         let mut exceptions = vec![
-            // Exact existing selector reads and publication sites.
+            // exact existing selector reads and publication sites.
             ("host.rs", "crate::vendor::driver_labels(vendor, version)"),
             ("aftermath.rs", "if crate::host::on_wine() {"),
             (
@@ -1447,7 +1447,7 @@ mod tests {
             ("shader/emit/shader.rs", "pub fn set_view_title_limit(null_slot: u32) {"),
             ("pipeline/samplers.rs", ".is_ok_and(|d| d.VendorId == 0x10de)"),
             ("shader_replace.rs", "morfin_host_shader::emit::host_is_amd(),"),
-            // Guest adapter identity, candidate selection and device setup.
+            // guest adapter identity, candidate selection and device setup.
             ("dxgi.rs", "vendor: crate::vendor::AMD,"),
             (
                 "host.rs",
@@ -1458,7 +1458,7 @@ mod tests {
                 "if crate::vendor::Vendor::from(desc.VendorId) != crate::vendor::Vendor::Amd",
             ),
             ("host.rs", "if policy.vendor == crate::vendor::Vendor::Nvidia {"),
-            // Vendor-specific SDK eligibility and replay adapter verification.
+            // vendor-specific SDK eligibility and replay adapter verification.
             (
                 "dlss.rs",
                 "if crate::vendor::policy().vendor != crate::vendor::Vendor::Nvidia {",

@@ -1,4 +1,4 @@
-//! One private direct queue, with no dependency on the running title or its host.
+//! one private direct queue, with no dependency on the running title or its host.
 
 use anyhow::{Context, Result, ensure};
 use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
@@ -16,7 +16,7 @@ const STAMP_BYTES: usize = 2 * size_of::<u64>();
 
 pub(super) struct Engine {
     frequency: u64,
-    // Taken permanently if a submission cannot be retired safely.
+    // taken permanently if a submission cannot be retired safely.
     gpu: Option<Gpu>,
 }
 
@@ -194,7 +194,7 @@ impl Engine {
             }
         };
 
-        // Reuse one staging allocation. Keep the reset image on the GPU so
+        // reuse one staging allocation. keep the reset image on the GPU so
         // timed samples never depend on a second full-frame PCIe upload.
         for (data, reset) in [(&capture.input, false), (&capture.expected, true)] {
             let gpu = engine.gpu.as_ref().context("queue unavailable")?;
@@ -202,7 +202,7 @@ impl Engine {
                 gpu.reopen()?;
             }
             let mut ptr = std::ptr::null_mut();
-            // SAFETY: the previous upload has retired. The buffer contains
+            // SAFETY: the previous upload has retired. the buffer contains
             // height complete pitched rows and Map returns its base address.
             unsafe {
                 upload.Map(0, Some(&D3D12_RANGE::default()), Some(&mut ptr))?;
@@ -255,8 +255,8 @@ impl Engine {
         let copy_dst = D3D12_RESOURCE_STATE_COPY_DEST;
         let uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
         let copy_src = D3D12_RESOURCE_STATE_COPY_SOURCE;
-        // SAFETY: the preceding fence protects allocator and slot zero. Each
-        // path leaves the destination ready for the next reset. Only Dispatch
+        // SAFETY: the preceding fence protects allocator and slot zero. each
+        // path leaves the destination ready for the next reset. only Dispatch
         // falls between the two EndQuery calls inside the production helper.
         unsafe {
             list.CopyResource(dst, &gpu.poison);
@@ -311,7 +311,7 @@ impl Engine {
         unsafe { gpu.queue.ExecuteCommandLists(&[Some(list)]) };
         if let Err(error) = gpu.wait() {
             // D3D12 does not retain the objects referenced by a command list.
-            // A bounded wait can fail while they are still in use. Quarantine
+            // a bounded wait can fail while they are still in use. quarantine
             // this failed queue until process exit unless the device is gone.
             let removed = unsafe { gpu.device.GetDeviceRemovedReason() }.is_err();
             let failed = self.gpu.take();
@@ -335,7 +335,7 @@ impl Gpu {
 
     fn wait(&self) -> Result<()> {
         // SAFETY: the fence and its auto-reset event are exclusive to this
-        // queue. Device removal can also signal the event with value UINT64_MAX.
+        // queue. device removal can also signal the event with value UINT64_MAX.
         unsafe {
             self.queue
                 .Signal(&self.fence, self.serial)
@@ -379,7 +379,7 @@ impl Gpu {
                 .context("output image")?;
         }
         // SAFETY: the queue fence retired both timestamps and any image
-        // copy. Map returns the buffer base even with a nonzero read range.
+        // copy. map returns the buffer base even with a nonzero read range.
         let [start, end] = unsafe {
             self.readback
                 .Map(0, Some(&range), Some(&mut ptr))
@@ -451,7 +451,7 @@ fn location(
 fn pack(dst: &mut [u8], pitch: usize, tight: &[u8], row: usize, reset: bool) {
     for (to, from) in dst.chunks_exact_mut(pitch).zip(tight.chunks_exact(row)) {
         if reset {
-            // Any untouched byte differs from the reference, even in a
+            // any untouched byte differs from the reference, even in a
             // constant image or after a previous correct shader variant.
             for (out, &byte) in to.iter_mut().zip(from) {
                 *out = !byte;

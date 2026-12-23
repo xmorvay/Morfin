@@ -27,7 +27,7 @@ struct GuestObject(This);
 
 impl GuestObject {
     fn slot(&self, index: usize) -> *const () {
-        // All object pointers are live, and the test names slots in the
+        // all object pointers are live, and the test names slots in the
         // applicable guest interface table.
         unsafe { *(*self.0).table().add(index) }
     }
@@ -106,8 +106,8 @@ fn list(kind: u32, newer: bool) -> GuestObject {
         new_list(kind, allocator.0, null(), &LIST_IIDS[0], &mut result),
         S_OK
     );
-    // Select the guest interface independently of the global title profile.
-    // The test owns the only reference and restores its count below.
+    // select the guest interface independently of the global title profile.
+    // the test owns the only reference and restores its count below.
     unsafe {
         (*result.cast_mut().cast::<List>()).object = Object::new(if newer {
             &NEWER_LIST_FUNCTIONS
@@ -201,7 +201,7 @@ fn check_held(host: &Host, words: &GuestWords, signalled: u64, case: &str) {
 }
 
 fn check_gpu_producer(host: &Host, consumer: &GuestObject) {
-    // The relay can retain these addresses until completion, including
+    // the relay can retain these addresses until completion, including
     // when an assertion fails on the test thread.
     static WORDS: GuestWords = GuestWords::new(0x0001_0000);
 

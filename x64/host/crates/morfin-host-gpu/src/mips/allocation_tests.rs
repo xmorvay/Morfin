@@ -7,7 +7,7 @@ const BASE: Name = Name {
 };
 
 fn texture_2d() -> Record {
-    // One RGBA8 slice, seven levels, SW_64KB_S.
+    // one RGBA8 slice, seven levels, SW_64KB_S.
     let key = [3, 0, 0, 0, 64, 0, 64, 0x70001, 28, 1, 0, 0x109, 0, 0];
     let shape = crate::texevents::handle_shape(&key, BASE.first).unwrap();
     Record {
@@ -62,8 +62,8 @@ fn assert_base(store: &Store, r: &Record, old: &Arc<Hosted>, hashes: &Arc<Hashes
     assert_eq!(entry.users, 1);
 }
 
-// Supply the first slice of each requested level. Array tests add any
-// remaining slices explicitly. Bypass open_change's device worker.
+// supply the first slice of each requested level. array tests add any
+// remaining slices explicitly. bypass open_change's device worker.
 fn fresh(r: &mut Record, new: (u32, u32)) -> Arc<Hosted> {
     let first = new.0;
     let mut done = PieceMasks::new();
@@ -107,7 +107,7 @@ fn unresolved_growth_holds_the_fifo_until_allocation_is_known() {
     let pending = advance_ready(&mut store, HANDLE, &mut r).unwrap();
     assert!(Arc::ptr_eq(&first, &pending.hosted));
     assert_eq!(r.changes[0].open, 1);
-    // Another completion cannot overtake the front, even after the
+    // another completion cannot overtake the front, even after the
     // allocation has failed but before the original owner reacquires MIPS.
     fresh(&mut r, (0, 1));
     let second = fresh(&mut r, (3, 3));
@@ -152,7 +152,7 @@ fn full_read_repairs_an_incomplete_initial_texture_at_the_expected_base() {
         let mut store = Store::default();
         let levels = levels_of(&r);
         fresh(&mut r, (BASE.first, levels));
-        // The first publication can lack a mip or a whole array slice.
+        // the first publication can lack a mip or a whole array slice.
         if r.changes[0].shape.as_ref().unwrap().layout().slices == 1 {
             r.changes[0].done[0] &= !(1 << 5);
         }
@@ -174,7 +174,7 @@ fn full_read_repairs_an_incomplete_initial_texture_at_the_expected_base() {
             .collect();
         let c = &mut r.changes[0];
         c.done.clear();
-        // A full-size read alone is insufficient. While the last piece is
+        // a full-size read alone is insufficient. while the last piece is
         // missing, retained levels must still come from the old texture.
         let last = pieces.pop().unwrap();
         record_pieces(c, new, slices, pieces);
@@ -273,7 +273,7 @@ fn hardware_read_drop_and_recovery_queue_only_allocated_textures() {
     assert!(
         matches!(take().last(), Some(Op::Shows { hosted, .. }) if Arc::ptr_eq(hosted, &initial))
     );
-    // Hold the real creation worker before issuing the drop. The title
+    // hold the real creation worker before issuing the drop. the title
     // must return without waiting and keep the old texture until resume.
     let (resume, hold) = std::sync::mpsc::channel();
     assert_eq!(
@@ -309,8 +309,8 @@ fn hardware_read_drop_and_recovery_queue_only_allocated_textures() {
         matches!(&ops[..], [Op::Copy { from, into, .. }, Op::Shows { hosted, .. }]
         if Arc::ptr_eq(from, &initial) && Arc::ptr_eq(into, &coarse) && Arc::ptr_eq(hosted, &coarse))
     );
-    // Simulate an allocation refusal without putting the adapter under
-    // memory pressure. The following real full read must bridge level 1.
+    // simulate an allocation refusal without putting the adapter under
+    // memory pressure. the following real full read must bridge level 1.
     with_mips(|m| {
         let r = record_in(&mut m.slots, handle).unwrap();
         fresh(r, (1, 3)).failed_for_test();
@@ -409,7 +409,7 @@ fn hardware_read_partial_array_keeps_old_then_recovers() {
 fn completion_masks_count_each_requested_piece_once() {
     let mut done = PieceMasks::new();
     let mut reference = BTreeSet::new();
-    // Cross the inline limit with a gap, then fill holes out of order.
+    // cross the inline limit with a gap, then fill holes out of order.
     for batch in [
         &[(15, 3), (15, 3), (0, 0), (1, 2)][..],
         &[(0, 5), (15, 5), (1, 5), (7, 0)],
@@ -464,7 +464,7 @@ fn partial_array_does_not_reserve_an_allocation_before_rejection() {
     assert!(r.changes.is_empty());
     assert_base(&store, &r, &old, &hashes);
 
-    // A valid array needs confirmation before it can displace the old one.
+    // a valid array needs confirmation before it can displace the old one.
     let next = fresh(&mut r, (1, BASE.first));
     mark_pieces(&mut r.changes[0].done, [(1, 1)]);
     let allocation = advance_ready(&mut store, HANDLE, &mut r).unwrap();
@@ -510,7 +510,7 @@ fn extra_detiled_levels_never_substitute_for_the_requested_level() {
     c.done.clear();
     record_pieces(c, (0, 7), 1, (1..7).map(|mip| (mip, 0)).collect());
     assert_eq!(c.new, (0, 1));
-    // An older partial source can supply retained levels, but it cannot
+    // an older partial source can supply retained levels, but it cannot
     // supply the requested top level missing from this failed detile.
     let old = Hosted::for_compaction_test(0);
     let shape = crate::texevents::handle_shape(&r.key, 1).unwrap();
@@ -539,7 +539,7 @@ fn failed_same_base_replacement_and_growth_preserve_the_complete_texture() {
     let mut store = Store::default();
     let mut r = texture_2d();
     let (old, hashes) = show_base(&mut store, &mut r);
-    // Exercise the same-base no-op and a whole replacement, so the
+    // exercise the same-base no-op and a whole replacement, so the
     // empty-delta shortcut cannot hide a failed replacement.
     let levels = levels_of(&r);
     let same = level_delta(&r, BASE.first);
@@ -552,7 +552,7 @@ fn failed_same_base_replacement_and_growth_preserve_the_complete_texture() {
         assert_eq!(store.by_name.len(), 1);
     }
 
-    // A fresh whole read can publish without copying any retained levels.
+    // a fresh whole read can publish without copying any retained levels.
     let recovered = fresh(&mut r, (1, levels));
     let mut published = Vec::new();
     advance_with(&mut store, HANDLE, &mut r, |_, _, first, _, hosted, ops| {
@@ -585,7 +585,7 @@ fn failed_store_hit_releases_only_the_pending_hold() {
     assert!(r.changes[0].found);
     assert_eq!(store.by_name[&name].users, 2);
 
-    // Store::find skips known failures. Fail the same object only after
+    // Store::find skips known failures. fail the same object only after
     // the change acquired its hold, before it can replace the shown one.
     r.changes[0].issued = true;
     fail_allocation(&mut store, &mut r);
@@ -614,7 +614,7 @@ fn queued_array_recovery_waits_for_incomplete_growth() {
         let head = &mut r.changes[0];
         head.done.clear();
         record_pieces(head, new, shape.layout().slices, vec![(1, 0)]);
-        head.open = 1; // The second slice is still in flight.
+        head.open = 1; // the second slice is still in flight.
 
         let delta = level_delta(&r, 0);
         assert_eq!(delta, (0, 1));
@@ -623,7 +623,7 @@ fn queued_array_recovery_waits_for_incomplete_growth() {
         let layout = shape.layout();
         let full = read_levels(&r, &r.changes[1], &shape, 0, r.range.size as usize);
         assert_eq!(full, (0, layout.desc.mips));
-        // The control has both slices of level 0, but lacks the very piece
+        // the control has both slices of level 0, but lacks the very piece
         // that the earlier growth will fail to supply.
         let pieces = (0..layout.desc.mips)
             .flat_map(|level| (0..layout.slices).map(move |slice| (level, slice)))
@@ -642,7 +642,7 @@ fn queued_array_recovery_waits_for_incomplete_growth() {
         assert_base(&store, &r, &old, &hashes);
         assert_eq!(store.by_name.len(), 1);
 
-        // The failed second read closes the head without adding any pieces.
+        // the failed second read closes the head without adding any pieces.
         r.changes[0].open -= 1;
         let mut shows = 0;
         advance_with(&mut store, HANDLE, &mut r, |_, before, base, _, h, ops| {

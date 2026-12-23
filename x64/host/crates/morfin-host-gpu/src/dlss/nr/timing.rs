@@ -1,5 +1,5 @@
-//! Sparse local GPU timestamps, adapted from somacoder's VODKA #272.
-//! One sample at a time. A delayed list can only postpone the next sample.
+//! sparse local GPU timestamps, adapted from somacoder's VODKA #272.
+//! one sample at a time. a delayed list can only postpone the next sample.
 use super::{Host, ID3D12GraphicsCommandList};
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_QUERY_HEAP_DESC, D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_QUERY_TYPE_TIMESTAMP,
@@ -61,7 +61,7 @@ impl Timer {
     }
 
     pub(super) fn mark(&self, list: &ID3D12GraphicsCommandList, index: u32) {
-        // SAFETY: the open list records four ordered timestamps. No other
+        // SAFETY: the open list records four ordered timestamps. no other
         // list can touch this heap until the submission's fence passes.
         unsafe {
             list.EndQuery(&self.heap, D3D12_QUERY_TYPE_TIMESTAMP, index);

@@ -1,26 +1,26 @@
-//! Diagnostics: the pass recorder. For chosen
+//! Diagnostics: the pass recorder. for chosen
 //! programs (`MORFIN_RECORD`), everything an execution reads and writes, on
 //! the card: its textures copied before and after it, its tables' constants
 //! as the title had them at the bind and at the submission and as the card
-//! reads them, and where it stands among the run's submissions. The title's
+//! reads them, and where it stands among the run's submissions. the title's
 //! clears are lines among them ([`clear`]).
 //!
-//! Two ways to keep it:
-//! - The ring: the copies go into one buffer on the card, the records of the
+//! two ways to keep it:
+//! - the ring: the copies go into one buffer on the card, the records of the
 //!   last [`RING_FRAMES`] frames are kept, and nothing is read back
 //!   until a trigger fires (a flash in the presented picture,
-//!   `MORFIN_RECORD_FLASH=1`). Then the ring is read back and saved as
+//!   `MORFIN_RECORD_FLASH=1`). then the ring is read back and saved as
 //!   `record-<frame>-<n>/`.
-//! - The toggle (F8): every
+//! - the toggle (F8): every
 //!   frame's copies go straight into read-back buffers of a pool, and a
 //!   writer thread saves each once the card has run its list, into
 //!   `record-toggle-<first frame>/`.
 //!
-//! A copy goes into a buffer with the texture's placed footprint (the bytes
+//! a copy goes into a buffer with the texture's placed footprint (the bytes
 //! a texture of the same format holds, row by row), as `PRB1` files hold
-//! them. The toggle's copies are not files of their own: a read-back chunk
+//! them. the toggle's copies are not files of their own: a read-back chunk
 //! is one file and a frame's constants are one, and `packs.txt` says where
-//! each name lies in them ([`write_chunks`]). Nothing here changes a texture's layout for the title: a copy takes its
+//! each name lies in them ([`write_chunks`]). nothing here changes a texture's layout for the title: a copy takes its
 //! texture from the layout the list's last use of it needs to the copy
 //! source layout and back (`crate::barriers::read_first`).
 
@@ -37,35 +37,35 @@ use crate::host::HostList;
 use crate::object::This;
 use crate::pipeline::host::HostPipeline;
 
-/// Placed footprints start on 512 bytes.
+/// placed footprints start on 512 bytes.
 const ALIGN: u64 = 512;
-/// The read-back buffer a save of the ring goes through.
+/// the read-back buffer a save of the ring goes through.
 const STAGING: u64 = 64 << 20;
-/// Frames after which a list's watched executions that were never
+/// frames after which a list's watched executions that were never
 /// submitted, and a toggle chunk's copies whose lists were never submitted,
 /// are given up.
 const GIVE_UP: u64 = 120;
 
 // ----------------------------------------------------------------------------
-// Switches
+// switches
 
 struct Watch {
     /// 8 or 16 lowercase hex digits: the program hash's first digits.
     prefix: String,
-    /// Textures too (no `:c` suffix).
+    /// textures too (no `:c` suffix).
     textures: bool,
 }
 
-/// Frames the ring keeps, sized to the flash detector's 4 slots (`SLOTS`): a
+/// frames the ring keeps, sized to the flash detector's 4 slots (`SLOTS`): a
 /// flash in frame b is found once frame b+1's rows are read, up to 3
 /// presents later, so at that present the ring must still hold b-1 to b+4.
 const RING_FRAMES: usize = 8;
-/// The most bytes of one constant range kept.
+/// the most bytes of one constant range kept.
 const CONST_MAX: u32 = 4096;
-/// Saves of the ring at most, and the frames between two.
+/// saves of the ring at most, and the frames between two.
 const MOST_SAVES: u32 = 6;
 const REARM: u64 = 120;
-/// The flash detector: rows and columns of blocks sampled in the presented
+/// the flash detector: rows and columns of blocks sampled in the presented
 /// picture (rows a multiple of 4), the jump from both neighbours that is a
 /// flash where the neighbours agree within `AGREE`, and the blocks that must
 /// show it.
@@ -74,21 +74,21 @@ const FLASH_COLUMNS: u32 = 32;
 const JUMP: f32 = 0.06;
 const AGREE: f32 = 0.02;
 const FLASH_BLOCKS: u32 = 1;
-/// The crop applies to textures of this many texels or more a side.
+/// the crop applies to textures of this many texels or more a side.
 const CROP_MIN: u32 = 64;
 
 struct Config {
     watch: Vec<Watch>,
-    /// Executions of a watched program recorded in full per frame.
+    /// executions of a watched program recorded in full per frame.
     first: u32,
-    /// Texture copies and constant ranges a frame.
+    /// texture copies and constant ranges a frame.
     copies: u32,
     consts: u32,
     ring: u64,
     flash: bool,
     /// x, y, w, h in fractions of each texture.
     crop: Option<[f32; 4]>,
-    /// Depth textures are copied too.
+    /// depth textures are copied too.
     depth: bool,
     pool: u64,
     chunk: u64,
@@ -185,12 +185,12 @@ fn read_config() -> Option<Config> {
     Some(c)
 }
 
-/// Whether the recorder is on (`MORFIN_RECORD` names a program).
+/// whether the recorder is on (`MORFIN_RECORD` names a program).
 pub fn on() -> bool {
     config().is_some()
 }
 
-/// The watched entry a stage of `p` matches first, and whether any entry it
+/// the watched entry a stage of `p` matches first, and whether any entry it
 /// matches wants textures.
 fn watched(p: &HostPipeline) -> Option<(usize, bool)> {
     let c = config()?;
@@ -209,7 +209,7 @@ fn watched(p: &HostPipeline) -> Option<(usize, bool)> {
 }
 
 // ----------------------------------------------------------------------------
-// Counts
+// counts
 
 mod at {
     pub(super) const WATCHED: usize = 0;
@@ -242,14 +242,14 @@ mod at {
     pub(super) const N: usize = 27;
 }
 
-/// Since the last report.
+/// since the last report.
 static COUNTS: [AtomicU64; at::N] = [const { AtomicU64::new(0) }; at::N];
-/// Since the start: flashes found, triggers that were not saved (no saves
+/// since the start: flashes found, triggers that were not saved (no saves
 /// left, not re-armed, the toggle on), saves written.
 static TRIGGERS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
-/// Bytes handed to the writer and not yet written.
+/// bytes handed to the writer and not yet written.
 static QUEUED: AtomicU64 = AtomicU64::new(0);
-/// The largest flash score since the last report (f32 bits).
+/// the largest flash score since the last report (f32 bits).
 static BEST: AtomicU32 = AtomicU32::new(0);
 
 fn add(i: usize, n: u64) {
@@ -257,21 +257,21 @@ fn add(i: usize, n: u64) {
 }
 
 // ----------------------------------------------------------------------------
-// Records
+// records
 
-/// Where a copy's bytes are on the card.
+/// where a copy's bytes are on the card.
 #[derive(Clone, Copy)]
 enum Dest {
-    /// At this position of the ring's stream (the byte is `pos % cap`).
+    /// at this position of the ring's stream (the byte is `pos % cap`).
     Ring { pos: u64, len: u64 },
-    /// In a toggle chunk.
+    /// in a toggle chunk.
     Pool { chunk: usize, offset: u64 },
 }
 
-/// What came of a texture copy.
+/// what came of a texture copy.
 enum Outcome {
     Copied(Dest),
-    /// Copied before (this frame as an input, or this session as an asset
+    /// copied before (this frame as an input, or this session as an asset
     /// texture): the execution and the place of that copy.
     Same(u64, String),
     Refused(&'static str),
@@ -281,15 +281,15 @@ struct TexCopy {
     /// `in` (before the execution) or `out` (after it).
     role: &'static str,
     place: String,
-    /// The title's resource and the host texture.
+    /// the title's resource and the host texture.
     resource: usize,
     host: usize,
     format: u32,
-    /// The footprint's format, and the texture's size (w, h, depth or
+    /// the footprint's format, and the texture's size (w, h, depth or
     /// slices).
     footprint: u32,
     size: [u32; 3],
-    /// The box copied, in texels: x, y, w, h.
+    /// the box copied, in texels: x, y, w, h.
     boxed: [u32; 4],
     pitch: u32,
     rows: u32,
@@ -310,7 +310,7 @@ impl TexCopy {
 struct ConstRange {
     place: String,
     address: u64,
-    /// The bytes kept, and the view's size.
+    /// the bytes kept, and the view's size.
     size: u32,
     view: u32,
     bind: Vec<u8>,
@@ -323,11 +323,11 @@ struct Exec {
     program: String,
     what: String,
     list: u64,
-    /// Its place among the list's watched executions.
+    /// its place among the list's watched executions.
     pos: u32,
     record_frame: u64,
     toggle: bool,
-    /// Set at the list's submission: the run's submission ordinal, the
+    /// set at the list's submission: the run's submission ordinal, the
     /// list's place in it, the frame.
     submission: u64,
     in_submission: u32,
@@ -340,13 +340,13 @@ struct Exec {
 #[derive(Default)]
 struct Frame {
     frame: u64,
-    /// Submission ordinals at the title's heap flips, at its present, and
+    /// submission ordinals at the title's heap flips, at its present, and
     /// after the host's present.
     flips: Vec<u64>,
     present: Option<u64>,
     host_present: Option<u64>,
     execs: Vec<Exec>,
-    /// Executions counted only: program, count, first and last submission.
+    /// executions counted only: program, count, first and last submission.
     counted: Vec<(String, u64, u64, u64)>,
 }
 
@@ -369,10 +369,10 @@ fn frame_in(frames: &mut VecDeque<Frame>, frame: u64) -> &mut Frame {
 }
 
 static FRAMES: Mutex<Frames> = Mutex::new(Frames { ring: VecDeque::new(), toggle: VecDeque::new() });
-/// Watched executions of lists not yet submitted, by list id.
+/// watched executions of lists not yet submitted, by list id.
 static PENDING: Mutex<Option<HashMap<u64, Vec<Exec>>>> = Mutex::new(None);
 static NEXT: AtomicU64 = AtomicU64::new(1);
-/// Per watched entry: the frame and the executions of it so far.
+/// per watched entry: the frame and the executions of it so far.
 static FIRSTS: Mutex<Vec<(u64, u32)>> = Mutex::new(Vec::new());
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -380,7 +380,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 // ----------------------------------------------------------------------------
-// The card's side: the ring and the pool
+// the card's side: the ring and the pool
 
 struct Ring {
     buffer: ID3D12Resource,
@@ -402,9 +402,9 @@ struct Entry {
 struct Chunk {
     buffer: ID3D12Resource,
     used: u64,
-    /// Taken from the free chunks, and not given back yet.
+    /// taken from the free chunks, and not given back yet.
     busy: bool,
-    /// The frame it was sealed at (no copy goes in after).
+    /// the frame it was sealed at (no copy goes in after).
     sealed: Option<u64>,
     writing: bool,
     entries: Vec<Entry>,
@@ -412,22 +412,22 @@ struct Chunk {
 
 #[derive(Default)]
 struct Alloc {
-    /// The frame (at recording) the per-frame caps count.
+    /// the frame (at recording) the per-frame caps count.
     frame: u64,
     copies: u32,
     consts: u32,
-    /// Host textures copied as inputs this frame: the execution and place.
+    /// host textures copied as inputs this frame: the execution and place.
     inputs: HashMap<usize, (u64, String)>,
     ring: Option<Ring>,
     ring_failed: bool,
     frozen: bool,
     chunks: Vec<Chunk>,
     current: Option<usize>,
-    /// The current frame's toggle copies are dropped.
+    /// the current frame's toggle copies are dropped.
     dropped_now: bool,
-    /// Frames (at recording) whose toggle copies were dropped.
+    /// frames (at recording) whose toggle copies were dropped.
     dropped: Vec<u64>,
-    /// Asset textures copied this session: (resource, host texture).
+    /// asset textures copied this session: (resource, host texture).
     assets: HashMap<(usize, usize), (u64, String)>,
 }
 
@@ -438,7 +438,7 @@ fn with_alloc<R>(f: impl FnOnce(&mut Alloc) -> R) -> R {
     f(a.get_or_insert_with(Alloc::default))
 }
 
-/// The caps, the inputs copied and the toggle's chunk are a frame's; a
+/// the caps, the inputs copied and the toggle's chunk are a frame's; a
 /// thread still recording for the frame before (lists straddle a present)
 /// counts into the newer one.
 fn frame_turn(a: &mut Alloc, frame: u64) {
@@ -478,7 +478,7 @@ fn buffer(kind: D3D12_HEAP_TYPE, size: u64, state: D3D12_RESOURCE_STATES) -> Opt
     made.inspect(|b| crate::hostmem::committed(crate::hostmem::Pool::Diagnostics, &heap, b))
 }
 
-/// Room for `len` bytes of a copy recorded at `record_frame`: the
+/// room for `len` bytes of a copy recorded at `record_frame`: the
 /// buffer and the byte the copy goes to, and where that is.
 fn alloc(
     a: &mut Alloc,
@@ -560,9 +560,9 @@ fn drop_frame(a: &mut Alloc, record_frame: u64) {
 }
 
 // ----------------------------------------------------------------------------
-// Recording, on the title's recording threads
+// recording, on the title's recording threads
 
-/// A view a table of the bound pipeline names: the stage, root parameter,
+/// a view a table of the bound pipeline names: the stage, root parameter,
 /// entry and the title's record.
 pub(crate) struct Named {
     pub(crate) stage: &'static str,
@@ -571,7 +571,7 @@ pub(crate) struct Named {
     pub(crate) view: View,
 }
 
-/// What [`after`] copies of an execution [`before`] took.
+/// what [`after`] copies of an execution [`before`] took.
 pub(crate) struct Token {
     list: u64,
     id: u64,
@@ -579,7 +579,7 @@ pub(crate) struct Token {
     outputs: Vec<(Arc<crate::resource::HostTexture>, String, usize)>,
 }
 
-/// The texture a view shows: the title's resource and whether it is
+/// the texture a view shows: the title's resource and whether it is
 /// unordered access.
 fn texture_of(view: &View) -> Option<(usize, bool)> {
     let placed = crate::descriptor::host::placed_texture(view);
@@ -592,7 +592,7 @@ fn texture_of(view: &View) -> Option<(usize, bool)> {
     }
 }
 
-/// The host texture a use of title texture `resource` reaches: the colour
+/// the host texture a use of title texture `resource` reaches: the colour
 /// twin for unordered access to a depth texture.
 fn host_texture(resource: usize, uav: bool) -> Option<Arc<crate::resource::HostTexture>> {
     const DEPTH_STENCIL: u32 = 0x2;
@@ -606,9 +606,9 @@ fn host_texture(resource: usize, uav: bool) -> Option<Arc<crate::resource::HostT
     Some(copy)
 }
 
-/// Before an execution of `p` on `list` (`what`: the command and its
+/// before an execution of `p` on `list` (`what`: the command and its
 /// counts as recorded), with the views its tables name (`views`), its
-/// render targets and its depth target (and whether it writes it). Records
+/// render targets and its depth target (and whether it writes it). records
 /// what it reads; [`after`] what it wrote.
 pub(crate) fn before(
     list: &HostList,
@@ -628,7 +628,7 @@ pub(crate) fn before(
             firsts.resize(c.watch.len(), (0, 0));
         }
         let f = &mut firsts[entry];
-        // A thread still recording for the frame before counts into this one.
+        // a thread still recording for the frame before counts into this one.
         if f.0 < record_frame {
             *f = (record_frame, 0);
         }
@@ -670,7 +670,7 @@ pub(crate) fn before(
             }
         }
         if waited {
-            // The copies' reads done before the execution may write the bytes.
+            // the copies' reads done before the execution may write the bytes.
             crate::barriers::wait(list, crate::barriers::Wait::CopyAfter);
         }
         if textures {
@@ -719,9 +719,9 @@ pub(crate) fn before(
     Some(Token { list: list_id, id, record_frame, outputs })
 }
 
-/// The title's clear of `resource` on `list` (`what`: its value and
+/// the title's clear of `resource` on `list` (`what`: its value and
 /// rectangles), a line among the list's recorded executions with no copy
-/// and no constants. A texture a watched execution reads may have been
+/// and no constants. a texture a watched execution reads may have been
 /// written by none of them: a clear between two of them is the write the
 /// copies cannot show, and its line places it.
 pub(crate) fn clear(list: &HostList, resource: usize, what: impl FnOnce() -> String) {
@@ -750,7 +750,7 @@ pub(crate) fn clear(list: &HostList, resource: usize, what: impl FnOnce() -> Str
     execs.push(exec);
 }
 
-/// After the execution [`before`] gave `token` for: copies of what it wrote.
+/// after the execution [`before`] gave `token` for: copies of what it wrote.
 pub(crate) fn after(list: &HostList, token: Option<Token>) {
     let Some(token) = token else { return };
     let Some(c) = config() else { return };
@@ -772,12 +772,12 @@ fn file_word(place: &str) -> String {
     place.chars().map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' }).collect()
 }
 
-/// Block-compressed formats (4x4 texel blocks).
+/// block-compressed formats (4x4 texel blocks).
 fn compressed(format: u32) -> bool {
     matches!(format, 70..=84 | 94..=99)
 }
 
-/// The box of a texture `w` x `h` the crop takes: x, y, w, h.
+/// the box of a texture `w` x `h` the crop takes: x, y, w, h.
 fn crop_box(c: &Config, w: u32, h: u32, block: bool, depth_stencil: bool) -> [u32; 4] {
     let Some(f) = c.crop else { return [0, 0, w, h] };
     if depth_stencil || w < CROP_MIN || h < CROP_MIN {
@@ -796,7 +796,7 @@ fn crop_box(c: &Config, w: u32, h: u32, block: bool, depth_stencil: bool) -> [u3
     [x, y, bw, bh]
 }
 
-/// Records a copy of subresource 0 of `tex` (in the layout the list's last
+/// records a copy of subresource 0 of `tex` (in the layout the list's last
 /// use of it needs, `crate::barriers::read_first`) on `list`, into the
 /// ring or the pool.
 #[allow(clippy::too_many_arguments)]
@@ -842,7 +842,7 @@ fn texture(
     };
     copy.state = state;
     let toggle = TOGGLE.load(Relaxed);
-    // Copied once a frame as an input, once a session as an asset texture
+    // copied once a frame as an input, once a session as an asset texture
     // (one the host neither renders to nor writes) in the toggle.
     let asset = toggle && tex.title_written();
     {
@@ -864,7 +864,7 @@ fn texture(
     }
     const DEPTH_STENCIL: u32 = 0x2;
     let depth_stencil = d.Flags.0 as u32 & DEPTH_STENCIL != 0;
-    // A depth texture is copied whole (the crop cannot take a box of one):
+    // a depth texture is copied whole (the crop cannot take a box of one):
     // tens of megabytes a copy, left out with `MORFIN_RECORD_DEPTH=0`.
     if depth_stencil && !c.depth {
         return refuse(copy, "depth textures are left out", at::KIND);
@@ -913,7 +913,7 @@ fn texture(
             (why, counter)
         })?;
         a.copies += 1;
-        // An input is copied again after a watched execution wrote it.
+        // an input is copied again after a watched execution wrote it.
         if role == "in" {
             a.inputs.insert(host, (exec, copy.place.clone()));
         } else {
@@ -938,7 +938,7 @@ fn texture(
         back: depth,
     };
     let l = &list.list;
-    // Where the title's use that is recorded has it in a layout a copy
+    // where the title's use that is recorded has it in a layout a copy
     // does not read, there and back around the copy.
     let moved = crate::barriers::read_first(&tex.texture, state, depth_stencil);
     // SAFETY: an open list; live resources; the destination range is the
@@ -969,7 +969,7 @@ fn texture(
     copy
 }
 
-/// A table's constant view of `size` bytes at `address`: the title's bytes
+/// a table's constant view of `size` bytes at `address`: the title's bytes
 /// now, and the card's as the execution reads them if the view is in the
 /// fed heap (a copy on the list, behind a wait for everything before it).
 fn constants(list: &HostList, c: &Config, exec: &mut Exec, place: String, address: u64, size: u32, waited: &mut bool) {
@@ -1013,7 +1013,7 @@ fn card_constants(list: &HostList, exec: &Exec, k: usize, address: u64, len: u32
     let tail = format!("e{}-c{k}-card.bin", exec.id);
     let (into, at, dest) = with_alloc(|a| alloc(a, u64::from(len), exec.record_frame, tail, None))?;
     if !*waited {
-        // Whatever wrote the bytes before, done before the copy reads them.
+        // whatever wrote the bytes before, done before the copy reads them.
         crate::barriers::wait(list, crate::barriers::Wait::Dump);
         *waited = true;
     }
@@ -1024,12 +1024,12 @@ fn card_constants(list: &HostList, exec: &Exec, k: usize, address: u64, len: u32
 }
 
 // ----------------------------------------------------------------------------
-// The submit thread
+// the submit thread
 
-/// The submission whose lists are being prepared, and how many so far.
+/// the submission whose lists are being prepared, and how many so far.
 static IN_SUBMISSION: Mutex<(u64, u32)> = Mutex::new((0, 0));
 
-/// At the submission of `list` (its steps, `crate::host`): its watched
+/// at the submission of `list` (its steps, `crate::host`): its watched
 /// executions get their submission and frame, their constants' bytes now.
 pub(crate) fn submitted(list: &HostList) {
     if !on() {
@@ -1057,7 +1057,7 @@ pub(crate) fn submitted(list: &HostList) {
             let mut now = vec![0u8; k.size as usize];
             k.submit = crate::host::read_title(k.address as *const u8, &mut now).then_some(now);
         }
-        // A toggle's execution after its session ended goes with the ring's.
+        // a toggle's execution after its session ended goes with the ring's.
         e.toggle &= folder.is_some();
     }
     if let Some(folder) = &folder {
@@ -1106,7 +1106,7 @@ pub(crate) fn submitted(list: &HostList) {
     }
 }
 
-/// The title's frame heaps flipped (`crate::heapfeed::flipped`).
+/// the title's frame heaps flipped (`crate::heapfeed::flipped`).
 pub(crate) fn flip() {
     if !on() {
         return;
@@ -1118,10 +1118,10 @@ pub(crate) fn flip() {
     frame_in(into, frame).flips.push(ordinal);
 }
 
-/// The submission ordinal at the title's present, before the host's.
+/// the submission ordinal at the title's present, before the host's.
 static PRESENT_AT: AtomicU64 = AtomicU64::new(0);
 
-/// At the title's present, before anything of it is sent.
+/// at the title's present, before anything of it is sent.
 pub(crate) fn present_begins() {
     if on() {
         PRESENT_AT.store(crate::host::started(), Relaxed);
@@ -1129,14 +1129,14 @@ pub(crate) fn present_begins() {
 }
 
 // ----------------------------------------------------------------------------
-// Keys and triggers
+// keys and triggers
 
 /// F8 (the toggle) pressed, for the next present.
 static TOGGLE_ASKED: AtomicBool = AtomicBool::new(false);
-/// Continuous recording is on.
+/// continuous recording is on.
 static TOGGLE: AtomicBool = AtomicBool::new(false);
 
-/// The recorder's key was pressed (`morfin_host_hle`'s input, F8): start or
+/// the recorder's key was pressed (`morfin_host_hle`'s input, F8): start or
 /// stop continuous recording.
 pub fn key() {
     TOGGLE_ASKED.store(true, Relaxed);
@@ -1149,7 +1149,7 @@ struct Saves {
 
 static SAVES: Mutex<Saves> = Mutex::new(Saves { written: 0, armed_at: 0 });
 
-/// After the title's present of `frame` and the host's: the frame's
+/// after the title's present of `frame` and the host's: the frame's
 /// ordinals, the flash detector, the keys, a save, the toggle's frames.
 pub(crate) fn presented(frame: u64) {
     let Some(c) = config() else { return };
@@ -1160,13 +1160,13 @@ pub(crate) fn presented(frame: u64) {
         let f = frame_in(into, frame);
         f.present = Some(PRESENT_AT.load(Relaxed));
         f.host_present = Some(host_present);
-        // Also where no watched execution is submitted (`submitted` trims
+        // also where no watched execution is submitted (`submitted` trims
         // too): the ring holds the frames kept and the one in hand.
         while frames.ring.len() > RING_FRAMES + 1 {
             frames.ring.pop_front();
         }
     }
-    // What was left on lists never submitted.
+    // what was left on lists never submitted.
     {
         let mut pending = lock(&PENDING);
         if let Some(p) = pending.as_mut() {
@@ -1220,7 +1220,7 @@ fn trigger(frame: u64, why: String, named: u64) {
     }
 }
 
-/// The folder records go under: the run's capture folder, else the data
+/// the folder records go under: the run's capture folder, else the data
 /// folder, else the working folder.
 fn base() -> PathBuf {
     crate::capture::folder()
@@ -1230,10 +1230,10 @@ fn base() -> PathBuf {
 }
 
 // ----------------------------------------------------------------------------
-// The writer
+// the writer
 
 enum Job {
-    /// A file: an optional PRB1 header, then the bytes.
+    /// a file: an optional PRB1 header, then the bytes.
     Write(PathBuf, Option<[u32; 5]>, Vec<u8>),
     Append(PathBuf, String),
 }
@@ -1295,7 +1295,7 @@ fn append(path: &Path, text: &str) {
     let _ = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut f| f.write_all(text.as_bytes()));
 }
 
-/// The writer thread: every job queued, then the chunks that are ready. The
+/// the writer thread: every job queued, then the chunks that are ready. the
 /// jobs come first and all of them, so that a frame's index lines are not
 /// kept waiting behind the chunks of the frames before it.
 fn write_loop(receive: &std::sync::mpsc::Receiver<Job>) {
@@ -1324,12 +1324,12 @@ fn write_loop(receive: &std::sync::mpsc::Receiver<Job>) {
     }
 }
 
-/// The toggle's chunks whose copies have all run on the card (or whose
+/// the toggle's chunks whose copies have all run on the card (or whose
 /// lists were never submitted): written out and given back to the pool.
-/// A chunk is written as one file, `pack-<n>.bin`, and each copy in it is a
+/// a chunk is written as one file, `pack-<n>.bin`, and each copy in it is a
 /// line of the folder's `packs.txt`: the copy's name as the index has it,
 /// the pack, the copy's first byte and length in it, and for a texture the
-/// five words a `PRB1` header holds. A file for each copy is some two
+/// five words a `PRB1` header holds. a file for each copy is some two
 /// hundred files a frame, and under Proton the writer makes a few hundred a
 /// second: the pool then stood full and ten frames in eleven were dropped.
 fn write_chunks() {
@@ -1345,7 +1345,7 @@ fn write_chunks() {
                 continue;
             }
             let given_up = now > sealed + GIVE_UP;
-            // A dropped copy is still the card's to write until its list ran.
+            // a dropped copy is still the card's to write until its list ran.
             let done = ch.entries.iter().all(|e| e.ordinal.map_or(given_up, |o| o <= finished));
             if done {
                 ch.writing = true;
@@ -1395,9 +1395,9 @@ fn write_chunks() {
 }
 
 // ----------------------------------------------------------------------------
-// The ring's save
+// the ring's save
 
-/// The list a save reads the ring back with, and the read-back buffer.
+/// the list a save reads the ring back with, and the read-back buffer.
 struct Saver {
     list: HostList,
     staging: ID3D12Resource,
@@ -1433,7 +1433,7 @@ fn save(frame: u64, named: u64, n: u32, why: &str) {
         tracing::warn!(error = %e, folder = %folder.display(), "pass recorder: no folder for the save");
         return;
     }
-    // The ring's copies still there: (byte in the ring, bytes, file, header).
+    // the ring's copies still there: (byte in the ring, bytes, file, header).
     let mut reads: Vec<(u64, u64, PathBuf, Option<[u32; 5]>)> = Vec::new();
     let valid = |pos: u64| head <= pos + cap;
     for f in &frames {
@@ -1477,9 +1477,9 @@ fn save(frame: u64, named: u64, n: u32, why: &str) {
     );
 }
 
-/// Reads `reads` back from `ring` in batches through the read-back buffer,
+/// reads `reads` back from `ring` in batches through the read-back buffer,
 /// each batch a list run and waited for; hands the bytes to the writer.
-/// The copies read back.
+/// the copies read back.
 fn read_back(ring: &ID3D12Resource, reads: &[(u64, u64, PathBuf, Option<[u32; 5]>)]) -> usize {
     let Some(host) = crate::host::host() else { return 0 };
     let mut saver = lock(&SAVER);
@@ -1497,7 +1497,7 @@ fn read_back(ring: &ID3D12Resource, reads: &[(u64, u64, PathBuf, Option<[u32; 5]
     let mut done = 0;
     let mut i = 0;
     while i < reads.len() {
-        // A batch: what fits the staging buffer; a copy larger than it alone,
+        // a batch: what fits the staging buffer; a copy larger than it alone,
         // through a buffer of its own.
         let mut end = i;
         let mut used = 0u64;
@@ -1545,8 +1545,8 @@ fn read_back(ring: &ID3D12Resource, reads: &[(u64, u64, PathBuf, Option<[u32; 5]
     done
 }
 
-/// The constants' title bytes of frame `f`'s executions, as raw files.
-/// A frame's constants as the title had them at the bind and at the
+/// the constants' title bytes of frame `f`'s executions, as raw files.
+/// a frame's constants as the title had them at the bind and at the
 /// submission: one file, `f<frame>-consts.bin`, each range a line of
 /// `packs.txt` as a chunk's copies are ([`write_chunks`]).
 fn constant_files(folder: &Path, f: &Frame) {
@@ -1573,7 +1573,7 @@ fn constant_files(folder: &Path, f: &Frame) {
     }
 }
 
-/// The index's text for `frames`. `valid`: for the ring, whether a copy at
+/// the index's text for `frames`. `valid`: for the ring, whether a copy at
 /// a stream position is still there; `dropped`: for the toggle, the frames
 /// (at recording) whose copies were dropped.
 fn index_text(frames: &[Frame], kind: &str, why: &str, valid: Option<&dyn Fn(u64) -> bool>, dropped: &[u64]) -> String {
@@ -1610,7 +1610,7 @@ fn index_text(frames: &[Frame], kind: &str, why: &str, valid: Option<&dyn Fn(u64
     let name = |e: &Exec, d: &Dest, tail: String| -> String {
         let there = match (d, valid) {
             (Dest::Ring { pos, .. }, Some(v)) => v(*pos),
-            // Recorded for continuous recording that ended before its list's
+            // recorded for continuous recording that ended before its list's
             // submission: never written.
             (Dest::Pool { .. }, Some(_)) => false,
             _ => true,
@@ -1698,7 +1698,7 @@ fn index_text(frames: &[Frame], kind: &str, why: &str, valid: Option<&dyn Fn(u64
 }
 
 // ----------------------------------------------------------------------------
-// The toggle
+// the toggle
 
 struct Session {
     folder: PathBuf,
@@ -1740,7 +1740,7 @@ fn toggle_on(c: &Config, frame: u64) {
     let header = index_text(&[], "continuous recording", &format!("from frame {first}"), None, &[]);
     send(Job::Write(folder.join("index.txt"), None, header.into_bytes()));
     *lock(&SESSION) = Some(Session { folder: folder.clone(), first });
-    // Writer started before any chunk is sealed.
+    // writer started before any chunk is sealed.
     let _ = writer();
     TOGGLE.store(true, Relaxed);
     tracing::debug!(
@@ -1753,7 +1753,7 @@ fn toggle_on(c: &Config, frame: u64) {
 fn toggle_off(frame: u64, why: &str) {
     TOGGLE.store(false, Relaxed);
     with_alloc(seal);
-    // The frames left: closed as they are (their executions were recorded
+    // the frames left: closed as they are (their executions were recorded
     // before the toggle went off).
     close_toggle_frames(u64::MAX);
     let s = lock(&SESSION).take();
@@ -1768,7 +1768,7 @@ fn toggle_off(frame: u64, why: &str) {
     }
 }
 
-/// The toggle's frames up to `upto`, all of whose lists were submitted: their
+/// the toggle's frames up to `upto`, all of whose lists were submitted: their
 /// lines appended to the session's index, their constants written.
 fn close_toggle_frames(upto: u64) {
     let Some(folder) = session_folder() else { return };
@@ -1790,13 +1790,13 @@ fn close_toggle_frames(upto: u64) {
 }
 
 // ----------------------------------------------------------------------------
-// The flash detector
+// the flash detector
 
 struct Slot {
     buffer: ID3D12Resource,
     bytes: u64,
     frame: u64,
-    /// The submission that copies the rows (0: not sent yet).
+    /// the submission that copies the rows (0: not sent yet).
     ordinal: u64,
     pending: bool,
     width: u32,
@@ -1807,15 +1807,15 @@ struct Slot {
 #[derive(Default)]
 struct Rows {
     slots: Vec<Slot>,
-    /// The slot the present in hand recorded into.
+    /// the slot the present in hand recorded into.
     last: Option<usize>,
-    /// Block means of the latest frames read, in frame order.
+    /// block means of the latest frames read, in frame order.
     history: VecDeque<(u64, Vec<f32>)>,
     said: bool,
 }
 
 static ROWS: Mutex<Option<Rows>> = Mutex::new(None);
-/// Read-back slots for the presented rows: a present's rows are read when
+/// read-back slots for the presented rows: a present's rows are read when
 /// its copy has run, up to this many presents later.
 const SLOTS: usize = 4;
 
@@ -1827,9 +1827,9 @@ fn bytes_per_texel(format: u32) -> Option<u64> {
     }
 }
 
-/// In the host's present list, with `texture` (the presented picture)
+/// in the host's present list, with `texture` (the presented picture)
 /// where a copy reads it: every Nth row copied into a read-back slot.
-/// Whether it was.
+/// whether it was.
 pub(crate) fn rows(list: &ID3D12GraphicsCommandList, texture: &ID3D12Resource, frame: u64) -> bool {
     if !config().is_some_and(|c| c.flash) {
         return false;
@@ -1857,7 +1857,7 @@ pub(crate) fn rows(list: &ID3D12GraphicsCommandList, texture: &ID3D12Resource, f
     let at = match fitting {
         Some(at) => at,
         None => {
-            // A new slot, or one too small made again.
+            // a new slot, or one too small made again.
             let room = if r.slots.len() < SLOTS { Some(r.slots.len()) } else { r.slots.iter().position(|s| !s.pending) };
             let Some(room) = room else {
                 add(at::ROWS_BUSY, 1);
@@ -1910,7 +1910,7 @@ pub(crate) fn rows(list: &ID3D12GraphicsCommandList, texture: &ID3D12Resource, f
     true
 }
 
-/// The present list [`rows`] recorded into was sent: `flown`, the
+/// the present list [`rows`] recorded into was sent: `flown`, the
 /// submission it flies as, or 0 if it was run and waited for.
 pub(crate) fn rows_sent(recorded: bool, flown: u64) {
     if !recorded {
@@ -1924,7 +1924,7 @@ pub(crate) fn rows_sent(recorded: bool, flown: u64) {
     }
 }
 
-/// A 16-bit float.
+/// a 16-bit float.
 fn half(h: u16) -> f32 {
     let (sign, exp, man) = (u32::from(h >> 15), u32::from((h >> 10) & 0x1f), u32::from(h & 0x3ff));
     let magnitude = match exp {
@@ -1952,7 +1952,7 @@ fn luma(format: u32, p: &[u8]) -> f32 {
     }
 }
 
-/// The rows read back so far reduced to block means, and the newest three
+/// the rows read back so far reduced to block means, and the newest three
 /// frames compared: a flash's frame, its blocks and its score.
 fn flash_poll() -> Option<(u64, u32, f32)> {
     let finished = crate::host::finished();
@@ -2024,9 +2024,9 @@ fn flash_poll() -> Option<(u64, u32, f32)> {
 }
 
 // ----------------------------------------------------------------------------
-// The report
+// the report
 
-/// The report's line, per frame.
+/// the report's line, per frame.
 pub(crate) fn line(frames: f64) {
     if !on() {
         return;

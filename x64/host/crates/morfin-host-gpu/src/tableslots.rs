@@ -2,17 +2,17 @@
 //! what the title's record of each slot names when the title hands the
 //! table to the card.
 //!
-//! A program that takes a texture's slot number from data samples whatever
+//! a program that takes a texture's slot number from data samples whatever
 //! that slot shows: neither the console's code nor its translation tests
 //! the slot (the resolve programs read the hit geometry's material table).
-//! The title's one pool
+//! the title's one pool
 //! serves texture, buffer and constant views, so a table that names a slot
 //! after its view was freed names, once the pool has handed the slot out
 //! again, a view of any kind.
 //!
-//! The title names a table for the card at two places: a draw's bind
+//! the title names a table for the card at two places: a draw's bind
 //! (`gbuf_material_bind_instances_q`) and a ray-tracing hit record
-//! (`sub_144EE0570`, the record's +64). At each, every slot of the table is
+//! (`sub_144EE0570`, the record's +64). at each, every slot of the table is
 //! counted by what its record names then ([`table`]), and a table entry
 //! whose slot names no texture is said once, then kept with the frames it
 //! was seen in ([`line`]).
@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use crate::descriptor::{Named, View};
 
-/// Where the title named the table.
+/// where the title named the table.
 pub const BIND: usize = 0;
 pub const HIT: usize = 1;
 const PLACES: [&str; 2] = ["a draw's bind", "a hit record"];
@@ -50,32 +50,32 @@ const KINDS: [&str; 10] = [
     "no slot of the view heap",
 ];
 
-/// Since the last line, by place: tables looked at, then their entries by
+/// since the last line, by place: tables looked at, then their entries by
 /// kind.
 static TABLES: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static ENTRIES: [[AtomicU64; KINDS.len()]; 2] = [const { [const { AtomicU64::new(0) }; KINDS.len()] }; 2];
 
-/// A table entry whose slot named no texture: the place, the table, the
+/// a table entry whose slot named no texture: the place, the table, the
 /// entry, the slot and the kind.
 type Key = (u8, usize, u16, u32, u8);
 
 struct Seen {
-    /// The frames of the first and the last sight, and the sights.
+    /// the frames of the first and the last sight, and the sights.
     frames: [u64; 2],
     times: u64,
     material: usize,
 }
 
-/// The entries kept at most; past it they are only counted.
+/// the entries kept at most; past it they are only counted.
 const KEPT: usize = 1 << 16;
-/// The lines said of each kind at an entry's first sight.
+/// the lines said of each kind at an entry's first sight.
 const SAID: u64 = 80;
 
 static SEEN: Mutex<Option<std::collections::HashMap<Key, Seen>>> = Mutex::new(None);
 static SAID_OF: [AtomicU64; KINDS.len()] = [const { AtomicU64::new(0) }; KINDS.len()];
 static NOT_KEPT: AtomicU64 = AtomicU64::new(0);
 
-/// What the record at `handle` names, and the words to say of it.
+/// what the record at `handle` names, and the words to say of it.
 fn kind(handle: u64) -> (usize, String) {
     const BUFFER_DIMENSION: u32 = 1;
     match crate::descriptor::named(handle) {
@@ -116,7 +116,7 @@ fn kind(handle: u64) -> (usize, String) {
     }
 }
 
-/// The title named the table at `table` of `material` for the card at
+/// the title named the table at `table` of `material` for the card at
 /// `place`: its entries are the slots `slots`, numbered from the record at
 /// `base` in steps of the view heap's.
 pub fn table(place: usize, material: usize, table: usize, base: u64, slots: &[u32]) {
@@ -159,7 +159,7 @@ pub fn table(place: usize, material: usize, table: usize, base: u64, slots: &[u3
     }
 }
 
-/// The report's line: per frame and place, the tables looked at and their
+/// the report's line: per frame and place, the tables looked at and their
 /// entries by kind; then the entries that named no texture since the
 /// start, by kind, with those seen over the most frames.
 pub(crate) fn line(frames: f64) {
@@ -190,7 +190,7 @@ pub(crate) fn line(frames: f64) {
     let mut count = [[0u64; 2]; KINDS.len()];
     for (key, s) in seen {
         count[usize::from(key.4)][0] += 1;
-        // Seen in the last 600 frames.
+        // seen in the last 600 frames.
         count[usize::from(key.4)][1] += u64::from(now.saturating_sub(s.frames[1]) < 600);
     }
     let by: Vec<String> = count

@@ -1,6 +1,6 @@
-//! Host-side panels blended over the completed back buffer, including frame
-//! generation presents. While hidden, the present only reads one flag.
-//! F9 and F10 share a drawing worker. The small notices fit around the
+//! host-side panels blended over the completed back buffer, including frame
+//! generation presents. while hidden, the present only reads one flag.
+//! F9 and F10 share a drawing worker. the small notices fit around the
 //! panels actually drawn on this frame.
 
 pub mod advisor;
@@ -19,7 +19,7 @@ pub(crate) use places::{hide_alert, hide_corner, hide_top, menu_shown, show_noti
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// The version of the running `vodka.exe`, for the panels. Set once at start.
+/// the version of the running `vodka.exe`, for the panels. set once at start.
 static VERSION: OnceLock<String> = OnceLock::new();
 
 pub fn set_version(version: &str) {
@@ -34,12 +34,12 @@ pub fn version() -> &'static str {
 
 static PANEL_PERCENT: AtomicU32 = AtomicU32::new(100);
 
-/// Resize the F9 panel on its next drawing, within 75% to 200%.
+/// resize the F9 panel on its next drawing, within 75% to 200%.
 pub fn ask_panel_scale(percent: u32) {
     PANEL_PERCENT.store(percent.clamp(75, 200), Ordering::Relaxed);
 }
 
-/// The requested F9 size before fitting the panel to the output.
+/// the requested F9 size before fitting the panel to the output.
 pub fn panel_scale() -> u32 {
     PANEL_PERCENT.load(Ordering::Relaxed)
 }
@@ -67,7 +67,7 @@ impl PanelPosition {
 
 static POSITION: AtomicU32 = AtomicU32::new(PanelPosition::TopRight as u32);
 static MENU_PERCENT: AtomicU32 = AtomicU32::new(100);
-// Match the default used when the settings menu resets panel opacity.
+// match the default used when the settings menu resets panel opacity.
 static OPACITY: AtomicU32 = AtomicU32::new(80);
 
 pub fn ask_panel_position(position: PanelPosition) {

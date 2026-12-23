@@ -1,13 +1,13 @@
 //! Diagnostics: the peds' sun-tan textures as a run shows them.
 //!
-//! The title keeps a pool of two 256x256 R10G10B10A2 textures with
+//! the title keeps a pool of two 256x256 R10G10B10A2 textures with
 //! unordered access, created with no contents.
-//! A ped that takes one has it cleared by one compute pass
+//! a ped that takes one has it cleared by one compute pass
 //! (later passes update it), and the ped's skin draws read it; a ped with
-//! none reads a fallback texture. A texture read before any pass wrote it
+//! none reads a fallback texture. a texture read before any pass wrote it
 //! shows whatever the host made it with.
 //!
-//! Counted here per such texture: draws that read it and commands that
+//! counted here per such texture: draws that read it and commands that
 //! write it through unordered access, per frame; when each began (by
 //! frame, to set beside saved frames); reads before any write.
 
@@ -20,10 +20,10 @@ use windows::Win32::Graphics::Direct3D12::{
 
 #[derive(Default)]
 struct Seen {
-    /// Since the last line.
+    /// since the last line.
     reads: u64,
     writes: u64,
-    /// Since the texture was first seen.
+    /// since the texture was first seen.
     all_reads: u64,
     all_writes: u64,
     unwritten_reads: u64,
@@ -35,11 +35,11 @@ struct Seen {
 
 static SEEN: Mutex<Option<HashMap<usize, Seen>>> = Mutex::new(None);
 
-/// A stretch of frames with no read (or no write) after which the next one
+/// a stretch of frames with no read (or no write) after which the next one
 /// is logged as beginning again.
 const GAP: u64 = 16;
 
-/// Whether `desc` is a sun-tan texture's: 256x256, one mip, a 10:10:10:2
+/// whether `desc` is a sun-tan texture's: 256x256, one mip, a 10:10:10:2
 /// format (typeless, unorm or uint), unordered access allowed.
 fn is(desc: &D3D12_RESOURCE_DESC) -> bool {
     desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
@@ -59,7 +59,7 @@ fn with(resource: usize, desc: &D3D12_RESOURCE_DESC, f: impl FnOnce(&mut Seen, u
     f(seen.get_or_insert_with(HashMap::new).entry(resource).or_default(), frame);
 }
 
-/// A draw or dispatch reads texture `resource` (the title's object) through
+/// a draw or dispatch reads texture `resource` (the title's object) through
 /// a shader resource view.
 pub(crate) fn read(resource: usize, desc: &D3D12_RESOURCE_DESC) {
     with(resource, desc, |s, frame| {
@@ -83,7 +83,7 @@ pub(crate) fn read(resource: usize, desc: &D3D12_RESOURCE_DESC) {
     });
 }
 
-/// A command writes texture `resource` through an unordered access view.
+/// a command writes texture `resource` through an unordered access view.
 pub(crate) fn written(resource: usize, desc: &D3D12_RESOURCE_DESC) {
     with(resource, desc, |s, frame| {
         if s.first_write.is_none() || frame > s.last_write + GAP {
@@ -103,7 +103,7 @@ pub(crate) fn written(resource: usize, desc: &D3D12_RESOURCE_DESC) {
     });
 }
 
-/// The lines, per frame: one per texture seen.
+/// the lines, per frame: one per texture seen.
 pub(crate) fn line(frames: f64) {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let Some(seen) = seen.as_mut() else {

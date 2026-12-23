@@ -2,75 +2,75 @@
 //! written down, chosen by trying both while the title runs.
 //!
 //! Why: testers' A/Bs of the deferral (larpcity/larp#2837) split by machine.
-//! Where cores sit idle (an 18-core Xeon, 12- and 16-core Ryzens under
+//! where cores sit idle (an 18-core Xeon, 12- and 16-core Ryzens under
 //! Linux, X3D parts) our threads take the translation off the title's
-//! render workers and frames are 12-24% shorter. Where the title already
+//! render workers and frames are 12-24% shorter. where the title already
 //! keeps the cores busy (a 5700G, a 5900X under Windows with an RTX 4090),
 //! our threads compete with the title's, the submission waits for a list a
 //! descheduled thread of ours holds, and frames come long and short in turn.
-//! Neither core counts nor cache sizes told the two apart beforehand; the
+//! neither core counts nor cache sizes told the two apart beforehand; the
 //! frames themselves do.
 //!
 //! How: the lists are always written down (`thin`); what changes is who
-//! translates a chunk handed over. Deferring, threads of ours do; not, the
+//! translates a chunk handed over. deferring, threads of ours do; not, the
 //! title's thread that recorded it does, at once, as before the deferral
-//! (`Front::hand_over`). The switch takes effect at the next chunk, keeps
+//! (`Front::hand_over`). the switch takes effect at the next chunk, keeps
 //! the chunks of a list in order (a list already with a thread of ours
 //! stays with it) and needs no other change to a list.
 //!
 //! [`Adapt`] tries each way for a [`WINDOW`] in turn, [`PAIRS`] times, then
 //! keeps the faster for [`HOLD`] and tries again ([`RETRY`] after a trial
-//! that could compare too few pairs). A window is scored by its
+//! that could compare too few pairs). a window is scored by its
 //! mean frame time, plus half the mean change from one frame to the next
 //! (uneven frames count against a way even when the mean is shorter), plus a
 //! quarter of how far its longest frame lies above the mean (a way that
 //! hitches loses though its mean is shorter: the window's longest of ~30-60
-//! frames is its p97-p98). Only
+//! frames is its p97-p98). only
 //! neighbouring windows of a like load are compared (draws a frame within
-//! [`LIKE_DRAWS`]), as the title's load moves with the camera. Deferring is
+//! [`LIKE_DRAWS`]), as the title's load moves with the camera. deferring is
 //! kept only if it wins by [`MARGIN`] in most pairs; a tie keeps the title's
 //! threads, which costs less processor time.
 
 use std::time::{Duration, Instant};
 
-/// How long each way is tried at a time.
+/// how long each way is tried at a time.
 pub(super) const WINDOW: Duration = Duration::from_millis(1000);
-/// What of a window is not counted: lists recorded before the switch are
+/// what of a window is not counted: lists recorded before the switch are
 /// still being submitted.
 const SETTLE: Duration = Duration::from_millis(200);
 /// Windows of each way per trial.
 pub(super) const PAIRS: usize = 6;
-/// How long the better way is kept before the next trial.
+/// how long the better way is kept before the next trial.
 pub(super) const HOLD: Duration = Duration::from_secs(60);
-/// After a trial that could compare too few pairs (menus, a loading screen),
+/// after a trial that could compare too few pairs (menus, a loading screen),
 /// how long until the next: not [`HOLD`], which kept the title's threads for
 /// the first ~33 s in the world after every start (JokieDev on #3863, -12%).
 pub(super) const RETRY: Duration = Duration::from_secs(5);
-/// Neighbouring windows are compared only if their draws a frame are within
+/// neighbouring windows are compared only if their draws a frame are within
 /// this share of each other.
 const LIKE_DRAWS: f64 = 0.20;
-/// Below this many draws a frame (menus, loading screens) a window says
+/// below this many draws a frame (menus, loading screens) a window says
 /// nothing about the world and is not counted.
 const FEW_DRAWS: f64 = 500.0;
-/// The share by which deferring must score better in a pair to count as a
+/// the share by which deferring must score better in a pair to count as a
 /// win.
 const MARGIN: f64 = 0.03;
-/// The weight of the frame-to-frame change in a window's score.
+/// the weight of the frame-to-frame change in a window's score.
 const UNEVEN: f64 = 0.5;
-/// The weight of the longest frame's distance above the mean.
+/// the weight of the longest frame's distance above the mean.
 const TAIL: f64 = 0.25;
 
-/// A window's frames.
+/// a window's frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Window {
     frames: u32,
-    /// Sum of the frame times, ms.
+    /// sum of the frame times, ms.
     ms: f64,
-    /// Sum of the changes from one frame time to the next, ms.
+    /// sum of the changes from one frame time to the next, ms.
     steps: f64,
     steps_n: u32,
     draws: f64,
-    /// The longest frame, ms.
+    /// the longest frame, ms.
     worst: f64,
     last_ms: Option<f64>,
 }
@@ -91,7 +91,7 @@ impl Window {
         self.draws / f64::from(self.frames.max(1))
     }
 
-    /// Mean frame time, plus [`UNEVEN`] times the mean change from one frame
+    /// mean frame time, plus [`UNEVEN`] times the mean change from one frame
     /// to the next, plus [`TAIL`] times the longest frame's distance above the
     /// mean, ms; `None` if the window says nothing.
     fn score(&self) -> Option<f64> {
@@ -104,14 +104,14 @@ impl Window {
     }
 }
 
-/// What a trial found.
+/// what a trial found.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Verdict {
     pub(super) defer: bool,
-    /// Pairs compared, and of them those deferring won.
+    /// pairs compared, and of them those deferring won.
     pub(super) pairs: usize,
     pub(super) wins: usize,
-    /// Median over the pairs of the score with our threads over the score
+    /// median over the pairs of the score with our threads over the score
     /// without (below 1: deferring better).
     pub(super) ratio: f64,
 }
@@ -122,7 +122,7 @@ impl Verdict {
     }
 }
 
-/// Decides from pairs of (deferring, not) windows.
+/// decides from pairs of (deferring, not) windows.
 pub(super) fn verdict(pairs: &[(Window, Window)]) -> Verdict {
     let mut ratios: Vec<f64> = pairs
         .iter()
@@ -136,7 +136,7 @@ pub(super) fn verdict(pairs: &[(Window, Window)]) -> Verdict {
     ratios.sort_by(f64::total_cmp);
     let n = ratios.len();
     let ratio = if n == 0 { 1.0 } else if n % 2 == 1 { ratios[n / 2] } else { (ratios[n / 2 - 1] + ratios[n / 2]) / 2.0 };
-    // Most pairs, and at least half the trial's (a trial of few usable
+    // most pairs, and at least half the trial's (a trial of few usable
     // pairs keeps the title's threads).
     let defer = n * 2 >= PAIRS && wins * 2 > n && ratio < 1.0 - MARGIN;
     Verdict { defer, pairs: n, wins, ratio }
@@ -147,11 +147,11 @@ enum Phase {
     /// Trying: the window under way, deferring or not, and the windows so
     /// far (deferring's waits for its pair).
     Trying { since: Instant, defer: bool, window: Window, waiting: Option<Window>, pairs: Vec<(Window, Window)> },
-    /// Keeping a way until `until`.
+    /// keeping a way until `until`.
     Keeping { until: Instant },
 }
 
-/// The controller: told of each presented frame, says which way to
+/// the controller: told of each presented frame, says which way to
 /// translate.
 #[derive(Debug)]
 pub(super) struct Adapt {
@@ -162,7 +162,7 @@ pub(super) struct Adapt {
 }
 
 impl Adapt {
-    /// Starts trying at `now`, deferring first.
+    /// starts trying at `now`, deferring first.
     pub(super) fn new(now: Instant) -> Self {
         Adapt {
             defer: true,
@@ -172,12 +172,12 @@ impl Adapt {
         }
     }
 
-    /// Whether threads of ours translate now.
+    /// whether threads of ours translate now.
     pub(super) fn defer(&self) -> bool {
         self.defer
     }
 
-    /// A frame presented at `now`, with `drawn` draws counted so far. A
+    /// a frame presented at `now`, with `drawn` draws counted so far. a
     /// verdict when a trial ends.
     pub(super) fn frame(&mut self, now: Instant, drawn: u64) -> Option<Verdict> {
         let last = self.last.replace(now);
@@ -202,7 +202,7 @@ impl Adapt {
                     && last.saturating_duration_since(*since) >= SETTLE
                     && last <= now && into <= WINDOW
                 {
-                    // Score only intervals that started after settling.
+                    // score only intervals that started after settling.
                     window.add(now.saturating_duration_since(last).as_secs_f64() * 1000.0, draws);
                 }
                 if into < WINDOW {
@@ -233,7 +233,7 @@ impl Adapt {
 mod tests {
     use super::*;
 
-    /// Frames of `ms` each (alternating `ms + jitter` and `ms - jitter`) with
+    /// frames of `ms` each (alternating `ms + jitter` and `ms - jitter`) with
     /// `draws` draws, deferring or not, for `secs` seconds from `at`.
     fn run(a: &mut Adapt, at: &mut Instant, drawn: &mut u64, secs: f64, frame: impl Fn(bool, u64) -> (f64, u64)) -> Vec<Verdict> {
         let end = *at + Duration::from_secs_f64(secs);
@@ -271,7 +271,7 @@ mod tests {
             a.frame(start + Duration::from_millis(ms), 6000 * i as u64);
         }
         let Phase::Trying { window, waiting: Some(previous), .. } = &a.phase else { panic!("no switch") };
-        assert_eq!(previous.frames, 2); // The interval ending at 1010 ms ran past WINDOW.
+        assert_eq!(previous.frames, 2); // the interval ending at 1010 ms ran past WINDOW.
         assert_eq!((window.frames, window.ms, window.draws, window.steps_n), (1, 20.0, 6000.0, 0));
     }
 
@@ -298,7 +298,7 @@ mod tests {
 
     #[test]
     fn a_shorter_mean_with_frames_long_and_short_in_turn_loses() {
-        // The 5900X + RTX 4090 report: deferring a little shorter on average
+        // the 5900X + RTX 4090 report: deferring a little shorter on average
         // but each frame 35 ms off the one before.
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn a_tie_keeps_the_titles_threads() {
-        // At a frame-rate cap both ways give the same frames.
+        // at a frame-rate cap both ways give the same frames.
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
         let v = run(&mut a, &mut at, &mut drawn, 14.0, |_, _| (16.7, 7000));
@@ -347,7 +347,7 @@ mod tests {
         let menus = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 10.0 } else { 16.0 }, 120));
         assert_eq!(menus[0].pairs, 0, "{menus:?}");
         assert_eq!(menus[0].pause(), Duration::from_secs(5));
-        // In the world, well inside HOLD: a real trial has decided already.
+        // in the world, well inside HOLD: a real trial has decided already.
         let world = run(&mut a, &mut at, &mut drawn, 20.0, |defer, _| (if defer { 25.0 } else { 33.0 }, 6000));
         assert_eq!(world.len(), 1, "{world:?}");
         assert_eq!(world[0].pause(), Duration::from_secs(60));
@@ -380,7 +380,7 @@ mod tests {
             switched |= !a.defer();
         }
         assert!(!switched);
-        // Then tried again, and the second trial ends with a verdict too.
+        // then tried again, and the second trial ends with a verdict too.
         let v = run(&mut a, &mut at, &mut drawn, 16.0, |defer, _| (if defer { 40.0 } else { 33.0 }, 6000));
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(!v[0].defer);

@@ -2,8 +2,8 @@
 //!
 //! D3D12.X records commands from code inlined into the title, which writes
 //! packets into the command list while its put pointer is below a limit and
-//! calls the list's method otherwise. Our lists keep the limits at zero, so
-//! every command arrives here as a call, to be run on host D3D12. The
+//! calls the list's method otherwise. our lists keep the limits at zero, so
+//! every command arrives here as a call, to be run on host D3D12. the
 //! title's GPU addresses are CPU addresses (console memory is unified).
 //!
 //! [`device`] is the device object titles create, [`dxgi`] its adapter side,
@@ -39,16 +39,16 @@ mod poolheap;
 mod ownedslab;
 mod directslab;
 pub mod heapfeed;
-/// What ends the host's render passes, counted.
+/// what ends the host's render passes, counted.
 #[cfg(feature = "diagnostics")]
 mod passes;
 pub mod pager;
 pub mod pieces;
-/// Streamed mip levels on the card, under handles (in the title's memory's place).
+/// streamed mip levels on the card, under handles (in the title's memory's place).
 pub mod mips;
 mod detile_gpu;
 mod bufobj;
-/// The title's freed view slots, held back from its pool while lists in flight can name them.
+/// the title's freed view slots, held back from its pool while lists in flight can name them.
 pub mod slotfree;
 /// Diagnostics: what each host descriptor shows, and those that show a destroyed object.
 mod shows;
@@ -75,7 +75,7 @@ mod constcheck;
 pub mod passrec;
 #[cfg(feature = "diagnostics")]
 mod copystat;
-/// The diagnostics build's counting allocator, for the binary to wrap its
+/// the diagnostics build's counting allocator, for the binary to wrap its
 /// own in.
 #[cfg(feature = "diagnostics")]
 pub use copystat::Counting;
@@ -157,7 +157,7 @@ pub use host::{
 };
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;
-/// For the runtime's changes of mapping (`morfin-host-hle` xmem): `f`, a call
+/// for the runtime's changes of mapping (`morfin-host-hle` xmem): `f`, a call
 /// that maps (`unmap` false) or takes away (true) a view of title memory,
 /// timed with our own memory-map calls in diagnostics builds.
 pub fn mapping_call<T>(unmap: bool, f: impl FnOnce() -> T) -> T {
@@ -168,15 +168,15 @@ pub fn mapping_call<T>(unmap: bool, f: impl FnOnce() -> T) -> T {
     };
     vmcalls::timed(f, |_| if unmap { vmcalls::Vm::Unmap } else { vmcalls::Vm::Map })
 }
-/// The runtime's memory-map calls other than mapping a view into a
+/// the runtime's memory-map calls other than mapping a view into a
 /// placeholder and taking one away ([`mapping_call`]).
 #[derive(Clone, Copy)]
 pub enum MappingCall {
-    /// Splitting a placeholder around a range before mapping a view there,
+    /// splitting a placeholder around a range before mapping a view there,
     /// or joining the placeholders a range lies over.
     Split,
 }
-/// For the runtime's other memory-map calls: `f`, a call of kind `kind`,
+/// for the runtime's other memory-map calls: `f`, a call of kind `kind`,
 /// timed with our own memory-map calls in diagnostics builds; `ok` says
 /// whether it did what it was asked (a split that failed is counted apart).
 pub fn mapping_call_of<T>(kind: MappingCall, f: impl FnOnce() -> T, ok: impl FnOnce(&T) -> bool) -> T {
@@ -188,7 +188,7 @@ pub fn mapping_call_of<T>(kind: MappingCall, f: impl FnOnce() -> T, ok: impl FnO
         MappingCall::Split => vmcalls::Vm::SplitFailed,
     })
 }
-/// Diagnostics, for the runtime's changes of mapping: counts `n` under
+/// diagnostics, for the runtime's changes of mapping: counts `n` under
 /// `what` (0 scattered mappings, 1 their pages, 2 their runs of addresses
 /// that follow one another, 3 pages mapped where they are shown already,
 /// 4 placeholder splits not made as the range was known to be one
@@ -199,7 +199,7 @@ pub fn mapping_note(what: usize, n: u64) {
     #[cfg(not(feature = "diagnostics"))]
     let _ = (what, n);
 }
-/// Where a change of title memory's mapping comes from ([`mapping_change`]).
+/// where a change of title memory's mapping comes from ([`mapping_change`]).
 #[derive(Clone, Copy)]
 pub enum MappingOrigin {
     /// `XMemMapPhysicalPages` called by `XMemMapPhysicalPagesScatter`, page

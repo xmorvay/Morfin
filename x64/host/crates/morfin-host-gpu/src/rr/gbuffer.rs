@@ -1,4 +1,4 @@
-//! Watches `OMSetRenderTargets` bindings to track the title's G-buffer pass at render
+//! watches `OMSetRenderTargets` bindings to track the title's G-buffer pass at render
 //! size (or any pass named by `MORFIN_RR_GBUFFER`), plus optional `MORFIN_RR_PROBE=<n>`
 //! binding dump to inspect target formats on unknown scenes/builds.
 
@@ -81,20 +81,20 @@ pub(crate) fn pass_key(formats: &[u32]) -> String {
     format!("pass:{}", formats.join("/"))
 }
 
-/// Whether a binding's pass key is wanted: by the first match's log line
-/// (until `logged`) or by an active probe. A matched G-buffer pass is bound
+/// whether a binding's pass key is wanted: by the first match's log line
+/// (until `logged`) or by an active probe. a matched G-buffer pass is bound
 /// each frame, and its key otherwise goes nowhere.
 fn should_format_pass_key(logged: bool, probe_active: bool) -> bool {
     !logged || probe_active
 }
 
-/// The probe observes all passes. Normal tracking needs a depth view and
+/// the probe observes all passes. normal tracking needs a depth view and
 /// exactly the configured number of color slots, including null slots.
 pub(crate) fn active(targets: usize, has_depth: bool) -> bool {
     probe_frames().is_some() || tracking_map(targets, has_depth && super::ready(), super::map).is_some()
 }
 
-// Only the parsed layout is fixed for the run. Recheck readiness at each
+// only the parsed layout is fixed for the run. recheck readiness at each
 // binding and again once the host views have been resolved.
 fn tracking_map<'a>(
     targets: usize,
@@ -198,7 +198,7 @@ impl Capture {
         frames: u64,
     ) -> Option<(u64, Probe)> {
         let mut guard = self.probe.lock().unwrap_or_else(|e| e.into_inner());
-        // A different thread may have finished between the binding check and this lock.
+        // a different thread may have finished between the binding check and this lock.
         if self.finished.load(Relaxed) {
             return None;
         }
@@ -258,7 +258,7 @@ fn record_probe(frame: u64, slots: &[Slot], depth_resource: usize, depth_format:
     }
 }
 
-/// Inspects an `OMSetRenderTargets` binding with `(resource_address, rtv_view_format)` per slot.
+/// inspects an `OMSetRenderTargets` binding with `(resource_address, rtv_view_format)` per slot.
 pub(crate) fn bound(slots: &[(usize, u32)], depth_resource: usize, depth_format: u32, complete: bool) {
     let eligible = complete && depth_resource != 0 && super::ready();
     let map = tracking_map(slots.len(), eligible, super::map).filter(|map| {

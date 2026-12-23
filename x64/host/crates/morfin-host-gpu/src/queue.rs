@@ -1,4 +1,4 @@
-//! Command queues. Submitted lists run on the host GPU and are waited for,
+//! command queues. submitted lists run on the host GPU and are waited for,
 //! so fence signals complete at once.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -29,86 +29,86 @@ pub(crate) struct QueueDesc {
     nodes: u32,
 }
 
-/// The title reads the list type right after the header.
+/// the title reads the list type right after the header.
 #[repr(C)]
 struct Queue {
     object: Object,
     kind: u32,
     desc: QueueDesc,
-    /// What the queue was given after a wait for a fence that had not been
+    /// what the queue was given after a wait for a fence that had not been
     /// reached, in order; it runs when the fence gets there.
     held: std::sync::Mutex<VecDeque<Held>>,
-    // Serializes guest queue calls across an early send and its tail.
-    // Workers and the held-queue drainer never acquire this mutex.
+    // serializes guest queue calls across an early send and its tail.
+    // workers and the held-queue drainer never acquire this mutex.
     order: std::sync::Mutex<()>,
 }
 const _: () = assert!(std::mem::offset_of!(Queue, kind) == 0x10);
 
-/// One thing a waiting queue holds back.
+/// one thing a waiting queue holds back.
 enum Held {
-    /// The queue waits for the fence to reach the value.
+    /// the queue waits for the fence to reach the value.
     Wait(crate::fence::FenceRef, u64),
-    /// A list of the next submission waits for a memory value.
+    /// a list of the next submission waits for a memory value.
     Value(crate::list::ValueWait),
-    /// A submission: the lists' host sides, taken from the title's lists
+    /// a submission: the lists' host sides, taken from the title's lists
     /// (which it may reset meanwhile), and the order they run in; and per
     /// host queue (`crate::queues`) the fence value from which the card has
     /// run what came before the bottom-of-pipe write that met a wait before
     /// it ([`value_met`]; 0: none).
     Run(Vec<crate::list::Detached>, Vec<usize>, [u64; 2]),
-    /// A signal of the queue's, due after what it holds before it.
+    /// a signal of the queue's, due after what it holds before it.
     Signal(crate::fence::FenceRef, u64),
 }
 
-/// The queues that hold something (their addresses). A queue is taken off
+/// the queues that hold something (their addresses). a queue is taken off
 /// it and freed with this lock and [`RELEASING`] held ([`release`]): who
 /// reads a queue through it holds one of the two.
 static WAITING: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
-/// Lock-free mirror of `WAITING.len()` so `release_held()` skips the mutex
+/// lock-free mirror of `WAITING.len()` so `release_held()` skips the mutex
 /// completely when no queue is waiting.
 static WAITING_LEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-// A second queue could mask a missing first-wait registration in these tests.
+// a second queue could mask a missing first-wait registration in these tests.
 #[cfg(test)]
 pub(crate) static QUEUE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// One pass of [`release_held`] at a time. A queue's own submissions keep
+/// one pass of [`release_held`] at a time. a queue's own submissions keep
 /// their order without it: a pass holds the queue's `held` lock from
 /// taking a submission off its front until the submission is sent, so a
-/// second pass cannot send the one behind it first. What it orders is the
+/// second pass cannot send the one behind it first. what it orders is the
 /// pass's last word, [`STANDS_AT_VALUE`]: each pass says whether a queue
 /// is left standing at an unmet memory value, and with two passes at once
 /// an older pass's "no" could land after a newer pass's "yes", and the
 /// watcher ([`watch_values`]) would sleep while a queue stands at the gate.
-/// It is held for the whole pass, waits for the card included, and is not
+/// it is held for the whole pass, waits for the card included, and is not
 /// narrowed: every wait for the card inside a pass is also under the host's
 /// submission lock (a submission sent or waited for, a settle for a value
 /// wait), which any caller that could send work needs as well, so a
-/// narrower lock would free no one to send. It also keeps a queue from
+/// narrower lock would free no one to send. it also keeps a queue from
 /// being freed while a pass reads it from its copy of [`WAITING`]
 /// ([`release`]).
 static RELEASING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// Who waits to take [`RELEASING`] ([`RELEASE_WAITED`]'s places).
+/// who waits to take [`RELEASING`] ([`RELEASE_WAITED`]'s places).
 #[derive(Clone, Copy)]
 pub(crate) enum Releaser {
-    /// The title's queue calls: a submission, a wait, the release of a
+    /// the title's queue calls: a submission, a wait, the release of a
     /// queue.
     Queue = 0,
-    /// The title's present.
+    /// the title's present.
     Present = 1,
-    /// A fence set at once by a signal (`crate::fence`): the title's
+    /// a fence set at once by a signal (`crate::fence`): the title's
     /// signal on the fence, or a queue's that nothing holds back.
     Fence = 2,
-    /// The thread that looks at the queues after a landing
+    /// the thread that looks at the queues after a landing
     /// (`crate::host`).
     Helper = 3,
-    /// The thread that watches the memory value a queue stands at
+    /// the thread that watches the memory value a queue stands at
     /// ([`watch_values`]).
     Watcher = 4,
 }
 
-/// Since the last frame-rate line: microseconds spent waiting to take
+/// since the last frame-rate line: microseconds spent waiting to take
 /// [`RELEASING`], by [`Releaser`].
 static RELEASE_WAITED: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 
@@ -120,34 +120,34 @@ fn releasing(by: Releaser) -> std::sync::MutexGuard<'static, ()> {
     one
 }
 
-/// For the frame-rate line: [`RELEASE_WAITED`] since the last one, and
+/// for the frame-rate line: [`RELEASE_WAITED`] since the last one, and
 /// zeroed.
 pub(crate) fn release_waited() -> [u64; 5] {
     RELEASE_WAITED.each_ref().map(|w| w.swap(0, Ordering::Relaxed))
 }
 
-/// Whether a queue stands at a wait for a memory value that is not met
+/// whether a queue stands at a wait for a memory value that is not met
 /// ([`release_held`] says so each time it has looked), and the word for the
 /// thread that watches such memory ([`watch_values`]).
 static STANDS_AT_VALUE: (std::sync::Mutex<bool>, std::sync::Condvar) =
     (std::sync::Mutex::new(false), std::sync::Condvar::new());
 
-/// How often the memory of a value wait a queue stands at is read.
+/// how often the memory of a value wait a queue stands at is read.
 const VALUE_WATCH: std::time::Duration = std::time::Duration::from_micros(100);
 
-/// The thread that reads the memory value a queue stands at, while one
+/// the thread that reads the memory value a queue stands at, while one
 /// does, and has the queues looked at once it is met.
 ///
-/// A queue's wait for a memory value is the card's on the console: the
-/// card goes on when the value is there, whoever stored it. The title
+/// a queue's wait for a memory value is the card's on the console: the
+/// card goes on when the value is there, whoever stored it. the title
 /// stores one such value with its CPU, with no call of ours behind the
 /// store: its CPU gate word, by a job that nothing on its CPU waits for.
-/// Everything else that
+/// everything else that
 /// looks at the queues is a call of the title's or a landing of ours
 /// ([`release_held`]'s callers), and the title need not make one: its
 /// render thread, in a synchronous texture read-back, submits and then
 /// spins on its fence's memory, the signal of which the queue holds behind
-/// the gate's wait. With the store after the last look, no frame followed
+/// the gate's wait. with the store after the last look, no frame followed
 /// (five runs, the first frame of the world at a cap of
 /// 60).
 fn watch_values() {
@@ -161,7 +161,7 @@ fn watch_values() {
             }
         }
         std::thread::sleep(VALUE_WATCH);
-        // Without a wait for a lock a looker holds: it looks itself.
+        // without a wait for a lock a looker holds: it looks itself.
         let met = WAITING.try_lock().is_ok_and(|waiting| {
             waiting.iter().any(|&q| {
                 // SAFETY: a live queue: one is freed and taken off the list with the list locked ([`release`]).
@@ -183,7 +183,7 @@ fn watch_values() {
     }
 }
 
-/// Says whether a queue stands at an unmet wait for a memory value
+/// says whether a queue stands at an unmet wait for a memory value
 /// ([`STANDS_AT_VALUE`]), and starts the thread that watches for it.
 fn stands_at_value(stands: bool) {
     let mut now = lock(&STANDS_AT_VALUE.0);
@@ -207,31 +207,31 @@ fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-// Queues wait for fences, and a list is cut into host lists at its waits
+// queues wait for fences, and a list is cut into host lists at its waits
 // for memory values (`crate::list::cut`): a queue runs a submission part by
 // part ([`submit_cut`]), standing at each wait until the value is in
 // memory, with everything recorded before the wait run and its
 // bottom-of-pipe writes done, as on the console.
 //
-// Holding a submission whole made the title's queues wait for each other:
+// holding a submission whole made the title's queues wait for each other:
 // a graphics submission was held for a value a compute list writes, and
 // that compute list for a value an earlier list of the same graphics
-// submission writes. Nothing moved until the present forced it, and the
+// submission writes. nothing moved until the present forced it, and the
 // title reached its present only after waiting about 2.5 s, every frame
 // (four runs: 2.4-2.9 s from the last submission to the present call,
 // 13-32 ms before waits were honoured; the frame's main graphics
 // submissions, 88 lists, ran forced, the compute lists before them).
-// Held list by list a wait still held its whole list: the title's lists
+// held list by list a wait still held its whole list: the title's lists
 // are chains of jobs, each behind a wait for a value another queue's list
 // writes in the middle of its own chain (one frame: a compute
 // list of 433 commands with 13 waits; graphics lists of the form "341
 // dispatches, wait, draws"), so two lists each waited for a write behind
 // the other's wait and only the present moved them, in the wrong order.
 //
-// A present runs what queues still hold: a wait is not kept across frames.
+// a present runs what queues still hold: a wait is not kept across frames.
 
-// Keep diagnostics on the whole-call path so pass and capture inspection
-// still see every host list before detach. Submit-ahead owns its own FIFO.
+// keep diagnostics on the whole-call path so pass and capture inspection
+// still see every host list before detach. submit-ahead owns its own FIFO.
 fn pipeline_enabled() -> bool {
     !cfg!(feature = "diagnostics") && ThinBatch::prefix_enabled()
         && crate::host::late() && !crate::submitahead::on()
@@ -241,8 +241,8 @@ fn guest_order<'a>(this: This) -> Option<std::sync::MutexGuard<'a, ()>> {
     (!this.is_null() && pipeline_enabled()).then(|| lock(&queue(this).order))
 }
 
-/// One Execute call. Only the queue knows whether an early group can run.
-/// Keep the guest call ordered, but never hold READY, a recording lock,
+/// one Execute call. only the queue knows whether an early group can run.
+/// keep the guest call ordered, but never hold READY, a recording lock,
 /// queue.held or host.submitted while waiting for the remaining translators.
 pub(crate) struct ThinBatch<'a> {
     host: &'a crate::host::Host,
@@ -253,7 +253,7 @@ pub(crate) struct ThinBatch<'a> {
 
 impl ThinBatch<'_> {
     pub(crate) fn send_prefix(&mut self, lists: &[This]) {
-        // One nonempty native list is enough: this is the exact immediate
+        // one nonempty native list is enough: this is the exact immediate
         // group submit_cut would send, with no extra native submissions.
         if !lists.iter().any(|&l| crate::list::host_lists_of(l).iter().any(|h| h.has_gpu_work())) {
             return;
@@ -285,8 +285,8 @@ fn send_late(
     }
 }
 
-/// A submission to a queue whose lists are cut at their waits.
-/// The lists before the first one that waits run at once if the queue
+/// a submission to a queue whose lists are cut at their waits.
+/// the lists before the first one that waits run at once if the queue
 /// holds nothing; the rest goes behind what the queue holds, part by part
 /// (`crate::list::detach_parts`): the waits of a part, then its host
 /// lists. [`release_held`] runs the queue's line as far as the values are
@@ -303,12 +303,12 @@ fn submit_cut(this: This, lists: &[This], sent: usize) {
         crate::submitahead::push_lists(ahead, began);
         return;
     }
-    // A pipelined prefix still owns the queue order guard. Its tail
+    // a pipelined prefix still owns the queue order guard. its tail
     // needs held only when appending the detached parts below.
     let held = (sent == 0).then(|| lock(&queue(this).held));
     let first = if sent != 0 {
-        // The immediate group was already detached, and the suffix
-        // starts at the confirmed memory wait. Never rescan or replay it.
+        // the immediate group was already detached, and the suffix
+        // starts at the confirmed memory wait. never rescan or replay it.
         sent
     } else if held.as_ref().is_some_and(|q| q.is_empty()) {
         lists
@@ -339,15 +339,15 @@ fn submit_cut(this: This, lists: &[This], sent: usize) {
         } else {
             drop(held);
             execute_borrowed(host, &lists[..first]);
-            // They have run: their descriptor tables' slots are free again, as
-            // on the path without cuts ([`execute`]). This path replaced that
+            // they have run: their descriptor tables' slots are free again, as
+            // on the path without cuts ([`execute`]). this path replaced that
             // one without the call, so the lists that run at once kept their
             // slots until the title's reset and the ring ran out as before
             // (one run: 3,143 of 15,942 tables refused in one frame).
             crate::list::tables_done(&lists[..first]);
         }
     }
-    // An upscaler dispatch among them is the one the next present's frame
+    // an upscaler dispatch among them is the one the next present's frame
     // generation goes by, whether its list runs now or is held at a wait:
     // the present runs what the queues still hold before it shows anything.
     crate::dlssfg::submitted(lists);
@@ -373,13 +373,13 @@ fn submit_cut(this: This, lists: &[This], sent: usize) {
         }
         mark_waiting(this);
     }
-    // What ran may be what another queue waits for, and what was just
+    // what ran may be what another queue waits for, and what was just
     // given to the queue may be free to run already.
     release_held(false, Releaser::Queue);
 }
 
 /// `MORFIN_SUBMIT_AHEAD` (`crate::submitahead`): detached title submission sent on the layer thread.
-/// Ported from LarpCity PR #5706 (GPL-3.0-or-later), adapted to VODKA's
+/// ported from LarpCity PR #5706 (GPL-3.0-or-later), adapted to VODKA's
 /// queue (`VecDeque<Held>` with the `WAITING_LEN` mirror).
 pub(crate) struct Ahead {
     queue: usize,
@@ -445,7 +445,7 @@ impl Ahead {
     }
 }
 
-/// Keep the fast path in `release_held` in sync with every source of waits,
+/// keep the fast path in `release_held` in sync with every source of waits,
 /// including a queue waiting on its first fence (vodka-rdna 66a9a94).
 fn mark_waiting(this: This) {
     let mut waiting = lock(&WAITING);
@@ -455,7 +455,7 @@ fn mark_waiting(this: This) {
     }
 }
 
-/// Adds `what()` to what the queue holds, if it holds anything (it waits
+/// adds `what()` to what the queue holds, if it holds anything (it waits
 /// for a fence): whether it was added.
 fn hold(this: This, what: impl FnOnce() -> Held) -> bool {
     if this.is_null() {
@@ -469,8 +469,8 @@ fn hold(this: This, what: impl FnOnce() -> Held) -> bool {
     true
 }
 
-/// Runs what waiting queues hold as far as their fences have been reached
-/// (`all`: all of it), each queue's in the order it was given. Called
+/// runs what waiting queues hold as far as their fences have been reached
+/// (`all`: all of it), each queue's in the order it was given. called
 /// where a fence may have moved: after a signal and after a submission (a
 /// list's bottom-of-pipe write may be into a fence), never from inside
 /// one. `by` says who calls, for the count of waits to take
@@ -480,7 +480,7 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
         return;
     }
     // drain_held takes its snapshot under WAITING after acquiring
-    // RELEASING. A second check here would race the same removals.
+    // RELEASING. a second check here would race the same removals.
     let _zones = crate::submitzones::enter(crate::submitzones::Place::Release);
     // `MORFIN_OPT_RELEASE_HELD`: passes that do not wait for another.
     if crate::renderopt::release_held() {
@@ -495,13 +495,13 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
 /// pass that found [`RELEASING`] held and left; the holder, having let the
 /// lock go, finds it and runs one more pass (not forced).
 ///
-/// Nothing is lost: the flag is set (sequentially consistent) before the
+/// nothing is lost: the flag is set (sequentially consistent) before the
 /// failed try-lock, so the holder that made it fail lets the lock go after
 /// the set, and every holder reads the flag after letting the lock go; a
 /// holder clears it only right before a pass, which then sees what the
-/// flag was set for. A holder that finds the flag but cannot take the lock
+/// flag was set for. a holder that finds the flag but cannot take the lock
 /// again leaves it to the thread that has the lock, which reads the flag
-/// in its turn. Every holder of [`RELEASING`] does so ([`release`] too).
+/// in its turn. every holder of [`RELEASING`] does so ([`release`] too).
 static RECHECK: AtomicBool = AtomicBool::new(false);
 
 /// [`release_held`] with `MORFIN_OPT_RELEASE_HELD`: a title queue call, the
@@ -529,7 +529,7 @@ fn release_held_flagged(all: bool, by: Releaser) {
         if !RECHECK.load(Ordering::SeqCst) {
             break;
         }
-        // A rerun never forces: what was left for it is a speculative pass.
+        // a rerun never forces: what was left for it is a speculative pass.
         all = false;
         one = match RELEASING.try_lock() {
             Ok(g) => g,
@@ -541,9 +541,9 @@ fn release_held_flagged(all: bool, by: Releaser) {
     }
 }
 
-/// One pass over the waiting queues, [`RELEASING`] held by the caller.
+/// one pass over the waiting queues, [`RELEASING`] held by the caller.
 fn drain_held(all: bool) {
-    // Whether a queue is left standing at a memory value: the last pass
+    // whether a queue is left standing at a memory value: the last pass
     // over the queues says (it moves nothing).
     let mut at_value;
     loop {
@@ -576,7 +576,7 @@ fn drain_held(all: bool) {
                 match held.pop_front().expect("the queue holds the entry just checked") {
                     Held::Wait(..) => {}
                     Held::Value(wait) => {
-                        // The part behind the wait goes behind the write
+                        // the part behind the wait goes behind the write
                         // that meets it, on whichever host queue.
                         if let Some(after) = met
                             && let Some(Held::Run(_, _, behind)) = held.iter_mut().find(|h| matches!(h, Held::Run(..)))
@@ -585,7 +585,7 @@ fn drain_held(all: bool) {
                                 *b = (*b).max(a);
                             }
                         }
-                        // Passed at a present without being met: what the
+                        // passed at a present without being met: what the
                         // queue stood at.
                         if all && met.is_none() {
                             static SEEN: AtomicU64 = AtomicU64::new(0);
@@ -627,7 +627,7 @@ fn drain_held(all: bool) {
                         if crate::host::late()
                             && let Some(host) = crate::host::host()
                         {
-                            // Not waited for: the host keeps the lists
+                            // not waited for: the host keeps the lists
                             // until they are settled.
                             // SAFETY: a live queue, as above.
                             let kind = unsafe { (*(q as *const Queue)).kind };
@@ -647,7 +647,7 @@ fn drain_held(all: bool) {
                                     None => false,
                                 }
                             };
-                            // They have run: their host lists are used again.
+                            // they have run: their host lists are used again.
                             if ran {
                                 crate::list::recycle(lists, &order);
                             }
@@ -663,7 +663,7 @@ fn drain_held(all: bool) {
                             }
                         }
                     }
-                    // Behind what was sent to the card and not waited
+                    // behind what was sent to the card and not waited
                     // for, if anything was.
                     Held::Signal(fence, value) => {
                         if !crate::host::late_signal(fence.addr(), value) {
@@ -686,12 +686,12 @@ fn drain_held(all: bool) {
     stands_at_value(at_value);
 }
 
-/// What each waiting queue holds, for the stall report (`crate::stall`):
+/// what each waiting queue holds, for the stall report (`crate::stall`):
 /// its kind, what it stands at with the value there now, and what is
-/// behind that. A title thread that waits for a fence a queue holds a
+/// behind that. a title thread that waits for a fence a queue holds a
 /// signal of, before the present that would run the queue on, waits for
 /// good (the title's synchronous texture read-back does, in three runs).
-/// Looks without waiting: a lock found held is said.
+/// looks without waiting: a lock found held is said.
 pub(crate) fn held_report() -> Vec<String> {
     let Ok(waiting) = WAITING.try_lock() else {
         return vec!["queues: the list of waiting queues is locked".into()];
@@ -736,9 +736,9 @@ pub(crate) fn held_report() -> Vec<String> {
     lines
 }
 
-/// Whether a queue may pass `wait`: memory holds the value, or, with
+/// whether a queue may pass `wait`: memory holds the value, or, with
 /// submissions sent to the card without a wait (`crate::host::late`), it
-/// will once those in the air have run. If it may, per host queue the
+/// will once those in the air have run. if it may, per host queue the
 /// fence value from which the card has run what came before the
 /// bottom-of-pipe write that meets it (0: none), which the part behind the
 /// wait goes behind.
@@ -779,7 +779,7 @@ pub(crate) extern "system" fn create(
     object::hand_out(QUEUE, queue, iid, &QUEUE_IIDS, out)
 }
 
-/// The console's queue description: an engine or pipe and a queue on it
+/// the console's queue description: an engine or pipe and a queue on it
 /// in place of PC's priority and node mask.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -790,7 +790,7 @@ pub(crate) struct QueueDescX {
     queue: u32,
 }
 
-/// Device method `CreateCommandQueueX`. The host picks engines itself, so
+/// device method `CreateCommandQueueX`. the host picks engines itself, so
 /// the queue is created as on PC.
 pub(crate) extern "system" fn create_x(
     this: This,
@@ -820,13 +820,13 @@ extern "system" fn query(this: This, iid: *const Iid, out: *mut This) -> HRESULT
         out,
     )
 }
-/// The title's release of a queue reference. The last one frees the queue,
+/// the title's release of a queue reference. the last one frees the queue,
 /// which may still be in [`WAITING`]; whoever reads a queue through that
 /// list holds [`RELEASING`] (a pass of [`release_held`], from its copy of
 /// the list to its end) or the list's own lock (the memory value watcher,
-/// the stall report). So the last release takes both, in a pass's order,
+/// the stall report). so the last release takes both, in a pass's order,
 /// takes the queue off the list and frees it before either is let go: no
-/// one finds it there freed. A release that leaves a reference takes
+/// one finds it there freed. a release that leaves a reference takes
 /// neither.
 extern "system" fn release(this: This) -> u32 {
     let left = object::release_boxed_held::<Queue, _>(this, || {
@@ -845,7 +845,7 @@ extern "system" fn release(this: This) -> u32 {
     left
 }
 
-/// Own every part until the synchronous host wait has finished.
+/// own every part until the synchronous host wait has finished.
 fn execute_borrowed(host: &crate::host::Host, lists: &[This]) {
     let borrowed: smallvec::SmallVec<[_; 16]> =
         lists.iter().flat_map(|&list| crate::list::host_lists_of(list)).collect();
@@ -853,7 +853,7 @@ fn execute_borrowed(host: &crate::host::Host, lists: &[This]) {
     host.execute(&runs);
 }
 
-/// Runs the lists' host lists and waits for them (decision 0007). A queue
+/// runs the lists' host lists and waits for them (decision 0007). a queue
 /// that waits for a fence keeps them until the fence is reached.
 extern "system" fn execute(this: This, count: u32, lists: *const This) {
     if lists.is_null() {
@@ -863,7 +863,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
     if let Some(host) = crate::host::host() {
         // SAFETY: the title passes `count` lists.
         let lists = unsafe { std::slice::from_raw_parts(lists, count as usize) };
-        // Lists whose calls are written down: the lists of ours made from them.
+        // lists whose calls are written down: the lists of ours made from them.
         let made;
         let mut batch = None;
         let lists = if crate::list::thin_on() {
@@ -903,7 +903,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
         #[cfg(feature = "diagnostics")]
         crate::capture::op(this as usize, || {
             let kind = (!this.is_null()).then(|| queue(this).kind);
-            // The lists as the frame's other lines name them (their host sides).
+            // the lists as the frame's other lines name them (their host sides).
             let named: Vec<String> = lists
                 .iter()
                 .map(|&l| match crate::list::host_list(l) {
@@ -918,7 +918,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
         }
         execute_borrowed(host, lists);
         crate::list::tables_done(lists);
-        // What the lists wrote at the bottom of the pipe may be a fence
+        // what the lists wrote at the bottom of the pipe may be a fence
         // another queue waits for.
         release_held(false, Releaser::Queue);
         return;
@@ -930,7 +930,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
     }
 }
 
-/// A present's plane as the title fills it (`frame_submit_thread_main`,
+/// a present's plane as the title fills it (`frame_submit_thread_main`,
 /// 72 bytes each): frame token, the plane's resources, then the part of
 /// each that is shown and where on the screen (the title gives the whole
 /// of one resource over the whole screen, `crate::planes`) and its colour
@@ -946,12 +946,12 @@ pub(crate) struct Plane {
     _rest: [u32; 7],
 }
 const _: () = assert!(std::mem::size_of::<Plane>() == 72);
-/// Submission tagged with the frame it belongs to `(count, lists, frame
+/// submission tagged with the frame it belongs to `(count, lists, frame
 /// token, flags)`; frames are paced elsewhere, so it runs as a plain one.
 extern "system" fn execute_x(this: This, count: u32, lists: *const This, _token: u64, _flags: u32) {
     execute(this, count, lists);
 }
-/// Signal with sync settings for the top and bottom of the pipe; our
+/// signal with sync settings for the top and bottom of the pipe; our
 /// submissions are complete when they return, so it signals at once.
 extern "system" fn signal2_x(
     this: This,
@@ -962,7 +962,7 @@ extern "system" fn signal2_x(
 ) -> HRESULT {
     signal(this, fence, value)
 }
-/// Markers and events only matter to profilers.
+/// markers and events only matter to profilers.
 extern "system" fn marker(_: This) {}
 extern "system" fn signal(this: This, fence: This, value: u64) -> HRESULT {
     if fence.is_null() {
@@ -983,11 +983,11 @@ extern "system" fn signal(this: This, fence: This, value: u64) -> HRESULT {
 }
 
 fn signal_now(this: This, fence: This, value: u64) -> HRESULT {
-    // A queue that waits signals after what it holds.
+    // a queue that waits signals after what it holds.
     if hold(this, || Held::Signal(crate::fence::FenceRef::retain(fence), value)) {
         return S_OK;
     }
-    // Behind the submissions sent to the card and not waited for: the
+    // behind the submissions sent to the card and not waited for: the
     // fence is set when they are settled.
     if crate::host::late_signal(fence as usize, value) {
         return S_OK;
@@ -995,9 +995,9 @@ fn signal_now(this: This, fence: This, value: u64) -> HRESULT {
     let _ = this;
     crate::fence::signal(fence, value)
 }
-/// From here on the queue runs nothing it is given until `fence` reaches
+/// from here on the queue runs nothing it is given until `fence` reaches
 /// `value`: how the console orders work between queues (the title's
-/// compute queue waits for the depth the graphics queue draws). Our
+/// compute queue waits for the depth the graphics queue draws). our
 /// submissions run when they are made, so a wait for a value already
 /// reached is nothing; otherwise what the queue is given next is held
 /// ([`Held`]) until a signal or a list's bottom-of-pipe write gets the
@@ -1021,7 +1021,7 @@ extern "system" fn wait(this: This, fence: This, value: u64) -> HRESULT {
 fn wait_now(this: This, fence: This, value: u64) {
     if !this.is_null() {
         let now = crate::fence::value(fence);
-        // Whether the title uses this at all (the first calls).
+        // whether the title uses this at all (the first calls).
         {
             static CALLS: AtomicU64 = AtomicU64::new(0);
             if CALLS.fetch_add(1, Ordering::Relaxed) < 8 {
@@ -1051,13 +1051,13 @@ fn wait_now(this: This, fence: This, value: u64) {
         }
         if behind {
             mark_waiting(this);
-            // The fence may have got there meanwhile.
+            // the fence may have got there meanwhile.
             release_held(false, Releaser::Queue);
         }
     }
     let _ = (this, value);
 }
-/// Ticks per second of GPU timestamps (see [`Written::GpuTimestamp`]).
+/// ticks per second of GPU timestamps (see [`Written::GpuTimestamp`]).
 extern "system" fn timestamp_frequency(_: This, out: *mut u64) -> HRESULT {
     if out.is_null() {
         return E_INVALIDARG;
@@ -1068,34 +1068,34 @@ extern "system" fn timestamp_frequency(_: This, out: *mut u64) -> HRESULT {
 }
 const TIMESTAMP_FREQUENCY: u64 = 100_000_000;
 
-/// What a list's bottom-of-pipe write stores when the list has run.
+/// what a list's bottom-of-pipe write stores when the list has run.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Written {
     Value(u64),
-    /// The GPU clock: [`TIMESTAMP_FREQUENCY`] ticks per second since the
+    /// the GPU clock: [`TIMESTAMP_FREQUENCY`] ticks per second since the
     /// process started (our GPU work is done on the CPU's timeline).
     GpuTimestamp,
-    /// The CPU's performance counter.
+    /// the CPU's performance counter.
     SystemTimestamp,
-    /// The qword at this address of a mapped host buffer the list keeps,
+    /// the qword at this address of a mapped host buffer the list keeps,
     /// as the list's work left it (a host structure's compacted size).
     Mapped(usize),
-    /// The answer of a title query at this address (`crate::query`), as
+    /// the answer of a title query at this address (`crate::query`), as
     /// the lists that counted it left it.
     Answer(usize),
-    /// Into the layer's own memory, not the title's (`crate::query`'s
+    /// into the layer's own memory, not the title's (`crate::query`'s
     /// answers): this value.
     Own(u64),
-    /// Into the layer's own memory: the qword there plus the one at this
+    /// into the layer's own memory: the qword there plus the one at this
     /// address of a mapped host buffer the list keeps (a host query's
     /// count).
     Add(usize),
 }
 
 impl Written {
-    /// Stores the low `bytes` (4 or 8) of the value at `at`.
+    /// stores the low `bytes` (4 or 8) of the value at `at`.
     pub(crate) fn write(self, at: *mut u8, bytes: usize) {
-        // The layer's own words: an aligned qword held while the list that
+        // the layer's own words: an aligned qword held while the list that
         // writes it is.
         let own = || {
             // SAFETY: as above.
@@ -1135,11 +1135,11 @@ impl Written {
                 at.cast::<u64>().write_unaligned(value);
             }
         }
-        // Into a live piece's system copy: the piece does not see it
+        // into a live piece's system copy: the piece does not see it
         // (counted).
         #[cfg(feature = "diagnostics")]
         crate::pieces::ours(at as usize, bytes, crate::pieces::Ours::BottomOfPipe);
-        // Into the heap fed in the card's memory: likewise.
+        // into the heap fed in the card's memory: likewise.
         crate::heapfeed::layer_wrote(at as usize, bytes);
     }
 }
@@ -1151,20 +1151,20 @@ fn system_timestamp() -> u64 {
     count as u64
 }
 
-/// Frames presented so far.
+/// frames presented so far.
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
-/// What runs after each present, on the presenting thread, once the host's
-/// Present has returned (`morfin-host-hle` gameinput: the time from a change of
+/// what runs after each present, on the presenting thread, once the host's
+/// present has returned (`morfin-host-hle` gameinput: the time from a change of
 /// pad state to the presents after it).
 static ON_PRESENT: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
 
-/// Sets what runs after each present.
+/// sets what runs after each present.
 pub fn on_present(hook: fn()) {
     let _ = ON_PRESENT.set(hook);
 }
 
-/// Opt-in comparison in a disposable save profile. All phase numbers
+/// opt-in comparison in a disposable save profile. all phase numbers
 /// refer to the same game presents used by MORFIN_CAPTURE_FRAMES.
 pub fn picture_trial_phase() -> Option<u64> {
     static TRIAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -1178,8 +1178,8 @@ pub fn picture_trial_phase() -> Option<u64> {
     presented().checked_sub(6400).map(|f| (f / 1000).min(7))
 }
 
-/// Alternate reference and test windows without moving or reloading the
-/// player. The final window stays on the original settings.
+/// alternate reference and test windows without moving or reloading the
+/// player. the final window stays on the original settings.
 pub fn distance_trial_phase() -> Option<(u64, bool)> {
     static MODE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     let paired = (*MODE.get_or_init(|| {
@@ -1211,12 +1211,12 @@ fn distance_windows_end_on_the_original_settings() {
     assert_eq!(distance_phase(u64::MAX), Some(10));
 }
 
-/// Frames presented so far ([`FRAMES`]).
+/// frames presented so far ([`FRAMES`]).
 pub(crate) fn presented() -> u64 {
     FRAMES.load(Ordering::Relaxed)
 }
 
-/// Shows the planes' first resources in our window, the later planes laid
+/// shows the planes' first resources in our window, the later planes laid
 /// over the first (`crate::planes`).
 ///
 /// shortcut: every plane whole over the whole window, whatever part and
@@ -1237,7 +1237,7 @@ extern "system" fn present(
     crate::copystat::present_begins();
     #[cfg(feature = "diagnostics")]
     crate::passrec::present_begins();
-    // The present is sent ahead too: what waits for a value a flight will
+    // the present is sent ahead too: what waits for a value a flight will
     // write runs behind that flight, and nothing is settled here; what a
     // queue holds runs in its own order before anything is forced.
     if crate::host::late() {
@@ -1246,18 +1246,18 @@ extern "system" fn present(
     // shortcut: what a queue still holds at a present runs now, whatever
     // its fence or memory value: a wait is not kept across frames.
     //
-    // On the console the queue that stands at a wait stays there, and the
-    // present, posted behind it on the same queue, waits with it. The one
+    // on the console the queue that stands at a wait stays there, and the
+    // present, posted behind it on the same queue, waits with it. the one
     // wait the title leaves to time is its CPU gate:
     // the frame's
     // graphics lists wait on the GPU for the gate word, which a write-back
     // job stores, and nothing on the title's CPU waits for that job before
-    // the present of the same frame is posted. So only time orders the
+    // the present of the same frame is posted. so only time orders the
     // gate's store before the present; on the console the present simply
-    // runs once the queue has passed the gate. Serving that faithfully
+    // runs once the queue has passed the gate. serving that faithfully
     // means a present held in the queue behind the wait and made by another
-    // thread once the queue reaches it. The layer instead runs, at the
-    // present, everything a queue still holds, the wait passed unmet. A
+    // thread once the queue reaches it. the layer instead runs, at the
+    // present, everything a queue still holds, the wait passed unmet. a
     // run's log shows when it happens: "a wait for a memory value was not
     // met at a present" (each wait passed so, the first 16) and "a queue
     // still held a submission at a present" (once).
@@ -1297,9 +1297,9 @@ extern "system" fn present(
     if planes > 0 && !plane_parameters.is_null() {
         // SAFETY: the title passes `planes` plane descriptions.
         let all = unsafe { std::slice::from_raw_parts(plane_parameters, planes as usize) };
-        // Under HDR10 with two planes (Series S), `frame_end` passes the sRGB HUD
+        // under HDR10 with two planes (Series S), `frame_end` passes the sRGB HUD
         // plane first and the HDR10 scene plane (DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 = 12)
-        // second. The HDR10 scene is the base and the HUD blends over it.
+        // second. the HDR10 scene is the base and the HUD blends over it.
         const HDR10_COLOUR_SPACE: u32 = 12;
         let base = all
             .iter()
@@ -1317,7 +1317,7 @@ extern "system" fn present(
             if crate::capture::listed(frame) {
                 tracing::debug!(frame, resource = ?resource, layouts = ?texture.layouts(), "present: a captured frame's picture");
             }
-            // The remaining planes, laid over the base plane in order.
+            // the remaining planes, laid over the base plane in order.
             let over: Vec<_> = all
                 .iter()
                 .enumerate()
@@ -1349,7 +1349,7 @@ extern "system" fn present(
     if let Some(hook) = ON_PRESENT.get() {
         hook();
     }
-    // The profiler's frame: from present to present.
+    // the profiler's frame: from present to present.
     morfin_host_tracy::frame_mark();
     S_OK
 }
@@ -1377,7 +1377,7 @@ fn blinks(frame: u64, resource: This, shown: Option<bool>, drawn: u64) {
         }
         AFTER.store(frame + 6, Ordering::Relaxed);
     }
-    // Six frames on: the levels around it (a fade or a single drop).
+    // six frames on: the levels around it (a fade or a single drop).
     static AFTER: AtomicU64 = AtomicU64::new(0);
     if AFTER.load(Ordering::Relaxed) == frame {
         tracing::debug!(frame, levels = ?crate::capture::recent_levels(), "present: levels six frames after the black frame");
@@ -1392,7 +1392,7 @@ extern "system" fn desc(this: This, out: *mut QueueDesc) {
     }
 }
 
-/// The queue methods by their slot in older titles' queues (the 2020-era
+/// the queue methods by their slot in older titles' queues (the 2020-era
 /// layout): IUnknown 3, object 4, device child 1, queue 26 (12 as on PC,
 /// then console ones).
 const METHODS: [(usize, *const ()); 14] = [
@@ -1415,10 +1415,10 @@ const METHODS: [(usize, *const ()); 14] = [
     (32, signal2_x as *const ()),            // 0x100
 ];
 
-/// Newer titles' queues have two more methods before Signal, which moved
+/// newer titles' queues have two more methods before Signal, which moved
 /// from 0x70 to 0x80: every slot from 0x70 on is two later (taken here as
 /// starting exactly at 0x70, the methods before it kept in place).
-/// Inferred from the title's calls: Signal 0x80 `(fence,
+/// inferred from the title's calls: Signal 0x80 `(fence,
 /// value)`, timestamp frequency 0x90 (title+0x24841a6), suspend and resume
 /// 0xb8/0xc0, PresentX 0x100, the frame-token submission 0x118 `(count,
 /// lists, token, flags)` (title+0x24821dd).
@@ -1426,7 +1426,7 @@ const fn newer_slot(slot: usize) -> usize {
     if slot >= 14 { slot + 2 } else { slot }
 }
 
-/// The table has the newer queues' length, 38 methods (to 0x128): a call of
+/// the table has the newer queues' length, 38 methods (to 0x128): a call of
 /// one we do not have is answered and said, not a jump past the table.
 const fn queue_table(newer: bool) -> [*const (); 38] {
     let mut f = object::d3d12_object(object::missing_table::<QUEUE, 38>());
@@ -1481,8 +1481,8 @@ mod tests {
         assert_eq!(release_fence(fence), 0);
     }
 
-    /// A held wait and a held signal keep a reference of their own to their
-    /// fence (#3033): the title may release its last one first. Draining
+    /// a held wait and a held signal keep a reference of their own to their
+    /// fence (#3033): the title may release its last one first. draining
     /// drops it; so does releasing the queue that still holds them.
     #[test]
     fn queued_wait_and_signal_retain_fence_until_drained_or_queue_released() {
@@ -1518,7 +1518,7 @@ mod tests {
         assert_eq!(signal(q, signalled, 3), S_OK);
         assert_eq!(refs(signalled), 2, "a held signal retains its fence");
 
-        // The title lets its own reference go while the wait is held: the
+        // the title lets its own reference go while the wait is held: the
         // fence lives until the wait is drained.
         assert_eq!(release_com(gate), 1);
         assert_eq!(crate::fence::value(gate), 0);
@@ -1531,7 +1531,7 @@ mod tests {
         assert_eq!(release_com(signalled), 0);
         assert_eq!(release_com(q), 0);
 
-        // A queue released with a wait still held drops the fence's reference.
+        // a queue released with a wait still held drops the fence's reference.
         let (q, gate) = (make_queue(), make_fence(0));
         assert_eq!(wait(q, gate, 1), S_OK);
         assert_eq!(refs(gate), 2);

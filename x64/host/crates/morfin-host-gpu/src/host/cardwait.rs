@@ -33,7 +33,7 @@ fn bound() -> Option<Duration> {
     (seconds != 0).then(|| Duration::from_secs(seconds))
 }
 
-/// Waits in one-second slices so removal and a stuck GPU are recognized
+/// waits in one-second slices so removal and a stuck GPU are recognized
 /// before the title's own watchdog times out.
 pub(super) fn wait(event: HANDLE, what: &str, on_slow: impl FnOnce()) {
     let mode = mode();

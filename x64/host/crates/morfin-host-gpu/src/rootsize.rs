@@ -1,10 +1,10 @@
-//! The sizes of root views, as the engine has them, and the use of them.
+//! the sizes of root views, as the engine has them, and the use of them.
 //!
-//! The title binds a root view by address alone, so a view is taken as all
+//! the title binds a root view by address alone, so a view is taken as all
 //! that is left of its buffer (`crate::draw`: `root_srv`, `root_uav`,
-//! `root_view`), and all of that is brought up to date for every draw. The
+//! `root_view`), and all of that is brought up to date for every draw. the
 //! engine knows the size: its setters store it beside the address before
-//! the bind. The front end replaces those setters (`apps/morfin-host`
+//! the bind. the front end replaces those setters (`apps/morfin-host`
 //! `pieces.rs`) and passes on what each stores ([`learned`]): the address
 //! as it will be bound, the size, and whether it is the compute setter or
 //! the graphics one.
@@ -13,13 +13,13 @@
 //! that ran it and for its kind (compute or graphics), and the next root
 //! shader resource view bind of that kind on that thread takes it if it
 //! binds that very address, in the same frame or the next ([`bound`]); it
-//! is then used up. The size travels with the bound root
-//! (`crate::draw::Root::View`) to every draw or dispatch that uses it. An
+//! is then used up. the size travels with the bound root
+//! (`crate::draw::Root::View`) to every draw or dispatch that uses it. an
 //! address-to-size map, as this module first kept, gave sizes to binds the
 //! setters never saw: the structure builder's compute binds (pulls1: 74 of
 //! its 620 slot 7 binds a frame) matched an address some other view of
-//! some other size once had. The binds are counted both ways in the report
-//! (diagnostics). What is left to chance: code of the title other than the
+//! some other size once had. the binds are counted both ways in the report
+//! (diagnostics). what is left to chance: code of the title other than the
 //! engine's view setup binding, on the same thread, the same address
 //! between the setter and the engine's own bind; it would take the
 //! engine's size.
@@ -28,29 +28,29 @@
 //! brought up to date for exactly that many bytes, copied whole from title
 //! memory with nothing asked of the guards or the write watch
 //! (`crate::host`'s `Step::Exact`, `Shadow::take_exact`); the view itself
-//! still runs to the copy's end. Without a size (no setter ran for it,
+//! still runs to the copy's end. without a size (no setter ran for it,
 //! another address, a bind on another thread, an unordered access view, a
 //! constant buffer, a build without the hooks) the view is brought up to
 //! date as before, all that is left of its buffer, and counted as a
-//! fallback (diagnostics). With submissions sent ahead the checks of what
+//! fallback (diagnostics). with submissions sent ahead the checks of what
 //! flights in the air may write take the exact ranges as reads of title
 //! memory, as they take plain refreshes (`crate::host`: `blocked_by_steps`,
 //! `stale_under_flights`); they are never done on the card behind the
 //! flights.
 //!
-//! What a size cannot cover: memory a shader reaches through a descriptor
+//! what a size cannot cover: memory a shader reaches through a descriptor
 //! table (the title's buffer views there run to the heap's end), through an
 //! unsized root view (the compute views but slot 0, the builder's, every
 //! unordered access view), through a root constant buffer (taken as 64
 //! KiB), through the directory of title memory by address
 //! (`crate::memory`, which takes every copy it names whole), or through
-//! offsets the shader reads from a buffer and adds to an address. All of
+//! offsets the shader reads from a buffer and adds to an address. all of
 //! that is brought up to date as before.
 //!
-//! What it assumes: a shader reads no further than the engine's size. A
+//! what it assumes: a shader reads no further than the engine's size. a
 //! console root view has no bound, and the size is the engine's own
-//! bookkeeping. If a shader reads past it, the bytes there stay what they
-//! were at an earlier refresh, and nothing here can see that. Cutting root
+//! bookkeeping. if a shader reads past it, the bytes there stay what they
+//! were at an earlier refresh, and nothing here can see that. cutting root
 //! views at 1 MiB once left mesh streams stale ("meshes without bodies,
 //! exploded triangles"); the sizes seen so far reach 0.58 MB.
 
@@ -79,7 +79,7 @@ static UNCONSUMED: AtomicU64 = AtomicU64::new(0);
 static TALLY: Mutex<Option<Tally>> = Mutex::new(None);
 
 thread_local! {
-    /// What the setters of each kind (graphics, compute) last stored on
+    /// what the setters of each kind (graphics, compute) last stored on
     /// this thread and no bind has taken yet: (address, size, frame);
     /// address 0 for none.
     static SET: [Cell<(u64, u64, u64)>; 2] = const { [Cell::new((0, 0, 0)), Cell::new((0, 0, 0))] };
@@ -88,15 +88,15 @@ thread_local! {
 #[cfg(feature = "diagnostics")]
 #[derive(Default)]
 struct Tally {
-    /// By (compute, unordered access, root parameter).
+    /// by (compute, unordered access, root parameter).
     binds: BTreeMap<(bool, bool, u32), Binds>,
-    /// Shader resource views, then unordered access views.
+    /// shader resource views, then unordered access views.
     uses: [Uses; 2],
     past: u64,
-    /// The view reaching furthest past its buffer's end: address, size and
+    /// the view reaching furthest past its buffer's end: address, size and
     /// the bytes left there.
     worst: Option<(u64, u64, u64)>,
-    /// Ranges brought up to date by size, their bytes,
+    /// ranges brought up to date by size, their bytes,
     /// the bytes of them left alone under shader writes, the time.
     exact: u64,
     exact_bytes: u64,
@@ -110,17 +110,17 @@ struct Binds {
     sized: u64,
     unknown: u64,
     null: u64,
-    /// Of `unknown`, those the old rule (any size ever stored for the
+    /// of `unknown`, those the old rule (any size ever stored for the
     /// address) would have given a size.
     by_address: u64,
 }
 
-/// Views made ready for a draw or a dispatch.
+/// views made ready for a draw or a dispatch.
 #[cfg(feature = "diagnostics")]
 #[derive(Default)]
 struct Uses {
     sized: u64,
-    /// Bytes of the sized ones by the engine's sizes, and as taken (by
+    /// bytes of the sized ones by the engine's sizes, and as taken (by
     /// size for a shader resource view, else all that is left of the
     /// buffer).
     engine: u64,
@@ -131,19 +131,19 @@ struct Uses {
     unknown_taken: u64,
 }
 
-/// The setters are replaced: binds take the sizes they store from here on
+/// the setters are replaced: binds take the sizes they store from here on
 /// (and binds and uses are counted, diagnostics).
 pub fn hooked() {
     HOOKED.store(true, Relaxed);
 }
 
-/// Whether the setters are replaced.
+/// whether the setters are replaced.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn is_hooked() -> bool {
     HOOKED.load(Relaxed)
 }
 
-/// A setter of the compute kind (`compute`) or the graphics one stored
+/// a setter of the compute kind (`compute`) or the graphics one stored
 /// `address` for a bind to come on this thread, with the view's `size` in
 /// bytes.
 pub fn learned(compute: bool, address: u64, size: u64) {
@@ -171,12 +171,12 @@ fn size_of_view(address: u64) -> Option<u64> {
     sizes.as_ref()?.get(&address).copied()
 }
 
-/// The title bound a root shader resource view (or, with `uav`, an
+/// the title bound a root shader resource view (or, with `uav`, an
 /// unordered access view) at `address` at root parameter `slot`, on this
-/// thread. Returns the size the engine's setter of that kind stored on
+/// thread. returns the size the engine's setter of that kind stored on
 /// this thread for this address in this frame or the last, if one did and
 /// no bind took it yet (it is used up now); never for an unordered access
-/// view. Nothing without the hooks.
+/// view. nothing without the hooks.
 pub(crate) fn bound(compute: bool, uav: bool, slot: u32, address: u64) -> Option<u64> {
     if !HOOKED.load(Relaxed) {
         return None;
@@ -217,7 +217,7 @@ fn tally_bind(compute: bool, uav: bool, slot: u32, address: u64, size: Option<u6
     }
 }
 
-/// A draw or a dispatch reads (or, with `uav`, writes) the root view at
+/// a draw or a dispatch reads (or, with `uav`, writes) the root view at
 /// `address`, bound with the engine's `size` (0: none): `taken` bytes are
 /// brought up to date for it, of the `left` that our copy of its buffer
 /// holds from there on (diagnostics).
@@ -263,8 +263,8 @@ pub(crate) fn taken_exact(ranges: usize, bytes: u64, busy: u64, us: u64) {
     tally.exact_us += us;
 }
 
-/// Logs what was counted since the last report, per frame, and starts
-/// over. Nothing without the hooks (diagnostics).
+/// logs what was counted since the last report, per frame, and starts
+/// over. nothing without the hooks (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     if !HOOKED.load(Relaxed) {

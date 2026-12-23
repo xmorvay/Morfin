@@ -1,5 +1,5 @@
-//! The title's write-combined heap: a buffer there is final from the end
-//! of a write of the title's to the next one. The mechanism is
+//! the title's write-combined heap: a buffer there is final from the end
+//! of a write of the title's to the next one. the mechanism is
 //! `crate::finals` (class [`Class::WcHeap`]); this module holds what the
 //! title's calls say.
 //!
@@ -7,31 +7,31 @@
 //! lies in the heap when its creator's cpu_kind (mem_flags & 3) is 0 or 1
 //! and `gbuf_create_resource` (0x14006DC20) allocated its memory
 //! (`xmem_alloc_gpu_memory` 0x142474690 -> `xmem_alloc_from_wc_heap`;
-//! mem_flags bit 2 says so). Every CPU write to such a buffer the analysis
+//! mem_flags bit 2 says so). every CPU write to such a buffer the analysis
 //! found is inside a window that ends at `tex_unlock` (0x144E8ABE0): a
 //! `gbuf_ring_lock_write` (0x145121550) or a `tex_lock` (0x145121690)
-//! window, or the initial-data copy inside `gbuf_create_resource`. The
+//! window, or the initial-data copy inside `gbuf_create_resource`. the
 //! unlock carries the whole locked range (the lock's pointer and size, the
-//! whole buffer); its written range is never set. A buffer's memory goes
+//! whole buffer); its written range is never set. a buffer's memory goes
 //! back to the heap through `gbuf_release_parts` (0x144FAFE10), which names
 //! it.
 //!
 //! **What is done with it.** The front end detours those functions
-//! (`morfin_host_game::hooks`, per build). A write lock opened over the heap
+//! (`morfin_host_game::hooks`, per build). a write lock opened over the heap
 //! ends what is final there and is noted open ([`locked`]); its unlock
 //! ([`unlocking`]) makes the locked part of the buffer final with a new
 //! generation, if the lock was seen open, it was a write lock (mode 2)
-//! and this was its last opener. A creation with initial data makes the
+//! and this was its last opener. a creation with initial data makes the
 //! buffer final ([`created`]); one without, and a release ([`released`]),
-//! end what is final there. Only
+//! end what is final there. only
 //! ranges in the heap's reservation (`crate::regions::in_wc_heap`) are
 //! touched; ranges that never had an event are as before.
 //!
-//! Diagnostics builds count the events and classify the heap's refreshes
+//! diagnostics builds count the events and classify the heap's refreshes
 //! in the frame lines ([`report`]); `MORFIN_WCHEAP_FINAL_CHECK=1` checks
 //! that a final range's bytes do not change (`crate::finals`).
 //!
-//! **Buffers the GPU writes** (with the hooks above). A buffer
+//! **Buffers the GPU writes** (with the hooks above). a buffer
 //! `gbuf_create_resource` allocates in the heap with the unordered-access
 //! bind (0x80) or a copy-destination bind (0x104, 0x108), that is not a
 //! readback ring (bit 2 of the GPU's kind, `(mem_flags >> 3) & 2`) and not
@@ -39,33 +39,33 @@
 //! every buffer ring makes its members, whatever their bind), is the GPU's
 //! from its creation to its release, as the alias pool is
 //! (`crate::regions::take`): its host copy is a buffer in the card's memory
-//! that nothing refreshes, snapshots, compares or writes back. So are the
+//! that nothing refreshes, snapshots, compares or writes back. so are the
 //! members with that bind of the rings made inside three functions
 //! ([`taken_rings_making`]):
 //! the shallow-water simulation's two rings (`sub_145D158A0`), which no CPU
 //! code writes or locks after their creation; the ray-tracing scene
 //! objects' instance rings (`gbuf_rtobj_create_instance_rings_q`); and the
 //! rings of `gbuf_ring_create_rw_uav3_q`, ring 14AB1A5A8+0x10 and the
-//! per-view record writer's ring. The CPU writes the last three under the
+//! per-view record writer's ring. the CPU writes the last three under the
 //! ring lock and unlocks before the work that reads them is recorded,
 //! shaders rewrite them in place and later shaders read them, and no CPU
-//! code reads them. The members of the rings made inside
+//! code reads them. the members of the rings made inside
 //! [`object_rings_making`]'s functions (the rec64 ring,
 //! `gbuf_rec64_ring_create`: bind 0x108, written whole by the CPU under the
 //! ring lock, only read by the GPU) are buffer objects of `crate::bufobj`'s
-//! class, their copy-destination bind notwithstanding. Every other ring
-//! member is not taken. A buffer is taken
+//! class, their copy-destination bind notwithstanding. every other ring
+//! member is not taken. a buffer is taken
 //! where the layer registers its resource, inside the title's creation
 //! ([`creating`] at its entry, [`taking`] from `crate::shadow::register`),
-//! so no copy or view of it is made before. Its initial data, and the whole
+//! so no copy or view of it is made before. its initial data, and the whole
 //! buffer at the close of each write lock on it ([`unlocking`]), go up from
 //! title memory to the copy ahead of the next submission
-//! (`crate::shadow::owned_sends`). Its release ([`released`]) gives the
+//! (`crate::shadow::owned_sends`). its release ([`released`]) gives the
 //! range back and lets the copy go.
 //!
-//! The registry of the heap's buffers (bind, initial data, write locks,
+//! the registry of the heap's buffers (bind, initial data, write locks,
 //! ring membership, creation chain: [`registry`]) is kept in diagnostics
-//! builds (`crate::askwhy` reads it). In diagnostics builds the taken ring
+//! builds (`crate::askwhy` reads it). in diagnostics builds the taken ring
 //! members' title bytes are hashed at their creation and at
 //! each write lock's close and again each frame where no lock is open
 //! ([`check`]): a difference is a CPU write with no event.
@@ -77,45 +77,45 @@ use std::sync::Mutex;
 
 use crate::finals::{Class, Ended};
 
-/// What the title's creation of a buffer under way on this thread says
+/// what the title's creation of a buffer under way on this thread says
 /// ([`creating`]), and what was taken inside it.
 #[derive(Clone, Copy)]
 struct Creating {
     bind: u16,
     mem_flags: u16,
-    /// The creation allocates the memory (from the heap for cpu_kind 0/1).
+    /// the creation allocates the memory (from the heap for cpu_kind 0/1).
     allocates: bool,
     initial_data: bool,
-    /// Inside `gbuf_ring_fill`: a ring member.
+    /// inside `gbuf_ring_fill`: a ring member.
     ring: bool,
-    /// Inside the creation of rings whose members are taken
+    /// inside the creation of rings whose members are taken
     /// ([`taken_rings_making`]).
     taken_ring: bool,
-    /// Inside the creation of rings whose members are buffer objects
+    /// inside the creation of rings whose members are buffer objects
     /// ([`object_rings_making`]).
     object_ring: bool,
-    /// The resource the layer registered inside it: (start, bytes), and
+    /// the resource the layer registered inside it: (start, bytes), and
     /// whether it was taken.
     registered: Option<(usize, usize, bool)>,
-    /// Taken as a readback object (`crate::copyback::readbacks`).
+    /// taken as a readback object (`crate::copyback::readbacks`).
     readback: bool,
-    /// The class's rule for it (`crate::bufobj`), once its memory is
+    /// the class's rule for it (`crate::bufobj`), once its memory is
     /// known (the heap, or why it is left out).
     decided: Option<Result<crate::bufobj::Heap, crate::bufobj::Out>>,
 }
 
 thread_local! {
     static CREATING: Cell<Option<Creating>> = const { Cell::new(None) };
-    /// The buffer object of `crate::bufobj` the layer registered inside the
+    /// the buffer object of `crate::bufobj` the layer registered inside the
     /// creation under way on this thread.
     static OBJECT: std::cell::RefCell<Option<std::sync::Arc<crate::bufobj::Object>>> =
         const { std::cell::RefCell::new(None) };
     /// `gbuf_ring_fill` calls open on this thread.
     static RING_DEPTH: Cell<u32> = const { Cell::new(0) };
-    /// Calls open on this thread of the functions that make the rings whose
+    /// calls open on this thread of the functions that make the rings whose
     /// members are taken.
     static TAKEN_RING_DEPTH: Cell<u32> = const { Cell::new(0) };
-    /// Calls open on this thread of the functions that make the rings whose
+    /// calls open on this thread of the functions that make the rings whose
     /// members are buffer objects.
     static OBJECT_RING_DEPTH: Cell<u32> = const { Cell::new(0) };
 }
@@ -133,7 +133,7 @@ pub(crate) fn creation_under_way() -> Option<(u16, u16, bool)> {
     CREATING.with(Cell::get).map(|c| (c.bind, c.mem_flags, c.ring))
 }
 
-/// A function that makes rings whose members are taken (the shallow-water
+/// a function that makes rings whose members are taken (the shallow-water
 /// rings, the ray-tracing instance rings, the rings of
 /// `gbuf_ring_create_rw_uav3_q`) begins (`entering`) or ends on
 /// this thread: the ring members with a GPU-write bind made between are
@@ -142,10 +142,10 @@ pub fn taken_rings_making(entering: bool) {
     TAKEN_RING_DEPTH.with(|d| d.set(if entering { d.get() + 1 } else { d.get().saturating_sub(1) }));
 }
 
-/// A function that makes rings whose members are buffer objects of
+/// a function that makes rings whose members are buffer objects of
 /// `crate::bufobj`'s class despite their copy-destination bind (the rec64
 /// ring) begins (`entering`) or ends on this thread: the ring members made
-/// between are in the class if its other rules hold. The title's code
+/// between are in the class if its other rules hold. the title's code
 /// gives no member of such a ring to a copy or an unordered view; were one
 /// to write it, the object leaves the class as any other does
 /// (`crate::bufobj::Leave`).
@@ -153,12 +153,12 @@ pub fn object_rings_making(entering: bool) {
     OBJECT_RING_DEPTH.with(|d| d.set(if entering { d.get() + 1 } else { d.get().saturating_sub(1) }));
 }
 
-/// The bind flags the take is for: unordered access, or a copy destination.
+/// the bind flags the take is for: unordered access, or a copy destination.
 fn take_bind(bind: u16) -> bool {
     bind & 0x80 != 0 || bind == 0x104 || bind == 0x108
 }
 
-/// The bind the class's rule (`crate::bufobj::decide`) is asked with for
+/// the bind the class's rule (`crate::bufobj::decide`) is asked with for
 /// the creation `c`: a member of a ring made inside
 /// [`object_rings_making`]'s functions is asked without its
 /// copy-destination bit (0x100), which no GPU write of the title's uses on
@@ -191,22 +191,22 @@ pub fn creating(bind: u16, mem_flags: u16, allocates: bool, initial_data: bool) 
     OBJECT.with(|o| o.borrow_mut().take());
 }
 
-/// Why a candidate of the creation under way is not taken (diagnostics).
+/// why a candidate of the creation under way is not taken (diagnostics).
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum Left {
-    /// A ring member of a ring whose members are not taken.
+    /// a ring member of a ring whose members are not taken.
     Ring,
-    /// A readback ring.
+    /// a readback ring.
     Readback,
-    /// Its range is the GPU's in part already.
+    /// its range is the GPU's in part already.
     Overlap,
 }
 
 #[cfg(feature = "diagnostics")]
 const LEFTS: usize = 3;
 
-/// The layer registers a buffer resource over `[start, start + len)`
+/// the layer registers a buffer resource over `[start, start + len)`
 /// (`crate::shadow::register`): if it is the buffer the title is creating
 /// on this thread and the take's rule holds, the range is the GPU's from
 /// now on (taken, with whether it has initial data); else, with the
@@ -218,10 +218,10 @@ pub(crate) fn registering(start: usize, len: usize) -> crate::shadow::Registered
     if c.registered.is_some() {
         return Registered::Mirrored;
     }
-    // A readback object (`crate::copyback::readbacks`), in either heap: the
+    // a readback object (`crate::copyback::readbacks`), in either heap: the
     // readback mark and a GPU-write bind, memory the creation allocated.
-    // The GPU's from now on; title memory gets what the lists declare
-    // written, copied back behind their submissions. Its title bytes go up
+    // the GPU's from now on; title memory gets what the lists declare
+    // written, copied back behind their submissions. its title bytes go up
     // once when its copy is made.
     if c.allocates
         && c.bind & 0x80 != 0
@@ -257,8 +257,8 @@ pub(crate) fn registering(start: usize, len: usize) -> crate::shadow::Registered
     };
     let taken = candidate && left.is_none();
     c.registered = Some((start, len, taken));
-    // A buffer object of `crate::bufobj` (the API's creation is its
-    // registration). A taken buffer is left out of that class for its
+    // a buffer object of `crate::bufobj` (the API's creation is its
+    // registration). a taken buffer is left out of that class for its
     // GPU-write bind.
     let object = if taken {
         c.decided = Some(Err(crate::bufobj::Out::GpuWrite));
@@ -284,12 +284,12 @@ pub(crate) fn registering(start: usize, len: usize) -> crate::shadow::Registered
     if taken { Registered::Taken(c.initial_data) } else { Registered::Mirrored }
 }
 
-/// At the return of a creation that allocated `resource`'s memory: the
+/// at the return of a creation that allocated `resource`'s memory: the
 /// object of `crate::bufobj`'s class, if the creation made one,
 /// goes into its registry at the start its registration gave (registered
 /// now, with count x stride, if no resource of the API was), and objects
 /// still registered over its memory whose release was not seen are let
-/// go. Whether it is of the class and at the buffer's memory.
+/// go. whether it is of the class and at the buffer's memory.
 fn object_created(resource: &Resource) -> bool {
     let Some(mut c) = CREATING.with(Cell::get) else { return false };
     let object = match OBJECT.with(|o| o.borrow_mut().take()) {
@@ -344,7 +344,7 @@ fn object_created(resource: &Resource) -> bool {
 /// `gbuf_create_resource` returned (`ok`: it succeeded) on this thread: a
 /// take inside a creation that failed is given back.
 pub fn create_ended(ok: bool) {
-    // An object registered inside a creation that failed: its resource's
+    // an object registered inside a creation that failed: its resource's
     // release takes its entry out.
     OBJECT.with(|o| o.borrow_mut().take());
     let Some(c) = CREATING.with(Cell::take) else { return };
@@ -353,7 +353,7 @@ pub fn create_ended(ok: bool) {
     }
     if let Some((start, len, true)) = c.registered {
         if c.readback {
-            // Counted as readback objects, not as taken buffers.
+            // counted as readback objects, not as taken buffers.
             if !ok {
                 crate::copyback::readbacks::released(start);
                 crate::regions::untake(start);
@@ -380,21 +380,21 @@ pub fn create_ended(ok: bool) {
             counts::add(counts::FAILED, 1);
         }
     } else if ok && c.registered.is_none() && c.allocates && take_bind(class_bind(&c)) && c.mem_flags & 3 <= 1 {
-        // A candidate the layer registered no resource for.
+        // a candidate the layer registered no resource for.
         #[cfg(feature = "diagnostics")]
         counts::add(counts::UNREGISTERED, 1);
     }
 }
 
 /// `gbuf_create_resource` returned true for `resource` without allocating:
-/// its memory is the caller's (the init's memory field). With the memory
+/// its memory is the caller's (the init's memory field). with the memory
 /// starting in one of the two heaps, it is a candidate of `crate::bufobj`'s
 /// class by the same rule as one that allocated
 /// ([`crate::bufobj::decide`]: no GPU-write bind, no readback mark, all of it
 /// in one heap), and two more: no resource of the API was registered
 /// inside the creation (it stays a mirrored buffer, as before), and no
 /// registered buffer or object holds a byte of it (an alias over a live
-/// owner, whose events say when the bytes change; nothing is let go). In
+/// owner, whose events say when the bytes change; nothing is let go). in
 /// the class it is registered at the return with count x stride, and its
 /// release is seen at `gbuf_release` ([`buffer_releasing`]).
 pub fn created_borrowed(resource: Resource) {
@@ -445,11 +445,11 @@ pub fn created_borrowed(resource: Resource) {
     }
 }
 
-/// Whether the releases of buffers on borrowed memory are seen
+/// whether the releases of buffers on borrowed memory are seen
 /// ([`buffer_releasing`]): without them none is registered.
 static BORROWED_RELEASES: AtomicBool = AtomicBool::new(false);
 
-/// The hook that tells [`buffer_releasing`] is placed.
+/// the hook that tells [`buffer_releasing`] is placed.
 pub fn borrowed_releases_seen() {
     BORROWED_RELEASES.store(true, Relaxed);
 }
@@ -468,25 +468,25 @@ pub fn buffer_releasing(resource: Resource) {
     crate::bufobj::seen::gone(resource.memory, true);
 }
 
-/// Where the title keeps what the ring functions read of the calling
+/// where the title keeps what the ring functions read of the calling
 /// thread, and nothing else: read by the open-lock diagnostic of the two
 /// rings locked across the render frame (`crate::bufobj`, diagnostics).
 #[derive(Clone, Copy, Debug)]
 pub struct RingWatch {
-    /// The slot of the thread's TLS array holding the title's static TLS
+    /// the slot of the thread's TLS array holding the title's static TLS
     /// block (`morfin_host_loader::title_tls_index`).
     pub tls_index: Option<u32>,
-    /// The thread's flags byte in that block (+0x12D8) and the bits the
+    /// the thread's flags byte in that block (+0x12D8) and the bits the
     /// ring functions test (6: the snapshot count, else the live one).
     pub flags_at: usize,
     pub flags_mask: u8,
-    /// The live game tick count (a dword), and the pointer to the snapshot
+    /// the live game tick count (a dword), and the pointer to the snapshot
     /// count, as addresses.
     pub live_counter: usize,
     pub snapshot_counter: usize,
 }
 
-/// The open-lock diagnostic's thread state is read as `watch` says (once,
+/// the open-lock diagnostic's thread state is read as `watch` says (once,
 /// before the title runs).
 pub fn watch_rings(watch: RingWatch) {
     #[cfg(feature = "diagnostics")]
@@ -499,7 +499,7 @@ pub fn watch_rings(watch: RingWatch) {
 /// (its global at image offset `name`, the ring object `ring`): `member`
 /// the index of the member locked, if it is one of the `count` members
 /// whose memory is `members`, and the ring's counter (ring+0x20) after the
-/// lock. Diagnostics.
+/// lock. diagnostics.
 pub fn watched_ring_locked(name: usize, ring: usize, member: Option<u8>, members: [usize; 3], count: u8, counter: u64) {
     #[cfg(feature = "diagnostics")]
     crate::bufobj::rings::opened(name, ring, member, members, count, counter);
@@ -507,27 +507,27 @@ pub fn watched_ring_locked(name: usize, ring: usize, member: Option<u8>, members
     let _ = (name, ring, member, members, count, counter);
 }
 
-/// Whether `resource` is a taken buffer (its range is the GPU's).
+/// whether `resource` is a taken buffer (its range is the GPU's).
 fn is_taken(resource: &Resource) -> bool {
     resource.len > 0
         && crate::regions::touches_taken(resource.memory, resource.len)
         && crate::regions::in_taken(resource.memory, resource.len)
 }
 
-/// Read locks on taken buffers since the start (must be 0).
+/// read locks on taken buffers since the start (must be 0).
 static READ_LOCKS_TAKEN: AtomicU64 = AtomicU64::new(0);
 
-/// Ring members taken since the start, and their bytes (diagnostics).
+/// ring members taken since the start, and their bytes (diagnostics).
 #[cfg(feature = "diagnostics")]
 static TAKEN_RINGS: AtomicU64 = AtomicU64::new(0);
 #[cfg(feature = "diagnostics")]
 static TAKEN_RING_BYTES: AtomicU64 = AtomicU64::new(0);
 
-/// Creations over a taken buffer whose release was not seen, since the
+/// creations over a taken buffer whose release was not seen, since the
 /// start (must be 0): [`created`] gives the old one back.
 static STALE_TAKES: AtomicU64 = AtomicU64::new(0);
 
-/// Another title buffer was still registered over a buffer being taken,
+/// another title buffer was still registered over a buffer being taken,
 /// and was let go (`crate::shadow::register`); `copy`: it had a host copy.
 pub(crate) fn stale_entry(copy: bool) {
     #[cfg(feature = "diagnostics")]
@@ -541,65 +541,65 @@ pub(crate) fn stale_entry(copy: bool) {
 
 // ----- The registry of the heap's buffers -----
 
-/// A buffer the creation hook saw in the heap (read by the diagnostics).
+/// a buffer the creation hook saw in the heap (read by the diagnostics).
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) struct Buf {
     pub(crate) len: usize,
     pub(crate) bind: u16,
     pub(crate) initial_data: bool,
-    /// Write locks opened on it.
+    /// write locks opened on it.
     pub(crate) write_locks: u64,
-    /// The GPU's from its creation ([`taking`]).
+    /// the GPU's from its creation ([`taking`]).
     pub(crate) taken: bool,
-    /// Of a taken buffer: write locks closed, each sending it up whole.
+    /// of a taken buffer: write locks closed, each sending it up whole.
     pub(crate) lock_uploads: u64,
-    /// Made inside `gbuf_ring_fill`: a ring member.
+    /// made inside `gbuf_ring_fill`: a ring member.
     pub(crate) ring: bool,
     #[cfg(feature = "diagnostics")]
     pub(crate) chain: [u64; crate::writers::DEPTH],
-    /// The check's hash of a taken ring member's title bytes and the events
+    /// the check's hash of a taken ring member's title bytes and the events
     /// (write locks opened and closed) it was taken at; `None` inside when
     /// its bytes could not be read ([`check`]).
     #[cfg(feature = "diagnostics")]
     pub(crate) check: Option<(u64, Option<u64>)>,
 }
 
-/// By memory; they do not overlap.
+/// by memory; they do not overlap.
 static REGISTRY: Mutex<BTreeMap<usize, Buf>> = Mutex::new(BTreeMap::new());
-/// Whether any creation was seen.
+/// whether any creation was seen.
 static ANY_BUFFER: AtomicBool = AtomicBool::new(false);
 
-/// Whether the registry is kept: in diagnostics builds. Nothing but the
+/// whether the registry is kept: in diagnostics builds. nothing but the
 /// diagnostics reads it.
 fn registry_on() -> bool {
     cfg!(feature = "diagnostics")
 }
 
-/// The registry of the heap's buffers.
+/// the registry of the heap's buffers.
 pub(crate) fn registry() -> std::sync::MutexGuard<'static, BTreeMap<usize, Buf>> {
     REGISTRY.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Whether the creation hook saw any buffer.
+/// whether the creation hook saw any buffer.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn any_buffer() -> bool {
     ANY_BUFFER.load(Relaxed)
 }
 
-/// The buffers of `map` sharing a byte with `[from, to)`, by memory.
+/// the buffers of `map` sharing a byte with `[from, to)`, by memory.
 pub(crate) fn meeting(map: &BTreeMap<usize, Buf>, from: usize, to: usize) -> impl Iterator<Item = (usize, &Buf)> {
     let before = map.range(..from).next_back().filter(|(m, b)| *m + b.len > from);
     before.into_iter().chain(map.range(from..to)).map(|(&m, b)| (m, b))
 }
 
-/// A title resource as its object says (`rage_gpu_buffer`: mem_flags at
+/// a title resource as its object says (`rage_gpu_buffer`: mem_flags at
 /// +0x10, memory at +0x18, count at +8 and stride at +0xC give `len`, the
 /// bind flags at +0xE).
 #[derive(Clone, Copy, Debug)]
 pub struct Resource {
     pub mem_flags: u16,
-    /// The bind flags (0x80: unordered access, written by shaders).
-    /// Read by the diagnostics only (`crate::askwhy`).
+    /// the bind flags (0x80: unordered access, written by shaders).
+    /// read by the diagnostics only (`crate::askwhy`).
     pub bind: u16,
     pub memory: usize,
     /// count * stride: the buffer's bytes.
@@ -613,14 +613,14 @@ impl Resource {
         self.mem_flags & 0x1F80 == 0x980
     }
 
-    /// Memory `gbuf_create_resource` allocated (bit 2), from the
+    /// memory `gbuf_create_resource` allocated (bit 2), from the
     /// write-combined heap (cpu_kind 0 or 1).
     fn owned_here(&self) -> bool {
         self.mem_flags & 4 != 0 && self.mem_flags & 3 <= 1
     }
 }
 
-/// A title lock (`rage_tex_lock`: ptr +0, size +0x18, resource +0x30,
+/// a title lock (`rage_tex_lock`: ptr +0, size +0x18, resource +0x30,
 /// mode +0x3C) as it is at a call.
 #[derive(Clone, Copy, Debug)]
 pub struct Lock {
@@ -632,10 +632,10 @@ pub struct Lock {
     pub resource: Option<Resource>,
 }
 
-/// A write lock seen open, by its pointer.
+/// a write lock seen open, by its pointer.
 struct Open {
     end: usize,
-    /// Locks opened on the range and not yet unlocked.
+    /// locks opened on the range and not yet unlocked.
     openers: u32,
 }
 
@@ -652,15 +652,15 @@ pub fn locked(lock: Lock) {
     if lock.ptr == 0 || lock.size == 0 {
         return;
     }
-    // A readback object: a read lock finds the newest copy landed, counted
+    // a readback object: a read lock finds the newest copy landed, counted
     // by what that is (`crate::copyback::readbacks`).
     if let Some(rb) = lock.resource.and_then(|r| crate::copyback::readbacks::at(r.memory)) {
         crate::copyback::readbacks::locked(&rb, lock.mode == 1);
         return;
     }
-    // A buffer object of `crate::bufobj`: a read lock takes it out of the
+    // a buffer object of `crate::bufobj`: a read lock takes it out of the
     // class (the CPU reads GPU output there); a write lock is noted open on
-    // it. Nothing is final in it.
+    // it. nothing is final in it.
     if let Some(object) = lock_object(&lock) {
         if lock.mode == 1 {
             object.leave(crate::bufobj::Leave::ReadLock);
@@ -669,7 +669,7 @@ pub fn locked(lock: Lock) {
         }
         return;
     }
-    // A read lock on a buffer the GPU owns: the title reads GPU output
+    // a read lock on a buffer the GPU owns: the title reads GPU output
     // there, which title memory does not hold (must be 0).
     if lock.mode == 1 {
         if let Some(resource) = lock.resource
@@ -713,7 +713,7 @@ pub fn locked(lock: Lock) {
     entry.openers += 1;
 }
 
-/// The buffer object of `crate::bufobj`'s class that `lock` is on: the
+/// the buffer object of `crate::bufobj`'s class that `lock` is on: the
 /// object at the lock's resource's memory, else the one holding its
 /// pointer.
 fn lock_object(lock: &Lock) -> Option<std::sync::Arc<crate::bufobj::Object>> {
@@ -724,19 +724,19 @@ fn lock_object(lock: &Lock) -> Option<std::sync::Arc<crate::bufobj::Object>> {
     object.in_class().then_some(object)
 }
 
-/// Why an unlock in the heap made nothing final (diagnostics).
+/// why an unlock in the heap made nothing final (diagnostics).
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum NotFinal {
-    /// No lock was seen open at its pointer (a lock that failed).
+    /// no lock was seen open at its pointer (a lock that failed).
     NoLock,
-    /// Another lock on the range is still open.
+    /// another lock on the range is still open.
     StillOpen,
-    /// Not a write lock (mode other than 2).
+    /// not a write lock (mode other than 2).
     NotWrite,
-    /// A texture.
+    /// a texture.
     Texture,
-    /// Not memory the buffer owns from this heap, or the range lies
+    /// not memory the buffer owns from this heap, or the range lies
     /// outside the buffer or the heap.
     NotOwned,
 }
@@ -744,25 +744,25 @@ enum NotFinal {
 #[cfg(feature = "diagnostics")]
 const NOT_FINALS: usize = 5;
 
-/// `tex_unlock(lock)` is about to run: the end of a write window. The
+/// `tex_unlock(lock)` is about to run: the end of a write window. the
 /// locked part of the buffer becomes final with a new generation if
 /// nothing says otherwise ([`NotFinal`]).
 pub fn unlocking(lock: Lock) {
     if lock.ptr == 0 || lock.size == 0 {
         return;
     }
-    // A readback object: a CPU write found at the close goes up whole.
+    // a readback object: a CPU write found at the close goes up whole.
     if let Some(rb) = lock.resource.and_then(|r| crate::copyback::readbacks::at(r.memory)) {
         crate::copyback::readbacks::closing(&rb);
         return;
     }
-    // Read locks never open an entry in `OPEN` (`locked` returns early for
+    // read locks never open an entry in `OPEN` (`locked` returns early for
     // `mode == 1`), so unlocking one must not decrement or remove an active
     // write lock at the same pointer (larp #5466).
     if lock.mode == 1 {
         return;
     }
-    // A buffer object of `crate::bufobj`: the whole object goes up from
+    // a buffer object of `crate::bufobj`: the whole object goes up from
     // title memory, whether the lock's opening was seen or not; before its
     // first use nothing does.
     if let Some(object) = lock_object(&lock) {
@@ -789,7 +789,7 @@ pub fn unlocking(lock: Lock) {
             }
         }
     };
-    // A taken buffer: no final range; the whole buffer goes up from title
+    // a taken buffer: no final range; the whole buffer goes up from title
     // memory to its copy ahead of the next submission.
     if seen.is_some() && is_taken(&resource) {
         let now = crate::shadow::taken_written(resource.memory as u64);
@@ -798,7 +798,7 @@ pub fn unlocking(lock: Lock) {
         {
             b.lock_uploads += 1;
         }
-        // The member's bytes as the close leaves them (diagnostics).
+        // the member's bytes as the close leaves them (diagnostics).
         #[cfg(feature = "diagnostics")]
         check::now(resource.memory);
         #[cfg(feature = "diagnostics")]
@@ -841,12 +841,12 @@ pub fn unlocking(lock: Lock) {
 }
 
 /// `gbuf_create_resource` returned true for `resource`, having allocated
-/// its memory; `initial_data`: it copied initial data in. With it the
+/// its memory; `initial_data`: it copied initial data in. with it the
 /// buffer is final with a new generation; without, what is final there
 /// ends (a fresh allocation: a final range there was another buffer's,
 /// which [`released`] should have ended).
 pub fn created(resource: Resource, initial_data: bool) {
-    // A buffer object of `crate::bufobj`: no final range is made for it.
+    // a buffer object of `crate::bufobj`: no final range is made for it.
     let uploaded = object_created(&resource);
     let mine = stale_takes(&resource);
     if resource.memory == 0 || resource.len == 0 || !resource.owned_here() {
@@ -884,12 +884,12 @@ pub fn created(resource: Resource, initial_data: bool) {
         );
         ANY_BUFFER.store(true, Relaxed);
     }
-    // A taken ring member's bytes as its creation leaves them (diagnostics).
+    // a taken ring member's bytes as its creation leaves them (diagnostics).
     #[cfg(feature = "diagnostics")]
     if taken && ring {
         check::now(resource.memory);
     }
-    // A taken buffer and a buffer object have no final range: nothing
+    // a taken buffer and a buffer object have no final range: nothing
     // refreshes their copies.
     if taken || uploaded {
         crate::finals::end(resource.memory, end, Ended::Allocated);
@@ -915,14 +915,14 @@ pub fn released(memory: usize, cpu_kind: u8) {
     if memory == 0 {
         return;
     }
-    // A buffer object of `crate::bufobj` (either heap, in the class or
+    // a buffer object of `crate::bufobj` (either heap, in the class or
     // not): its entry goes, however it was registered.
     if let Some(object) = crate::bufobj::released(memory) {
         crate::shadow::let_go_object(&object);
     }
     #[cfg(feature = "diagnostics")]
     crate::bufobj::seen::gone(memory, false);
-    // A readback object (either heap): no longer the GPU's.
+    // a readback object (either heap): no longer the GPU's.
     if crate::copyback::readbacks::released(memory) {
         crate::regions::untake(memory);
         crate::shadow::let_go_taken(memory as u64);
@@ -955,16 +955,16 @@ pub fn released(memory: usize, cpu_kind: u8) {
     crate::finals::end_origin(Class::WcHeap, memory, Ended::BufferReleased);
 }
 
-/// At the return of a creation that allocated `resource`'s memory (mem_flags
+/// at the return of a creation that allocated `resource`'s memory (mem_flags
 /// bit 2: `gbuf_create_resource` sets it only when it allocates),
 /// in either heap: the take this
-/// creation made, if any ([`registering`]), returned. Takes exist only in
+/// creation made, if any ([`registering`]), returned. takes exist only in
 /// the write-combined heap (taken buffers, readback objects) and the
 /// coherent heap (readback objects), and the title allocates a buffer's
 /// memory only from memory no live buffer holds; so another take still
 /// standing over memory just allocated is one whose release was not seen:
 /// the title has handed its memory out again, and it is given back
-/// (counted; must not happen). A creation that did not allocate may lie
+/// (counted; must not happen). a creation that did not allocate may lie
 /// over a take rightly (its memory is the caller's), and is left alone.
 fn stale_takes(resource: &Resource) -> Option<usize> {
     let mine = CREATING.with(Cell::get).and_then(|c| c.registered).filter(|r| r.2).map(|r| r.0);
@@ -975,7 +975,7 @@ fn stale_takes(resource: &Resource) -> Option<usize> {
         if Some(start) == mine {
             continue;
         }
-        // A readback object's entry goes with its take, as at its release.
+        // a readback object's entry goes with its take, as at its release.
         crate::copyback::readbacks::released(start);
         crate::regions::untake(start);
         crate::shadow::let_go_taken(start as u64);
@@ -1031,9 +1031,9 @@ fn inside<V>(map: &BTreeMap<usize, V>, from: usize, to: usize, end_of: impl Fn(&
         .sum()
 }
 
-/// Diagnostics (`crate::askwhy`): per piece of `pieces` (in order, apart,
+/// diagnostics (`crate::askwhy`): per piece of `pieces` (in order, apart,
 /// in the heap), its bytes in final ranges of the heap, inside an open
-/// lock, and ended by a write of ours since their event. Each lock is
+/// lock, and ended by a write of ours since their event. each lock is
 /// taken once for all of them.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn states(pieces: &[(usize, usize)]) -> Vec<[usize; 3]> {
@@ -1129,20 +1129,20 @@ pub(crate) fn refresh(held: &crate::finals::Held, gaps: &[(usize, usize)]) {
     }
 }
 
-/// What a byte of the heap a refresh asked about lies in (diagnostics), by
+/// what a byte of the heap a refresh asked about lies in (diagnostics), by
 /// the registry of the heap's buffers.
 #[cfg(feature = "diagnostics")]
 #[derive(Clone, Copy)]
 #[repr(u8)]
 enum Holder {
-    /// A ring member with a GPU-write bind (left to title memory: the
+    /// a ring member with a GPU-write bind (left to title memory: the
     /// taken ones are never refreshed).
     GpuWriteRing = 0,
-    /// Another ring member.
+    /// another ring member.
     Ring = 1,
-    /// A buffer that is no ring member.
+    /// a buffer that is no ring member.
     Buffer = 2,
-    /// No buffer the creation hook saw.
+    /// no buffer the creation hook saw.
     Nothing = 3,
 }
 
@@ -1183,46 +1183,46 @@ mod counts {
     pub(super) const LOCKS: usize = 0;
     pub(super) const UNLOCK_FINAL: usize = 1;
     pub(super) const UNLOCK_FINAL_BYTES: usize = 2;
-    /// By `NotFinal` ([`NOT_FINALS`]).
+    /// by `NotFinal` ([`NOT_FINALS`]).
     pub(super) const NOT_FINAL: usize = 3;
     pub(super) const CREATE_FINAL: usize = NOT_FINAL + NOT_FINALS;
     pub(super) const CREATE_FINAL_BYTES: usize = CREATE_FINAL + 1;
     pub(super) const CREATE_PLAIN: usize = CREATE_FINAL_BYTES + 1;
     pub(super) const RELEASES: usize = CREATE_PLAIN + 1;
-    /// Refreshes over the heap, and their bytes by class (five: final and
+    /// refreshes over the heap, and their bytes by class (five: final and
     /// held, final and not held, inside an open lock, ended by a write of
     /// ours, never had an event).
     pub(super) const REFRESHES: usize = RELEASES + 1;
     pub(super) const REFRESH_BYTES: usize = REFRESHES + 1;
-    /// Refreshes all of whose bytes were final and held; with bytes inside
+    /// refreshes all of whose bytes were final and held; with bytes inside
     /// an open lock; all of whose bytes never had an event.
     pub(super) const REFRESHES_HELD: usize = REFRESH_BYTES + 5;
     pub(super) const REFRESHES_OPEN: usize = REFRESHES_HELD + 1;
     pub(super) const REFRESHES_NEVER: usize = REFRESHES_OPEN + 1;
-    /// Taken buffers ([`super::taking`]) by class (unordered-access bind
+    /// taken buffers ([`super::taking`]) by class (unordered-access bind
     /// without initial data, with; copy-destination bind without, with):
     /// count, then bytes.
     pub(super) const TAKEN: usize = REFRESHES_NEVER + 1;
     pub(super) const TAKEN_BYTES: usize = TAKEN + 4;
-    /// Candidates left to the CPU's side, by `Left` ([`LEFTS`]).
+    /// candidates left to the CPU's side, by `Left` ([`LEFTS`]).
     pub(super) const LEFT: usize = TAKEN_BYTES + 4;
-    /// Takes given back: the creation failed.
+    /// takes given back: the creation failed.
     pub(super) const FAILED: usize = LEFT + LEFTS;
-    /// Candidates the layer registered no resource for.
+    /// candidates the layer registered no resource for.
     pub(super) const UNREGISTERED: usize = FAILED + 1;
-    /// Registrations of other buffers over a buffer being taken, let go;
+    /// registrations of other buffers over a buffer being taken, let go;
     /// those of them with a host copy made.
     pub(super) const STALE_ENTRIES: usize = UNREGISTERED + 1;
     pub(super) const STALE_COPIES: usize = STALE_ENTRIES + 1;
-    /// Write locks opened on taken buffers; closed, sending the buffer up
+    /// write locks opened on taken buffers; closed, sending the buffer up
     /// (now, or when its copy is made); closed with no taken buffer
     /// registered (nothing sent).
     pub(super) const TAKEN_LOCKS: usize = STALE_COPIES + 1;
     pub(super) const TAKEN_UNLOCKS: usize = TAKEN_LOCKS + 1;
     pub(super) const TAKEN_UNLOCKS_LOST: usize = TAKEN_UNLOCKS + 1;
-    /// Taken buffers released.
+    /// taken buffers released.
     pub(super) const TAKEN_RELEASED: usize = TAKEN_UNLOCKS_LOST + 1;
-    /// The asked bytes of the refreshes (inside an open lock, ended by a
+    /// the asked bytes of the refreshes (inside an open lock, ended by a
     /// write of ours, never had an event) by the buffer they lie in
     /// (`Holder`, [`HOLDERS`] x 3), and the refreshes with asked bytes in
     /// each.
@@ -1237,7 +1237,7 @@ mod counts {
     }
 }
 
-/// The frame lines (diagnostics; `crate::finals::report`).
+/// the frame lines (diagnostics; `crate::finals::report`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     use crate::finals::Reader;
@@ -1353,7 +1353,7 @@ pub(crate) fn report(frames: f64) {
     crate::bufobj::report(frames);
 }
 
-/// The lines of the buffers the GPU writes.
+/// the lines of the buffers the GPU writes.
 #[cfg(feature = "diagnostics")]
 fn report_taken(frames: f64, w: &[u64; counts::N]) {
     use counts::*;
@@ -1361,7 +1361,7 @@ fn report_taken(frames: f64, w: &[u64; counts::N]) {
     let wmb = |i: usize| w[i] as f64 / 1e6 / frames;
     let taken: u64 = (0..4).map(|i| w[TAKEN + i]).sum();
     let taken_bytes: u64 = (0..4).map(|i| w[TAKEN_BYTES + i]).sum();
-    // The uploads since the start; per frame against the last report.
+    // the uploads since the start; per frame against the last report.
     static LAST: Mutex<[u64; 5]> = Mutex::new([0; 5]);
     let ups: [u64; 5] = std::array::from_fn(|i| crate::shadow::OWNED_UPLOADS[i].load(Relaxed));
     let up = {
@@ -1424,7 +1424,7 @@ fn report_taken(frames: f64, w: &[u64; counts::N]) {
         registry().values().filter(|b| b.taken && b.ring).count(),
     );
     check::report(frames);
-    // The live taken buffers sent up most at write locks' close.
+    // the live taken buffers sent up most at write locks' close.
     let mut top: Vec<(usize, usize, u16, u64, String)> = registry()
         .iter()
         .filter(|(_, b)| b.taken && b.lock_uploads > 0)
@@ -1446,14 +1446,14 @@ fn report_taken(frames: f64, w: &[u64; counts::N]) {
     }
 }
 
-/// Diagnostics builds, for the taken
-/// ring members: their title bytes change only at their events. The CPU
+/// diagnostics builds, for the taken
+/// ring members: their title bytes change only at their events. the CPU
 /// writes them only inside write locks (the instance rings, the rings of
 /// `gbuf_ring_create_rw_uav3_q`) or not at all after the creation (the
 /// shallow-water rings), and shaders' writes stay
 /// on the card, so a hash of the title bytes taken at the creation and at
 /// each write lock's close holds until the next event; the whole set is
-/// hashed again once a frame where no write lock is open. A difference is
+/// hashed again once a frame where no write lock is open. a difference is
 /// a CPU write with no event, said once per creation chain.
 #[cfg(feature = "diagnostics")]
 pub(crate) mod check {
@@ -1466,7 +1466,7 @@ pub(crate) mod check {
     static CHANGED: AtomicU64 = AtomicU64::new(0);
     static UNREADABLE: AtomicU64 = AtomicU64::new(0);
 
-    /// The hash of `[memory, memory + len)` of title memory now; `None` if a
+    /// the hash of `[memory, memory + len)` of title memory now; `None` if a
     /// page of it cannot be read.
     fn read(memory: usize, len: usize) -> Option<u64> {
         let mut bytes = vec![0u8; len];
@@ -1477,12 +1477,12 @@ pub(crate) mod check {
         Some(crate::bufobj::check::hash(&bytes))
     }
 
-    /// Whether a write lock open now shares a byte with `[memory, memory + len)`.
+    /// whether a write lock open now shares a byte with `[memory, memory + len)`.
     fn locked(memory: usize, len: usize) -> bool {
         inside(&open(), memory, memory + len, |v| v.end) > 0
     }
 
-    /// The taken ring member at `memory` holds the bytes of its last event:
+    /// the taken ring member at `memory` holds the bytes of its last event:
     /// hashed now.
     pub(super) fn now(memory: usize) {
         let Some((len, events)) =
@@ -1499,9 +1499,9 @@ pub(crate) mod check {
         }
     }
 
-    /// Once a frame (`crate::bufobj::check::sweep`): each taken ring member
+    /// once a frame (`crate::bufobj::check::sweep`): each taken ring member
     /// with no write lock open is hashed again and held against the hash of
-    /// its last event. A lock or an event while hashing leaves it unjudged.
+    /// its last event. a lock or an event while hashing leaves it unjudged.
     pub(crate) fn sweep() {
         let todo: Vec<(usize, usize, u64, u64)> = registry()
             .iter()
@@ -1527,7 +1527,7 @@ pub(crate) mod check {
         }
     }
 
-    /// The taken ring member at `memory` changed with no event: counted, said
+    /// the taken ring member at `memory` changed with no event: counted, said
     /// once per creation chain, and hashed again.
     fn changed(memory: usize) {
         CHANGED.fetch_add(1, Relaxed);
@@ -1554,7 +1554,7 @@ pub(crate) mod check {
         }
     }
 
-    /// The check's line (with the taken buffers' lines).
+    /// the check's line (with the taken buffers' lines).
     pub(super) fn report(frames: f64) {
         tracing::debug!(
             "  write-combined heap, taken ring members checked per frame: {:.1} hashed \

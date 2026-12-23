@@ -1,8 +1,8 @@
-//! Temporary names for placed buffer views of per-frame memory.
+//! temporary names for placed buffer views of per-frame memory.
 //!
-//! A compact descriptor record carries a ring slot and epoch. A slot may
-//! be reused after 300 idle frames. Stale records then resolve to no view.
-//! Shapes that recur across frames are numbered in the permanent table.
+//! a compact descriptor record carries a ring slot and epoch. a slot may
+//! be reused after 300 idle frames. stale records then resolve to no view.
+//! shapes that recur across frames are numbered in the permanent table.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{
@@ -25,26 +25,26 @@ pub(super) fn is_name(generation: u32, payload: u64) -> bool {
         && enabled()
 }
 
-/// The shape number reserved for records named by the ring (never given to
+/// the shape number reserved for records named by the ring (never given to
 /// a shape while the switch is set).
 pub(super) const FRAMED_SHAPE: u32 = (super::SHAPES - 1) as u32;
 const RING_BITS: u32 = 20;
-/// The ring starts at 262,144 slots and doubles up to this limit.
+/// the ring starts at 262,144 slots and doubles up to this limit.
 const RING: usize = 1 << RING_BITS;
 static LIMIT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1 << 18);
 const EPOCH_BITS: u32 = PLACED_ADDRESS_BITS - RING_BITS;
 const EPOCH_MASK: u64 = (1 << EPOCH_BITS) - 1;
 const WRITING: u64 = 1 << EPOCH_BITS;
 const FRAME_SHIFT: u32 = EPOCH_BITS + 1;
-/// Frames a slot's view must be unused before the slot is taken again.
+/// frames a slot's view must be unused before the slot is taken again.
 pub(super) const AGE: u64 = 300;
 const PAGE: usize = 1 << 10;
-/// A placed view as words: whether unordered, the resource description,
+/// a placed view as words: whether unordered, the resource description,
 /// the view's description.
 const WORDS: usize = 31;
 
 struct Slot {
-    /// Last-used frame, write flag, and epoch. Readers update the frame
+    /// last-used frame, write flag, and epoch. readers update the frame
     /// in the same word that a writer claims when recycling the slot.
     state: AtomicU64,
     words: [AtomicU32; WORDS],
@@ -98,8 +98,8 @@ impl Slot {
             }
         }
         let words = std::array::from_fn(|i| self.words[i].load(Acquire));
-        // A reader can be suspended while a writer recycles the slot.
-        // Acquiring any new word also observes that writer's claim.
+        // a reader can be suspended while a writer recycles the slot.
+        // acquiring any new word also observes that writer's claim.
         (self.state.load(Relaxed) & (EPOCH_MASK | WRITING) == epoch).then_some(words)
     }
 }
@@ -134,8 +134,8 @@ fn now() -> u64 {
     crate::frame::current() + 1
 }
 
-/// A ring name for `view`:
-/// the 40 bits a record holds in the place of the address. None if no slot
+/// a ring name for `view`:
+/// the 40 bits a record holds in the place of the address. none if no slot
 /// near the cursor is idle long enough.
 pub(super) fn name(view: &View) -> Option<u64> {
     let words = encode(view)?;
@@ -157,7 +157,7 @@ pub(super) fn name(view: &View) -> Option<u64> {
     None
 }
 
-/// The view ring name `name` (40 bits) names; none if its slot was taken
+/// the view ring name `name` (40 bits) names; none if its slot was taken
 /// again since.
 pub(super) fn view(name: u64) -> Option<View> {
     let idx = (name & (RING as u64 - 1)) as usize;
@@ -166,13 +166,13 @@ pub(super) fn view(name: u64) -> Option<View> {
     Some(decode(&slot.read(epoch, now())?))
 }
 
-/// Of each shape hash's place, the top 32 bits of the hash, the number of
+/// of each shape hash's place, the top 32 bits of the hash, the number of
 /// distinct frames it was seen in (8 bits, saturating) and the low 24 bits
 /// of the frame it was last seen in, for [`recurring`].
 const SEEN_BITS: u32 = 20;
 static SEEN: [AtomicU64; 1 << SEEN_BITS] = [const { AtomicU64::new(0) }; 1 << SEEN_BITS];
 
-/// Distinct frames a shape of per-frame memory must be seen in before it is
+/// distinct frames a shape of per-frame memory must be seen in before it is
 /// numbered (`MORFIN_VIEW_SHAPES_FRAMES`, default 8; 2 was F15's rule). F15:
 /// with 2, 15 shapes a frame were numbered, nearly all views of the fed heap
 /// whose width and element count vary, seen in two frames and never again.
@@ -187,9 +187,9 @@ fn frames_to_number() -> u64 {
     })
 }
 
-/// Whether the shape whose hash is `h` has been seen in
+/// whether the shape whose hash is `h` has been seen in
 /// [`frames_to_number`] distinct frames, this one included (and so is
-/// numbered as today); notes it seen in this one. A collision of hashes
+/// numbered as today); notes it seen in this one. a collision of hashes
 /// only numbers a shape, or names one more view by the ring.
 pub(super) fn recurring(h: u64) -> bool {
     let place = &SEEN[(h >> 8) as usize & ((1 << SEEN_BITS) - 1)];

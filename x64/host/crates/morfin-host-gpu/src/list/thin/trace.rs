@@ -1,5 +1,5 @@
-//! Optional MORFIN_THIN_TRACE_MS diagnostics. Only the last recording to finish
-//! is summarized. Its lifetime can begin well before the submission.
+//! optional MORFIN_THIN_TRACE_MS diagnostics. only the last recording to finish
+//! is summarized. its lifetime can begin well before the submission.
 
 use super::{Recording, held};
 use smallvec::SmallVec;
@@ -14,7 +14,7 @@ fn thread_cycles() -> Option<u64> {
     use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::System::Threading::GetCurrentThread;
 
-    // The windows-sys binding needs the separate WindowsProgramming feature.
+    // the windows-sys binding needs the separate WindowsProgramming feature.
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn QueryThreadCycleTime(thread: HANDLE, cycles: *mut u64) -> i32;
@@ -60,7 +60,7 @@ pub(super) struct Chunk {
     cycles: Option<u64>,
 }
 
-// Only the first chunk after a resume owns this interval. Keep it in
+// only the first chunk after a resume owns this interval. keep it in
 // the optional trace alongside that chunk so they expire together.
 #[derive(Clone, Copy)]
 struct Dispatch {
@@ -76,7 +76,7 @@ pub(super) struct RecordingTrace {
     queue_us: u64,
     translate_us: u64,
     longest_chunk_us: u64,
-    // Inline in the optional Arc. Overwrite the oldest entry so CLOSE and
+    // inline in the optional Arc. overwrite the oldest entry so CLOSE and
     // the tail of a long recording are always available.
     history: SmallVec<[(Chunk, Option<Dispatch>); CAPACITY]>,
     pending: Option<Dispatch>,
@@ -113,7 +113,7 @@ impl RecordingTrace {
             self.overflow += 1;
         }
         if sample.closed {
-            // Includes the return to the recording lock after translating CLOSE.
+            // includes the return to the recording lock after translating CLOSE.
             self.finished = Some(Instant::now());
         }
     }
@@ -128,15 +128,15 @@ impl RecordingTrace {
     }
 
     fn window(&self, submit: Instant, finished: Instant) -> Window {
-        // Only one translator owns this recording at a time. Its intervals
-        // are ordered and disjoint. Clip before rounding to microseconds.
+        // only one translator owns this recording at a time. its intervals
+        // are ordered and disjoint. clip before rounding to microseconds.
         let mut cursor = self.dropped_until.unwrap_or(submit).clamp(submit, finished);
         let mut w = Window { unknown: cursor - submit, ..Window::default() };
         for (c, dispatch) in self.entries() {
             if let Some(d) = dispatch {
-                // Both are subsets of uncovered time. The first includes
+                // both are subsets of uncovered time. the first includes
                 // dispatch and lock acquisition, even for an inline drain.
-                // The second can include back-list creation and priority work.
+                // the second can include back-list creation and priority work.
                 let start = c.start.clamp(cursor, finished);
                 let resumed = d.resumed.clamp(cursor, start);
                 let queued = d.queued.clamp(cursor, resumed);
@@ -156,10 +156,10 @@ impl RecordingTrace {
             }
             w.translate += overlap;
             if c.closed {
-                // This chunk can contain earlier calls in addition to CLOSE.
+                // this chunk can contain earlier calls in addition to CLOSE.
                 w.close_chunk += overlap;
             }
-            // Thread cycles are counts, not elapsed time. There is no way
+            // thread cycles are counts, not elapsed time. there is no way
             // to assign them or individual calls to a fraction of a chunk.
             if overlap == c.duration {
                 w.full_chunks += 1;
@@ -228,7 +228,7 @@ struct Window {
     cycle_samples: usize,
 }
 
-// Signed offsets from submission. Each row describes the *whole* chunk,
+// signed offsets from submission. each row describes the *whole* chunk,
 // even when it straddles the start of the window.
 struct Timeline<'a>(&'a RecordingTrace, Instant);
 
@@ -268,7 +268,7 @@ mod tests {
         let mut front = super::super::Front::default();
         front.begin(0, std::ptr::null());
         let r = front.recording.clone().unwrap();
-        // Enable tracing just for this fixture and reserve both drains locally.
+        // enable tracing just for this fixture and reserve both drains locally.
         {
             let mut inner = held(&r.inner);
             inner.trace = Some(Arc::new(RecordingTrace {

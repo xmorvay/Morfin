@@ -1,16 +1,16 @@
-//! Adapted from @marquezinii's #1296. Publish only a multiplier, in quarters
-//! of the title's per-frame allowance. The streaming thread applies it to
-//! the eligibility check. Neither thread needs an address in the image.
+//! adapted from @marquezinii's #1296. publish only a multiplier, in quarters
+//! of the title's per-frame allowance. the streaming thread applies it to
+//! the eligibility check. neither thread needs an address in the image.
 
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 const NATIVE: u32 = 4;
-// Zero until the opt-in eligibility detour has actually been placed.
-// This one number is the entire message. It publishes no other memory.
+// zero until the opt-in eligibility detour has actually been placed.
+// this one number is the entire message. it publishes no other memory.
 static QUARTERS: AtomicU32 = AtomicU32::new(0);
 
-/// Called once, before the title starts.
+/// called once, before the title starts.
 pub fn enable() {
     QUARTERS.store(NATIVE, Relaxed);
 }
@@ -33,7 +33,7 @@ pub(super) fn frame() {
     if QUARTERS.load(Relaxed) == 0 {
         return;
     }
-    // Serialize origin samples and live cap changes with the pacing clock.
+    // serialize origin samples and live cap changes with the pacing clock.
     let mut clock = super::clock();
     let target = clock.timer.as_ref().map_or(Duration::ZERO, |c| c.interval);
     let quarters = sample(
@@ -58,7 +58,7 @@ fn sample(previous: &mut Option<Sample>, at: Instant, target: Duration, pressure
     {
         return NATIVE;
     }
-    // Nearest quarter absorbs pacing jitter and rounded periods (e.g.
+    // nearest quarter absorbs pacing jitter and rounded periods (e.g.
     // 50,000 us at 16,667 us per frame is three frames).
     let period = target.as_nanos();
     let quarters = ((elapsed.as_nanos() * 4 + period / 2) / period).min(16) as u32;
@@ -69,7 +69,7 @@ fn sample(previous: &mut Option<Sample>, at: Instant, target: Duration, pressure
     if old.slow { quarters } else { NATIVE }
 }
 
-/// A single eligibility decision uses the same scale for both counts.
+/// a single eligibility decision uses the same scale for both counts.
 #[derive(Clone, Copy)]
 pub struct Scale(u32);
 
@@ -79,9 +79,9 @@ pub fn scale() -> Option<Scale> {
 }
 
 impl Scale {
-    /// For the title's unsigned comparison, count >= floor(limit * q / 4)
-    /// iff floor((4 * count + 3) / q) >= limit. Thus even an identical
-    /// rewrite is observed by the title's own load. Keep the range starting
+    /// for the title's unsigned comparison, count >= floor(limit * q / 4)
+    /// iff floor((4 * count + 3) / q) >= limit. thus even an identical
+    /// rewrite is observed by the title's own load. keep the range starting
     /// at 2^16 native so every unbounded limit (loading uses 2^20) compares
     /// exactly as before, even at or above the sentinel.
     pub fn count(self, count: u32) -> u32 {

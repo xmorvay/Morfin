@@ -1,11 +1,11 @@
-//! The loop report (diagnostics builds, `MORFIN_LOOP_REPORT=1`): which
+//! the loop report (diagnostics builds, `MORFIN_LOOP_REPORT=1`): which
 //! translated loops end at the translator's iteration limit and not by
 //! their own test (`morfin_host_shader::emit::loop_report`).
 //!
-//! A translation made with the switch stores, where the limit stops a
+//! a translation made with the switch stores, where the limit stops a
 //! lane, its program's hash and the loop header's console offset into a
 //! buffer every view heap shows at one slot
-//! (`morfin_host_shader::emit::loop_report_slot`, [`show`]). The buffer lies in
+//! (`morfin_host_shader::emit::loop_report_slot`, [`show`]). the buffer lies in
 //! memory the CPU maps: [`report`], with the diagnostics report, says each
 //! loop the first time its entry is found, and clears what it read, so an
 //! entry two loops share shows both in turn.
@@ -18,7 +18,7 @@ use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 use crate::host::host;
 use crate::hostmem::Pool;
 
-/// The buffer's dwords: four an entry.
+/// the buffer's dwords: four an entry.
 const DWORDS: usize = morfin_host_shader::emit::LOOP_REPORT_ENTRIES as usize * 4;
 
 struct Made {
@@ -46,7 +46,7 @@ fn made() -> Option<&'static Made> {
     .as_ref()
 }
 
-/// Shows the report's buffer in view heap `heap` at the slot shaders store
+/// shows the report's buffer in view heap `heap` at the slot shaders store
 /// through, if the switch is on and `first_dynamic`, the heap's first
 /// dynamic slot, puts that slot where shaders know it.
 pub(crate) fn show(heap: &crate::descriptor::host::HostHeap, first_dynamic: u32) {
@@ -63,18 +63,18 @@ pub(crate) fn show(heap: &crate::descriptor::host::HostHeap, first_dynamic: u32)
     }
 }
 
-/// The loops found so far, by program and loop offset: the reports that
+/// the loops found so far, by program and loop offset: the reports that
 /// found each.
 static FOUND: Mutex<BTreeMap<(u64, u32), u64>> = Mutex::new(BTreeMap::new());
 
-/// Says the loops stopped by the limit since the last report.
+/// says the loops stopped by the limit since the last report.
 pub(crate) fn report() {
     let Some(Some(made)) = MADE.get() else { return };
     let data = made.data as *mut u32;
     let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
     let (mut again, mut torn) = (0u64, 0u64);
     for entry in 0..DWORDS / 4 {
-        // SAFETY: the mapping of DWORDS dwords. Shaders store into it while it is read and
+        // SAFETY: the mapping of DWORDS dwords. shaders store into it while it is read and
         // cleared: an entry read or cleared in the middle of a store is told by its mark, and
         // its loop stores again on its next stop.
         let d: [u32; 4] = std::array::from_fn(|i| unsafe { data.add(entry * 4 + i).read_volatile() });

@@ -1,26 +1,26 @@
-//! Upload memory for bytes the CPU sends to buffers in the card's memory.
-//! A user cuts a piece of `n` bytes, writes the bytes into it, and queues a
+//! upload memory for bytes the CPU sends to buffers in the card's memory.
+//! a user cuts a piece of `n` bytes, writes the bytes into it, and queues a
 //! copy out of it; the submission that takes the copy marks the piece taken
-//! by its number. Pieces append to unused bytes of [`ARENA`]-byte arenas.
-//! An arena rewinds only once nothing waits in it and the highest submission
-//! that took a piece of it has finished. A piece of more than
+//! by its number. pieces append to unused bytes of [`ARENA`]-byte arenas.
+//! an arena rewinds only once nothing waits in it and the highest submission
+//! that took a piece of it has finished. a piece of more than
 //! [`ARENA_PIECE_MOST`] bytes is an upload buffer of its own, which the
 //! caller retires once its copy is on a queue.
 //!
-//! Each user keeps its own [`Staging`] behind its own lock (the buffer
+//! each user keeps its own [`Staging`] behind its own lock (the buffer
 //! objects' uploads, `crate::shadow`; the fed heap, `crate::heapfeed`): the
 //! arenas are written only under it.
 //!
-//! The lock protects the arenas; the host's call that makes upload memory is
+//! the lock protects the arenas; the host's call that makes upload memory is
 //! made with no lock held, since the submitting thread waits for the users'
-//! locks. So [`Staging::cut`] never makes memory: where no arena has room
+//! locks. so [`Staging::cut`] never makes memory: where no arena has room
 //! and none is free, or the piece is a buffer of its own, it says what is
-//! wanted ([`Want`]). The user lets its lock go, has it made
+//! wanted ([`Want`]). the user lets its lock go, has it made
 //! ([`Want::make`]), takes the lock again and cuts the piece from what was
-//! made ([`Staging::cut_with`]). If another thread supplied an arena
+//! made ([`Staging::cut_with`]). if another thread supplied an arena
 //! meanwhile, the extra one is a spare until reused or trimmed.
 //!
-//! What the users keep for it: a piece's bytes are read and its copy queued
+//! what the users keep for it: a piece's bytes are read and its copy queued
 //! in one section of the user's lock, the cut included, so that a later
 //! copy holds later bytes whichever threads make them.
 
@@ -28,31 +28,31 @@ use windows::Win32::Graphics::Direct3D12::ID3D12Resource;
 
 use crate::host::host;
 
-/// Bytes of an upload arena.
+/// bytes of an upload arena.
 const ARENA: u64 = 16 << 20;
-/// An upload of more than this gets a buffer of its own.
+/// an upload of more than this gets a buffer of its own.
 const ARENA_PIECE_MOST: u64 = 4 << 20;
-/// Maximum number of idle spare arenas retained per [`Staging`] after each sweep (#1403).
+/// maximum number of idle spare arenas retained per [`Staging`] after each sweep (#1403).
 const MAX_IDLE_ARENAS: usize = 4;
 const IDLE_MS: u64 = 5_000;
 
-/// Upload memory cut for one upload: the CPU writes the piece, and the
+/// upload memory cut for one upload: the CPU writes the piece, and the
 /// copy of the submission that takes it reads it.
 pub(crate) struct Piece {
     pub(crate) buffer: ID3D12Resource,
-    /// Where the piece begins in `buffer`.
+    /// where the piece begins in `buffer`.
     pub(crate) offset: u64,
-    /// Where the CPU writes it (`buffer`'s mapping at `offset`).
+    /// where the CPU writes it (`buffer`'s mapping at `offset`).
     pub(crate) data: *mut u8,
-    /// The arena it was cut from; none for a buffer of its own.
+    /// the arena it was cut from; none for a buffer of its own.
     pub(crate) arena: Option<usize>,
 }
 
-/// One arena of upload memory.
+/// one arena of upload memory.
 struct Arena<B = ID3D12Resource> {
     buffer: B,
     data: *mut u8,
-    /// Bytes cut since it was last (re)started.
+    /// bytes cut since it was last (re)started.
     used: u64,
     usage: Usage,
 }
@@ -70,9 +70,9 @@ impl<B> Arena<B> {
 
 #[derive(Default)]
 struct Usage {
-    /// Pieces cut and not yet taken by a submission.
+    /// pieces cut and not yet taken by a submission.
     waiting: u32,
-    /// The highest submission that took a piece of it: it can rewind
+    /// the highest submission that took a piece of it: it can rewind
     /// once that one has finished and nothing waits in it.
     sent_in: u64,
     idle_since: Option<u64>,
@@ -88,15 +88,15 @@ impl Usage {
     }
 }
 
-/// A user's arenas.
+/// a user's arenas.
 pub(crate) struct Staging<B = ID3D12Resource> {
-    // Keep indices stable while queued pieces still refer to them.
+    // keep indices stable while queued pieces still refer to them.
     arenas: Vec<Option<Arena<B>>>,
-    /// The arena pieces are cut from now.
+    /// the arena pieces are cut from now.
     current: Option<usize>,
-    /// The name its arenas are given on the host.
+    /// the name its arenas are given on the host.
     name: &'static str,
-    /// Told of every upload buffer made: whether an arena, and its bytes.
+    /// told of every upload buffer made: whether an arena, and its bytes.
     made: fn(bool, u64),
 }
 
@@ -106,12 +106,12 @@ pub(crate) struct Staging<B = ID3D12Resource> {
 unsafe impl<B: Send> Send for Staging<B> {}
 
 impl<B> Staging<B> {
-    /// Adapted from @frizzynero's Whiskey v0.1.1. When the current arena
+    /// adapted from @frizzynero's Whiskey v0.1.1. when the current arena
     /// fills, prefer the tightest unused tail over restarting a free arena.
-    /// A waiting or in-flight prefix is never rewound, even for an exact fit.
+    /// a waiting or in-flight prefix is never rewound, even for an exact fit.
     fn next_arena(&mut self, piece: u64, finished: u64, tails: bool) -> Option<usize> {
-        // Remember the first reusable arena during the tail search.
-        // A miss should not scan the whole table twice under the upload lock.
+        // remember the first reusable arena during the tail search.
+        // a miss should not scan the whole table twice under the upload lock.
         let mut free = None;
         let mut best = None;
         for (i, slot) in self.arenas.iter().enumerate() {
@@ -137,7 +137,7 @@ impl<B> Staging<B> {
         self.current.is_some_and(|i| self.arenas[i].as_ref().unwrap().used + piece <= ARENA)
     }
 
-    /// Select backing for the aligned cut. Keep the original length for
+    /// select backing for the aligned cut. keep the original length for
     /// a dedicated allocation if an arena cannot be made.
     fn prepare_cut(&mut self, len: u64) -> Result<u64, Want> {
         let (name, made) = (self.name, self.made);
@@ -158,7 +158,7 @@ impl<B> Staging<B> {
         Ok(piece)
     }
 
-    /// Submission `number` takes one piece of `arena`. Only the highest
+    /// submission `number` takes one piece of `arena`. only the highest
     /// submission's completion, with no waiting pieces, permits a rewind.
     pub(crate) fn taken(&mut self, arena: Option<usize>, number: u64) {
         if let Some(i) = arena {
@@ -168,8 +168,8 @@ impl<B> Staging<B> {
         }
     }
 
-    /// Takes spare arenas beyond [`MAX_IDLE_ARENAS`] or unused for [`IDLE_MS`].
-    /// Keeps the current arena ready for the next cut. The caller drops the
+    /// takes spare arenas beyond [`MAX_IDLE_ARENAS`] or unused for [`IDLE_MS`].
+    /// keeps the current arena ready for the next cut. the caller drops the
     /// returned buffers outside its lock.
     pub(crate) fn trim(&mut self, finished: u64, now: u64) -> Vec<B> {
         let mut idle = 0usize;
@@ -200,14 +200,14 @@ impl<B> Staging<B> {
 }
 
 impl Staging {
-    /// No arenas yet. `name`: what its arenas are called on the host;
+    /// no arenas yet. `name`: what its arenas are called on the host;
     /// `made`: told of each upload buffer made (whether an arena, bytes).
     pub(crate) const fn new(name: &'static str, made: fn(bool, u64)) -> Staging {
         Staging { arenas: Vec::new(), current: None, name, made }
     }
 
-    /// Upload memory for `len` bytes: from an arena, or a buffer of its own
-    /// over [`ARENA_PIECE_MOST`]. Makes nothing: where that takes upload
+    /// upload memory for `len` bytes: from an arena, or a buffer of its own
+    /// over [`ARENA_PIECE_MOST`]. makes nothing: where that takes upload
     /// memory not yet made, what is wanted, which the caller makes with its
     /// lock let go and cuts from with [`Staging::cut_with`].
     pub(crate) fn cut(&mut self, len: u64) -> Result<Piece, Want> {
@@ -215,13 +215,13 @@ impl Staging {
         Ok(self.cut_current(piece))
     }
 
-    /// Upload memory for `len` bytes from `made` (a [`Want`]'s, made with
+    /// upload memory for `len` bytes from `made` (a [`Want`]'s, made with
     /// no lock held): a buffer of its own is the piece; an arena is added
     /// to the arenas, becomes the current one if that has no room for the
     /// piece, and the piece is cut from the current one. `Err(made)`, with
     /// nothing changed, where `made` cannot hold the piece (an arena for a
     /// piece over [`ARENA_PIECE_MOST`], a buffer of its own shorter than
-    /// `len`): never for the `len` of the [`Want`] it was made for. The
+    /// `len`): never for the `len` of the [`Want`] it was made for. the
     /// caller drops it with its lock let go.
     pub(crate) fn cut_with(&mut self, len: u64, made: Made) -> Result<Piece, Made> {
         if made.own {
@@ -248,7 +248,7 @@ impl Staging {
     }
 
     /// [`Staging::cut_with`] of `made` where there is some and it holds the
-    /// piece, else [`Staging::cut`]. What of `made` is not used stays in it,
+    /// piece, else [`Staging::cut`]. what of `made` is not used stays in it,
     /// for the caller to drop with its lock let go.
     pub(crate) fn cut_from(&mut self, len: u64, made: &mut Option<Made>) -> Result<Piece, Want> {
         match made.take().map(|m| self.cut_with(len, m)) {
@@ -261,7 +261,7 @@ impl Staging {
         }
     }
 
-    /// A piece of `piece` bytes (on 16) from the current arena, which has
+    /// a piece of `piece` bytes (on 16) from the current arena, which has
     /// room for it.
     fn cut_current(&mut self, piece: u64) -> Piece {
         let i = self.current.expect("an arena with room is current");
@@ -272,7 +272,7 @@ impl Staging {
     }
 }
 
-/// Upload memory a [`Staging::cut`] wants made: an arena, or a buffer of
+/// upload memory a [`Staging::cut`] wants made: an arena, or a buffer of
 /// its own of `len` bytes.
 pub(crate) struct Want {
     len: u64,
@@ -286,8 +286,8 @@ impl Want {
         if self.own { self.len } else { ARENA }
     }
 
-    /// A close must capture the bytes now, before the caller reuses them.
-    /// If a whole arena failed, try just this piece, still outside the lock.
+    /// a close must capture the bytes now, before the caller reuses them.
+    /// if a whole arena failed, try just this piece, still outside the lock.
     pub(crate) fn make_for_close(self) -> Option<Made> {
         self.make_for_close_with(|want| {
             #[cfg(all(test, windows))]
@@ -306,7 +306,7 @@ impl Want {
         make(self).or_else(|| make(dedicated))
     }
 
-    /// Makes it on the host, with no lock of the user's held (the host's
+    /// makes it on the host, with no lock of the user's held (the host's
     /// call may wait). `None` if the host made no upload buffer.
     pub(crate) fn make(self) -> Option<Made> {
         let host = host()?;
@@ -321,7 +321,7 @@ impl Want {
     }
 }
 
-/// Upload memory made for a [`Want`], for [`Staging::cut_with`].
+/// upload memory made for a [`Want`], for [`Staging::cut_with`].
 pub(crate) struct Made {
     buffer: ID3D12Resource,
     data: *mut u8,

@@ -1,65 +1,65 @@
 //! Diagnostics: why the refreshes of host copies ask what was written
-//! (`MORFIN_ASK_WHY=1`, diagnostics builds; off by default). Nothing here
+//! (`MORFIN_ASK_WHY=1`, diagnostics builds; off by default). nothing here
 //! changes what the layer does.
 //!
-//! The unit is one call of `Shadow::update` (or `Shadow::take_exact`, the
+//! the unit is one call of `Shadow::update` (or `Shadow::take_exact`, the
 //! by-size path, which never asks) from the submission's batch
-//! (`crate::host`'s `Batch::update`). The batch merges every refresh step
+//! (`crate::host`'s `Batch::update`). the batch merges every refresh step
 //! of one copy between two flushes into one span: those steps are the
-//! unit's *members*. Each step carries who scheduled it and how many bytes
+//! unit's *members*. each step carries who scheduled it and how many bytes
 //! the title's call declares the reader may read ([`Ask`], given to
 //! `Shadow::refresh` by every caller); a unit's tag is its first member's.
 //!
-//! Per unit: the reservation of its span (`crate::regions`), whether and how
+//! per unit: the reservation of its span (`crate::regions`), whether and how
 //! often it asked (`watch::writes`, beside `regions::asked`), the ranges it
 //! asked about and their time, the bytes said written (pages copied as never
 //! copied or written since), or why it asked nothing; the bytes asked about
 //! split by the members' declared bytes and by what the title's events say
 //! about them (the write-combined heap's buffers, from a registry kept from
 //! the hooks of `crate::wcheap`; the coherent heap's by the creation holding
-//! them, `crate::bufobj::seen`), and the one reason. Per host copy the same classes, and the
+//! them, `crate::bufobj::seen`), and the one reason. per host copy the same classes, and the
 //! creation at its start in either heap (bind, mem_flags with the GPU's kind
 //! and the readback mark, a ring member, what became of it, the buffer
 //! object there, its creator); every copy that asked about 0.1 MB a frame
 //! or more is listed, and every copy that asked at all by the kind of
-//! creation at its start. Logged in the frame lines ([`report`]).
+//! creation at its start. logged in the frame lines ([`report`]).
 //!
-//! Outside diagnostics builds only [`Who`] and a zero-sized [`Ask`] exist,
+//! outside diagnostics builds only [`Who`] and a zero-sized [`Ask`] exist,
 //! so that the callers need no conditions.
 
 #![cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 
-/// Who scheduled a refresh of a host copy.
+/// who scheduled a refresh of a host copy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(u8)]
 pub(crate) enum Who {
-    /// A root shader resource view the engine's setter gave a size.
+    /// a root shader resource view the engine's setter gave a size.
     RootSrvSized,
-    /// A root shader resource view without one.
+    /// a root shader resource view without one.
     RootSrv,
     RootCbv,
     RootUav,
     Vertex,
     Index,
-    /// A view in a descriptor table, by kind.
+    /// a view in a descriptor table, by kind.
     TableSrv,
     TableUav,
     TableCbv,
     TableOther,
-    /// The views of the view heap that shaders pick by index
+    /// the views of the view heap that shaders pick by index
     /// (`draw.rs` `heap_buffers`), per copy the span of its views.
     HeapViews,
-    /// Indirect arguments (records and counts).
+    /// indirect arguments (records and counts).
     Indirect,
-    /// The source of a title copy.
+    /// the source of a title copy.
     CopySource,
-    /// The destination of a title copy (or of a read back).
+    /// the destination of a title copy (or of a read back).
     CopyDest,
-    /// A fill of the list's upload memory or a copy taken to the card.
+    /// a fill of the list's upload memory or a copy taken to the card.
     Fill,
-    /// A range of a call of the ray-tracing structure builder.
+    /// a range of a call of the ray-tracing structure builder.
     RtRange,
-    /// A whole copy of title memory a program reaches by address (`crate::memory`).
+    /// a whole copy of title memory a program reaches by address (`crate::memory`).
     RtWhole,
 }
 
@@ -86,8 +86,8 @@ const WHO_WORDS: [&str; WHOS] = [
     "ray-tracing whole copy",
 ];
 
-/// What a refresh was scheduled for: who, and the bytes from its address
-/// the title's call declares (`None`: no size is known). The binding kind
+/// what a refresh was scheduled for: who, and the bytes from its address
+/// the title's call declares (`None`: no size is known). the binding kind
 /// is also used by the placement mover in release builds.
 #[derive(Clone, Copy)]
 pub(crate) struct Ask {
@@ -111,30 +111,30 @@ impl Ask {
         Ask { who }
     }
 
-    /// Declaring `bytes`.
+    /// declaring `bytes`.
     #[inline]
     pub(crate) fn sized(who: Who, bytes: u64) -> Ask {
         Ask::new(who, Some(bytes))
     }
 
-    /// With no size known.
+    /// with no size known.
     #[inline]
     pub(crate) fn sizeless(who: Who) -> Ask {
         Ask::new(who, None)
     }
 
-    /// Who asked, in words.
+    /// who asked, in words.
     #[cfg(feature = "diagnostics")]
     pub(crate) fn who_words(&self) -> &'static str {
         WHO_WORDS[self.who as usize]
     }
 
-    /// Who asked.
+    /// who asked.
     pub(crate) fn who(&self) -> Who {
         self.who
     }
 
-    /// The bytes the title's call declares, if it declares any.
+    /// the bytes the title's call declares, if it declares any.
     #[cfg(feature = "diagnostics")]
     pub(crate) fn declared(&self) -> Option<u64> {
         (self.declared != u64::MAX).then_some(self.declared)
@@ -152,7 +152,7 @@ mod on {
 
     use super::{Ask, WHO_WORDS, WHOS, Who};
 
-    /// Whether the table is kept (`MORFIN_ASK_WHY=1`). Off, nothing here
+    /// whether the table is kept (`MORFIN_ASK_WHY=1`). off, nothing here
     /// is reached past this test.
     #[inline]
     pub(crate) fn on() -> bool {
@@ -171,20 +171,20 @@ mod on {
 
     // ----- The unit in progress, per thread -----
 
-    /// What one unit did, noted while it runs on this thread.
+    /// what one unit did, noted while it runs on this thread.
     #[derive(Default)]
     struct Record {
         open: bool,
-        /// The ranges passed to `watch::writes`.
+        /// the ranges passed to `watch::writes`.
         asked: Vec<(usize, usize)>,
         ask_us: u64,
-        /// Bytes copied as never copied or said written.
+        /// bytes copied as never copied or said written.
         said: u64,
-        /// Bytes copied whole with nothing asked (not watched).
+        /// bytes copied whole with nothing asked (not watched).
         whole: u64,
-        /// Bytes left alone under shader writes.
+        /// bytes left alone under shader writes.
         busy: u64,
-        /// Bytes in final ranges (held or copied once).
+        /// bytes in final ranges (held or copied once).
         finals: u64,
     }
 
@@ -201,7 +201,7 @@ mod on {
         });
     }
 
-    /// A unit begins on this thread (`Batch::update`, with [`on`]).
+    /// a unit begins on this thread (`Batch::update`, with [`on`]).
     pub(crate) fn begin() {
         RECORD.with(|r| {
             let mut r = r.borrow_mut();
@@ -211,7 +211,7 @@ mod on {
         });
     }
 
-    /// The unit asked which pages of `[first, last)` were written, in `us`.
+    /// the unit asked which pages of `[first, last)` were written, in `us`.
     pub(crate) fn asked(first: usize, last: usize, us: u64) {
         if on() {
             note(|r| {
@@ -221,28 +221,28 @@ mod on {
         }
     }
 
-    /// The unit copied `bytes` as never copied before or said written.
+    /// the unit copied `bytes` as never copied before or said written.
     pub(crate) fn said(bytes: usize) {
         if on() {
             note(|r| r.said += bytes as u64);
         }
     }
 
-    /// The unit copied `bytes` whole, asking nothing.
+    /// the unit copied `bytes` whole, asking nothing.
     pub(crate) fn whole(bytes: usize) {
         if on() {
             note(|r| r.whole += bytes as u64);
         }
     }
 
-    /// The unit left `bytes` alone under shader writes.
+    /// the unit left `bytes` alone under shader writes.
     pub(crate) fn busy(bytes: usize) {
         if on() {
             note(|r| r.busy += bytes as u64);
         }
     }
 
-    /// The unit met `bytes` in final ranges.
+    /// the unit met `bytes` in final ranges.
     pub(crate) fn finals(bytes: usize) {
         if on() {
             note(|r| r.finals += bytes as u64);
@@ -251,7 +251,7 @@ mod on {
 
     // ----- Intervals -----
 
-    /// Sorted, joined.
+    /// sorted, joined.
     fn union(mut v: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
         v.retain(|r| r.0 < r.1);
         v.sort_unstable();
@@ -283,7 +283,7 @@ mod on {
         out
     }
 
-    /// Bytes of `[a, b)` inside `v` (sorted and joined).
+    /// bytes of `[a, b)` inside `v` (sorted and joined).
     fn over(v: &[(usize, usize)], a: usize, b: usize) -> u64 {
         let first = v.partition_point(|r| r.1 <= a);
         v[first..].iter().take_while(|r| r.0 < b).map(|r| (r.1.min(b) - r.0.max(a)) as u64).sum()
@@ -291,14 +291,14 @@ mod on {
 
     // ----- The write-combined heap's buffers -----
     //
-    // Their registry is kept by `crate::wcheap` (`registry`, from the
+    // their registry is kept by `crate::wcheap` (`registry`, from the
     // creation, lock and release hooks).
 
     use crate::wcheap::{meeting, registry as buffers};
 
     // ----- Classes -----
 
-    /// What the title's events say about bytes asked about.
+    /// what the title's events say about bytes asked about.
     const EVENTS: usize = 17;
     const E_NEVER_UAV: usize = 0;
     const E_NEVER: usize = 1;
@@ -310,7 +310,7 @@ mod on {
     const E_LOCKED_OTHER: usize = 7;
     const E_NO_BUFFER: usize = 8;
     const E_ELSEWHERE: usize = 9;
-    /// The coherent heap, by the innermost creation holding the bytes
+    /// the coherent heap, by the innermost creation holding the bytes
     /// (`crate::bufobj::seen`): a buffer object in the class, one that left
     /// it, a creation left out for a GPU-write bind or for the readback
     /// mark, another creation (textures, other reasons), none.
@@ -320,10 +320,10 @@ mod on {
     const E_COH_READBACK: usize = 13;
     const E_COH_OTHER: usize = 14;
     const E_COH_NONE: usize = 15;
-    /// The coherent heap, in a readback object (`crate::copyback::readbacks`):
+    /// the coherent heap, in a readback object (`crate::copyback::readbacks`):
     /// the GPU's, so asked only through another copy over it.
     const E_COH_RB_OBJECT: usize = 16;
-    /// The classes in a few words, for the lines per copy.
+    /// the classes in a few words, for the lines per copy.
     const EVENT_WORDS: [&str; EVENTS] = [
         "no CPU write since creation, GPU-write bind",
         "no CPU write since creation",
@@ -344,7 +344,7 @@ mod on {
         "coherent heap, in a readback object",
     ];
 
-    /// The class in the coherent heap of bytes the creation `d` holds.
+    /// the class in the coherent heap of bytes the creation `d` holds.
     fn coherent_class(d: Option<&crate::bufobj::seen::Desc>) -> usize {
         use crate::bufobj::Out;
         use crate::bufobj::seen::Verdict;
@@ -362,7 +362,7 @@ mod on {
         }
     }
 
-    /// Bytes of `[a, b)` by [`EVENTS`].
+    /// bytes of `[a, b)` by [`EVENTS`].
     fn events(a: usize, b: usize, out: &mut [u64; EVENTS]) {
         let wc = crate::regions::wc_heap_parts(a, b);
         let in_wc: usize = wc.iter().map(|r| r.1 - r.0).sum();
@@ -387,7 +387,7 @@ mod on {
         if wc.is_empty() {
             return;
         }
-        // The pieces of the heap's parts, each with its buffer's class: 0
+        // the pieces of the heap's parts, each with its buffer's class: 0
         // none seen, 1 never written (GPU-write bind), 2 never written, 3
         // initial data only, 4 write-locked.
         let mut pieces: Vec<(usize, usize)> = Vec::new();
@@ -443,7 +443,7 @@ mod on {
         }
     }
 
-    /// Why a unit asked nothing.
+    /// why a unit asked nothing.
     const NONES: usize = 8;
     const NONE_WORDS: [&str; NONES] = [
         "owned by the GPU",
@@ -456,7 +456,7 @@ mod on {
         "other",
     ];
 
-    /// The one reason of a unit that asked.
+    /// the one reason of a unit that asked.
     const REASONS: usize = 6;
     const REASON_WORDS: [&str; REASONS] = [
         "only beyond its declared bytes",
@@ -466,14 +466,14 @@ mod on {
         "only inside an open lock",
         "mixed",
     ];
-    /// What a mixed one holds.
+    /// what a mixed one holds.
     const MIX: usize = 6;
     const MIX_WORDS: [&str; MIX] =
         ["beyond declared", "no CPU write", "ended by ours", "no buffer or chunk", "open lock", "other"];
 
     // ----- Counts -----
 
-    /// Per (reservation, who).
+    /// per (reservation, who).
     #[derive(Default)]
     struct Row {
         units: u64,
@@ -483,7 +483,7 @@ mod on {
         refreshed: u64,
         declared: u64,
         unknown_units: u64,
-        /// Asked bytes: inside the declared, size unknown, beyond the
+        /// asked bytes: inside the declared, size unknown, beyond the
         /// declared inside a member, between the members.
         asked: [u64; 4],
         repeats: u64,
@@ -493,11 +493,11 @@ mod on {
         merged_mixed: u64,
     }
 
-    /// Per reservation.
+    /// per reservation.
     #[derive(Default)]
     struct Res {
         units: u64,
-        /// Distinct copies per frame, summed over frames.
+        /// distinct copies per frame, summed over frames.
         copies: u64,
         nones: [u64; NONES],
         events: [u64; EVENTS],
@@ -505,7 +505,7 @@ mod on {
         mix: [u64; MIX],
     }
 
-    /// Per host copy.
+    /// per host copy.
     #[derive(Default)]
     struct CopyRow {
         start: u64,
@@ -514,14 +514,14 @@ mod on {
         base: usize,
         units: u64,
         askings: u64,
-        /// Distinct ranges per frame, summed over frames.
+        /// distinct ranges per frame, summed over frames.
         ranges: u64,
         asked: u64,
         said: u64,
         who: [u64; WHOS],
-        /// Bytes asked about by [`EVENTS`].
+        /// bytes asked about by [`EVENTS`].
         events: [u64; EVENTS],
-        /// The creation at its start when first seen in the report's
+        /// the creation at its start when first seen in the report's
         /// span (`crate::bufobj::seen`), and the creations meeting it.
         at_start: Option<Option<crate::bufobj::seen::Desc>>,
         creations: usize,
@@ -532,27 +532,27 @@ mod on {
         rows: HashMap<(usize, Who), Row>,
         res: HashMap<usize, Res>,
         copies: HashMap<u64, CopyRow>,
-        /// The frame the sets are of, and (copy, from, to) and (reservation,
+        /// the frame the sets are of, and (copy, from, to) and (reservation,
         /// copy) seen in it.
         frame: u64,
         ranges: HashSet<(u64, usize, usize)>,
         seen: HashSet<(usize, u64)>,
-        /// Since the start: units, units that asked, askings, asking µs,
+        /// since the start: units, units that asked, askings, asking µs,
         /// bytes asked, repeats that asked for nothing.
         ever: [u64; 6],
     }
 
     static STATS: Mutex<Option<Stats>> = Mutex::new(None);
 
-    /// Which path a unit took.
+    /// which path a unit took.
     #[derive(Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Unit {
         Update,
         Exact,
     }
 
-    /// A unit of `shadow` over `[from, to)` ended (`Batch::update`), its
-    /// `members` the refresh steps it merged, in order. For
+    /// a unit of `shadow` over `[from, to)` ended (`Batch::update`), its
+    /// `members` the refresh steps it merged, in order. for
     /// [`Unit::Update`] what [`begin`] opened on this thread is closed.
     pub(crate) fn end(shadow: &crate::shadow::Shadow, from: usize, to: usize, members: &[(usize, usize, Ask)], unit: Unit) {
         let record = if unit == Unit::Update {
@@ -569,7 +569,7 @@ mod on {
         let Some(first) = members.first() else { return };
         let who = first.2.who;
         let base = crate::regions::base_of(from);
-        // The members' declared bytes, the bytes of those without a size,
+        // the members' declared bytes, the bytes of those without a size,
         // and all their bytes.
         let known: Vec<(usize, usize)> = union(
             members
@@ -709,7 +709,7 @@ mod on {
         bytes as f64 / 1e6 / frames
     }
 
-    /// The frame lines (from `crate::copystat`, after the final ranges').
+    /// the frame lines (from `crate::copystat`, after the final ranges').
     pub(crate) fn report(frames: f64) {
         if !on() {
             return;
@@ -753,7 +753,7 @@ mod on {
                  for this build): its bytes count as in no buffer"
             );
         }
-        // Rows by (reservation, who), most asking time first.
+        // rows by (reservation, who), most asking time first.
         let mut rows: Vec<((usize, Who), Row)> = rows.into_iter().collect();
         rows.sort_by(|a, b| b.1.ask_us.cmp(&a.1.ask_us).then(b.1.units.cmp(&a.1.units)));
         let mut names: HashMap<usize, String> = HashMap::new();
@@ -784,7 +784,7 @@ mod on {
                 per(r.merged_mixed),
             );
         }
-        // Per reservation, most refreshes first.
+        // per reservation, most refreshes first.
         let mut res: Vec<(usize, Res)> = res.into_iter().collect();
         res.sort_by(|a, b| b.1.units.cmp(&a.1.units));
         let list = |words: &[&str], v: &[u64]| -> String {
@@ -834,7 +834,7 @@ mod on {
                 );
             }
         }
-        // Every copy that asked about 0.1 MB a frame or more, most bytes
+        // every copy that asked about 0.1 MB a frame or more, most bytes
         // first, with the creation at its start and its bytes by class.
         use crate::bufobj::seen::{Desc, Kind};
         let class_words = |v: &[u64; EVENTS]| -> String {
@@ -904,7 +904,7 @@ mod on {
             );
         }
         drop(map);
-        // Every copy that asked, by the kind of creation at its start
+        // every copy that asked, by the kind of creation at its start
         // (alike but for start and size) and reservation.
         #[derive(Default)]
         struct Group {
@@ -916,7 +916,7 @@ mod on {
             events: [u64; EVENTS],
             who: [u64; WHOS],
             len: (u64, u64),
-            /// Copies whose span holds more than the creation at its start.
+            /// copies whose span holds more than the creation at its start.
             wider: u64,
             in_class: u64,
             left: std::collections::BTreeMap<&'static str, u64>,

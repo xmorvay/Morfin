@@ -10,7 +10,7 @@ fn overlay_shaders_compile_for_the_present_pass() {
     crate::host::compile(SOURCE, s!("texel"), s!("ps_5_1")).unwrap();
 }
 
-// A tiny off-screen WARP draw exercises the actual root signature, viewport,
+// a tiny off-screen WARP draw exercises the actual root signature, viewport,
 // scissor, texture addressing, transfer function and hardware blend factors.
 #[test]
 fn translucent_ink_over_blue_preserves_eight_bit_coverage() -> windows::core::Result<()> {
@@ -55,7 +55,7 @@ fn translucent_ink_over_blue_preserves_eight_bit_coverage() -> windows::core::Re
             let view = pass.view(&device, &panel).unwrap();
             let back = make(format, 3, 3)?;
             device.CreateRenderTargetView(&panel, None, rtv);
-            // Mid-grey in scRGB distinguishes linearization from copying sRGB.
+            // mid-grey in scRGB distinguishes linearization from copying sRGB.
             let source = if format == DXGI_FORMAT_R16G16B16A16_FLOAT { [0.2, 0.2, 0.2, 0.4] } else { [0.4; 4] };
             list.ClearRenderTargetView(rtv, &source, None);
             list.ResourceBarrier(&[transition(&panel, rt, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)]);

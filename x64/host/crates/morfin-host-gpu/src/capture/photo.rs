@@ -1,5 +1,5 @@
-//! One-shot photo mode capture. The presenter only supplies a completed
-//! readback. Mapping, pixel conversion and PNG compression run on the caller.
+//! one-shot photo mode capture. the presenter only supplies a completed
+//! readback. mapping, pixel conversion and PNG compression run on the caller.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -53,7 +53,7 @@ impl PhotoRequests {
             Ok(photo) => Ok(photo),
             Err(RecvTimeoutError::Disconnected) => bail!("could not read back the presented frame"),
             Err(RecvTimeoutError::Timeout) => {
-                // The presenter may already own our sender and a retry may be queued.
+                // the presenter may already own our sender and a retry may be queued.
                 drop(self.clear_if(|pending_id| pending_id == id));
                 bail!(
                     "no photo frame read back within {} seconds",
@@ -86,8 +86,8 @@ pub(crate) fn claim_pending() -> Option<Sender<PhotoFrame>> {
     PHOTOS.take()
 }
 
-/// Wait up to two seconds for a presented frame, then encode it at full
-/// resolution as an SDR PNG. Returns the request number and file bytes.
+/// wait up to two seconds for a presented frame, then encode it at full
+/// resolution as an SDR PNG. returns the request number and file bytes.
 pub fn capture_png() -> Result<(u64, Vec<u8>)> {
     let (id, receive) = PHOTOS.request()?;
     let photo = PHOTOS.wait(id, receive, PRESENT_TIMEOUT)?;
@@ -205,7 +205,7 @@ mod tests {
         assert_eq!(&png[12..29], b"IHDR\0\0\0\x03\0\0\0\x02\x08\x02\0\0\0");
         assert_eq!(&png[37..41], b"IDAT");
         let size = u32::from_be_bytes(png[33..37].try_into().unwrap()) as usize;
-        // Decode our non-interlaced RGB8 stream and verify every chunk CRC.
+        // decode our non-interlaced RGB8 stream and verify every chunk CRC.
         let mut rest = &png[8..];
         for kind in [b"IHDR", b"IDAT", b"IEND"] {
             let n = u32::from_be_bytes(rest[..4].try_into().unwrap()) as usize;

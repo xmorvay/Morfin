@@ -1,4 +1,4 @@
-//! Refuse staging allocations without exhausting the driver (#1441).
+//! refuse staging allocations without exhausting the driver (#1441).
 
 use std::cell::Cell;
 
@@ -25,7 +25,7 @@ pub(crate) fn refuse_close_arena() -> bool {
 }
 
 pub(super) fn make(want: Want) -> Option<Made> {
-    // Consume the refusal before the callback so a competing find can allocate normally.
+    // consume the refusal before the callback so a competing find can allocate normally.
     let Some(before_refusal) = REFUSE.take() else {
         return want.make();
     };
@@ -43,8 +43,8 @@ pub(crate) fn refuse_once<T>(test: impl FnOnce() -> T) -> T {
     result
 }
 
-/// A registered, CPU-backed object whose source can be reused after recording.
-/// The tests never submit a command list or rely on inducing real memory pressure.
+/// a registered, CPU-backed object whose source can be reused after recording.
+/// the tests never submit a command list or rely on inducing real memory pressure.
 #[cfg(windows)]
 pub(crate) fn with_object(test: impl FnOnce(&mut [u8])) {
     use crate::bufobj::{self, Heap, Object};
@@ -91,7 +91,7 @@ impl Drop for Registration {
     fn drop(&mut self) {
         REFUSE.set(None);
         REFUSE_CLOSE_ARENA.set(false);
-        // Nothing was submitted. Release the test's sends and copy even on panic.
+        // nothing was submitted. release the test's sends and copy even on panic.
         drop(owned_sends(0));
         unregister_from(buffers_mut, self.0, self.0 as u64, stage::changed, drop);
         regions::untake(self.0);
@@ -109,7 +109,7 @@ fn check_bytes(send: &OwnedSend, expected: &[u8]) {
         End: expected.len(),
     };
     let mut data = std::ptr::null_mut();
-    // SAFETY: this dedicated upload is still held and has no GPU users. Balance
+    // SAFETY: this dedicated upload is still held and has no GPU users. balance
     // the additional read mapping before reporting a mismatch.
     let matches = unsafe {
         assert_eq!(send.upload.GetDesc().Width, send.len);
@@ -134,7 +134,7 @@ fn refused_close_arena_queues_exact_dedicated_snapshots_in_order() {
         let (a, n) = (start as u64, bytes.len() as u64);
         assert!(regions::take(start, bytes.len()));
         let _registration = Registration(start);
-        // Publish without initial data, leaving staging empty for the first close.
+        // publish without initial data, leaving staging empty for the first close.
         insert(start, a, n, Registered::Taken(false));
         let copy = find(a, n).expect("published taken buffer");
         assert!(copy.taken && copy.owned());
@@ -173,7 +173,7 @@ fn refused_first_upload_preserves_pending_bytes_and_honors_a_winner() {
     crate::host::host().expect("a D3D12 device with enhanced barriers");
     for competing in [false, true] {
         assert_idle();
-        // Above the 4 MiB arena limit, every first upload must call make.
+        // above the 4 MiB arena limit, every first upload must call make.
         let mut bytes = (0..(5usize << 20))
             .map(|i| (i ^ (i >> 8) ^ (i >> 16)) as u8)
             .collect::<Vec<_>>()

@@ -1,7 +1,7 @@
-//! Persist original translations by verified per-profile output when possible.
-//! Otherwise use the complete translator source and settings fingerprint.
-//! Both paths include variant, per-program rules, strips and container.
-//! Manifest framework adapted from ka1qux / Clancy. VSH5 stays key-bound.
+//! persist original translations by verified per-profile output when possible.
+//! otherwise use the complete translator source and settings fingerprint.
+//! both paths include variant, per-program rules, strips and container.
+//! manifest framework adapted from ka1qux / Clancy. VSH5 stays key-bound.
 
 use morfin_host_shader::emit::{
     self,
@@ -62,12 +62,12 @@ impl ShaderCache {
     }
 }
 
-/// Keeps translated shaders in `dir` from now on.
+/// keeps translated shaders in `dir` from now on.
 pub fn use_shader_cache(dir: PathBuf) {
     CACHE.open(dir);
 }
 
-/// Shaders found in the cache and translated since the start.
+/// shaders found in the cache and translated since the start.
 pub(crate) fn counts() -> (u64, u64) {
     (
         CACHE.hits.load(Ordering::Relaxed),
@@ -75,13 +75,13 @@ pub(crate) fn counts() -> (u64, u64) {
     )
 }
 
-/// Failed shader publications since startup, plus one if a requested cache
-/// could not be opened. Running without requesting a cache is not a failure.
+/// failed shader publications since startup, plus one if a requested cache
+/// could not be opened. running without requesting a cache is not a failure.
 pub fn store_failures() -> u64 {
     CACHE.store_failures.load(Ordering::Relaxed)
 }
 
-/// Resolve the same adapter, wave width and heap limits as Play before
+/// resolve the same adapter, wave width and heap limits as Play before
 /// computing any persistent shader keys, including for Fast preparation.
 fn cache_hardware() -> Result<&'static crate::host::Host, &'static str> {
     let host = crate::host::offline_host()?;
@@ -89,13 +89,13 @@ fn cache_hardware() -> Result<&'static crate::host::Host, &'static str> {
     Ok(host)
 }
 
-/// Fast skips pipeline checks but still needs the hardware translation settings.
+/// fast skips pipeline checks but still needs the hardware translation settings.
 pub fn prepare_host_for_cache() -> Result<(), &'static str> {
     cache_hardware().map(|_| ())
 }
 
-// Offline preparation owns the process. Only a successful software device
-// selection isolates later cache lookups. The environment alone is not
+// offline preparation owns the process. only a successful software device
+// selection isolates later cache lookups. the environment alone is not
 // sufficient since Fast and Play always use hardware.
 static OFFLINE_WARP: OnceLock<()> = OnceLock::new();
 
@@ -103,7 +103,7 @@ pub(crate) fn offline_warp() -> bool {
     OFFLINE_WARP.get().is_some()
 }
 
-/// Offline pipeline compilation must use the same adapter and translation
+/// offline pipeline compilation must use the same adapter and translation
 /// settings as gameplay, including on hybrid laptops. WARP remains an
 /// explicit option for offline validation only.
 pub fn pipeline_host() -> Result<morfin_host_shader::emit::host::Host, String> {
@@ -123,7 +123,7 @@ pub fn pipeline_host() -> Result<morfin_host_shader::emit::host::Host, String> {
     })
 }
 
-/// Translates `container` through the disk shader cache using the exact same
+/// translates `container` through the disk shader cache using the exact same
 /// cache key as `morfin run`.
 pub fn warm_container(container: &[u8]) -> Result<HostShader, String> {
     let hex = blake3::hash(container).to_hex();
@@ -134,7 +134,7 @@ pub fn warm_container(container: &[u8]) -> Result<HostShader, String> {
     }
 }
 
-/// Replacement code expects the original unpromoted bindings. A stripped
+/// replacement code expects the original unpromoted bindings. a stripped
 /// program keeps the translated code and its ordinary ABI in both paths.
 pub(crate) fn replacement_abi(container: &[u8], hash: &str, stage: Option<&str>) -> bool {
     use_replacement_abi(
@@ -155,7 +155,7 @@ fn use_replacement_abi(
     discover: impl FnOnce() -> Option<&'static str>,
     stripped: impl FnOnce() -> bool,
 ) -> bool {
-    // Offline discovery has no stage. Decode native programs only for
+    // offline discovery has no stage. decode native programs only for
     // candidate hashes, then verify the actual stage just as gameplay does.
     let stage = stage.or_else(|| {
         if ["vertex", "pixel", "compute", "mesh"].into_iter().any(&has) {
@@ -167,13 +167,13 @@ fn use_replacement_abi(
     stage.is_some_and(has) && !stripped()
 }
 
-/// Shaders found in the disk cache and newly translated during this process.
+/// shaders found in the disk cache and newly translated during this process.
 pub fn stats() -> (u64, u64) {
     counts()
 }
 
-/// Feeds a Rust source file into `hash` with comments (`//...`, `/*...*/`) and
-/// inconsequential whitespace stripped. The separate complete source stamp
+/// feeds a Rust source file into `hash` with comments (`//...`, `/*...*/`) and
+/// inconsequential whitespace stripped. the separate complete source stamp
 /// also covers the rule tables and conservatively detects local edits.
 fn hash_source_normalized(hash: &mut blake3::Hasher, source: &str) {
     let bytes = source.as_bytes();
@@ -316,8 +316,8 @@ fn matching_profile(
     table?.profile_for(sources, signature, &s.text())
 }
 
-// Host selection and the view probe have their own publication barriers.
-// The generation only invalidates snapshots after those barriers complete.
+// host selection and the view probe have their own publication barriers.
+// the generation only invalidates snapshots after those barriers complete.
 fn build() -> Arc<BuildState> {
     static STATE: RwLock<Option<Arc<BuildState>>> = RwLock::new(None);
     loop {
@@ -550,13 +550,13 @@ fn translation_key(state: &BuildState, container: &[u8], variant: Variant, strip
     lookup
 }
 
-/// Probe persistence before shedding DXIL. A miss must never translate,
+/// probe persistence before shedding DXIL. a miss must never translate,
 /// repair an entry or contribute to gameplay hit/miss counts.
 pub(crate) fn cached_dxil(container: &[u8], quad: bool) -> Option<Vec<u8>> {
     cached_dxil_variant(container, quad, false)
 }
 
-/// Variant-aware persistence probe (promoted vs unpromoted fallback).
+/// variant-aware persistence probe (promoted vs unpromoted fallback).
 pub(crate) fn cached_dxil_variant(container: &[u8], quad: bool, unpromoted: bool) -> Option<Vec<u8>> {
     let variant = match (quad, unpromoted) {
         (false, false) => Variant::Base,
@@ -599,38 +599,38 @@ fn translation(container: &[u8], variant: Variant) -> Result<HostShader, String>
     out
 }
 
-/// Whether each screen effect is kept, as the settings asked ([`ask_depth_of_field`],
+/// whether each screen effect is kept, as the settings asked ([`ask_depth_of_field`],
 /// [`ask_vignette`], [`ask_dark_edges`], [`ask_heat_haze`]); kept unless asked otherwise.
 static KEEP_DEPTH_OF_FIELD: AtomicBool = AtomicBool::new(true);
 static KEEP_VIGNETTE: AtomicBool = AtomicBool::new(true);
 static KEEP_DARK_EDGES: AtomicBool = AtomicBool::new(true);
 static KEEP_HEAT_HAZE: AtomicBool = AtomicBool::new(true);
 
-/// The screen effects left out, as they were asked at the first translation ([`postfx_asked`]).
+/// the screen effects left out, as they were asked at the first translation ([`postfx_asked`]).
 static ASKED: OnceLock<Strips> = OnceLock::new();
 
-/// Keeps the title's depth of field (`kept`) or leaves it out of the programs that work out a
-/// circle of confusion (the `F10` `depth_of_field` row, `MORFIN_DEPTH_OF_FIELD`). Given by
+/// keeps the title's depth of field (`kept`) or leaves it out of the programs that work out a
+/// circle of confusion (the `F10` `depth_of_field` row, `MORFIN_DEPTH_OF_FIELD`). given by
 /// `morfin_host_hle::settings` when it loads, before the title runs: read once, at the first
 /// translation, so a later ask changes nothing until the next start.
 pub fn ask_depth_of_field(kept: bool) {
     ask(&KEEP_DEPTH_OF_FIELD, kept, "depth_of_field", |s| s.dof);
 }
 
-/// Keeps the vignette of the title's final composite (`kept`) or leaves it out (the `F10`
+/// keeps the vignette of the title's final composite (`kept`) or leaves it out (the `F10`
 /// `vignette` row, `MORFIN_VIGNETTE`); as [`ask_depth_of_field`].
 pub fn ask_vignette(kept: bool) {
     ask(&KEEP_VIGNETTE, kept, "vignette", |s| s.vignette);
 }
 
-/// Keeps the screen gradient behind the dark screen edges (`kept`) or leaves it out of the
+/// keeps the screen gradient behind the dark screen edges (`kept`) or leaves it out of the
 /// composite and of the local-exposure grid together (the `F10` `dark_edges` row,
 /// `MORFIN_DARK_EDGES`); as [`ask_depth_of_field`].
 pub fn ask_dark_edges(kept: bool) {
     ask(&KEEP_DARK_EDGES, kept, "dark_edges", |s| s.gradient);
 }
 
-/// Keeps the heat-haze shimmer distortion (`kept`) or takes the built-in zero-heat-haze skip
+/// keeps the heat-haze shimmer distortion (`kept`) or takes the built-in zero-heat-haze skip
 /// path in `PS_EarlyComposite_HeatHaze_*` and `CS_*ApplyDiffusionInScattering_HeatHaze` (the
 /// `F10` `heat_haze` row, `MORFIN_HEAT_HAZE`); as [`ask_depth_of_field`].
 pub fn ask_heat_haze(kept: bool) {
@@ -650,7 +650,7 @@ fn ask(keep: &AtomicBool, kept: bool, row: &str, left_out: fn(Strips) -> bool) {
     }
 }
 
-/// The strips for the screen effects kept or not.
+/// the strips for the screen effects kept or not.
 fn strips_of(depth_of_field: bool, vignette: bool, dark_edges: bool, heat_haze: bool) -> Strips {
     Strips {
         vignette: !vignette,
@@ -660,9 +660,9 @@ fn strips_of(depth_of_field: bool, vignette: bool, dark_edges: bool, heat_haze: 
     }
 }
 
-/// The screen effects left out, read once at the first translation (the settings ask before
-/// the title runs, [`ask_depth_of_field`]) and said then when any is. Ported from Darner's
-/// `darner-gpu` `shader_cache` (GPL-3.0-or-later, release v2026.12.04.01). The translator reads
+/// the screen effects left out, read once at the first translation (the settings ask before
+/// the title runs, [`ask_depth_of_field`]) and said then when any is. ported from Darner's
+/// `darner-gpu` `shader_cache` (GPL-3.0-or-later, release v2026.12.04.01). the translator reads
 /// none of them, so they are not in `morfin_host_shader::SWITCHES`: only the programs they change get
 /// keys of their own ([`postfx_key`]).
 pub(crate) fn postfx_asked() -> Strips {
@@ -688,7 +688,7 @@ pub(crate) fn postfx_asked() -> Strips {
     })
 }
 
-/// Which of the screen effects asked to be left out ([`postfx_asked`]) change the program of
+/// which of the screen effects asked to be left out ([`postfx_asked`]) change the program of
 /// `container` (`morfin_host_shader::emit::postfx_strips_for`: only a program of exactly the shape
 /// looked for); none when none is asked, without a look at the container.
 pub(crate) fn postfx_strips(container: &[u8]) -> Strips {
@@ -699,7 +699,7 @@ pub(crate) fn postfx_strips(container: &[u8]) -> Strips {
     morfin_host_shader::emit::postfx_strips_for(container, asked)
 }
 
-/// The key part of a program's rules by hash (`morfin_host_shader::emit::rules_for`), with the screen
+/// the key part of a program's rules by hash (`morfin_host_shader::emit::rules_for`), with the screen
 /// effects left out of it: `rules` unchanged when none is, so every other program keeps its
 /// entry, whatever the options; else a digest of its own for each set of them, so a
 /// translation is never served to a run that leaves out other effects.
@@ -719,7 +719,7 @@ fn postfx_key(rules: [u8; 32], strips: Strips) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-/// Says that a program was given out with screen effects left out: a warning when it does not
+/// says that a program was given out with screen effects left out: a warning when it does not
 /// translate without them.
 fn stripped(container: &[u8], id: &'static str, strips: Strips, out: &Result<HostShader, String>) {
     let hash = blake3::hash(container).to_hex();
@@ -738,7 +738,7 @@ fn stripped(container: &[u8], id: &'static str, strips: Strips, out: &Result<Hos
 
 /// `diagnostics`: whether this build's translation of the container is one a
 /// build without the diagnostics feature does not make
-/// (`morfin_host_shader::emit::differs_by_diagnostics`). Only those entries are
+/// (`morfin_host_shader::emit::differs_by_diagnostics`). only those entries are
 /// kept apart: every other translation is the same in both builds, which
 /// share them. `rules`: the digest of the rules by hash that apply to the
 /// container's program (`morfin_host_shader::emit::rules_for`).
@@ -759,7 +759,7 @@ fn cache_key(
         container,
     ]
     .concat();
-    // Version 2 distinguishes translations made for 32-lane hosts.
+    // version 2 distinguishes translations made for 32-lane hosts.
     CacheKey::for_version(id, 2, &input)
 }
 
@@ -902,7 +902,7 @@ impl ShaderCache {
                 t.reject(container, variant, lookup.basis, Some(actual))
             }
         }
-        // Only the final decision is serialized. A store already in flight
+        // only the final decision is serialized. a store already in flight
         // when trust is withdrawn can no longer be read through this profile.
         let key = {
             let _guard = lookup.trust.as_ref().map(|t| t.publication.lock().unwrap());
@@ -928,7 +928,7 @@ struct Canary {
     cache: Cache,
 }
 impl Canary {
-    /// Returns `Ok(true)` if verified, `Ok(false)` if stale/invalidated and
+    /// returns `Ok(true)` if verified, `Ok(false)` if stale/invalidated and
     /// discarded, or `Err` on a real digest mismatch or cache-write failure.
     fn replay(&self, translate: impl FnOnce() -> Result<HostShader, String>) -> Result<bool, String> {
         let lookup = &self.lookup;
@@ -1019,7 +1019,7 @@ impl Canaries {
             }
         }
     }
-    // Offline only, after all producers have returned. Never join on a hit.
+    // offline only, after all producers have returned. never join on a hit.
     fn finish(&self) -> Result<usize, String> {
         self.result
             .get_or_init(|| {
@@ -1049,7 +1049,7 @@ pub fn finish_canaries() -> Result<usize, String> {
     Ok(count)
 }
 
-/// The cache file format's name. `VSH5`: adds promoted root/table bindings,
+/// the cache file format's name. `VSH5`: adds promoted root/table bindings,
 /// `raw_uav_shift_base`, and `packed_shifts` (with VODKA's BLAKE3 entry digest);
 /// older formats are ignored and translated again.
 const MAGIC: &[u8; 4] = b"VSH5";
@@ -1088,8 +1088,8 @@ fn root_type(code: u32) -> RootType {
     }
 }
 
-/// Bind the complete entry, including its magic, to the requested conversion.
-/// A valid shader copied from another variant must also fail verification.
+/// bind the complete entry, including its magic, to the requested conversion.
+/// a valid shader copied from another variant must also fail verification.
 fn entry_digest(key: &CacheKey, body: &[u8]) -> blake3::Hash {
     let mut hash = blake3::Hasher::new();
     hash.update(key.as_bytes());
@@ -1468,7 +1468,7 @@ mod tests {
             std::fs::create_dir(&root).unwrap();
             let cache = ShaderCache::new();
             cache.open(root.clone());
-            // Compute the original converter's key independently of cache_key().
+            // compute the original converter's key independently of cache_key().
             let mut input = vec![3; 32];
             input.extend([1, 0]);
             input.extend([7; 32]);
@@ -1579,7 +1579,7 @@ mod tests {
         disk.store(&key, &encode(&key, &masked)).unwrap();
         assert_eq!(cache.test_probe(quad_key), Some(masked.dxil));
         assert_eq!(cache.test_probe(Fixture::key), Some(shader().dxil));
-        // A valid DXIL prefix with truncated metadata is not a usable entry.
+        // a valid DXIL prefix with truncated metadata is not a usable entry.
         let mut corrupt = encode(&Fixture::key(), &shader());
         corrupt.truncate(corrupt.len() - blake3::OUT_LEN - 1);
         let digest = entry_digest(&Fixture::key(), &corrupt);
@@ -1590,7 +1590,7 @@ mod tests {
         assert_eq!(cache.hits.load(Ordering::Relaxed), 0);
         assert_eq!(cache.misses.load(Ordering::Relaxed), 1);
         assert_eq!(fixture.failures(), 0);
-        // The gameplay path can still translate again and repair the entry.
+        // the gameplay path can still translate again and repair the entry.
         assert_eq!(fixture.load(|| Ok(shader())).unwrap(), shader());
         assert_eq!(cache.test_probe(Fixture::key), Some(shader().dxil));
         assert_eq!(cache.misses.load(Ordering::Relaxed), 2);
@@ -1600,7 +1600,7 @@ mod tests {
     fn refused_lane_pairs_cannot_reuse_an_older_or_wave64_translation() {
         let fixture = Fixture::new("lane-pairs");
         let cache = &fixture.cache;
-        // A loop barrier can require pairing even when no rule by hash applies.
+        // a loop barrier can require pairing even when no rule by hash applies.
         let key = |build, wave32| {
             cache_key(
                 variant_id(Variant::Base),
@@ -1637,7 +1637,7 @@ mod tests {
         let expected = blake3::hash(&[&key.as_bytes()[..], body].concat());
         assert_eq!(digest, expected.as_bytes());
 
-        // All three changes preserve the stage, lengths and list structure.
+        // all three changes preserve the stage, lengths and list structure.
         let dxil_start = MAGIC.len() + 8; // stage and DXIL length
         assert_eq!(&body[dxil_start..dxil_start + 4], &shader().dxil[..]);
         let last_slot_entry = body.len() - 4;
@@ -1692,7 +1692,7 @@ mod tests {
         bytes.truncate(bytes.len() - blake3::OUT_LEN);
         bytes[..4].copy_from_slice(b"VSH1");
         assert!(decode(&key, &bytes).is_none());
-        // Even a matching digest cannot make an unsupported format valid.
+        // even a matching digest cannot make an unsupported format valid.
         let digest = entry_digest(&key, &bytes);
         bytes.extend_from_slice(digest.as_bytes());
         assert!(decode(&key, &bytes).is_none());
@@ -1701,7 +1701,7 @@ mod tests {
     #[test]
     fn failed_publication_keeps_the_shader_and_retries_after_recovery() {
         let fixture = Fixture::new("blocked");
-        // A regular file blocks creation of the shard even as administrator.
+        // a regular file blocks creation of the shard even as administrator.
         let shard = fixture.path.parent().unwrap();
         std::fs::write(shard, b"blocked").unwrap();
         assert_eq!(fixture.load(|| Ok(shader())).unwrap(), shader());
@@ -1714,7 +1714,7 @@ mod tests {
         assert_eq!(std::fs::read(shard).unwrap(), b"blocked");
         assert_eq!(fixture.failures(), 1);
         std::fs::remove_file(shard).unwrap();
-        // The temporary file can now be written, but rename cannot replace a directory.
+        // the temporary file can now be written, but rename cannot replace a directory.
         std::fs::create_dir_all(&fixture.path).unwrap();
         assert_eq!(fixture.load(|| Ok(shader())).unwrap(), shader());
         assert_eq!(fixture.failures(), 2);
@@ -1747,7 +1747,7 @@ mod tests {
     #[test]
     fn concurrent_misses_return_whole_shaders_and_leave_one_readable_entry() {
         let fixture = Fixture::new("writers");
-        // Both callers must have missed before either can publish.
+        // both callers must have missed before either can publish.
         let translated = std::sync::Barrier::new(2);
         std::thread::scope(|scope| {
             for _ in 0..2 {
@@ -1768,7 +1768,7 @@ mod tests {
     #[test]
     fn only_a_stripped_program_gets_a_key_of_its_own() {
         let none = Strips::default();
-        // Nothing left out: the key part is the rules' own, as before the strips existed.
+        // nothing left out: the key part is the rules' own, as before the strips existed.
         assert_eq!(postfx_key([7; 32], none), [7; 32]);
         assert_eq!(postfx_key([0; 32], none), [0; 32]);
         let keys = [
@@ -1804,14 +1804,14 @@ mod tests {
             assert_ne!(*key, [7; 32]);
             assert!(keys[n + 1..].iter().all(|other| other != key));
         }
-        // And of the rules too.
+        // and of the rules too.
         assert_ne!(postfx_key([8; 32], Strips { vignette: true, ..none }), keys[0]);
     }
 
     #[test]
     fn each_effect_left_out_is_its_own_strip() {
         let none = Strips::default();
-        // Every effect kept, as by default: nothing is left out.
+        // every effect kept, as by default: nothing is left out.
         assert_eq!(strips_of(true, true, true, true), none);
         assert!(!strips_of(true, true, true, true).any());
         assert_eq!(strips_of(false, true, true, true), Strips { dof: true, ..none });
@@ -2181,7 +2181,7 @@ mod tests {
 
     #[test]
     fn canaries_stop_at_eight_and_drain_short_runs() {
-        // One wave32 compute group containing only s_endpgm.
+        // one wave32 compute group containing only s_endpgm.
         let container=key::unhex::<172>("445842430000000000000000000000000000000001000000ac00000001000000240000004458494c800000000000000000000000000000000000000000000000000000005844415401000000240000000d0000003000000050000000584243480300000038000000000000001401000000000000789c730b0ef66564646060616400033608c5f07edfda7ba460a83638c0259e016340ed6341925340574c2300b21a863141e37e00d8763027").unwrap();
         let shader = translate_uncached(&container, Variant::Base, Strips::default()).unwrap();
         for (n, case) in [(2, "short-drain"), (12, "bounded-drain")] {

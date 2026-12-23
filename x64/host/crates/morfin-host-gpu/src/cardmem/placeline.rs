@@ -1,4 +1,4 @@
-//! Revisit large read-only shadows that fell back to system memory
+//! revisit large read-only shadows that fell back to system memory
 //! under the VRAM placement line or the shadow pools' caps.
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -39,7 +39,7 @@ impl Mark {
         }
         let now = crate::frame::current() + 2;
         if state < now {
-            // A recording thread may declare a write while another is
+            // a recording thread may declare a write while another is
             // recording a read. INELIGIBLE must remain terminal.
             self.0.fetch_max(now, Relaxed);
         }
@@ -67,10 +67,10 @@ impl Mark {
 
 static SPILLS: Mutex<Vec<Weak<Shadow>>> = Mutex::new(Vec::new());
 
-/// Called after a shadow is stored, with neither shadow table locked.
+/// called after a shadow is stored, with neither shadow table locked.
 pub(crate) fn note(copy: &Arc<Shadow>) {
-    // A recording thread may already have bound the copy after the table
-    // was unlocked. Its frame stamp still identifies an eligible spill.
+    // a recording thread may already have bound the copy after the table
+    // was unlocked. its frame stamp still identifies an eligible spill.
     if copy.place.eligible() {
         SPILLS.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::downgrade(copy));
     }
@@ -100,7 +100,7 @@ impl Calm {
     }
 }
 
-/// Called under the submission lock before planning any new flight.
+/// called under the submission lock before planning any new flight.
 pub(crate) fn mover() {
     if !enabled() {
         return;
@@ -111,7 +111,7 @@ pub(crate) fn mover() {
         return;
     }
 
-    // Sample even without candidates, once per frame. Still prune expired
+    // sample even without candidates, once per frame. still prune expired
     // spills during pressure and cooldown so their weak references drain.
     static CALM: Mutex<Calm> = Mutex::new(Calm { last: 0, streak: 0 });
     let until = COOLDOWN_UNTIL.load(Relaxed);
@@ -183,10 +183,10 @@ pub(crate) fn mover() {
 pub(super) mod pressure_log {
     use super::{AtomicU64, OnceLock, PER_FRAME, Relaxed};
 
-    // Only latest_candidates is a gauge. Interval counts include repeated
-    // decisions about the same shadow. Only recent candidates reach these
-    // checks. A pending write counts only when the mover's write guard fires.
-    // Attempts count calls to place_move, whatever the reason for failure.
+    // only latest_candidates is a gauge. interval counts include repeated
+    // decisions about the same shadow. only recent candidates reach these
+    // checks. a pending write counts only when the mover's write guard fires.
+    // attempts count calls to place_move, whatever the reason for failure.
     #[derive(Debug, Default, PartialEq, Eq)]
     pub(super) struct Counts<T> {
         latest_candidates: T,
@@ -222,7 +222,7 @@ pub(super) mod pressure_log {
     impl Pass<'_> {
         pub(super) fn too_large(&mut self, bytes: u64, headroom: u64, moved: u64) {
             debug_assert!(bytes > headroom.min(PER_FRAME) - moved);
-            // Count a request exceeding both limits against headroom. Only
+            // count a request exceeding both limits against headroom. only
             // the second group would fit if the frame cap were lifted.
             if bytes > headroom - moved {
                 self.over_headroom += 1;
@@ -237,8 +237,8 @@ pub(super) mod pressure_log {
         }
 
         pub(super) fn finish(self, headroom: u64, moved: u64) {
-            // The loop stops at zero room, before reading the next span.
-            // Report the stop condition without guessing which spans fit.
+            // the loop stops at zero room, before reading the next span.
+            // report the stop condition without guessing which spans fit.
             // placement_room also returns zero when figures are unavailable.
             let checked =
                 self.over_headroom + self.over_frame_only + self.skipped_pending_write + self.attempts;
@@ -281,8 +281,8 @@ pub(super) mod pressure_log {
             })
         }
 
-        // A submission racing the report can straddle the interval boundary.
-        // Drain each counter even when this interval ended with no candidates.
+        // a submission racing the report can straddle the interval boundary.
+        // drain each counter even when this interval ended with no candidates.
         fn take(&self) -> Counts<u64> {
             Counts {
                 latest_candidates: self.latest_candidates.swap(0, Relaxed),
@@ -347,17 +347,17 @@ pub(super) mod pressure_log {
             let window = Counts::<AtomicU64>::default();
             let mut pass = window.begin(5).unwrap();
             pass.attempted(true);
-            pass.too_large(64 << 20, 96 << 20, 32 << 20); // Fits remaining headroom exactly.
-            pass.too_large(65 << 20, 96 << 20, 32 << 20); // Exceeds both remaining limits.
+            pass.too_large(64 << 20, 96 << 20, 32 << 20); // fits remaining headroom exactly.
+            pass.too_large(65 << 20, 96 << 20, 32 << 20); // exceeds both remaining limits.
             pass.attempted(true);
-            pass.finish(96 << 20, PER_FRAME); // One span never checked.
+            pass.finish(96 << 20, PER_FRAME); // one span never checked.
 
             let mut pass = window.begin(6).unwrap();
             pass.skipped_pending_write += 1;
             pass.attempted(false);
             pass.too_large(32 << 20, 16 << 20, 0);
             pass.attempted(true);
-            pass.finish(16 << 20, 16 << 20); // Headroom exhausted first.
+            pass.finish(16 << 20, 16 << 20); // headroom exhausted first.
             assert_eq!(
                 window.take(),
                 Counts {

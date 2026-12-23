@@ -5,7 +5,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, TryLockError};
 use windows::Win32::Graphics::Direct3D12::{D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_BUFFER, ID3D12Resource};
 
 fn enabled(var: &str) -> bool {
-    // The other render options remain opt-in. They are independent of slot locking.
+    // the other render options remain opt-in. they are independent of slot locking.
     std::env::var(var).is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"))
 }
 
@@ -14,8 +14,8 @@ pub(crate) fn release_held() -> bool {
     *ENABLED.get_or_init(|| enabled("MORFIN_OPT_RELEASE_HELD"))
 }
 
-// Streaming bursts can touch several thousand descriptors in one drain.
-// Allocate the padded locks directly on the heap (256 KiB at most).
+// streaming bursts can touch several thousand descriptors in one drain.
+// allocate the padded locks directly on the heap (256 KiB at most).
 const STRIPES: usize = 4096;
 
 #[inline]
@@ -35,7 +35,7 @@ pub(crate) struct Striped {
     keys: Box<[AtomicU64]>,
 }
 
-/// The record keys of a host heap. All changes to a slot go through its
+/// the record keys of a host heap. all changes to a slot go through its
 /// guard, which also protects the D3D12 descriptor and its registry state.
 pub(crate) enum Made {
     Single(Mutex<Vec<u64>>),
@@ -52,9 +52,9 @@ pub(crate) enum MadeSlot<'a> {
 
 impl Made {
     pub(crate) fn new(count: usize) -> Self {
-        // Zooming rewrites thousands of texture views while the submission
-        // thread drains earlier writes. Serialize by slot, so an unrelated
-        // view cannot block the whole heap. Keep the old path for A/B tests.
+        // zooming rewrites thousands of texture views while the submission
+        // thread drains earlier writes. serialize by slot, so an unrelated
+        // view cannot block the whole heap. keep the old path for A/B tests.
         static STRIPED: OnceLock<bool> = OnceLock::new();
         let striped = *STRIPED.get_or_init(|| {
             !std::env::var("MORFIN_VIEW_STRIPES").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
@@ -179,7 +179,7 @@ fn try_lock<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
     }
 }
 
-/// State shared by the slot locks. A buffer word can contain bits from
+/// state shared by the slot locks. a buffer word can contain bits from
 /// several stripes, so membership changes are atomic.
 pub(crate) struct Mirror {
     strides: Box<[AtomicU32]>,
@@ -201,7 +201,7 @@ impl Mirror {
         }
     }
 
-    /// Only the slot's holder writes its word, both here and in the WC mapping.
+    /// only the slot's holder writes its word, both here and in the WC mapping.
     pub(crate) fn stride_changes(&self, index: u32, value: u32) -> bool {
         let cached = &self.strides[index as usize];
         if cached.load(Relaxed) == value {
@@ -234,7 +234,7 @@ pub(crate) struct Reaped {
     resource: ID3D12Resource,
     bytes: u64,
 }
-// SAFETY: D3D12 resources are free-threaded. The worker drops these references.
+// SAFETY: D3D12 resources are free-threaded. the worker drops these references.
 unsafe impl Send for Reaped {}
 
 struct Backlog {
@@ -296,8 +296,8 @@ fn reaper() {
     }
 }
 
-/// Drop fence-complete resources on the worker whenever its backlog has
-/// room. A full backlog or unavailable worker falls back to dropping here.
+/// drop fence-complete resources on the worker whenever its backlog has
+/// room. a full backlog or unavailable worker falls back to dropping here.
 pub(crate) fn reap(items: Vec<Reaped>) {
     static STARTED: OnceLock<bool> = OnceLock::new();
     if !*STARTED.get_or_init(|| {

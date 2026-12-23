@@ -1,4 +1,4 @@
-//! Buffer shader resource views by byte offset.
+//! buffer shader resource views by byte offset.
 //!
 //! `ID3D12Device::CreateShaderResourceView` places a buffer view by element
 //! and, on Microsoft's runtime, takes none that ends past the buffer's
@@ -7,7 +7,7 @@
 //! (measured on D3D12Core 10.0.26100.9278 and on the Agility SDK's
 //! 1.620.2; a raw view ending at byte
 //! 0xFFFFFFC0 is taken, one ending at 0xFFFFFFF0 is not; unordered access
-//! views are not held to it; vkd3d-proton takes any). A view inside a
+//! views are not held to it; vkd3d-proton takes any). a view inside a
 //! host copy longer than 4 GiB needs a byte offset; the buffers of pieces
 //! (`crate::pieces`) are far shorter.
 //!
@@ -15,9 +15,9 @@
 //! `D3D12_SRV_DIMENSION_BUFFER_BYTE_OFFSET` places the view by a 64-bit
 //! byte offset and size (Microsoft's `D3D12RevisedCreateViews.md`), is
 //! taken anywhere in the buffer, and answers a view it refuses with an
-//! error in place of the removal. It needs the Agility SDK's runtime
+//! error in place of the removal. it needs the Agility SDK's runtime
 //! (`apps/morfin-host` names it to the loader) and a driver that reports
-//! `D3D12_OPTIONS22.CreateByteOffsetViewsSupported`. Where the device has
+//! `D3D12_OPTIONS22.CreateByteOffsetViewsSupported`. where the device has
 //! it every buffer view is made that way; where it has not (vkd3d-proton),
 //! by element as before.
 
@@ -51,7 +51,7 @@ const _: () = assert!(size_of::<Desc>() == size_of::<D3D12_SHADER_RESOURCE_VIEW_
 type TryCreate =
     unsafe extern "system" fn(*mut c_void, *mut c_void, *const Desc, D3D12_CPU_DESCRIPTOR_HANDLE) -> HRESULT;
 
-/// The device as `ID3D12Device15`, with its `TryCreateShaderResourceView`.
+/// the device as `ID3D12Device15`, with its `TryCreateShaderResourceView`.
 struct ByOffset {
     device: IUnknown,
     create: TryCreate,
@@ -61,7 +61,7 @@ unsafe impl Send for ByOffset {}
 // SAFETY: as above.
 unsafe impl Sync for ByOffset {}
 
-/// Asked of the host device once, and said.
+/// asked of the host device once, and said.
 fn by_offset(device: &ID3D12Device) -> Option<&'static ByOffset> {
     static BY_OFFSET: OnceLock<Option<ByOffset>> = OnceLock::new();
     BY_OFFSET
@@ -101,10 +101,10 @@ fn by_offset(device: &ID3D12Device) -> Option<&'static ByOffset> {
         .as_ref()
 }
 
-/// The buffer view `desc` (dimension BUFFER) of `buffer` into the slot `at`:
+/// the buffer view `desc` (dimension BUFFER) of `buffer` into the slot `at`:
 /// by byte offset where the device has it, else by element. `element` is the
 /// bytes of one of its elements (4 for a raw view, the stride of a
-/// structured one, the format's size of a typed one). A view the runtime
+/// structured one, the format's size of a typed one). a view the runtime
 /// refuses by byte offset leaves the slot as it was, said once.
 pub(crate) fn srv(
     device: &ID3D12Device,

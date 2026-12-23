@@ -1,7 +1,7 @@
 //! D3D12 counterpart to the read-only runs in d3d12x/list/commands.rs.
-//! Cache only the immutable buffer shape. Read counters and bind the current
-//! material for every draw. Combine GPU calls only for adjacent uncounted
-//! records with no state commands between them. No argument copy or CPU map.
+//! cache only the immutable buffer shape. read counters and bind the current
+//! material for every draw. combine GPU calls only for adjacent uncounted
+//! records with no state commands between them. no argument copy or CPU map.
 use super::{Recorded, This, plain_op};
 use crate::indirect::{Buffer, records};
 use std::sync::{
@@ -129,7 +129,7 @@ impl Run {
         };
         let mut count = u32::try_from(w[1]).ok()?;
         let mut extra = 0;
-        // Never cross the translator's cancellation check or a query.
+        // never cross the translator's cancellation check or a query.
         if counter.is_none() && calls % 64 != 63 {
             let mut probe = iter.clone();
             while extra < 63 - calls % 64 {
@@ -155,7 +155,7 @@ impl Run {
             },
             counter,
         )?;
-        // Consume the suffix only on success. A refused combined range falls
+        // consume the suffix only on success. a refused combined range falls
         // back to the original calls with their own individual bounds.
         let ran = back.state.execute_indirect(host, spec, args);
         if !ran {

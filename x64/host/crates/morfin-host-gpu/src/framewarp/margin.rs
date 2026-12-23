@@ -1,9 +1,9 @@
-//! Optional mirrored borders for Latewarp. Adapted from tomk134's vodka-fw
+//! optional mirrored borders for Latewarp. adapted from tomk134's vodka-fw
 //! patch 1d559c9a (GPL-3.0-or-later), co-authored by Claude Fable 5.2.
 //! https://github.com/tomk134/vodka-fw/tree/02792df2492a711c77b4903384f251dcb30741f6
 //!
-//! A reflected edge supplies texture where the warp would repeat a single
-//! scanline. It cannot recover the scene beyond the camera's field of view.
+//! a reflected edge supplies texture where the warp would repeat a single
+//! scanline. it cannot recover the scene beyond the camera's field of view.
 
 use std::sync::{Arc, Mutex};
 
@@ -87,7 +87,7 @@ impl Layout {
         {
             return None;
         }
-        // Preserve the stored values. A typed sRGB SRV would decode them
+        // preserve the stored values. a typed sRGB SRV would decode them
         // before the UNORM UAV store, and integer views cannot bind here.
         let format = match color.Format {
             DXGI_FORMAT_R8G8B8A8_TYPELESS | DXGI_FORMAT_R8G8B8A8_UNORM => {
@@ -107,8 +107,8 @@ impl Layout {
         if format != output.Format {
             return None;
         }
-        // Plane zero of a typeless depth/stencil resource is the depth.
-        // A fully typed DSV resource cannot be reinterpreted as an SRV.
+        // plane zero of a typeless depth/stencil resource is the depth.
+        // a fully typed DSV resource cannot be reinterpreted as an SRV.
         let depth_srv = match depth.Format {
             DXGI_FORMAT_R32_TYPELESS | DXGI_FORMAT_R32_FLOAT => DEPTH,
             DXGI_FORMAT_R16_TYPELESS | DXGI_FORMAT_R16_UNORM => DXGI_FORMAT_R16_UNORM,
@@ -123,7 +123,7 @@ impl Layout {
             if size[i] < pad || size[i] > limit - 2 * pad || !(1..=limit).contains(&render[i]) {
                 return None;
             }
-            // Scale each axis independently, to the nearest depth texel.
+            // scale each axis independently, to the nearest depth texel.
             let n = (pad * render[i] + size[i] / 2) / size[i];
             if n == 0 || n > render[i] || render[i] + 2 * n > limit {
                 return None;
@@ -145,7 +145,7 @@ impl Layout {
             4
         };
         let bytes = 2 * bpp * pixels(plan.wide()) + 4 * pixels(plan.wide_depth());
-        // Bound the payload even for a legal but extremely large D3D texture.
+        // bound the payload even for a legal but extremely large D3D texture.
         (bytes <= 256 * 1024 * 1024).then_some(plan)
     }
 
@@ -177,7 +177,7 @@ impl Layout {
 
     fn camera(self, view: &View) -> View {
         let mut wide = *view;
-        // Row vectors. Scale the projection's columns and its inverse's rows.
+        // row vectors. scale the projection's columns and its inverse's rows.
         for i in 0..2 {
             let scale = f64::from(self.size[i]) / f64::from(self.wide()[i]);
             for j in 0..4 {
@@ -263,8 +263,8 @@ impl Pass {
         let layout = targets.layout;
         let constants = layout.constants();
         let [x, y] = [0, 1].map(|i| layout.wide()[i].max(layout.wide_depth()[i]).div_ceil(8));
-        // SAFETY: the slot is exclusively leased until this list retires. Both
-        // inputs are in READ. Only our two private UAVs change state here.
+        // SAFETY: the slot is exclusively leased until this list retires. both
+        // inputs are in READ. only our two private UAVs change state here.
         unsafe {
             let step =
                 device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -292,7 +292,7 @@ impl Pass {
                     },
                 };
                 device.CreateShaderResourceView(src, Some(&srv), cpu(i));
-                // These are our own fully typed, single-mip textures.
+                // these are our own fully typed, single-mip textures.
                 device.CreateUnorderedAccessView(dst, None, None, cpu(i + 2));
             }
             list.SetDescriptorHeaps(&[Some(self.heap.clone())]);
@@ -405,7 +405,7 @@ impl Targets {
         let src = D3D12_RESOURCE_STATE_COPY_SOURCE;
         let dst = D3D12_RESOURCE_STATE_COPY_DEST;
         // SAFETY: matching formats, full-sized destination and a checked center
-        // box. Both textures are in WRITE on entry and restored before return.
+        // box. both textures are in WRITE on entry and restored before return.
         unsafe {
             let location = |r: &ID3D12Resource| D3D12_TEXTURE_COPY_LOCATION {
                 pResource: std::mem::transmute_copy(r),
@@ -434,8 +434,8 @@ impl Targets {
     }
 }
 
-/// The calling list holds this through its completion fence, even if NGX
-/// failed after the dispatch. No modulo reuse of live descriptor ranges.
+/// the calling list holds this through its completion fence, even if NGX
+/// failed after the dispatch. no modulo reuse of live descriptor ranges.
 #[must_use]
 pub(crate) struct Hold {
     _slot: Arc<()>,
@@ -482,24 +482,24 @@ fn trim_idle<T>(targets: &mut [Option<Arc<T>>]) -> bool {
 
 impl Margin {
     fn disable(&mut self) {
-        // No retry this session. Only in-flight guards need these now.
+        // no retry this session. only in-flight guards need these now.
         self.failed = true;
         self.targets = [None, None];
         self.pass = None;
     }
 
     pub(super) fn before_resize(&mut self) {
-        // Keep delayed guards visible to target_slot, so even across repeated
+        // keep delayed guards visible to target_slot, so even across repeated
         // resizes at most two sets of textures and NGX handles can exist.
         self.trim_idle_targets();
     }
 
-    /// Returns true while a recorded list still owns a target set.
+    /// returns true while a recorded list still owns a target set.
     pub(super) fn trim_idle_targets(&mut self) -> bool {
         trim_idle(&mut self.targets)
     }
 
-    /// Inputs enter and leave in READ, output in WRITE. None means no
+    /// inputs enter and leave in READ, output in WRITE. none means no
     /// commands recorded, so the caller can evaluate its original warp.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn record(
@@ -537,8 +537,8 @@ impl Margin {
         }
         let pass = self.pass.as_ref()?;
         let slot = free_slot(&pass.slots)?;
-        // Both presentation paths submit to the same graphics queue. The
-        // barriers order each use of the shared textures. Never reconfigure
+        // both presentation paths submit to the same graphics queue. the
+        // barriers order each use of the shared textures. never reconfigure
         // an NGX handle for a different size while it can still be in use.
         let index = target_slot(&self.targets, |t| t.layout == layout)?;
         let entry = &mut self.targets[index];

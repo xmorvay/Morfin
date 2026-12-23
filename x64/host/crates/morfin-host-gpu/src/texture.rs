@@ -1,13 +1,13 @@
-//! Host copies of the title's textures beside the statements that fill
+//! host copies of the title's textures beside the statements that fill
 //! them (`crate::texevents`, `crate::mips`): what the host GPU writes into
 //! them by a copy or resolve ([`host_written`]), the copy that brings a
 //! view the title placed in another format up to date with the texture the
 //! host writes in its memory ([`alias`]), and the detiling the statements
 //! use ([`detile_into`]).
 //!
-//! A texture the title fills gets its bytes only at a statement of the
+//! a texture the title fills gets its bytes only at a statement of the
 //! title's or a copy on the card; until the first, its host copy holds
-//! zeros. Nothing reads title memory at a use. Diagnostics count a use of
+//! zeros. nothing reads title memory at a use. diagnostics count a use of
 //! such a texture that neither has reached ([`used`]).
 
 use std::collections::HashMap;
@@ -41,11 +41,11 @@ fn alias_direct_enabled() -> bool {
     })
 }
 
-/// Counts of direct vs staged alias copies for diagnostics.
+/// counts of direct vs staged alias copies for diagnostics.
 static ALIAS_DIRECT_HITS: AtomicU64 = AtomicU64::new(0);
 static ALIAS_STAGED_HITS: AtomicU64 = AtomicU64::new(0);
 
-/// Returns a typeless format-family tag for DXGI formats that D3D12 allows
+/// returns a typeless format-family tag for DXGI formats that D3D12 allows
 /// direct `CopyResource` between (same family => bit-compatible direct copy).
 fn dxgi_typeless_family(f: DXGI_FORMAT) -> Option<u8> {
     match f {
@@ -118,7 +118,7 @@ fn dxgi_typeless_family(f: DXGI_FORMAT) -> Option<u8> {
     }
 }
 
-/// Whether `from` and `to` can be copied directly via `CopyResource` in D3D12.
+/// whether `from` and `to` can be copied directly via `CopyResource` in D3D12.
 fn direct_copy_compatible(a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC) -> bool {
     a.Dimension == b.Dimension
         && a.Width == b.Width
@@ -135,11 +135,11 @@ fn direct_copy_compatible(a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC) -> b
 enum AliasPlan {
     /// Direct GPU-to-GPU `CopyResource(to, from)` (same dimensions & typeless family).
     Direct,
-    /// Staged copy through a device-local buffer for cross-family format casts.
+    /// staged copy through a device-local buffer for cross-family format casts.
     Through(Through),
 }
 
-/// The buffer a texture the host writes is copied through into the texture
+/// the buffer a texture the host writes is copied through into the texture
 /// of a view the title placed in its memory in another format
 /// ([`alias`]): every level of every layer as each of the two formats lays
 /// it out for a copy (the same bytes: the texels are as wide), the written
@@ -152,7 +152,7 @@ struct Through {
     )>,
 }
 
-/// The most levels times layers [`alias`] copies (a cube of nine levels).
+/// the most levels times layers [`alias`] copies (a cube of nine levels).
 const ALIAS_PARTS: u32 = 54;
 
 // SAFETY: a device-local buffer only lists record copies with.
@@ -160,12 +160,12 @@ unsafe impl Send for Through {}
 // SAFETY: as above.
 unsafe impl Sync for Through {}
 
-/// The copy plans of [`alias`], by the placed view's texture.
+/// the copy plans of [`alias`], by the placed view's texture.
 static THROUGH: Mutex<Option<HashMap<usize, Arc<AliasPlan>>>> = Mutex::new(None);
 
-/// W5A, adapted from recompdev/tequila 49973e7 (GPL-3.0). Even the
+/// W5A, adapted from recompdev/tequila 49973e7 (GPL-3.0). even the
 /// first copy can follow a shader read in another list of the same
-/// ExecuteCommandLists batch. Order reads before the write and publish
+/// ExecuteCommandLists batch. order reads before the write and publish
 /// the result to later shader reads without changing the view's layout.
 fn alias_writes(mut record: impl FnMut(D3D12_TEXTURE_BARRIER), write: impl FnOnce()) {
     let barrier = |before, after, src, dst| D3D12_TEXTURE_BARRIER {
@@ -191,15 +191,15 @@ fn alias_writes(mut record: impl FnMut(D3D12_TEXTURE_BARRIER), write: impl FnOnc
     record(barrier(copy, shader, dest, read));
 }
 
-/// Brings `placed`, the texture of a view the title placed in the memory
+/// brings `placed`, the texture of a view the title placed in the memory
 /// of `source` in another format (`crate::resource::alias_of`), up to date
 /// with what the host wrote to `source`: the texels of every level and
 /// layer are copied as they are, through a buffer (the host copies between
-/// two formats of one texel width in no other way). Recorded the first time
+/// two formats of one texel width in no other way). recorded the first time
 /// the list reads the view
 /// and again whenever the list used `source` in another way since (wrote
 /// it).
-/// False if the copy cannot be made: the view shows what `placed`'s own
+/// false if the copy cannot be made: the view shows what `placed`'s own
 /// host copy holds.
 pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
     const COPY_DEST: u32 = 0x400;
@@ -233,7 +233,7 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
                     map.insert(placed as usize, plan.clone());
                     plan
                 } else {
-                    // Levels times layers (a volume's slices are one part).
+                    // levels times layers (a volume's slices are one part).
                     let count = |d: &D3D12_RESOURCE_DESC| {
                         let layers = if d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D {
                             1
@@ -313,9 +313,9 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
         }
     };
     let first = list.first_use(placed as usize);
-    // Copied at the list's first use of the view and again after a write
+    // copied at the list's first use of the view and again after a write
     // of the source in the list (its last use is then another than this
-    // read). The copy stands where the title reads the view: the source in
+    // read). the copy stands where the title reads the view: the source in
     // a layout shaders read it in, which holds a copy's read
     // (`crate::barriers`); the view's own texture is one the title does
     // not track, in the common layout, which holds the copy's write.
@@ -324,11 +324,11 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
         return true;
     }
     crate::list::uses(list, placed, COPY_DEST);
-    // Include any pending transitions of the source before either copy path.
+    // include any pending transitions of the source before either copy path.
     list.flush_pending_barriers();
     let record = |mut barrier: D3D12_TEXTURE_BARRIER| {
         // SAFETY: the barrier borrows the live destination through the
-        // Barrier call. Its ManuallyDrop field does not release the pointer.
+        // barrier call. its ManuallyDrop field does not release the pointer.
         barrier.pResource = unsafe { std::mem::transmute_copy(to) };
         let group = D3D12_BARRIER_GROUP {
             Type: D3D12_BARRIER_TYPE_TEXTURE,
@@ -378,7 +378,7 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
     crate::formatviews::add(crate::formatviews::N::Copies, 1);
     #[cfg(feature = "diagnostics")]
     list.note_op(|| format!("alias copy of {source:?} into {placed:?}"));
-    // The timing run's slowest programs: what this copy moves.
+    // the timing run's slowest programs: what this copy moves.
     #[cfg(feature = "diagnostics")]
     if crate::host::timing_run()
         && let Some(key) = crate::copystat::where_wanted("alias copy")
@@ -440,7 +440,7 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
     true
 }
 
-/// A host copy or resolve writes `resource`: its contents are on the host,
+/// a host copy or resolve writes `resource`: its contents are on the host,
 /// not in title memory, which stays as it was (a flag on the resource,
 /// `crate::resource::host_wrote`).
 pub(crate) fn host_written(resource: This) {
@@ -460,15 +460,15 @@ pub(crate) fn host_written(resource: This) {
     }
 }
 
-/// The title memory of textures the host copied into, by address: bytes
+/// the title memory of textures the host copied into, by address: bytes
 /// and description words 4, 6, 7 and 8 (width, height, layers and levels,
 /// format).
 static HOST_WRITTEN_AT: Mutex<std::collections::BTreeMap<u64, (u64, u32, u32, u32, u32, usize)>> =
     Mutex::new(std::collections::BTreeMap::new());
 
-/// A texture the title placed at `address` (description words `desc`) was
+/// a texture the title placed at `address` (description words `desc`) was
 /// made: says so (the first 200) if it lies in the memory of a texture the host
-/// copied into ([`host_written`]). Its own host copy is not where the copy
+/// copied into ([`host_written`]). its own host copy is not where the copy
 /// wrote: the copied texels are on the card in the other texture, and only
 /// [`alias`] brings them to this view.
 pub(crate) fn placed_in_host_written(address: u64, desc: &[u32; 14]) {
@@ -501,16 +501,16 @@ pub(crate) fn placed_in_host_written(address: u64, desc: &[u32; 14]) {
     }
 }
 
-/// Whether the host GPU wrote `resource` by a copy or resolve
+/// whether the host GPU wrote `resource` by a copy or resolve
 /// ([`host_written`]): its host copy cannot be made again from title
 /// memory. `resource` is a live resource.
 pub(crate) fn host_wrote(resource: usize) -> bool {
     crate::resource::host_wrote(resource as This)
 }
 
-/// The title released a resource.
+/// the title released a resource.
 pub(crate) fn forget(resource: usize) {
-    // Its memory may be given to other textures now (one run: most of the
+    // its memory may be given to other textures now (one run: most of the
     // lines of `placed_in_host_written` were views in memory a released
     // texture had held).
     HOST_WRITTEN_AT.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, d| d.5 != resource);
@@ -520,7 +520,7 @@ pub(crate) fn forget(resource: usize) {
     }
 }
 
-/// Diagnostics, since the last line and since the start: uses of a texture
+/// diagnostics, since the last line and since the start: uses of a texture
 /// the title fills whose host copy no statement fed and no list wrote
 /// ([`used`]).
 #[cfg(feature = "diagnostics")]
@@ -528,12 +528,12 @@ static UNFED: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::At
 
 /// Diagnostics: a use of title texture `resource`, one the title fills
 /// ([`title_written`]): a table's read, a copy's source, the upscaler's
-/// input (not the making of a slot). A host copy the title's events feed is
+/// input (not the making of a slot). a host copy the title's events feed is
 /// counted by them (`crate::texevents::serves`, with its check); one no
 /// statement fed and no list wrote holds zeros, and is counted here and
 /// named once per description (the first 64): what it is, how it came to
 /// be and whether the title's events reach it
-/// (`crate::resource::describe_at`). A kind named here in the world is a
+/// (`crate::resource::describe_at`). a kind named here in the world is a
 /// kind of texture with no statement.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn used(resource: This) {
@@ -575,7 +575,7 @@ pub(crate) fn unfed_line(frames: f64) {
     );
 }
 
-/// Whether a host texture's contents are the title's to state (it fills
+/// whether a host texture's contents are the title's to state (it fills
 /// them itself): a texture the host GPU does not render to or write.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn title_written(texture: &ID3D12Resource) -> bool {
@@ -584,7 +584,7 @@ pub(crate) fn title_written(texture: &ID3D12Resource) -> bool {
     unsafe { texture.GetDesc() }.Flags.0 & TARGET_DEPTH_UNORDERED == 0
 }
 
-/// One subresource to detile into upload memory: the title's level and
+/// one subresource to detile into upload memory: the title's level and
 /// array slice, and where its rows go (the footprint's offset is from
 /// `data`) with their count.
 pub(crate) struct Part {
@@ -594,9 +594,9 @@ pub(crate) struct Part {
     pub(crate) rows: u32,
 }
 
-/// Detiles the subresources `parts` of a texture laid out as `layout` from
+/// detiles the subresources `parts` of a texture laid out as `layout` from
 /// `tiled` (its memory from the start, at least as far as the levels named
-/// reach) into upload memory at `data`. False if one could not be detiled
+/// reach) into upload memory at `data`. false if one could not be detiled
 /// (said once).
 pub(crate) fn detile_into(layout: &morfin_host_formats::texture::Layout, tiled: &[u8], data: *mut u8, parts: &[Part]) -> bool {
     let _zone = morfin_host_tracy::zone!("texture: detile");
@@ -614,7 +614,7 @@ pub(crate) fn detile_into(layout: &morfin_host_formats::texture::Layout, tiled: 
     true
 }
 
-/// Whether `[at, at + len)` is committed memory (streamed textures may be
+/// whether `[at, at + len)` is committed memory (streamed textures may be
 /// unmapped until their pages arrive).
 pub(crate) fn committed(at: *const u8, len: usize) -> bool {
     if len == 0 {
@@ -624,21 +624,21 @@ pub(crate) fn committed(at: *const u8, len: usize) -> bool {
     there == of
 }
 
-// The two questions above and below are not put to `VirtualQuery`, which
+// the two questions above and below are not put to `VirtualQuery`, which
 // answers with the length of the run of pages in the same state, found by
 // walking the page tables to the run's end: 8.8 ms for one question in the
-// title's 1.1 GB block (round 6). Asked three or more times for each of
+// title's 1.1 GB block (round 6). asked three or more times for each of
 // 3,000 textures a frame, the walks took 208-264 ms a frame, and
 // the submitting thread's write-watch askings waited behind them (one run:
 // 8-22 askings a frame of 6-21 ms each, 46-172 ms).
 
-/// Of the kernel's pages that hold `[at, at + len)` (`len > 0`): how many
+/// of the kernel's pages that hold `[at, at + len)` (`len > 0`): how many
 /// can be read, and how many there are; with `all`, it stops at the first
-/// that cannot. One question to the kernel for up to 256 pages at once
+/// that cannot. one question to the kernel for up to 256 pages at once
 /// (`QueryWorkingSetEx`: the state of each page asked about, no walk); a
 /// page not in the working set may still be there (never touched, or
 /// trimmed), and a one-byte read through the kernel says.
-/// A page that is committed and may not be read counts as not there, which
+/// a page that is committed and may not be read counts as not there, which
 /// is what the callers ask for: they read or write the memory next.
 fn readable(at: usize, len: usize, all: bool) -> (usize, usize) {
     use windows_sys::Win32::System::ProcessStatus::{K32QueryWorkingSetEx, PSAPI_WORKING_SET_EX_INFORMATION};
@@ -664,7 +664,7 @@ fn readable(at: usize, len: usize, all: bool) -> (usize, usize) {
             )
         } != 0;
         for (i, entry) in info[..n].iter().enumerate() {
-            // Bit 0 of the answer: the page is in the working set.
+            // bit 0 of the answer: the page is in the working set.
             // SAFETY: plain data the query filled in.
             let valid = asked && unsafe { entry.VirtualAttributes.Flags } & 1 != 0;
             let mut byte = [0u8];
@@ -679,10 +679,10 @@ fn readable(at: usize, len: usize, all: bool) -> (usize, usize) {
     (there, of)
 }
 
-/// How many bytes of `[at, at + len)` are committed memory: all of a
+/// how many bytes of `[at, at + len)` are committed memory: all of a
 /// texture that is there, some of one streaming in (its smaller mips lie
 /// at the start of its memory, and their pages are mapped first), none of
-/// one not there. With neither the first nor the last page committed the
+/// one not there. with neither the first nor the last page committed the
 /// answer is none without a look at the pages between (two queries).
 /// (Every build: `MORFIN_FILLED_LEVELS`, `crate::texevents`.)
 pub(crate) fn mapped_bytes(at: *const u8, len: usize) -> u64 {
@@ -696,10 +696,10 @@ pub(crate) fn mapped_bytes(at: *const u8, len: usize) -> u64 {
     if !committed(at, 1) && !committed((end - 1) as *const u8, 1) {
         return 0;
     }
-    // By 64 KiB block, one page asked of each: the title's memory is
+    // by 64 KiB block, one page asked of each: the title's memory is
     // mapped in blocks of that size (the console's page), and the
     // answer is a measure of how much of a texture has arrived, not a
-    // promise that every byte can be read. By page, a texture half there
+    // promise that every byte can be read. by page, a texture half there
     // cost a failed kernel read for each of its missing pages at each
     // asking: 1,663 textures "uploaded in part", asked every frame, took
     // 90-160 ms a frame.
@@ -749,7 +749,7 @@ mod alias_tests {
     #[test]
     fn alias_writes_emit_war_and_raw_on_all_subresources_in_common() {
         use std::cell::Cell;
-        // One direct copy or several staged subresources, bracketed once.
+        // one direct copy or several staged subresources, bracketed once.
         for parts in [1, 6] {
             let writes = Cell::new(0);
             let mut events = Vec::new();

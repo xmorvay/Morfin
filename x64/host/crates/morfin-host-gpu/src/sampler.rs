@@ -1,24 +1,24 @@
-//! Samplers as the host describes them, from the console's sampler
+//! samplers as the host describes them, from the console's sampler
 //! description (`CreateSamplerX`), which names the hardware's sampler
 //! fields. (Immediate samplers in shader code come decoded with the
 //! translation.)
 
 use windows::Win32::Graphics::Direct3D12::*;
 
-/// The fields both forms share.
+/// the fields both forms share.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Fields {
-    /// Point 0, bilinear 1, anisotropic point 2, anisotropic bilinear 3.
+    /// point 0, bilinear 1, anisotropic point 2, anisotropic bilinear 3.
     mag: u32,
     min: u32,
-    /// None 0, point 1, linear 2.
+    /// none 0, point 1, linear 2.
     mip: u32,
-    /// Plain 0, minimum 1, maximum 2.
+    /// plain 0, minimum 1, maximum 2.
     mode: u32,
-    /// Host address modes.
+    /// host address modes.
     address: [u32; 3],
     anisotropy: u32,
-    /// Host comparison function.
+    /// host comparison function.
     compare: u32,
     min_lod: f32,
     max_lod: f32,
@@ -26,7 +26,7 @@ struct Fields {
     border: [f32; 4],
 }
 
-// Dynamic filtering and one-tap handling from Larp More Better 82a3657.
+// dynamic filtering and one-tap handling from Larp More Better 82a3657.
 impl Fields {
     fn host(&self) -> D3D12_SAMPLER_DESC {
         self.host_with_aniso16(crate::pipeline::samplers::aniso16_enabled())
@@ -65,7 +65,7 @@ impl Fields {
             ComparisonFunc: D3D12_COMPARISON_FUNC(self.compare.max(1) as i32),
             BorderColor: self.border,
             MinLOD: self.min_lod,
-            // Without a mip filter the console samples mip 0 only.
+            // without a mip filter the console samples mip 0 only.
             MaxLOD: if self.mip == 0 {
                 self.min_lod
             } else {
@@ -76,14 +76,14 @@ impl Fields {
 }
 
 /// `MORFIN_SECONDARY_MIP_BIAS`: include the console's secondary sampler LOD bias
-/// (word 12) when building host samplers. Defaults on; `0` / `off` disables it
+/// (word 12) when building host samplers. defaults on; `0` / `off` disables it
 /// for matched visual comparisons.
 fn secondary_bias_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::perf_flags::env_bool(&ON, "MORFIN_SECONDARY_MIP_BIAS", "secondary sampler mip bias")
 }
 
-/// Secondary bias is signed 1.4. Combine the title fields before the
+/// secondary bias is signed 1.4. combine the title fields before the
 /// shared host policy runs, preserving a lone primary (including -0).
 fn level_bias(primary: f32, secondary: f32, use_secondary: bool) -> f32 {
     let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
@@ -97,7 +97,7 @@ fn level_bias(primary: f32, secondary: f32, use_secondary: bool) -> f32 {
     sum.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
 }
 
-/// The console's sampler description (27 words): flags, magnification,
+/// the console's sampler description (27 words): flags, magnification,
 /// minification, mip and depth filters, filter mode, three address modes,
 /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
 /// and threshold, comparison, border color, then tuning words.

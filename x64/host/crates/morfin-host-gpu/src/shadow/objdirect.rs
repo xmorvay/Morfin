@@ -2,18 +2,18 @@
 //! `RicerBoy/DropItLikeItsHot#289` design): a buffer object's copy in card
 //! memory the CPU maps (`Shadow::uploaded_copy`), and the whole object
 //! written there in place at first use and at a write lock's close, where
-//! that is as safe as the queued upload it replaces. First use adapted from
+//! that is as safe as the queued upload it replaces. first use adapted from
 //! ka1qux/clancy-larp b7352bf0, retaining the cut and copy guards here.
 //!
-//! The rule is the fed heap's (`crate::heapfeed::direct_may_write`), with
+//! the rule is the fed heap's (`crate::heapfeed::direct_may_write`), with
 //! the object as its one stripe: the newest submission whose take of the
 //! queued uploads (`owned_sends`) took an upload of the copy, or pending
 //! while one waits for a take; and the first submission that can see the
 //! newest write in place, numbered by the host submissions' cut
-//! (`crate::heapfeed::direct_cut`). A close's upload is queued as before
+//! (`crate::heapfeed::direct_cut`). a close's upload is queued as before
 //! while a queued upload of the copy has not run, while a submission in
 //! flight is the first to see the copy's newest write in place, or while a
-//! cut submission has not been handed to the card yet (`post_cut`). The
+//! cut submission has not been handed to the card yet (`post_cut`). the
 //! decision is made under `OWNED_SENDS` (so in order with the uploads queued
 //! around it); each write enters the shared epoch under it too, and the
 //! bytes are written under the copy's own lock with `OWNED_SENDS` let go,
@@ -21,10 +21,10 @@
 //! for the epoch, bumping it under the same lock, so it cannot miss an
 //! in-flight write.
 //!
-//! PCIe safety: the copy's mapping is write-combined card memory. It is only
+//! PCIe safety: the copy's mapping is write-combined card memory. it is only
 //! ever written (title memory is read beside it, never the card back, not
 //! even by diagnostics: [`check`] excludes direct objects from every
-//! read-back path). The write-combining drain after the bytes land is an
+//! read-back path). the write-combining drain after the bytes land is an
 //! `SFENCE` on x86-64 (cheaper than a full `SeqCst` fence); other
 //! architectures keep the `SeqCst` fence.
 
@@ -33,19 +33,19 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use super::{OWNED_SENDS, Shadow};
 
-/// A copy's mark while an upload of it waits for a take.
+/// a copy's mark while an upload of it waits for a take.
 const PENDING: u64 = u64::MAX;
 
-/// What a buffer object's copy in card memory the CPU maps has.
+/// what a buffer object's copy in card memory the CPU maps has.
 pub(super) struct Direct {
-    /// Where the CPU maps the copy's buffer (`len` bytes at least).
+    /// where the CPU maps the copy's buffer (`len` bytes at least).
     map: usize,
-    /// The newest submission whose take took an upload of the copy
+    /// the newest submission whose take took an upload of the copy
     /// ([`PENDING`] while one waits), and the first one that can see its
     /// newest write in place.
     marks: [AtomicU64; 2],
-    /// Held while bytes are written in place (and by the check), so two
-    /// closes write in turn. Taken with `OWNED_SENDS` held, in that order only.
+    /// held while bytes are written in place (and by the check), so two
+    /// closes write in turn. taken with `OWNED_SENDS` held, in that order only.
     lock: Mutex<()>,
 }
 
@@ -54,7 +54,7 @@ impl Direct {
         Direct { map: map as usize, marks: [AtomicU64::new(0), AtomicU64::new(0)], lock: Mutex::new(()) }
     }
 
-    /// Called under OWNED_SENDS. A queued fallback must also take this
+    /// called under OWNED_SENDS. a queued fallback must also take this
     /// lock before reading, so it cannot pass an unfinished first write.
     pub(super) fn lock(&self) -> MutexGuard<'_, ()> {
         self.lock.lock().unwrap_or_else(|e| e.into_inner())
@@ -76,7 +76,7 @@ impl Direct {
 /// (count, bytes).
 static COUNTS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
-/// An upload of `shadow` was queued (under `OWNED_SENDS`): pending until a
+/// an upload of `shadow` was queued (under `OWNED_SENDS`): pending until a
 /// take.
 pub(super) fn queued(shadow: &Shadow) {
     if let Some(d) = &shadow.object_direct {
@@ -84,7 +84,7 @@ pub(super) fn queued(shadow: &Shadow) {
     }
 }
 
-/// Submission `number` took the queued uploads, `shadow`'s among them
+/// submission `number` took the queued uploads, `shadow`'s among them
 /// (under `OWNED_SENDS`; a take empties the list).
 pub(super) fn taken(shadow: &Shadow, number: u64) {
     if let Some(d) = &shadow.object_direct {
@@ -92,8 +92,8 @@ pub(super) fn taken(shadow: &Shadow, number: u64) {
     }
 }
 
-/// A write reserved before the table publishes a new copy, or at close.
-/// A cut cannot pass the reservation until the mapped stores have drained.
+/// a write reserved before the table publishes a new copy, or at close.
+/// a cut cannot pass the reservation until the mapped stores have drained.
 pub(super) struct Write<'a> {
     shadow: &'a Arc<Shadow>,
     object: &'a crate::bufobj::Object,
@@ -103,9 +103,9 @@ pub(super) struct Write<'a> {
     epoch: u64,
 }
 
-/// Decide under OWNED_SENDS so a cut cannot miss the shared write epoch.
-/// At first use the copy is still private, so its own lock is uncontended.
-/// None leaves the ordinary queued upload responsible for the bytes.
+/// decide under OWNED_SENDS so a cut cannot miss the shared write epoch.
+/// at first use the copy is still private, so its own lock is uncontended.
+/// none leaves the ordinary queued upload responsible for the bytes.
 pub(super) fn begin(shadow: &Arc<Shadow>, why: crate::bufobj::Sent) -> Option<Write<'_>> {
     let direct = shadow.object_direct.as_deref()?;
     let object = shadow.uploaded.as_deref()?;
@@ -123,12 +123,12 @@ pub(super) fn begin(shadow: &Arc<Shadow>, why: crate::bufobj::Sent) -> Option<Wr
 }
 
 impl Write<'_> {
-    /// No table or send lock is held over the title read.
+    /// no table or send lock is held over the title read.
     pub(super) fn finish(self) {
         #[cfg(feature = "diagnostics")]
         check::written(self.shadow);
         // SAFETY: the copy is mapped whole and held alive by shadow.
-        // The per-copy lock excludes any overlapping writes.
+        // the per-copy lock excludes any overlapping writes.
         let into = unsafe { std::slice::from_raw_parts_mut(self.direct.map as *mut u8, self.shadow.len as usize) };
         super::write_object(self.object, self.why, into);
         if matches!(self.why, crate::bufobj::Sent::Close) {
@@ -140,16 +140,16 @@ impl Write<'_> {
 
 impl Drop for Write<'_> {
     fn drop(&mut self) {
-        // Drain write-combined stores before letting the next writer in.
+        // drain write-combined stores before letting the next writer in.
         crate::heapfeed::direct_write_done(self.epoch, 1);
     }
 }
 
-/// Diagnostics, `MORFIN_OBJECT_DIRECT`: buffer objects' copies written in
-/// place. Never reads the card back: the copies sit in write-combined card
+/// diagnostics, `MORFIN_OBJECT_DIRECT`: buffer objects' copies written in
+/// place. never reads the card back: the copies sit in write-combined card
 /// memory, and a CPU read of them would crawl over PCIe, so direct objects
 /// are excluded from every read-back and only their guard conditions are
-/// re-checked here. Up to [`check::EACH`] copies a submission, in turn.
+/// re-checked here. up to [`check::EACH`] copies a submission, in turn.
 #[cfg(feature = "diagnostics")]
 pub(crate) mod check {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -157,13 +157,13 @@ pub(crate) mod check {
 
     use super::Shadow;
 
-    /// Copies written in place checked a submission at most.
+    /// copies written in place checked a submission at most.
     pub(crate) const EACH: usize = 16;
 
-    /// The copies written in place so far, by address.
+    /// the copies written in place so far, by address.
     static COPIES: Mutex<Vec<(usize, Weak<Shadow>)>> = Mutex::new(Vec::new());
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    /// Since the last line: re-checked, passed over (a lock open, left, or an
+    /// since the last line: re-checked, passed over (a lock open, left, or an
     /// upload pending); direct copies are never read back over PCIe.
     static COUNTS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
@@ -177,7 +177,7 @@ pub(crate) mod check {
         }
     }
 
-    /// At a submission: the next copies' guard conditions re-checked. The
+    /// at a submission: the next copies' guard conditions re-checked. the
     /// card's bytes are deliberately NOT read: write-combined card memory
     /// must never be read back over PCIe ([`super`]).
     pub(crate) fn sweep() {
@@ -193,7 +193,7 @@ pub(crate) mod check {
         for copy in picked {
             let (Some(object), Some(d)) = (&copy.uploaded, &copy.object_direct) else { continue };
             let pending = d.marks[0].load(Relaxed) > finished;
-            // Under its lock, so a close writing in place meanwhile is
+            // under its lock, so a close writing in place meanwhile is
             // ordered against this look: the guards it decided by still hold.
             let _writing = d.lock.lock().unwrap_or_else(|e| e.into_inner());
             if object.lock_open() || !object.in_class() || pending {
@@ -204,7 +204,7 @@ pub(crate) mod check {
         }
     }
 
-    /// The line, since the last one.
+    /// the line, since the last one.
     pub(super) fn line() {
         let [checked, passed] = std::array::from_fn(|i| COUNTS[i].swap(0, Relaxed));
         if checked + passed > 0 {
@@ -248,7 +248,7 @@ mod tests {
         assert_eq!(direct.marks[1].load(Relaxed), 11);
         assert!(direct.lock.try_lock().is_err());
         drop(first);
-        // A later close before the cut can replace the same bytes. Once
+        // a later close before the cut can replace the same bytes. once
         // the cut has seen them, the GPU must finish before the next one.
         assert!(direct.reserve(8, 10, false).is_some());
         assert!(direct.reserve(10, 11, false).is_none());

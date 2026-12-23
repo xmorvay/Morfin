@@ -1,5 +1,5 @@
-//! Optional CPU-side startup experiment. Record just SetPipelineState on a
-//! private direct list. Nothing here is submitted or shared with gameplay.
+//! optional CPU-side startup experiment. record just SetPipelineState on a
+//! private direct list. nothing here is submitted or shared with gameplay.
 
 use std::sync::atomic::Ordering;
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -24,7 +24,7 @@ fn eligible(pending: &Pending) -> bool {
     startup_active() && pending.asked.load(Ordering::Relaxed) == u64::MAX
 }
 
-// Drop the list before its allocator. Only successfully closed lists go
+// drop the list before its allocator. only successfully closed lists go
 // back into the pool, at most one pair per concurrently recording worker.
 struct Scratch {
     list: ID3D12GraphicsCommandList,
@@ -39,14 +39,14 @@ fn exercise(
     elapsed: &mut Option<Duration>,
 ) -> Result<Scratch> {
     let mut owner: Option<ID3D12Device> = None;
-    // SAFETY: the still-private PSO is alive throughout recording. Query its
+    // SAFETY: the still-private PSO is alive throughout recording. query its
     // actual device, including when the host is using a device interposer.
     unsafe { p.pso.GetDevice(&mut owner) }.context("PSO GetDevice")?;
     let device = owner.context("PSO GetDevice returned no device")?;
     let scratch = if let Some(scratch) = idle {
         ensure!(device == scratch.device, "PSO and prebind list have different devices");
         // SAFETY: exclusive ownership, last recording closed and never
-        // submitted. Reclaim the allocator before reopening its only list.
+        // submitted. reclaim the allocator before reopening its only list.
         unsafe {
             scratch.allocator.Reset().context("allocator Reset")?;
             scratch.list.Reset(&scratch.allocator, None).context("list Reset")?;
@@ -62,7 +62,7 @@ fn exercise(
             Scratch { list, allocator, device }
         }
     };
-    // A request may have arrived during setup. Close even an empty list.
+    // a request may have arrived during setup. close even an empty list.
     if eligible(pending) {
         let start = Instant::now();
         // SAFETY: an open direct list and a live PSO of its device.
@@ -139,7 +139,7 @@ pub(super) fn record(pending: &Pending, p: &mut HostPipeline) {
         pool.active += 1;
         pool.idle.pop()
     };
-    // A failed experiment must not turn a valid PSO into a failed make.
+    // a failed experiment must not turn a valid PSO into a failed make.
     let start = Instant::now();
     let mut elapsed = None;
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -186,8 +186,8 @@ pub(super) fn record(pending: &Pending, p: &mut HostPipeline) {
     }
 }
 
-/// Drop idle objects outside both locks, including those of sleeping steady
-/// workers. An overlapping last worker discards its own pair and reports
+/// drop idle objects outside both locks, including those of sleeping steady
+/// workers. an overlapping last worker discards its own pair and reports
 /// the final totals without holding up the transition out of startup.
 pub(super) fn finish() {
     if !enabled() {

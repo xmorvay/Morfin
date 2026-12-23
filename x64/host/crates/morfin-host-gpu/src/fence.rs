@@ -1,4 +1,4 @@
-//! Fences: a 64-bit value and the events waiting for it. Nothing runs on a
+//! Fences: a 64-bit value and the events waiting for it. nothing runs on a
 //! GPU yet, so only signals (the title's, later our queues') move one.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -24,8 +24,8 @@ pub(crate) const FENCE_IIDS: [Iid; 4] = [
     PAGEABLE_IIDS[2],
 ];
 
-/// Per-thread 64-byte-aligned slot recording the `Fence` address currently in
-/// an unlocked Win32 `SetEvent` section (`0` when idle). Each thread writes
+/// per-thread 64-byte-aligned slot recording the `Fence` address currently in
+/// an unlocked Win32 `SetEvent` section (`0` when idle). each thread writes
 /// only its own slot, avoiding cross-core cache-line contention on the fast
 /// path while letting rare rewinds (`set(new < prev)`) drain in-flight signals
 /// targeting the same fence.
@@ -34,7 +34,7 @@ struct ThreadSlot {
     active_fence: AtomicUsize,
 }
 
-/// Global registry of live thread slots. Strict leaf lock (`waiters -> SIGNAL_SLOTS`).
+/// global registry of live thread slots. strict leaf lock (`waiters -> SIGNAL_SLOTS`).
 static SIGNAL_SLOTS: Mutex<Vec<Arc<ThreadSlot>>> = Mutex::new(Vec::new());
 
 struct ThreadSlotHandle(Arc<ThreadSlot>);
@@ -64,8 +64,8 @@ thread_local! {
     static SIGNAL_SLOT: ThreadSlotHandle = ThreadSlotHandle::new();
 }
 
-/// Runs `f` while this thread's private `ThreadSlot` pins `fence`.
-/// Returns `None` if thread-local storage is already tearing down, in which
+/// runs `f` while this thread's private `ThreadSlot` pins `fence`.
+/// returns `None` if thread-local storage is already tearing down, in which
 /// case callers fall back to signaling under `Fence::waiters`.
 #[inline]
 fn with_signal_guard<R>(fence: &Fence, f: impl FnOnce() -> R) -> Option<R> {
@@ -91,7 +91,7 @@ fn with_signal_guard<R>(fence: &Fence, f: impl FnOnce() -> R) -> Option<R> {
         .ok()
 }
 
-/// Panic-safe guard advancing `Fence::rewind_seq` from odd back to even before
+/// panic-safe guard advancing `Fence::rewind_seq` from odd back to even before
 /// `Fence::waiters` is unlocked.
 struct RewindClearGuard<'a>(&'a AtomicU64);
 
@@ -101,7 +101,7 @@ impl Drop for RewindClearGuard<'_> {
     }
 }
 
-/// Waits for every thread currently executing an unlocked `SetEvent` section
+/// waits for every thread currently executing an unlocked `SetEvent` section
 /// for `fence` to finish before a rewind lowers `Fence::value`.
 #[cold]
 #[inline(never)]
@@ -129,21 +129,21 @@ fn drain_active_signals(fence: &Fence) {
 #[repr(C)]
 struct Fence {
     object: Object,
-    /// Titles also read it straight from memory, at the fence's GPU
+    /// titles also read it straight from memory, at the fence's GPU
     /// address.
     value: AtomicU64,
     flags: u32,
-    /// Even during normal monotonic operation; odd while a rare D3D12 fence
+    /// even during normal monotonic operation; odd while a rare D3D12 fence
     /// rewind (`set(new < prev)`) is draining in-flight signals under
-    /// `waiters`. Monotonic `set()` calls never write to this field.
+    /// `waiters`. monotonic `set()` calls never write to this field.
     rewind_seq: AtomicU64,
-    /// Events to set once the value reaches theirs (handles as integers).
-    /// Also serializes value publication with waiter selection so D3D12
+    /// events to set once the value reaches theirs (handles as integers).
+    /// also serializes value publication with waiter selection so D3D12
     /// fence rewinds cannot wake a waiter registered after a rewind.
-    /// Strict leaf lock with respect to Win32 `SetEvent` (which runs unlocked
+    /// strict leaf lock with respect to Win32 `SetEvent` (which runs unlocked
     /// unless TLS is already tearing down).
     waiters: Mutex<Vec<(u64, usize)>>,
-    /// Signalled whenever [`set`] publishes a new fence value so null-event
+    /// signalled whenever [`set`] publishes a new fence value so null-event
     /// blocking callers of `SetEventOnCompletion` wake without lost signals.
     changed: Condvar,
 }
@@ -191,7 +191,7 @@ fn address_wait() -> &'static AddressWait {
     static API: std::sync::OnceLock<AddressWait> = std::sync::OnceLock::new();
     API.get_or_init(|| {
         let name = windows::core::w!("api-ms-win-core-synch-l1-2-0.dll");
-        // SAFETY: NUL-terminated library and procedure names. A loaded
+        // SAFETY: NUL-terminated library and procedure names. a loaded
         // API set remains available for the life of the process.
         unsafe {
             let mut module = GetModuleHandleW(name.as_ptr());
@@ -219,7 +219,7 @@ pub(crate) fn wake_address(addr: *const c_void) {
     }
 }
 
-/// Wait for a value change, or the timeout if address waits are unavailable.
+/// wait for a value change, or the timeout if address waits are unavailable.
 ///
 /// # Safety
 ///
@@ -248,7 +248,7 @@ extern "system" fn release(this: This) -> u32 {
     object::release_boxed::<Fence>(this)
 }
 
-/// Owned COM reference to a [`Fence`], preventing use-after-free when a queue
+/// owned COM reference to a [`Fence`], preventing use-after-free when a queue
 /// holds a `Wait` or `Signal` after the title releases its own reference (#3033).
 pub(crate) struct FenceRef(usize);
 
@@ -272,18 +272,18 @@ impl Drop for FenceRef {
         release(self.as_this());
     }
 }
-/// The title's call: the value.
+/// the title's call: the value.
 extern "system" fn completed(this: This) -> u64 {
     let _zone = morfin_host_tracy::zone_fine!("fence: completed value");
     fence(this).value.load(Ordering::Acquire)
 }
-/// The value, for the layer's own looks.
+/// the value, for the layer's own looks.
 pub(crate) fn value(this: This) -> u64 {
     fence(this).value.load(Ordering::Acquire)
 }
 impl Fence {
-    /// Blocks until `self.value` reaches at least `value` (`SetEventOnCompletion`
-    /// with a null event handle). Uses the lock-free `rewind_seq` + `value` fast
+    /// blocks until `self.value` reaches at least `value` (`SetEventOnCompletion`
+    /// with a null event handle). uses the lock-free `rewind_seq` + `value` fast
     /// path when already reached and quiescent; otherwise invokes `settle` once
     /// without holding `self.waiters`, then waits on `self.changed` under
     /// `self.waiters` so signals from [`set`] cannot be lost.
@@ -298,7 +298,7 @@ impl Fence {
                 return S_OK;
             }
         }
-        // If a rewind was observed (odd `seq0` or `rewind_seq` changed across
+        // if a rewind was observed (odd `seq0` or `rewind_seq` changed across
         // the fast-path check), re-check under `waiters` before calling
         // `settle` so a rewind that still leaves `value` reached (e.g. `9 -> 3`
         // while waiting for `2`) returns `S_OK` without needlessly settling.
@@ -334,7 +334,7 @@ extern "system" fn set_event_on_completion(this: This, value: u64, event: *mut c
     let fence = fence(this);
     if event.is_null() {
         return fence.wait_null_event_with(value, || {
-            // With submissions sent to the card and not waited for
+            // with submissions sent to the card and not waited for
             // (`crate::host::late`) the signal may be behind them: settle
             // them without holding `fence.waiters` before blocking.
             if crate::host::late() {
@@ -343,8 +343,8 @@ extern "system" fn set_event_on_completion(this: This, value: u64, event: *mut c
             }
         });
     }
-    // Lock-free fast path when no rewind is in progress and `fence.value` has
-    // already reached `value`. Read-only pre-screen avoids touching TLS when
+    // lock-free fast path when no rewind is in progress and `fence.value` has
+    // already reached `value`. read-only pre-screen avoids touching TLS when
     // unreached; non-null events pin this thread's private `ThreadSlot` and
     // re-validate `rewind_seq` (`SeqCst`) + `value` (`Acquire`) before calling
     // `SetEvent`, so a concurrent rewind either drains our in-flight `SetEvent`
@@ -376,7 +376,7 @@ extern "system" fn set_event_on_completion(this: This, value: u64, event: *mut c
         })
         .is_some();
         if !signaled_unlocked {
-            // Thread-local storage is tearing down; `waiters` is still held.
+            // thread-local storage is tearing down; `waiters` is still held.
             set_event(event as usize);
         }
         return S_OK;
@@ -386,7 +386,7 @@ extern "system" fn set_event_on_completion(this: This, value: u64, event: *mut c
     crate::copystat::fence_asked(event as usize);
     S_OK
 }
-/// Moves the fence to `value` and sets the events that waited for it.
+/// moves the fence to `value` and sets the events that waited for it.
 pub(crate) fn set(this: This, value: u64) {
     let fence = fence(this);
     let mut inline = [0usize; 8];
@@ -396,7 +396,7 @@ pub(crate) fn set(this: This, value: u64) {
         let mut waiters = Some(fence.waiters.lock().unwrap_or_else(|e| e.into_inner()));
         let prev = fence.value.load(Ordering::Relaxed);
         let clear_rewind = if value < prev {
-            // Rewind (`new < prev`): bump `rewind_seq` to odd and drain every
+            // rewind (`new < prev`): bump `rewind_seq` to odd and drain every
             // in-flight unlocked `SetEvent` targeting this fence before
             // lowering `value`.
             fence.rewind_seq.fetch_add(1, Ordering::SeqCst);
@@ -406,7 +406,7 @@ pub(crate) fn set(this: This, value: u64) {
         } else {
             None
         };
-        // Publish `value` and select reached waiters under the same lock so a
+        // publish `value` and select reached waiters under the same lock so a
         // concurrent D3D12 fence rewind can never let an older signal wake a
         // waiter registered after the rewind.
         fence.value.store(value, Ordering::Release);
@@ -428,7 +428,7 @@ pub(crate) fn set(this: This, value: u64) {
                 });
             }
         }
-        // Advance `rewind_seq` back to even while `waiters` is still held.
+        // advance `rewind_seq` back to even while `waiters` is still held.
         drop(clear_rewind);
         if inline_len > 0 {
             let signaled_unlocked = with_signal_guard(fence, || {
@@ -441,7 +441,7 @@ pub(crate) fn set(this: This, value: u64) {
             })
             .is_some();
             if !signaled_unlocked {
-                // Thread-local storage is tearing down; `waiters` is still held.
+                // thread-local storage is tearing down; `waiters` is still held.
                 for &event in inline[..inline_len].iter().chain(overflow.iter()) {
                     set_event(event);
                 }
@@ -449,7 +449,7 @@ pub(crate) fn set(this: This, value: u64) {
         }
         drop(waiters);
     }
-    // Wake blocking null-event waiters and run post-signal hooks strictly after
+    // wake blocking null-event waiters and run post-signal hooks strictly after
     // `with_signal_guard` and `waiters` have both been released so no lock is
     // acquired while pinned.
     fence.changed.notify_all();
@@ -461,7 +461,7 @@ pub(crate) fn set(this: This, value: u64) {
 }
 pub(crate) extern "system" fn signal(this: This, value: u64) -> HRESULT {
     set(this, value);
-    // A queue may have waited for it: what it held runs now.
+    // a queue may have waited for it: what it held runs now.
     crate::queue::release_held(false, crate::queue::Releaser::Fence);
     S_OK
 }
@@ -469,7 +469,7 @@ pub(crate) extern "system" fn signal(this: This, value: u64) -> HRESULT {
 extern "system" fn creation_flags(this: This) -> u32 {
     fence(this).flags
 }
-/// Where the value lives (GPU addresses are CPU addresses).
+/// where the value lives (GPU addresses are CPU addresses).
 extern "system" fn gpu_address(this: This) -> u64 {
     (&raw const fence(this).value) as u64
 }
@@ -614,7 +614,7 @@ mod tests {
     #[test]
     fn null_event_returns_immediately_when_value_already_reached() {
         let f = TestFence::new(5);
-        // The normal fast path exits before settlement and Condvar timing.
+        // the normal fast path exits before settlement and Condvar timing.
         assert_eq!(fence(f.ptr()).wait_null_event_with(5, || panic!("settled a fast hit")), S_OK);
         assert_eq!(set_event_on_completion(f.ptr(), 5, std::ptr::null_mut()), S_OK);
         assert_eq!(set_event_on_completion(f.ptr(), 3, std::ptr::null_mut()), S_OK);
@@ -633,7 +633,7 @@ mod tests {
             hr
         });
 
-        // Intermediate value below target must not unblock the waiter.
+        // intermediate value below target must not unblock the waiter.
         set(f.ptr(), 3);
         std::thread::sleep(Duration::from_millis(20));
         assert!(!done.load(Ordering::Acquire));
@@ -680,7 +680,7 @@ mod tests {
 
     #[test]
     fn null_event_does_not_lose_signal_between_initial_check_and_wait() {
-        // Exercises the window between the initial unlocked check and entering
+        // exercises the window between the initial unlocked check and entering
         // `Condvar::wait` (including confirming `settle` runs without holding
         // `waiters`, so calling `set` inside or concurrently with `settle`
         // cannot deadlock or lose the wakeup).
@@ -694,7 +694,7 @@ mod tests {
         assert_eq!(hr, S_OK);
         assert_eq!(settle_calls.load(Ordering::Relaxed), 1);
 
-        // Repeated concurrent check-to-wait stress rounds: signaller races
+        // repeated concurrent check-to-wait stress rounds: signaller races
         // directly against the waiter entering `wait_null_event_with`.
         for round in 1..=64u64 {
             let target = 10 + round;
@@ -812,7 +812,7 @@ mod tests {
         set(f.ptr(), 9);
         set(f.ptr(), 3);
         assert_eq!(set_event_on_completion(f.ptr(), 8, event), S_OK);
-        // Must remain unsignaled after rewind to 3.
+        // must remain unsignaled after rewind to 3.
         assert_eq!(unsafe { WaitForSingleObject(event, 0) }, WAIT_TIMEOUT);
 
         set(f.ptr(), 8);
@@ -841,7 +841,7 @@ mod tests {
         let b_rewound = Arc::clone(&rewind_finished);
         let waiter = std::thread::spawn(move || {
             let _hook = test_hooks::on_after_fast_load(move || {
-                // Fast path observed stale pre-rewind value `9 >= 8`; pause
+                // fast path observed stale pre-rewind value `9 >= 8`; pause
                 // while main thread rewinds to `3` and returns.
                 b_loaded.wait();
                 b_rewound.wait();
@@ -855,7 +855,7 @@ mod tests {
         rewind_finished.wait();
         waiter.join().unwrap();
 
-        // Waiter must have re-checked after the rewind, left `event` unsignaled,
+        // waiter must have re-checked after the rewind, left `event` unsignaled,
         // and registered `(8, event)` under `waiters`.
         assert_eq!(unsafe { WaitForSingleObject(event, 0) }, WAIT_TIMEOUT);
         assert_eq!(fence(f.ptr()).waiters.lock().unwrap().len(), 1);
@@ -889,7 +889,7 @@ mod tests {
         let b_rel = Arc::clone(&release_signal);
         let fast_thread = std::thread::spawn(move || {
             let _hook = test_hooks::on_before_fast_set_event(move || {
-                // Fast path pinned its `ThreadSlot` and re-validated `9 >= 8`;
+                // fast path pinned its `ThreadSlot` and re-validated `9 >= 8`;
                 // pause right before calling `SetEvent`.
                 b_sig.wait();
                 b_rel.wait();
@@ -913,17 +913,17 @@ mod tests {
             done_rew.store(true, Ordering::Release);
         });
 
-        // Deterministically observe that `set(3)` is blocked draining the
+        // deterministically observe that `set(3)` is blocked draining the
         // in-flight fast-path signal and has neither lowered `value` nor returned.
         drain_entered.wait();
         assert!(!rewind_done.load(Ordering::Acquire));
         assert_eq!(value(f.ptr()), 9);
 
-        // Release `fast_thread` to complete `SetEvent` and exit its slot.
+        // release `fast_thread` to complete `SetEvent` and exit its slot.
         release_signal.wait();
         rewinder.join().unwrap();
 
-        // Once `set(3)` returns, the pre-rewind `SetEvent` has already completed;
+        // once `set(3)` returns, the pre-rewind `SetEvent` has already completed;
         // resetting `event` immediately after `set(3)` observes no late signal.
         assert_eq!(value(f.ptr()), 3);
         assert_eq!(unsafe { WaitForSingleObject(event, 0) }, WAIT_OBJECT_0);
@@ -940,7 +940,7 @@ mod tests {
     fn concurrent_rewind_after_fast_path_load_null_event_rechecks_under_lock() {
         use std::sync::Barrier;
 
-        // Case 1: rewind 9 -> 3 while null-event caller waits for 8 => must not
+        // case 1: rewind 9 -> 3 while null-event caller waits for 8 => must not
         // return stale `S_OK`; must block until `set(8)` reaches target.
         {
             let f = Arc::new(TestFence::new(9));
@@ -970,7 +970,7 @@ mod tests {
             rewound.wait();
             blocked.recv_timeout(Duration::from_secs(2)).unwrap();
 
-            // Intermediate value below 8 must keep the caller blocked.
+            // intermediate value below 8 must keep the caller blocked.
             set(f.ptr(), 7);
             std::thread::sleep(Duration::from_millis(20));
             assert!(!done.load(Ordering::Acquire));
@@ -981,7 +981,7 @@ mod tests {
             assert_eq!(fence(f.ptr()).rewind_seq.load(Ordering::Acquire) & 1, 0);
         }
 
-        // Case 2: rewind 9 -> 3 while null-event caller waits for 2 => still
+        // case 2: rewind 9 -> 3 while null-event caller waits for 2 => still
         // returns `S_OK` after locked re-check without calling `settle`.
         {
             let f = Arc::new(TestFence::new(9));

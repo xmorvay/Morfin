@@ -1,19 +1,19 @@
-//! Split a large immediate title submission at dependency-closed list
+//! split a large immediate title submission at dependency-closed list
 //! boundaries so the GPU can run one group while the CPU prepares the next.
-//! Each group uses the normal late flight path. The title queue and host
+//! each group uses the normal late flight path. the title queue and host
 //! submission locks keep the groups ordered across concurrent calls.
 //!
-//! A cut must keep unknown title writes and setup syncs in the first group.
-//! Later preparations must neither change what an earlier preparation
-//! reads nor consume writes produced by an earlier group's flight. Duplicate
+//! a cut must keep unknown title writes and setup syncs in the first group.
+//! later preparations must neither change what an earlier preparation
+//! reads nor consume writes produced by an earlier group's flight. duplicate
 //! title lists use the original batch so they share their detached recording.
 //!
-//! `MORFIN_SEND_AS_PREPARED` defaults to live. Set it to `0` or `off` to disable
+//! `MORFIN_SEND_AS_PREPARED` defaults to live. set it to `0` or `off` to disable
 //! splitting, or `report` to time proposed cuts in a single submission.
-//! `MORFIN_SEND_AS_PREPARED_PARTS` allows two or three groups. The default three
+//! `MORFIN_SEND_AS_PREPARED_PARTS` allows two or three groups. the default three
 //! target a quarter, a quarter and a half of the batch's preparation weight.
 //! `MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT` keeps batches whole at two outstanding
-//! queue signals by default. Zero restores depth-independent planning.
+//! queue signals by default. zero restores depth-independent planning.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering::{Acquire, Relaxed}};
@@ -26,8 +26,8 @@ const OFF: u8 = 0;
 const REPORT: u8 = 1;
 const LIVE: u8 = 2;
 
-/// A call below this weight (steps and 64 KiB units of bytes) is not split.
-/// Defaults to 512 on <=16T CPUs to avoid over-splitting into 10-12 submits/frame
+/// a call below this weight (steps and 64 KiB units of bytes) is not split.
+/// defaults to 512 on <=16T CPUs to avoid over-splitting into 10-12 submits/frame
 /// while CPU-bound, and 256 on larger CPUs (`MORFIN_SEND_AS_PREPARED_MIN_WEIGHT`).
 fn min_weight() -> u64 {
     static MIN: OnceLock<u64> = OnceLock::new();
@@ -42,10 +42,10 @@ fn min_weight() -> u64 {
     })
 }
 
-// Like the frame-latency policy in x64/vk, express the lookahead in
+// like the frame-latency policy in x64/vk, express the lookahead in
 // frames. D3D12 signals once per group, so estimate one frame of work from
-// the previous frame's *unsplit* calls per queue. Never feed split counts
-// back into the budget. This only permits planning, not bypassing a fence.
+// the previous frame's *unsplit* calls per queue. never feed split counts
+// back into the budget. this only permits planning, not bypassing a fence.
 static CALLS_THIS_FRAME: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static PLAN_LIMIT: [AtomicU64; 2] = [const { AtomicU64::new(2) }; 2];
 
@@ -71,8 +71,8 @@ fn prepare_mode() -> PrepareMode {
     })
 }
 
-// Match the camera intervals in gpu_work. Opposite ordering in the second
-// half balances drift. The default is restored at the last boundary.
+// match the camera intervals in gpu_work. opposite ordering in the second
+// half balances drift. the default is restored at the last boundary.
 fn trial_frame(frame: u64) -> bool {
     matches!(frame.saturating_sub(6400) / 600, 1 | 2 | 4 | 7)
 }
@@ -129,17 +129,17 @@ fn split_max_inflight() -> u64 {
     })
 }
 
-// Queue depth is a scheduling hint only. Completion can overtake our
-// snapshot of the last signal. Avoid a fence query when the gate is off
+// queue depth is a scheduling hint only. completion can overtake our
+// snapshot of the last signal. avoid a fence query when the gate is off
 // or even an entirely outstanding queue would be shallow.
 fn should_split(sent: u64, max_inflight: u64, completed: impl FnOnce() -> u64) -> bool {
     max_inflight == 0 || sent < max_inflight || sent.saturating_sub(completed()) < max_inflight
 }
 
-/// Boundaries looked at and found not closed, at most, in one call.
+/// boundaries looked at and found not closed, at most, in one call.
 const MAX_TRIES: usize = 4;
 
-/// The switch's value, read once.
+/// the switch's value, read once.
 fn mode() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
     *MODE.get_or_init(|| {
@@ -177,7 +177,7 @@ fn name(m: u8) -> &'static str {
 }
 
 /// `MORFIN_SEND_AS_PREPARED_PARTS`: the most groups a call is split into.
-/// Defaults to 2 on <=12T CPUs (cuts extra ExecuteCommandLists overhead while
+/// defaults to 2 on <=12T CPUs (cuts extra ExecuteCommandLists overhead while
 /// still overlapping GPU work) and 3 on >12T CPUs.
 fn parts() -> usize {
     static PARTS: OnceLock<usize> = OnceLock::new();
@@ -195,7 +195,7 @@ fn parts() -> usize {
     })
 }
 
-// The counters, since the start.
+// the counters, since the start.
 const CALLS: usize = 0;
 const SMALL: usize = 1;
 const SPLIT: usize = 2;
@@ -205,7 +205,7 @@ const ADVANCE_US: usize = 5;
 const SUBMITS: usize = 6;
 const OUTSIDE_US: usize = 7;
 const PLAN_US: usize = 8;
-// Cut-offs: a boundary where a cut was due and could not be made, by the
+// cut-offs: a boundary where a cut was due and could not be made, by the
 // first reason found (in this order).
 const CUT_TWICE: usize = 9;
 const CUT_RUN: usize = 10;
@@ -219,7 +219,7 @@ const LATER_BLOCKED: usize = 17;
 const UNMATCHED: usize = 18;
 const ORDER_BAD: usize = 19;
 const DEP_UNSENT: usize = 20;
-/// Otherwise splittable calls kept whole for a texture readback.
+/// otherwise splittable calls kept whole for a texture readback.
 const CUT_READBACK: usize = 21;
 const BUSY: usize = 22;
 const N: usize = 23;
@@ -235,7 +235,7 @@ fn add(i: usize, n: u64) {
     TOTAL[i].fetch_add(n, Relaxed);
 }
 
-/// Says a must-be-zero event, the first few times.
+/// says a must-be-zero event, the first few times.
 fn said(counter: &str, what: std::fmt::Arguments) {
     static SAID: AtomicU64 = AtomicU64::new(0);
     if SAID.fetch_add(1, Relaxed) < 40 {
@@ -257,32 +257,32 @@ fn reason_name(r: usize) -> &'static str {
     }
 }
 
-// Read kinds of a list's steps.
+// read kinds of a list's steps.
 const K_REFRESH: u8 = 0;
 const K_FILL: u8 = 1;
 const K_HOST: u8 = 2;
 const K_COPY: u8 = 3;
 
-/// What a title list's host lists do at submission, as the checks need it.
+/// what a title list's host lists do at submission, as the checks need it.
 #[derive(Default)]
 struct Summary {
     weight: u64,
-    /// A step that may write title memory anywhere.
+    /// a step that may write title memory anywhere.
     run: bool,
-    /// What its steps read: (copy for a refresh, else 0; from; to; kind).
+    /// what its steps read: (copy for a refresh, else 0; from; to; kind).
     reads: Vec<(usize, usize, usize, u8)>,
-    /// What it writes for later preparation to see: shaders' declared
+    /// what it writes for later preparation to see: shaders' declared
     /// writes, read-backs, card copies (owner, from, to; owner 0 matches
     /// every copy).
     writes: Vec<(usize, usize, usize)>,
-    /// Title memory its buffer copies write (from, to).
+    /// title memory its buffer copies write (from, to).
     title_writes: Vec<(usize, usize)>,
 }
 
-/// Resource keys only, collected across all title lists in the call.
+/// resource keys only, collected across all title lists in the call.
 type TextureWrites = smallvec::SmallVec<[usize; 32]>;
 
-/// The summary of `hosts` (one title list's host lists). With `line` (the
+/// the summary of `hosts` (one title list's host lists). with `line` (the
 /// flights' writes in the air, joined, and by copy), what planning may take
 /// to the card is counted among the writes: copies that meet the flights'
 /// writes, and the bytes other copies' flights write under a refresh (a
@@ -307,7 +307,7 @@ fn summarize(
                     s.reads.push((0, src, src + len, K_COPY));
                     s.reads.push((0, dst, dst + len, K_COPY));
                     s.title_writes.push((dst, dst + len));
-                    // A copy may move to the card when it meets a flight.
+                    // a copy may move to the card when it meets a flight.
                     s.writes.push((0, dst, dst + len));
                 }
                 &Step::Fill(_, src, len, _) => {
@@ -323,7 +323,7 @@ fn summarize(
                         && let Some((w, by)) = line
                         && super::touches_other(w, by, mine, from, to)
                     {
-                        // This may update a GPU-visible copy during
+                        // this may update a GPU-visible copy during
                         // preparation, ahead of every list in the group.
                         s.title_writes.push((from, to));
                         for &(o, a, b) in by.iter().filter(|&&(o, a, b)| o != mine && a < to && from < b) {
@@ -348,7 +348,7 @@ fn summarize(
     }
 }
 
-/// The prefix's writes and reads, joined, for the checks of what follows.
+/// the prefix's writes and reads, joined, for the checks of what follows.
 #[derive(Default)]
 struct Prefix {
     written: Vec<(usize, usize)>,
@@ -361,8 +361,8 @@ impl Prefix {
         let writes = || summaries.iter().flat_map(|s| s.writes.iter().copied());
         super::join_ranges(&mut self.written, writes().map(|(_, a, b)| (a, b)));
         super::join_copy_ranges(&mut self.by_copy, writes());
-        // Once the suffix has no title writes, no later cut can need
-        // the prefix's reads. Refresh-heavy lists can have thousands.
+        // once the suffix has no title writes, no later cut can need
+        // the prefix's reads. refresh-heavy lists can have thousands.
         if !need_reads {
             return;
         }
@@ -373,14 +373,14 @@ impl Prefix {
     }
 }
 
-/// Whether `copy`'s refresh of `[from, to)` meets a write of another copy
+/// whether `copy`'s refresh of `[from, to)` meets a write of another copy
 /// (owner 0, a read-back or a card copy of unknown copy, is another to every
 /// copy: a copy is never at address 0).
 fn meets_other(p: &Prefix, copy: usize, from: usize, to: usize) -> bool {
     super::touches_other(&p.written, &p.by_copy, copy, from, to)
 }
 
-/// Why `rest` is not closed against the prefix `p`, if it is not.
+/// why `rest` is not closed against the prefix `p`, if it is not.
 fn rest_reason(p: &Prefix, rest: &[Summary]) -> Option<usize> {
     if rest.iter().any(|s| s.run) {
         return Some(CUT_RUN);
@@ -412,11 +412,11 @@ fn rest_reason(p: &Prefix, rest: &[Summary]) -> Option<usize> {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Cuts {
-    /// No usable cut. Leave the original submission path alone.
+    /// no usable cut. leave the original submission path alone.
     Fallback,
-    /// A readback vetoed a usable cut. Submit once under the planning lock.
+    /// a readback vetoed a usable cut. submit once under the planning lock.
     Whole,
-    /// Title-list boundaries [0, .., n].
+    /// title-list boundaries [0, .., n].
     Split(Vec<usize>),
 }
 
@@ -441,7 +441,7 @@ impl PlanScratch {
         self.seen.reuse();
         self.written.reuse();
         self.by_copy.reuse();
-        // The nested allocations share one retention budget. No host
+        // the nested allocations share one retention budget. no host
         // leases or texture references survive planning.
         let mut bytes = self.summaries.capacity() * size_of::<Summary>();
         for s in &mut self.summaries {
@@ -460,7 +460,7 @@ impl PlanScratch {
     }
 }
 
-/// Fast lower-bound weight estimate for `lists` so small
+/// fast lower-bound weight estimate for `lists` so small
 /// submissions (~85%+ of calls) skip `FastSet`, `line()` locking/cloning,
 /// and per-list `Summary` heap allocations completely.
 fn quick_weight(lists: &[This], threshold: u64) -> u64 {
@@ -489,7 +489,7 @@ fn quick_weight(lists: &[This], threshold: u64) -> u64 {
     total
 }
 
-/// Plans the cuts of `lists` (the call's lists that run at once).
+/// plans the cuts of `lists` (the call's lists that run at once).
 #[cfg(test)]
 fn plan(lists: &[This]) -> Plan {
     plan_with(lists, min_weight())
@@ -535,12 +535,12 @@ fn plan_in(lists: &[This], threshold: u64, scratch: &mut PlanScratch) -> Plan {
     let sums = &mut summaries[..lists.len()];
     for ((&list, hosts), summary) in lists.iter().zip(hosts).zip(sums.iter_mut()) {
         summarize(summary, &hosts, Some((written, by_copy)), &mut textures);
-        // Keep setup syncs in the first group because they order the whole
+        // keep setup syncs in the first group because they order the whole
         // submission behind earlier work on the other queue.
         summary.run |= crate::list::has_setup_sync(list);
     }
-    // Check at the last planning step under host.submitted, after releasing
-    // line and every deferred lock. Never hold the registry across submit.
+    // check at the last planning step under host.submitted, after releasing
+    // line and every deferred lock. never hold the registry across submit.
     let cuts = cut_bounds_with(sums, parts(), threshold, || {
         crate::copyback::buffers::will_copy(&textures)
     });
@@ -576,7 +576,7 @@ fn cut_bounds_with(
         add(SMALL, 1);
         return Cuts::Fallback;
     }
-    // The remaining cut count is also the shift for the next target:
+    // the remaining cut count is also the shift for the next target:
     // one quarter then one half for three groups, just half for two.
     let mut remaining = groups - 1;
     let mut bounds = Vec::with_capacity(groups + 1);
@@ -605,7 +605,7 @@ fn cut_bounds_with(
             }
             Some(why) => {
                 add(why, 1);
-                // Each look scans what follows: a few, then the rest goes
+                // each look scans what follows: a few, then the rest goes
                 // as one group.
                 tries += 1;
                 if tries >= MAX_TRIES {
@@ -615,7 +615,7 @@ fn cut_bounds_with(
         }
     }
     add(MISSED, remaining as u64);
-    // CUWF #1048: the title reads exposure targets without waiting. Keep
+    // CUWF #1048: the title reads exposure targets without waiting. keep
     // their copies behind the whole call, as with send-as-prepared off.
     if bounds.len() == 1 {
         return Cuts::Fallback;
@@ -628,7 +628,7 @@ fn cut_bounds_with(
     Cuts::Split(bounds)
 }
 
-/// The call this thread is sending, for the hooks in `Host::submit`.
+/// the call this thread is sending, for the hooks in `Host::submit`.
 struct Call {
     mode: u8,
     #[cfg(feature = "diagnostics")]
@@ -639,11 +639,11 @@ struct Call {
     run_ends: Vec<usize>,
     /// Live: the group being submitted.
     group: usize,
-    /// The last group sent, and the fence value behind it.
+    /// the last group sent, and the fence value behind it.
     last_sent: Option<(usize, u64)>,
     /// Live: when each group was sent.
     sends: smallvec::SmallVec<[Instant; 3]>,
-    /// The submission under way: its start, and each run's preparation's end.
+    /// the submission under way: its start, and each run's preparation's end.
     begun: Option<Instant>,
     prepared: smallvec::SmallVec<[Instant; 2]>,
 }
@@ -652,7 +652,7 @@ thread_local! {
     static CALL: RefCell<Option<Call>> = const { RefCell::new(None) };
 }
 
-/// Clears this thread's call when the send is over, however it ends.
+/// clears this thread's call when the send is over, however it ends.
 struct Clear;
 impl Drop for Clear {
     fn drop(&mut self) {
@@ -660,7 +660,7 @@ impl Drop for Clear {
     }
 }
 
-/// From `crate::queue`'s `submit_cut`, for the lists of a call that run at
+/// from `crate::queue`'s `submit_cut`, for the lists of a call that run at
 /// once, sent ahead ([`super::late`]): `false` with the switch off (the
 /// caller sends them as before), else they are sent here.
 pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool {
@@ -700,7 +700,7 @@ pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool 
     let bounds = match plan.cuts {
         Cuts::Fallback => return false,
         Cuts::Whole => {
-            // Returning false here would release both ordering locks. A
+            // returning false here would release both ordering locks. a
             // signal could pass us or another call could take the owed copy.
             let (taken, order) = crate::list::detach(lists);
             crate::list::mark_sent(&taken, &order);
@@ -800,8 +800,8 @@ pub(super) fn prepared() {
     }
     CALL.with(|c| {
         if let Some(call) = c.borrow_mut().as_mut() {
-            // Live reporting only consumes the first and last timestamps.
-            // Report mode needs each run to reconstruct hypothetical cuts.
+            // live reporting only consumes the first and last timestamps.
+            // report mode needs each run to reconstruct hypothetical cuts.
             let now = Instant::now();
             if call.mode == LIVE && call.prepared.len() == 2 {
                 call.prepared[1] = now;
@@ -815,7 +815,7 @@ pub(super) fn prepared() {
 /// `Host::submit`: the submission's preparing waits for flights or settles
 /// them (a read of what they write, a step that may write title memory, a
 /// stale refresh under their writes, a fill's wait, the card's compare
-/// results low). Counted for the later groups of a split call: the cost the
+/// results low). counted for the later groups of a split call: the cost the
 /// checks did not foresee.
 pub(super) fn blocked() {
     if mode() != LIVE {
@@ -885,7 +885,7 @@ pub(super) fn sent(sent: &super::Sent, runs: usize) {
     });
 }
 
-/// Check the cut against actual writes, including card copies added during preparation.
+/// check the cut against actual writes, including card copies added during preparation.
 #[cfg(feature = "diagnostics")]
 fn check_sent(call: &Call, sent: &super::Sent, now: Instant) {
     let g = call.group;
@@ -914,7 +914,7 @@ fn check_sent(call: &Call, sent: &super::Sent, now: Instant) {
     add(PLAN_US, now.elapsed().as_micros() as u64);
 }
 
-/// The interval's line every 5 s; called at each call with the switch on.
+/// the interval's line every 5 s; called at each call with the switch on.
 fn line_due() {
     static LINE_MS: AtomicU64 = AtomicU64::new(0);
     static SHOWN: Mutex<([u64; N], u64, u64)> = Mutex::new(([0; N], 0, 0));
@@ -1042,8 +1042,8 @@ mod tests {
             weight,
             ..Summary::default()
         });
-        // The first boundary reaches the quarter but a setup sync blocks it.
-        // The next reaches half (rounded down), satisfying both targets.
+        // the first boundary reaches the quarter but a setup sync blocks it.
+        // the next reaches half (rounded down), satisfying both targets.
         lists[1].run = true;
         assert_eq!(cut_bounds(&lists, 3), [0, 2, 4]);
         assert_eq!(cut_bounds(&lists, 2), [0, 2, 4]);
@@ -1053,7 +1053,7 @@ mod tests {
 
     #[test]
     fn duplicate_title_lists_keep_their_single_submission() {
-        // The duplicate guard returns before the title lists are inspected.
+        // the duplicate guard returns before the title lists are inspected.
         let list: This = std::ptr::dangling();
         assert_eq!(plan(&[list, list]).cuts, Cuts::Fallback);
     }

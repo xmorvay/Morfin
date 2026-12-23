@@ -1,16 +1,16 @@
-//! Trims cold NVIDIA DXCache mappings from the Windows working set.
+//! trims cold NVIDIA DXCache mappings from the Windows working set.
 
 use std::sync::{Mutex, Once, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::System::Memory::WIN32_MEMORY_REGION_INFORMATION;
 
-/// Scheduled looks, independent of uncached pipeline notifications.
+/// scheduled looks, independent of uncached pipeline notifications.
 const LOOKS: u32 = 5;
 const PIECE: usize = 64 << 20;
 const PAGE: usize = 4096;
 
-// Advisory only. The pipeline queue always has its own deadline and never
+// advisory only. the pipeline queue always has its own deadline and never
 // waits for this idle thread to finish or assumes a trim freed any RAM.
 static PRESSURE_CHECK: AtomicBool = AtomicBool::new(false);
 
@@ -18,7 +18,7 @@ pub(crate) fn pressure_check_pending() -> bool {
     PRESSURE_CHECK.load(Ordering::Relaxed)
 }
 
-// Only native NVIDIA automatic/pressure schedules publish a worker. A warm
+// only native NVIDIA automatic/pressure schedules publish a worker. a warm
 // startup can leave DXCache unmapped until the first in-world compilation.
 static WORKER: OnceLock<std::thread::Thread> = OnceLock::new();
 static PENDING: AtomicBool = AtomicBool::new(false);
@@ -38,8 +38,8 @@ pub(crate) fn last_mapped_mb() -> u64 {
     LAST_MAPPED_MB.load(Ordering::Relaxed)
 }
 
-/// The driver can fault a previously trimmed mapping back in before a
-/// compile returns. Request a pass even without a completion notification.
+/// the driver can fault a previously trimmed mapping back in before a
+/// compile returns. request a pass even without a completion notification.
 pub(crate) fn long_wait() {
     if let Some(worker) = WORKER.get()
         && request_retrim(crate::pipeline::recovering_preloads())
@@ -73,9 +73,9 @@ pub(crate) fn uncached_pipeline_created() {
     }
 }
 
-// Coalesce a burst from its first completion, without letting continuous
-// compilation push the deadline back. A completion during a scan requests
-// one more pass after the cooldown. Only the idle worker owns this timer.
+// coalesce a burst from its first completion, without letting continuous
+// compilation push the deadline back. a completion during a scan requests
+// one more pass after the cooldown. only the idle worker owns this timer.
 #[derive(Default)]
 struct BurstTimer {
     due: Option<Instant>,
@@ -102,8 +102,8 @@ impl BurstTimer {
         self.allowed = Some(now + Self::COOLDOWN);
     }
 
-    // A proactive pass neither consumes a scheduled look nor restarts the
-    // pressure sample interval. After the last look, park until notified.
+    // a proactive pass neither consumes a scheduled look nor restarts the
+    // pressure sample interval. after the last look, park until notified.
     fn wait(&mut self, until: Option<Instant>, mut inspect: impl FnMut()) {
         loop {
             let now = Instant::now();
@@ -130,7 +130,7 @@ impl BurstTimer {
 enum Schedule {
     Automatic,
     // Trial: a view first observed at a later look can fault back in before
-    // the render-phase fence. Allow one pressure-triggered pass in five looks.
+    // the render-phase fence. allow one pressure-triggered pass in five looks.
     Pressure,
     Report,
     Seconds(u64),
@@ -166,9 +166,9 @@ fn physical_pressure(sample: Option<(u64, u64)>, floor: Option<u64>) -> bool {
     matches!((sample, floor), (Some((commit, ram)), Some(limit)) if ram < limit && commit >= limit)
 }
 
-// A large mapped DXCache can consume physical RAM before a normal check.
-// Pull one check forward after two consecutive low samples.
-// This idle worker never takes the pipeline queue lock. Commit pressure alone
+// a large mapped DXCache can consume physical RAM before a normal check.
+// pull one check forward after two consecutive low samples.
+// this idle worker never takes the pipeline queue lock. commit pressure alone
 // cannot be addressed by trimming file-backed pages.
 fn wait_for_pressure(
     mut remaining: Duration,
@@ -190,7 +190,7 @@ fn wait_for_pressure(
     false
 }
 
-/// Whether a mapped file is the driver's shader cache, by its path as the
+/// whether a mapped file is the driver's shader cache, by its path as the
 /// system gives it (`\Device\HarddiskVolumeN\...\NVIDIA\DXCache\x.nvph`).
 ///
 /// @HombaGay420 (#3816): a relocated cache (`%LOCALAPPDATA%\NVIDIA\DXCache` as a junction or
@@ -206,9 +206,9 @@ fn in_driver_cache(path: &str, resolved: Option<&str>) -> bool {
 }
 
 /// `\Device\HarddiskVolumeN\...\` (lowercase, trailing backslash) of the
-/// folder `%LOCALAPPDATA%\NVIDIA\DXCache` finally resolves to, once. The
+/// folder `%LOCALAPPDATA%\NVIDIA\DXCache` finally resolves to, once. the
 /// system follows junctions and symlinks while opening (a reparse loop just
-/// fails to open), and this only widens which mapped views count. It never
+/// fails to open), and this only widens which mapped views count. it never
 /// deletes or writes anything there; a trim only drops pages from our working set.
 fn resolved_cache_dir() -> Option<&'static str> {
     static DIR: OnceLock<Option<String>> = OnceLock::new();
@@ -256,17 +256,17 @@ fn final_nt_path(dir: &std::path::Path) -> Option<String> {
     (n > 0 && n < name.len()).then(|| cache_prefix(&String::from_utf16_lossy(&name[..n])))?
 }
 
-/// Lowercase with one trailing backslash, so `...\DXCache2` never matches.
-/// Refuses a bare volume root, which would accept every mapped file on it.
+/// lowercase with one trailing backslash, so `...\DXCache2` never matches.
+/// refuses a bare volume root, which would accept every mapped file on it.
 fn cache_prefix(nt: &str) -> Option<String> {
     let trimmed = nt.trim_end_matches('\\');
     let rest = trimmed.strip_prefix("\\Device\\")?;
-    // At least volume plus one folder.
+    // at least volume plus one folder.
     (rest.matches('\\').count() >= 1).then(|| format!("{}\\", trimmed.to_ascii_lowercase()))
 }
 
-/// Called before pipeline workers start and from periodic host maintenance.
-/// Publish the pending check before an idle worker can be delayed by compilation.
+/// called before pipeline workers start and from periodic host maintenance.
+/// publish the pending check before an idle worker can be delayed by compilation.
 pub(crate) fn start() {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
@@ -299,8 +299,8 @@ struct CacheView {
     path: String,
 }
 
-// Serialize scans and trims so a stale snapshot cannot forget a mapping the
-// other thread just trimmed. Never hold this lock across a driver compile.
+// serialize scans and trims so a stale snapshot cannot forget a mapping the
+// other thread just trimmed. never hold this lock across a driver compile.
 static DONE: Mutex<Vec<CacheView>> = Mutex::new(Vec::new());
 
 fn needs_probe(views: &[CacheView]) -> bool {
@@ -330,7 +330,7 @@ fn trim_views(
     skipped
 }
 
-/// An internal, never dispatched PSO. Its literal changes on every launch
+/// an internal, never dispatched PSO. its literal changes on every launch
 /// and survives optimization because the shader writes it to the UAV.
 fn compile_probe() -> windows::core::Result<()> {
     use crate::host;
@@ -372,7 +372,7 @@ fn probe() -> &'static str {
     if worker.is_err() {
         return "spawn failed";
     }
-    // A driver call cannot be cancelled. The thread owns all its resources
+    // a driver call cannot be cancelled. the thread owns all its resources
     // and can safely finish after the startup hold has ended.
     match recv.recv_timeout(Duration::from_secs(15)) {
         Ok(true) => "compiled",
@@ -432,7 +432,7 @@ fn run(schedule: Schedule, mut adaptive: bool) {
         let fresh: Vec<_> = views.iter().filter(|v| !done.contains(v)).collect();
         // `resident()` issues hundreds of `K32QueryWorkingSetEx` syscalls across
         // gigabytes of DXCache mappings, holding the process working-set lock
-        // for ~15-19 seconds per look. Only query working-set residency in
+        // for ~15-19 seconds per look. only query working-set residency in
         // diagnostic `report` mode where no trimming occurs.
         let back: u64 = if !trim {
             done.iter().map(|v| resident(v.base, v.len)).sum()
@@ -446,13 +446,13 @@ fn run(schedule: Schedule, mut adaptive: bool) {
         };
         let earlier = done.len();
         let mut skipped = if trim { trim_views(&mut done, &fresh, retrim, take_out) } else { 0 };
-        // A fresh cache may first reach full size after the startup probe.
-        // Only a successfully trimmed view in DONE can open the claim gate.
+        // a fresh cache may first reach full size after the startup probe.
+        // only a successfully trimmed view in DONE can open the claim gate.
         if !needs_probe(&done) {
             WARM_MAPPED.store(true, Ordering::Relaxed);
         }
         if trial && early {
-            // Only revisit the same mapping under continued physical pressure.
+            // only revisit the same mapping under continued physical pressure.
             // take_out revalidates each piece, including the mapped file name.
             let mut retried = 0;
             for view in &done[..earlier] {
@@ -574,8 +574,8 @@ fn mapped_path(at: usize) -> Option<String> {
     (n > 0 && (n as usize) < name.len()).then(|| String::from_utf16_lossy(&name[..n as usize]))
 }
 
-/// Query the whole allocation containing `at`, even across protection changes.
-/// Cache only the API address. The mapping can change between pieces.
+/// query the whole allocation containing `at`, even across protection changes.
+/// cache only the API address. the mapping can change between pieces.
 fn allocation_info(at: usize) -> Option<WIN32_MEMORY_REGION_INFORMATION> {
     use std::ffi::c_void;
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
@@ -589,7 +589,7 @@ fn allocation_info(at: usize) -> Option<WIN32_MEMORY_REGION_INFORMATION> {
             return None;
         }
         // SAFETY: the memory API set resolves to an already loaded system
-        // module. The signature matches QueryVirtualMemoryInformation.
+        // module. the signature matches QueryVirtualMemoryInformation.
         unsafe {
             let module = GetModuleHandleA(c"api-ms-win-core-memory-l1-1-4.dll".as_ptr().cast());
             if module.is_null() {
@@ -603,7 +603,7 @@ fn allocation_info(at: usize) -> Option<WIN32_MEMORY_REGION_INFORMATION> {
 
     let mut info = WIN32_MEMORY_REGION_INFORMATION::default();
     // SAFETY: the query inspects our own address space and fills the
-    // supplied structure. The allocation can disappear between queries.
+    // supplied structure. the allocation can disappear between queries.
     let ok = unsafe {
         query(
             GetCurrentProcess(),
@@ -623,9 +623,9 @@ fn allocation_end(base: usize, from: usize) -> Option<usize> {
     (info.AllocationBase as usize == base && end >= from && end.is_multiple_of(PAGE)).then_some(end)
 }
 
-/// Skip the allocation in one query where possible, falling back to
+/// skip the allocation in one query where possible, falling back to
 /// galloping and binary search with `VirtualQuery` from `from`.
-/// Avoids walking tens of thousands of 4KB/64KB sub-regions inside fragmented
+/// avoids walking tens of thousands of 4KB/64KB sub-regions inside fragmented
 /// `MEM_PRIVATE` game arenas or 16 GB DXCache `MEM_MAPPED` views (cut `find()`
 /// from ~80,000 ms / 35% kernel CPU down to <50 ms).
 fn skip_allocation(alloc_base: usize, from: usize) -> usize {
@@ -675,16 +675,16 @@ fn walk_allocation(alloc_base: usize, from: usize) -> usize {
 // memoryapi.h: MappedDataFile is the second bit, independent of other attributes.
 const MAPPED_DATA_FILE: u32 = 1 << 1;
 
-/// At an allocation boundary the region query gives us its complete extent
+/// at an allocation boundary the region query gives us its complete extent
 /// without first walking the page table of a potentially multi-GiB region.
-/// A hole, an interior address after a concurrent remap, or unavailable
+/// a hole, an interior address after a concurrent remap, or unavailable
 /// metadata goes through the original VirtualQuery walk.
 fn allocation_span(at: usize, info: &WIN32_MEMORY_REGION_INFORMATION) -> Option<(usize, bool)> {
     let end = at.checked_add(info.RegionSize)?;
     if at == 0 || info.AllocationBase as usize != at || end <= at || !end.is_multiple_of(PAGE) {
         return None;
     }
-    // SAFETY: the query initializes this union. All bit patterns are valid u32s.
+    // SAFETY: the query initializes this union. all bit patterns are valid u32s.
     let flags = unsafe { info.Anonymous.Flags };
     Some((end, flags & MAPPED_DATA_FILE != 0))
 }
@@ -708,7 +708,7 @@ fn scan_region(at: usize) -> Option<(usize, bool)> {
     Some((skip_allocation(alloc, next), false))
 }
 
-/// The views of the driver's shader cache in the process.
+/// the views of the driver's shader cache in the process.
 fn find() -> Vec<CacheView> {
     const MIN_CACHE_REGION: usize = 4 << 20;
     let mut views = Vec::new();
@@ -735,7 +735,7 @@ fn find() -> Vec<CacheView> {
     views
 }
 
-/// The length of the view at `base`: its regions while they share it as
+/// the length of the view at `base`: its regions while they share it as
 /// their allocation base (O(log N) via [`skip_allocation`]).
 fn view_len(base: usize) -> usize {
     let Some(m) = query(base) else {
@@ -748,7 +748,7 @@ fn view_len(base: usize) -> usize {
     end.saturating_sub(base)
 }
 
-/// A single allocation snapshot must cover both endpoints of `[at, last]`.
+/// a single allocation snapshot must cover both endpoints of `[at, last]`.
 fn covers_piece(
     view: &CacheView,
     at: usize,
@@ -774,7 +774,7 @@ fn still_view(view: &CacheView, at: usize, last: usize) -> bool {
     if let Some(info) = allocation_info(at) {
         return covers_piece(view, at, last, &info);
     }
-    // Wine, older Windows, or a failed query. Never retry a known mismatch.
+    // Wine, older Windows, or a failed query. never retry a known mismatch.
     [at, last].into_iter().all(|addr| {
         query(addr).is_some_and(|m| {
             m.Type == windows_sys::Win32::System::Memory::MEM_MAPPED
@@ -783,7 +783,7 @@ fn still_view(view: &CacheView, at: usize, last: usize) -> bool {
     })
 }
 
-/// Bytes of `[base, base + len)` in the working set, by `QueryWorkingSetEx`
+/// bytes of `[base, base + len)` in the working set, by `QueryWorkingSetEx`
 /// a piece at a time with a 1 ms pause between.
 fn resident(base: usize, len: usize) -> u64 {
     use windows_sys::Win32::System::ProcessStatus::K32QueryWorkingSetEx;
@@ -813,9 +813,9 @@ fn resident(base: usize, len: usize) -> u64 {
     pages * PAGE as u64
 }
 
-/// Takes `[base, base + len)` out of the working set, [`PIECE`] bytes at a
+/// takes `[base, base + len)` out of the working set, [`PIECE`] bytes at a
 /// time with 2 ms between, each piece only while the range is still that
-/// view. Returns the pieces skipped (must be 0).
+/// view. returns the pieces skipped (must be 0).
 fn take_out(view: &CacheView) -> u64 {
     use windows_sys::Win32::System::Memory::VirtualUnlock;
     let mut at = view.base;
@@ -897,7 +897,7 @@ mod tests {
         for _ in 0..100 {
             assert!(!request_check(&pending, false));
         }
-        // The worker clears the request before it scans, so a completion
+        // the worker clears the request before it scans, so a completion
         // during a slow scan can still request another pass.
         pending.store(false, Ordering::Relaxed);
         assert!(request_check(&pending, false));
@@ -910,7 +910,7 @@ mod tests {
         let first = start + BurstTimer::DEBOUNCE;
         assert_eq!(timer.delay(start, false), None);
         assert_eq!(timer.delay(start, true), Some(BurstTimer::DEBOUNCE));
-        // A pressure sample or scheduled look may interrupt the debounce.
+        // a pressure sample or scheduled look may interrupt the debounce.
         let midway = start + BurstTimer::DEBOUNCE / 2;
         assert_eq!(timer.delay(midway, true), Some(first - midway));
         assert_eq!(timer.delay(first, true), Some(Duration::ZERO));
@@ -948,8 +948,8 @@ mod tests {
     fn pressure_trial_can_accelerate_the_third_look_once_after_a_late_mapping() {
         let schedule = Schedule::parse(Some("pressure")).unwrap();
         assert_eq!(schedule, Schedule::Pressure);
-        assert!(schedule.keep_waiting(1, false)); // No views yet.
-        assert!(schedule.keep_waiting(2, false)); // First sight of the mapping.
+        assert!(schedule.keep_waiting(1, false)); // no views yet.
+        assert!(schedule.keep_waiting(2, false)); // first sight of the mapping.
         let floor = Some(2048);
         let mut elapsed = Duration::ZERO;
         let mut samples = [(30945, 10069), (33002, 1646), (32897, 1554)].into_iter();
@@ -1038,8 +1038,8 @@ mod tests {
             CreateFileMappingW, FILE_MAP_READ, MapViewOfFile, PAGE_READONLY, UnmapViewOfFile,
         };
 
-        // A separate data view of the first four pages of this test binary.
-        // Do not trim it or inspect any caller-owned cache.
+        // a separate data view of the first four pages of this test binary.
+        // do not trim it or inspect any caller-owned cache.
         let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
         let len = PAGE * 4;
         // SAFETY: the file stays open through creation, and the mapped view
@@ -1083,7 +1083,7 @@ mod tests {
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn checks_both_endpoints_and_identity_of_large_file_views() {
-        // Synthetic metadata only. No large mapping or working-set changes.
+        // synthetic metadata only. no large mapping or working-set changes.
         let base = 1usize << 36;
         let len = 16usize << 30;
         let end = base + len;
@@ -1099,7 +1099,7 @@ mod tests {
         };
         info.Anonymous.Flags = 0b10; // MappedDataFile
         assert!(covers_piece(&view, base, end - 1, &info));
-        info.Anonymous.Flags = 0b10000010; // Also carries an unrelated attribute.
+        info.Anonymous.Flags = 0b10000010; // also carries an unrelated attribute.
         assert_eq!(allocation_span(base, &info), Some((end, true)));
         assert_eq!(allocation_span(base + PAGE, &info), None);
         let mut fake = info;
@@ -1119,7 +1119,7 @@ mod tests {
         assert!(!covers_piece(&view, end - PAGE, end, &info));
         assert!(!covers_piece(&view, end, end - 1, &info));
 
-        // Even if the current piece still fits, a replacement is not this view.
+        // even if the current piece still fits, a replacement is not this view.
         let at = base + PIECE;
         let last = at + PIECE - 1;
         info.AllocationBase = (base + PAGE) as *mut _;
@@ -1130,7 +1130,7 @@ mod tests {
             assert!(!covers_piece(&view, at, last, &info));
         }
         info.RegionSize = len;
-        // Unknown, private, image, pagefile and physical mappings.
+        // unknown, private, image, pagefile and physical mappings.
         for flags in [0, 1, 4, 8, 16] {
             info.Anonymous.Flags = flags;
             assert!(!covers_piece(&view, at, last, &info));
@@ -1188,7 +1188,7 @@ mod tests {
 
     #[test]
     fn resolves_a_real_folder_through_a_junction() {
-        // Removes the junction itself first (never the target's contents through
+        // removes the junction itself first (never the target's contents through
         // it), then the temp tree, even when an assert below fails.
         struct Cleanup {
             base: std::path::PathBuf,
@@ -1211,7 +1211,7 @@ mod tests {
             .arg(&target)
             .output()
             .expect("cmd /C mklink /J could not be started");
-        // A junction needs no admin rights; failing here means the test checked nothing.
+        // a junction needs no admin rights; failing here means the test checked nothing.
         assert!(
             made.status.success(),
             "mklink /J failed ({}): {}{}",

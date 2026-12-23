@@ -1,19 +1,19 @@
-//! What our threads are waiting for when the title stops making frames.
+//! what our threads are waiting for when the title stops making frames.
 //!
-//! Each thread that waits at one of our locks or conditions notes what it
+//! each thread that waits at one of our locks or conditions notes what it
 //! waits for in a slot of its own ([`doing`]: a word, an address or number,
 //! and since when), and puts back what it noted before when the wait ends.
-//! The noting is a few atomic stores, made only where a thread is about to
+//! the noting is a few atomic stores, made only where a thread is about to
 //! block (a lock found held, a condition waited on), so it costs nothing
 //! on the paths that do not wait.
 //!
-//! A thread of ours ([`start`]) looks at the frame count once a second.
-//! When no frame has begun for `MORFIN_STALL_S` seconds (20 by default; 0
+//! a thread of ours ([`start`]) looks at the frame count once a second.
+//! when no frame has begun for `MORFIN_STALL_S` seconds (20 by default; 0
 //! turns it off) it says, once per stall, every slot that is not idle: the
 //! thread (its id and name), what it waits for, where, and for how long;
 //! and the state of the locks it can look at without waiting (the guards'
 //! and the journal's: held or free, and the thread that last took each).
-//! One run stopped for 4 min 30 s with nothing said; this says who waits for
+//! one run stopped for 4 min 30 s with nothing said; this says who waits for
 //! whom.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -21,36 +21,36 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 #[cfg(feature = "diagnostics")]
 pub mod ticks;
 
-/// What a thread is doing, as noted in its slot.
+/// what a thread is doing, as noted in its slot.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
 pub(crate) enum Doing {
-    /// Nothing noted (running, or never waited).
+    /// nothing noted (running, or never waited).
     Nothing = 0,
-    /// A kept thread with nothing to do (`crate::shadow`'s wide refresh).
+    /// a kept thread with nothing to do (`crate::shadow`'s wide refresh).
     Idle,
-    /// Waiting for the guards' lock (`crate::watch`).
+    /// waiting for the guards' lock (`crate::watch`).
     GuardsLock,
-    /// Waiting for the write-watch journal's lock.
+    /// waiting for the write-watch journal's lock.
     JournalLock,
-    /// Waiting to read title memory in place while the runtime changes its
+    /// waiting to read title memory in place while the runtime changes its
     /// mapping (argument: the address).
     ReadingWait,
-    /// The runtime waiting to change title memory's mapping until reads in
+    /// the runtime waiting to change title memory's mapping until reads in
     /// place end (argument: the address).
     ChangeWait,
-    /// Our handler of a write to a guarded block (argument: the address).
+    /// our handler of a write to a guarded block (argument: the address).
     Handler,
-    /// Waiting for the card (a fence).
+    /// waiting for the card (a fence).
     CardWait,
-    /// Waiting for the line of submissions sent ahead to move (a flight
+    /// waiting for the line of submissions sent ahead to move (a flight
     /// landed, joined, or the relay moved).
     LineWait,
-    /// Waiting for the other threads' jobs of a wide refresh.
+    /// waiting for the other threads' jobs of a wide refresh.
     WideWait,
-    /// Waiting for a pipeline another thread makes.
+    /// waiting for a pipeline another thread makes.
     PipelineWait,
-    /// Making a pipeline on this thread (a draw or dispatch waits for it).
+    /// making a pipeline on this thread (a draw or dispatch waits for it).
     PipelineMake,
 }
 
@@ -74,21 +74,21 @@ impl Doing {
     }
 }
 
-/// Threads with a slot at most; later ones note nothing.
+/// threads with a slot at most; later ones note nothing.
 const SLOTS: usize = 256;
 
-/// A cache line of its own: only its thread writes it, and a slot shared
+/// a cache line of its own: only its thread writes it, and a slot shared
 /// a line with two others before (each store of one thread took the line
 /// from the others).
 #[repr(align(64))]
 struct Slot {
-    /// The thread's id (0: free).
+    /// the thread's id (0: free).
     thread: AtomicU32,
     what: AtomicU32,
     arg: AtomicU64,
-    /// Milliseconds since the process's clock began, as [`COARSE`] had it.
+    /// milliseconds since the process's clock began, as [`COARSE`] had it.
     since: AtomicU64,
-    /// Notes made ([`doing`]) and locks taken ([`took`]) by the thread
+    /// notes made ([`doing`]) and locks taken ([`took`]) by the thread
     /// (diagnostics; only the thread itself counts, with a plain store).
     #[cfg(feature = "diagnostics")]
     counts: [AtomicU64; 2],
@@ -105,9 +105,9 @@ static SLOT: [Slot; SLOTS] = [const {
     }
 }; SLOTS];
 
-/// The process's clock in milliseconds ([`now_ms`]) as the thread that
+/// the process's clock in milliseconds ([`now_ms`]) as the thread that
 /// watches for stalls last read it (every 100 ms): what a note stores,
-/// with no clock read of its own. One run: 8,346 notes and 26,239 locks
+/// with no clock read of its own. one run: 8,346 notes and 26,239 locks
 /// taken a frame, each with a read of the clock.
 static COARSE: AtomicU64 = AtomicU64::new(0);
 
@@ -122,7 +122,7 @@ fn coarse() -> u64 {
 static TAKEN: AtomicU32 = AtomicU32::new(0);
 
 thread_local! {
-    /// This thread's slot (`u32::MAX`: none yet; `SLOTS`: none left).
+    /// this thread's slot (`u32::MAX`: none yet; `SLOTS`: none left).
     static MINE: std::cell::Cell<u32> = const { std::cell::Cell::new(u32::MAX) };
 }
 
@@ -150,15 +150,15 @@ fn slot() -> Option<&'static Slot> {
     i.ok().and_then(|i| SLOT.get(i as usize))
 }
 
-/// What [`doing`] returns: puts the slot back as it was when dropped.
+/// what [`doing`] returns: puts the slot back as it was when dropped.
 pub(crate) struct Noted {
     before: Option<(u32, u64, u64)>,
-    /// The profiler's zone of it (`morfin_host_tracy`).
+    /// the profiler's zone of it (`morfin_host_tracy`).
     #[allow(dead_code)]
     zone: morfin_host_tracy::Zone,
 }
 
-/// The profiler's zone of `what`.
+/// the profiler's zone of `what`.
 fn zone(what: Doing) -> morfin_host_tracy::Zone {
     use morfin_host_tracy::location as at;
     if !morfin_host_tracy::connected() {
@@ -190,7 +190,7 @@ impl Drop for Noted {
     }
 }
 
-/// Notes in this thread's slot that it is doing `what` (at `arg`) until
+/// notes in this thread's slot that it is doing `what` (at `arg`) until
 /// what this returns is dropped: plain stores into the thread's own cache
 /// line, the time from [`COARSE`].
 pub(crate) fn doing(what: Doing, arg: u64) -> Noted {
@@ -219,11 +219,11 @@ pub(crate) fn notes() -> [u64; 2] {
     })
 }
 
-/// The thread that last took a lock of [`crate::watch`] (0 the guards', 1
+/// the thread that last took a lock of [`crate::watch`] (0 the guards', 1
 /// the journal's), and when ([`COARSE`]).
 pub(crate) static TAKER: [[AtomicU64; 2]; 2] = [const { [const { AtomicU64::new(0) }; 2] }; 2];
 
-/// This thread took lock `which` of [`TAKER`]. Stored only where it
+/// this thread took lock `which` of [`TAKER`]. stored only where it
 /// changes: a thread that takes the lock again and again within the same
 /// tenth of a second reads the line and leaves it shared.
 pub(crate) fn took(which: usize) {
@@ -240,14 +240,14 @@ pub(crate) fn took(which: usize) {
     }
 }
 
-/// The seconds without a new frame after which the stall is said
+/// the seconds without a new frame after which the stall is said
 /// (`MORFIN_STALL_S`, 20 by default; 0: never).
 fn after_s() -> u64 {
     static S: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *S.get_or_init(|| std::env::var("MORFIN_STALL_S").ok().and_then(|v| v.parse().ok()).unwrap_or(20))
 }
 
-/// Starts the thread that watches for stalls, once.
+/// starts the thread that watches for stalls, once.
 pub(crate) fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     if after_s() == 0 {
@@ -260,7 +260,7 @@ pub(crate) fn start() {
             let mut since = std::time::Instant::now();
             #[cfg(feature = "diagnostics")]
             let mut last_tick_report = since;
-            // Said at the time, and once more at three times it (what
+            // said at the time, and once more at three times it (what
             // moved between the two tells a slow wait from a stuck one).
             let mut said = 0;
             loop {
@@ -279,7 +279,7 @@ pub(crate) fn start() {
                     said += 1;
                     say(&format!("no frame begun for {s} s (frame {frame})"));
                     if said == 1 {
-                        // Dump stacks at the first stall report (20 s default) so we
+                        // dump stacks at the first stall report (20 s default) so we
                         // capture deadlocks before the title's 30 s watchdog kills the
                         // process (#122).
                         stacks("no frame begun");
@@ -290,17 +290,17 @@ pub(crate) fn start() {
     });
 }
 
-/// What prints every thread's stack (`morfin_host_loader::dump_stacks`,
+/// what prints every thread's stack (`morfin_host_loader::dump_stacks`,
 /// [`stacks_with`]).
 static STACKS: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
 
-/// Keeps `dump` for [`stacks`].
+/// keeps `dump` for [`stacks`].
 pub(crate) fn stacks_with(dump: fn()) {
     let _ = STACKS.set(dump);
 }
 
-/// Every thread's stack, once per run: where each thread waits during a
-/// stall (at a lock of ours, the title's, or in the system). At the second
+/// every thread's stack, once per run: where each thread waits during a
+/// stall (at a lock of ours, the title's, or in the system). at the second
 /// report of a stall, three times `MORFIN_STALL_S` without a frame: a
 /// title that has stopped for good says nothing else, and no debugger
 /// attaches from outside under Proton. `MORFIN_STACKS` (diagnostics
@@ -315,7 +315,7 @@ fn stacks(why: &str) {
     dump();
 }
 
-/// The name a thread was given (`SetThreadDescription`), if any.
+/// the name a thread was given (`SetThreadDescription`), if any.
 fn name_of(thread: u32) -> String {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
@@ -342,7 +342,7 @@ fn name_of(thread: u32) -> String {
     }
 }
 
-/// Says what every thread with a slot is waiting for, and the locks'
+/// says what every thread with a slot is waiting for, and the locks'
 /// state, under `why`.
 pub(crate) fn say(why: &str) {
     let now = now_ms();
@@ -368,7 +368,7 @@ pub(crate) fn say(why: &str) {
             now.saturating_sub(s.since.load(Relaxed))
         ));
     }
-    // What waiting queues hold: a title thread may wait for a fence whose
+    // what waiting queues hold: a title thread may wait for a fence whose
     // signal a queue holds behind a wait (`crate::queue::held_report`).
     let queues = crate::queue::held_report();
     let locks = crate::watch::locks_state();
@@ -386,7 +386,7 @@ pub(crate) fn say(why: &str) {
         taker(1),
         locks.2
     );
-    // Into a file of its own first (`stalls.log` in `MORFIN_DATA_DIR`):
+    // into a file of its own first (`stalls.log` in `MORFIN_DATA_DIR`):
     // if what stopped the title is the log itself (a writer that no
     // longer reads the output), the lines below never come out.
     if let Some(dir) = std::env::var_os("MORFIN_DATA_DIR") {

@@ -16,7 +16,7 @@ impl QueueGate {
         unsafe { queue.Wait(&fence, 1) }.unwrap();
         let (cancel, stopped) = channel();
         let watchdog_fence = fence.clone();
-        // Keep a synchronous submission from hanging the suite if it
+        // keep a synchronous submission from hanging the suite if it
         // incorrectly waits for this queue before the test can resume it.
         std::thread::spawn(move || {
             if stopped.recv_timeout(timeout).is_err() {
@@ -77,7 +77,7 @@ fn sparse_unmap_waits_for_pending_copies() {
     let progress: ID3D12Fence =
         unsafe { host.device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }.unwrap();
 
-    // Publish the queued gate through the same fence as an outstanding upload.
+    // publish the queued gate through the same fence as an outstanding upload.
     COPIES_UNSIGNALLED.store(true, Ordering::Relaxed);
     host.signal_copies();
     let pending = host.copy_sent.load(Ordering::Acquire);
@@ -111,7 +111,7 @@ fn sparse_unmap_waits_for_pending_copies() {
 
 #[cfg(windows)]
 fn transfer_word(host: &Host, heap: D3D12_HEAP_TYPE, state: D3D12_RESOURCE_STATES) -> ID3D12Resource {
-    // Committed staging buffers avoid allocating two full-size pooled heaps.
+    // committed staging buffers avoid allocating two full-size pooled heaps.
     let desc = D3D12_RESOURCE_DESC {
         Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
         Width: 4,
@@ -137,8 +137,8 @@ fn transfer_word(host: &Host, heap: D3D12_HEAP_TYPE, state: D3D12_RESOURCE_STATE
     buffer.unwrap()
 }
 
-// Run this exact test in separate processes with MORFIN_TILES_AFTER_COPIES
-// unset (AMD default), 0 and 1. The host caches that policy on first use.
+// run this exact test in separate processes with MORFIN_TILES_AFTER_COPIES
+// unset (AMD default), 0 and 1. the host caches that policy on first use.
 #[cfg(windows)]
 #[test]
 #[ignore = "requires an isolated process and a hardware D3D12 adapter with tiled resources tier 2"]
@@ -179,7 +179,7 @@ fn sparse_idle_geometry_unmap_orders_later_copy() {
     let graphics = fence();
     let probe = fence();
 
-    // Like Host::submit, hold retired resources and tile allocations until
+    // like Host::submit, hold retired resources and tile allocations until
     // both queues finish, including when a failed assertion unwinds the test.
     let number = STARTED.fetch_add(1, Ordering::AcqRel) + 1;
     retire((upload.clone(), readback.clone()));
@@ -201,15 +201,15 @@ fn sparse_idle_geometry_unmap_orders_later_copy() {
     }
     host.copies_behind_tiles();
     assert_eq!(host.tiles_waited.load(Ordering::Relaxed), expected);
-    // Only the probe may pass the gated unmap in the negative control.
-    // Put an independent safety wait AFTER it so even a missing production
+    // only the probe may pass the gated unmap in the negative control.
+    // put an independent safety wait AFTER it so even a missing production
     // wait cannot race the real upload against UpdateTileMappings.
     unsafe {
         host.copy_queue.Signal(&probe, 2).unwrap();
         host.copy_queue.Wait(&graphics, 1).unwrap();
     }
     let survivor = D3D12_TILED_RESOURCE_TILE_SIZE_IN_BYTES as u64;
-    // Separate executions let the buffer decay to COMMON between copies.
+    // separate executions let the buffer decay to COMMON between copies.
     for (from, to, offset, at) in [
         (&upload, buffer.resource(), 0, survivor),
         (buffer.resource(), &readback, survivor, 0),
@@ -224,7 +224,7 @@ fn sparse_idle_geometry_unmap_orders_later_copy() {
     assert_eq!(host.copy_sent.load(Ordering::Acquire), copied);
     if ordered {
         wait_for_marker(&probe, 1);
-        // Give an accidentally unordered signal time to reach the CPU.
+        // give an accidentally unordered signal time to reach the CPU.
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(unsafe { probe.GetCompletedValue() }, 1);
     } else {

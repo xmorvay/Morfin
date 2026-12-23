@@ -1,16 +1,16 @@
 //! Intel XeSS frame generation (`MORFIN_XESS_FG=<2..4>`, the multiplier: 2x to 4x, within what the card offers) from
-//! Intel's `libxess_fg.dll` and `libxell.dll` in `MORFIN_XESS_PATH`. Unlike [`crate::dlssfg`], whose own pacer shows
+//! intel's `libxess_fg.dll` and `libxell.dll` in `MORFIN_XESS_PATH`. unlike [`crate::dlssfg`], whose own pacer shows
 //! the frames it generates, XeSS FG is a swap chain: Intel's proxy is made in place of ours ([`swap_chain`]) and
-//! generates and paces the frames itself at each present. It needs Intel's latency library (XeLL) beside it, whose
+//! generates and paces the frames itself at each present. it needs Intel's latency library (XeLL) beside it, whose
 //! markers carry each frame's present id.
 //!
-//! Each frame's inputs are the ones the upscaler's dispatch gives frame generation ([`crate::dlssfg::dispatched`]:
+//! each frame's inputs are the ones the upscaler's dispatch gives frame generation ([`crate::dlssfg::dispatched`]:
 //! our copies of its depth and motion vectors, its jitter and motion-vector scale, the camera), tagged on the list
 //! that copies the frame into the back buffer ([`tag`]), with the picture before the title's interface planes as the
-//! HUD-less picture: the interface is kept out of the generated frames. Works with any upscaler of the layer's (FSR,
+//! HUD-less picture: the interface is kept out of the generated frames. works with any upscaler of the layer's (FSR,
 //! XeSS, DLSS), not with the title's own (no dispatch of ours gives the inputs).
 //!
-//! Ported from MrEikka/jaxe (GPL-3.0, as larp), `crates/jaxe-gpu/src/xefg.rs`. While its swap chain presents,
+//! ported from MrEikka/jaxe (GPL-3.0, as larp), `crates/jaxe-gpu/src/xefg.rs`. while its swap chain presents,
 //! FSR/DLSS frame generation ([`crate::dlssfg`]) and AMD's swap chain ([`crate::fsrfg`]) stay off: one generator.
 
 use std::ffi::{CStr, c_char, c_void};
@@ -121,7 +121,7 @@ const _: () = {
 
 type Destroy = unsafe extern "C" fn(Handle) -> i32;
 
-// SDK 3.0.2 releases proxy COM references, then FG, then XeLL. Guards are
+// SDK 3.0.2 releases proxy COM references, then FG, then XeLL. guards are
 // created in the reverse order and disarmed only when Running takes over.
 struct Owned(Handle, Destroy);
 
@@ -162,7 +162,7 @@ struct Api {
 static API: OnceLock<Result<Api, String>> = OnceLock::new();
 static VERSION: OnceLock<String> = OnceLock::new();
 
-/// The multiplier asked for (`MORFIN_XESS_FG` or `settings.ini` `frame_generator = xess`:
+/// the multiplier asked for (`MORFIN_XESS_FG` or `settings.ini` `frame_generator = xess`:
 /// 2 to 4; anything else: off).
 fn asked() -> u32 {
     static ASKED: OnceLock<u32> = OnceLock::new();
@@ -183,7 +183,7 @@ pub(crate) fn on() -> bool {
     asked() > 0
 }
 
-/// Intel's swap chain presents in this run (made at the swap chain's creation). Read without [`RUNNING`]'s lock: the
+/// intel's swap chain presents in this run (made at the swap chain's creation). read without [`RUNNING`]'s lock: the
 /// presenting thread holds it through XeLL's wait ([`sleep`]), and other threads ask this each frame.
 pub(crate) fn presents() -> bool {
     startup() == Startup::Active
@@ -216,12 +216,12 @@ fn startup() -> Startup {
     phase(on(), STARTUP.load(Acquire))
 }
 
-/// Intel's swap chain was asked for in this run and could not be made.
+/// intel's swap chain was asked for in this run and could not be made.
 pub(crate) fn failed() -> bool {
     startup() == Startup::PlainFallback
 }
 
-/// Intel's two libraries are in the folder a start would load them from.
+/// intel's two libraries are in the folder a start would load them from.
 pub(crate) fn installed() -> bool {
     static FOUND: OnceLock<bool> = OnceLock::new();
     *FOUND.get_or_init(|| {
@@ -233,22 +233,22 @@ pub(crate) fn reserves_latency() -> bool {
     matches!(startup(), Startup::Pending | Startup::Active)
 }
 
-/// The frames shown to each of the title's while XeSS FG generates now (0: not generating).
+/// the frames shown to each of the title's while XeSS FG generates now (0: not generating).
 static SHOWN_EACH: AtomicU32 = AtomicU32::new(0);
-/// The highest multiplier Intel's SDK offers on this GPU (2x on NVIDIA/AMD),
+/// the highest multiplier Intel's SDK offers on this GPU (2x on NVIDIA/AMD),
 /// whatever was asked for, so the overlay, F10 and logs can explain a higher
 /// one. 0 until the swap chain is made.
 static MOST: AtomicU32 = AtomicU32::new(0);
 static GENERATED: AtomicU64 = AtomicU64::new(0);
 
-/// For the overlay: XeSS FG's version and the multiplier while it generates.
+/// for the overlay: XeSS FG's version and the multiplier while it generates.
 pub(crate) fn status() -> Option<(String, u32)> {
     if !presents() { return None; }
     let each = SHOWN_EACH.load(Relaxed);
     (each > 1).then(|| (VERSION.get().cloned().unwrap_or_default(), each))
 }
 
-/// If XeSS FG was clamped below the requested multiplier (Intel caps non-Intel
+/// if XeSS FG was clamped below the requested multiplier (Intel caps non-Intel
 /// GPUs at 2x), returns `(requested, active)`.
 pub(crate) fn capped() -> Option<(u32, u32)> {
     if !presents() { return None; }
@@ -259,7 +259,7 @@ fn held_to(asked: u32, most: u32) -> Option<(u32, u32)> {
     (most > 0 && asked > most).then_some((asked, most))
 }
 
-/// The highest multiplier on this GPU while [`presents`], also where the one
+/// the highest multiplier on this GPU while [`presents`], also where the one
 /// asked for at startup is lower.
 pub(crate) fn most() -> u32 {
     MOST.load(Relaxed)
@@ -361,7 +361,7 @@ unsafe extern "C" fn log(message: *const c_char, level: u32, _: *mut c_void) {
     }
 }
 
-/// The running context: XeSS FG's and XeLL's, the present id both carry, the flags it was made with.
+/// the running context: XeSS FG's and XeLL's, the present id both carry, the flags it was made with.
 struct Running {
     fg: Handle,
     xell: Handle,
@@ -369,12 +369,12 @@ struct Running {
     flags: u32,
     enabled: bool,
     tagged: bool,
-    /// The frame id last given to `xellSleep`.
+    /// the frame id last given to `xellSleep`.
     slept: Option<u32>,
     meter: Meter,
 }
 
-/// What a log line every 5 s says of the presents through Intel's swap chain: the times between them, the pictures
+/// what a log line every 5 s says of the presents through Intel's swap chain: the times between them, the pictures
 /// shown, XeLL's waits, and the frames generation paused for (no inputs, or switched off and on again).
 struct Meter {
     start: std::time::Instant,
@@ -448,8 +448,8 @@ fn held() -> std::sync::MutexGuard<'static, Option<Running>> {
     RUNNING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Intel's proxy swap chain for `hwnd` in place of a plain one, when XeSS FG is asked for; `None` (asked for or
-/// not) leaves the plain one to the caller. Depth inverted, motion vectors at render size without jitter: the
+/// intel's proxy swap chain for `hwnd` in place of a plain one, when XeSS FG is asked for; `None` (asked for or
+/// not) leaves the plain one to the caller. depth inverted, motion vectors at render size without jitter: the
 /// title's; a frame of another kind is presented without generation.
 pub(crate) fn swap_chain(
     factory: &IDXGIFactory2,
@@ -465,7 +465,7 @@ pub(crate) fn swap_chain(
     activate(asked(), &STARTUP, &MOST, &SHOWN_EACH, &mut slot, || build(factory, device, queue, hwnd, desc))
 }
 
-// The caller holds the startup lock. Publish the owner and overlay data
+// the caller holds the startup lock. publish the owner and overlay data
 // before readers can observe the final state, including on a plain retry.
 fn activate<C, R>(
     requested: u32,
@@ -515,7 +515,7 @@ fn build(
         return Err("null XeLL handle".into());
     }
     let latency = Owned(xell, api.xell_destroy);
-    // SAFETY: XeLL owns a live context. Bit zero enables latency reduction.
+    // SAFETY: XeLL owns a live context. bit zero enables latency reduction.
     checked("XeLL sleep mode", unsafe {
         (api.xell_sleep_mode)(xell, &SleepParams { minimum_interval_us: 0, bits: 1 })
     })?;
@@ -530,7 +530,7 @@ fn build(
     let params = InitParams {
         application_swap_chain: null_mut(),
         init_flags: flags,
-        // The most the card offers (a fixed number past it is refused: "invalid argument" off Intel cards, which
+        // the most the card offers (a fixed number past it is refused: "invalid argument" off Intel cards, which
         // offer one); the multiplier asked is set below within it.
         max_interpolated_frames: u32::MAX,
         creation_node_mask: 0,
@@ -592,15 +592,15 @@ fn flat(m: [[f32; 4]; 4]) -> [f32; 16] {
 
 const IDENTITY: [f32; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
-/// Tags the frame about to be presented, on `list` (the one that copies it into the back buffer): its depth and
+/// tags the frame about to be presented, on `list` (the one that copies it into the back buffer): its depth and
 /// motion vectors, `hudless` (the picture before the interface planes, in `hudless_state`, `size`) and constants.
-/// Without inputs (no dispatch of the layer's upscaler this frame) generation pauses.
+/// without inputs (no dispatch of the layer's upscaler this frame) generation pauses.
 ///
-/// Returns the depth and motion vector copies tagged: the caller holds them on the list until it has run. Intel's
+/// returns the depth and motion vector copies tagged: the caller holds them on the list until it has run. intel's
 /// swap chain records its reads of them into `list` (valid only now), and the copies' other holders (the layer's
 /// slot, the title's list that wrote them) may let go of them before this list runs: a new pair is made when the
 /// title's textures change size, and the title's list is reset once it has landed, while this one may still wait
-/// on the card. Without this hold the card could read freed memory.
+/// on the card. without this hold the card could read freed memory.
 #[must_use]
 pub(crate) fn tag(
     list: &ID3D12GraphicsCommandList,
@@ -676,7 +676,7 @@ pub(crate) fn tag(
             tracing::warn!(code, "XeSS frame generation: a frame could not be tagged; presented as it is (said once)");
         }
         set_enabled(api, r, false);
-        // Some may have been tagged (recorded into the list) before the failure.
+        // some may have been tagged (recorded into the list) before the failure.
         return Some([input.depth, input.vectors]);
     }
     r.tagged = true;
@@ -716,10 +716,10 @@ fn set_enabled(api: &Api, r: &mut Running, on: bool) {
     }
 }
 
-/// Right before the present call: the frame's id handed to the swap chain.
+/// right before the present call: the frame's id handed to the swap chain.
 pub(crate) fn before_present() {
     let running = held();
-    // Not running: nothing to load (the loader's "not loaded" line is for a run that asked).
+    // not running: nothing to load (the loader's "not loaded" line is for a run that asked).
     let Some(r) = running.as_ref() else { return };
     let Some(api) = api() else { return };
     // SAFETY: live contexts.
@@ -730,7 +730,7 @@ pub(crate) fn before_present() {
     }
 }
 
-/// Right after the present call: what the present showed.
+/// right after the present call: what the present showed.
 pub(crate) fn after_present() {
     let mut running = held();
     let Some(r) = running.as_mut() else { return };
@@ -748,10 +748,10 @@ pub(crate) fn after_present() {
         return;
     }
     r.meter.presented(status.frames_presented);
-    // The next frame starts here on the presenting thread: XeLL's wait for it.
+    // the next frame starts here on the presenting thread: XeLL's wait for it.
     sleep(api, r);
     if r.enabled && status.frame_gen_result < 0 {
-        // Said for the first few: generation is enabled again at the next tagged frame, so a lasting failure would
+        // said for the first few: generation is enabled again at the next tagged frame, so a lasting failure would
         // otherwise say it every other frame.
         static SAID: AtomicU32 = AtomicU32::new(0);
         if SAID.fetch_add(1, Relaxed) < 20 {
@@ -760,7 +760,7 @@ pub(crate) fn after_present() {
         set_enabled(api, r, false);
         return;
     }
-    // One picture (a failed or plain present) clears it.
+    // one picture (a failed or plain present) clears it.
     crate::dlssfg::OBSERVED.shown(crate::dlssfg::Backend::Xess, if r.enabled { status.frames_presented } else { 0 });
     if status.frames_presented > 1 {
         if GENERATED.fetch_add(u64::from(status.frames_presented - 1), Relaxed) == 0 {
@@ -789,7 +789,7 @@ mod tests {
 
     #[test]
     fn the_sdk_maximum_is_kept_whatever_was_asked_for_at_startup() {
-        // Started at 2x on NVIDIA or AMD: nothing was held back, yet F10 has
+        // started at 2x on NVIDIA or AMD: nothing was held back, yet F10 has
         // to know the maximum before 3x or 4x is picked.
         for (asked, offered, held) in [(2, 2, None), (3, 2, Some((3, 2))), (4, 2, Some((4, 2))), (2, 4, None), (4, 4, None)] {
             let (state, most, shown) = (AtomicU8::new(Startup::Pending as u8), AtomicU32::new(0), AtomicU32::new(0));

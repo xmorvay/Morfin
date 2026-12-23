@@ -1,15 +1,15 @@
-//! What ends the host's render passes, counted (diagnostics).
+//! what ends the host's render passes, counted (diagnostics).
 //!
 //! vkd3d-proton records a list's draws into a Vulkan render pass that it
 //! opens at the first draw and ends when a later call needs it ended: a
-//! barrier, a compute dispatch, a change of targets, a copy. An ended pass
-//! is begun again at the next draw. This module watches every call the
+//! barrier, a compute dispatch, a change of targets, a copy. an ended pass
+//! is begun again at the next draw. this module watches every call the
 //! process makes on a host command list (it replaces entries of the host
 //! list's method table, so no call site is missed, the layer's or anyone
 //! else's), keeps the state vkd3d-proton keeps (a pass open, suspended or
 //! not) by its rules, and counts per frame what ended the passes.
 //!
-//! The rules are the ones read in vkd3d-proton's `command.c`
+//! the rules are the ones read in vkd3d-proton's `command.c`
 //! (`d3d12_command_list_end_current_render_pass`; its argument says whether
 //! the pass is ended or only suspended):
 //!
@@ -23,7 +23,7 @@
 //!   `EndQuery` (for some query kinds), `ResolveQueryData`,
 //!   `WriteBufferImmediate`, an acceleration structure build.
 //!
-//! Not modelled: a pipeline whose depth layout differs from the open
+//! not modelled: a pipeline whose depth layout differs from the open
 //! pass's ends it too (`d3d12_command_list_update_graphics_pipeline`);
 //! targets are compared by descriptor handle, vkd3d-proton compares the
 //! views behind them; a clear through another descriptor of a bound
@@ -44,7 +44,7 @@ use crate::barriers::stats as sites;
 use crate::host::FastMap;
 use crate::list::{RECORDING_SHARDS, recording_shard};
 
-/// The calls that end a pass.
+/// the calls that end a pass.
 const TITLE: usize = 0;
 const SYNC: usize = 1;
 const WAIT_CLAMP_AFTER: usize = 2;
@@ -85,7 +85,7 @@ const CAUSE: [&str; CAUSES] = [
     "the list's end",
 ];
 
-/// The calls that suspend a pass.
+/// the calls that suspend a pass.
 const COPY_BUFFER: usize = 0;
 const COPY_TEXTURE: usize = 1;
 const QUERY: usize = 2;
@@ -102,7 +102,7 @@ const SUSPENSION: [&str; SUSPENSIONS] = [
     "acceleration structure builds",
 ];
 
-/// The `ResourceBarrier` calls of no site, by their first entry (its type,
+/// the `ResourceBarrier` calls of no site, by their first entry (its type,
 /// the states before and after of a transition, whether it names a
 /// buffer): the calls, and those that ended a pass.
 type Transitions = FastMap<(i32, i32, i32, bool), (u64, u64)>;
@@ -110,7 +110,7 @@ type Groups = FastMap<(u32, u32, u32), u64>;
 
 #[repr(align(64))]
 struct Counters {
-    /// Passes ended by each call, and the calls made with no pass open.
+    /// passes ended by each call, and the calls made with no pass open.
     ended: [AtomicU64; CAUSES],
     idle: [AtomicU64; CAUSES],
     suspended: [AtomicU64; SUSPENSIONS],
@@ -120,7 +120,7 @@ struct Counters {
     same_targets: AtomicU64,
     unknown_signatures: AtomicU64,
     noop_barriers: AtomicU64,
-    /// Ended passes by their draws: 1, 2 to 3, 4 to 15, 16 to 63, 64 and more.
+    /// ended passes by their draws: 1, 2 to 3, 4 to 15, 16 to 63, 64 and more.
     by_draws: [AtomicU64; 5],
     transitions: Mutex<Option<Transitions>>,
     groups: Mutex<Option<Groups>>,
@@ -147,17 +147,17 @@ fn counters() -> &'static Counters {
     &COUNTERS[recording_shard()]
 }
 
-/// A list's pass, as vkd3d-proton holds it.
+/// a list's pass, as vkd3d-proton holds it.
 #[derive(Default, Clone, Copy)]
 struct Pass {
     open: bool,
     suspended: bool,
     draws: u32,
-    /// What was recorded into the list since its reset: draws, compute and
+    /// what was recorded into the list since its reset: draws, compute and
     /// ray dispatches, other counted calls (barriers that are not empty,
     /// copies, clears, queries).
     said: [u32; 3],
-    /// The bound targets' descriptor handles: the colour targets, then the
+    /// the bound targets' descriptor handles: the colour targets, then the
     /// depth target in the last place (0: none).
     targets: [usize; 9],
 }
@@ -169,8 +169,8 @@ type PassMap = FastMap<usize, &'static PassState>;
 const PASS_SHARDS: usize = 16;
 const PASS_CACHE_LEN: usize = 32;
 
-/// Each COM address has stable storage. Reset clears it when the list is
-/// reused. The recorder and submitter can find the same state from any thread.
+/// each COM address has stable storage. reset clears it when the list is
+/// reused. the recorder and submitter can find the same state from any thread.
 static PASSES: [RwLock<Option<PassMap>>; PASS_SHARDS] = [const { RwLock::new(None) }; PASS_SHARDS];
 
 thread_local! {
@@ -265,11 +265,11 @@ fn suspend(list: *mut c_void, kind: usize) {
 }
 
 thread_local! {
-    /// The cause of the barrier call this thread records next, plus one.
+    /// the cause of the barrier call this thread records next, plus one.
     static BY: Cell<usize> = const { Cell::new(0) };
 }
 
-/// The barrier call this thread records next is of site `site`
+/// the barrier call this thread records next is of site `site`
 /// (`crate::barriers::stats`).
 pub(crate) fn by(site: usize) {
     let cause = match site {
@@ -285,7 +285,7 @@ pub(crate) fn by(site: usize) {
     BY.set(cause + 1);
 }
 
-/// The command signatures the layer made, with their argument's kind.
+/// the command signatures the layer made, with their argument's kind.
 static SIGNATURES: RwLock<Option<FastMap<usize, i32>>> = RwLock::new(None);
 
 thread_local! {
@@ -316,7 +316,7 @@ fn signature_kind(signature: usize) -> Option<D3D12_INDIRECT_ARGUMENT_TYPE> {
     })
 }
 
-/// The host's method table as it was, and where it is.
+/// the host's method table as it was, and where it is.
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static TABLE: AtomicUsize = AtomicUsize::new(0);
 
@@ -339,7 +339,7 @@ fn l4() -> &'static ID3D12GraphicsCommandList4_Vtbl {
     &original().base__.base__.base__
 }
 
-/// One replaced method: what it counts, then the host's own.
+/// one replaced method: what it counts, then the host's own.
 macro_rules! counted {
     ($name:ident($this:ident $(, $arg:ident: $ty:ty)*) -> $ret:ty, $host:expr, $count:block) => {
         unsafe extern "system" fn $name($this: *mut c_void $(, $arg: $ty)*) -> $ret {
@@ -353,7 +353,7 @@ macro_rules! counted {
 counted!(close(this) -> HRESULT, l0().Close, {
     with(this, |pass| {
         end_of(pass, CLOSE);
-        // What was recorded stays until the reset: the submission reads it.
+        // what was recorded stays until the reset: the submission reads it.
         *pass = Pass { said: pass.said, ..Default::default() };
     });
 });
@@ -514,7 +514,7 @@ counted!(
     { suspend(this, BUILD) }
 );
 
-/// A clear through the descriptor at `view`: of a bound target, it ends the
+/// a clear through the descriptor at `view`: of a bound target, it ends the
 /// pass; of another, it is held until that target is drawn to.
 fn clear(list: *mut c_void, view: usize) {
     with(list, |pass| {
@@ -525,13 +525,13 @@ fn clear(list: *mut c_void, view: usize) {
     });
 }
 
-/// What the title's submissions held, by the title's queue and its kind:
+/// what the title's submissions held, by the title's queue and its kind:
 /// submissions, host lists, of them with nothing counted recorded, with
 /// no draw or dispatch but other counted calls, then their draws and
 /// their dispatches.
 static SUBMITTED: Mutex<Vec<((usize, u32), [u64; 6])>> = Mutex::new(Vec::new());
 
-/// The title submits host lists (by their addresses) on its queue `queue`
+/// the title submits host lists (by their addresses) on its queue `queue`
 /// of the kind `kind`.
 pub(crate) fn submitted(queue: usize, kind: u32, lists: impl Iterator<Item = usize>) {
     let mut sum = [1u64, 0, 0, 0, 0, 0];
@@ -556,7 +556,7 @@ pub(crate) fn submitted(queue: usize, kind: u32, lists: impl Iterator<Item = usi
     }
 }
 
-/// The list at `list` is reset: nothing is bound in it, nothing recorded.
+/// the list at `list` is reset: nothing is bound in it, nothing recorded.
 fn forget(list: *mut c_void) {
     with(list, |pass| *pass = Pass::default());
 }
@@ -600,7 +600,7 @@ unsafe fn no_op(count: u32, groups: *const D3D12_BARRIER_GROUP) -> bool {
     true
 }
 
-/// Counts the calls on `list` and on every host list sharing its method
+/// counts the calls on `list` and on every host list sharing its method
 /// table (all of them, under vkd3d-proton): the table's entries for the
 /// calls above are replaced where the table is, so the host still knows its
 /// lists by the table's address.
@@ -620,7 +620,7 @@ pub(crate) fn watch(list: &ID3D12GraphicsCommandList) {
         });
         return;
     }
-    // The table must be the newest interface's too (it is one table in
+    // the table must be the newest interface's too (it is one table in
     // vkd3d-proton), or the entries past the first interface are not there.
     if list.cast::<ID3D12GraphicsCommandList7>().map(|l| l.as_raw() != list.as_raw()).unwrap_or(true) {
         tracing::debug!("render passes: the host list's newest interface is another object, they are not counted");
@@ -679,7 +679,7 @@ fn drain(counter: impl Fn(&Counters) -> &AtomicU64) -> u64 {
     COUNTERS.iter().map(|shard| counter(shard).swap(0, Relaxed)).sum()
 }
 
-/// The render pass lines of the diagnostics report, per frame.
+/// the render pass lines of the diagnostics report, per frame.
 pub(crate) fn report(frames: f64) {
     let per_frame = |n| n as f64 / frames;
     let draws = per_frame(drain(|c| &c.draws));

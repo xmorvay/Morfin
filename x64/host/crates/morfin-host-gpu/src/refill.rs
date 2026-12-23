@@ -1,5 +1,5 @@
-//! Bounded upload heap growth, adapted from otormund's vodka #677 (a25f70de7d).
-//! Keep the existing arena coordinator separate: making an arena can enter this one.
+//! bounded upload heap growth, adapted from otormund's vodka #677 (a25f70de7d).
+//! keep the existing arena coordinator separate: making an arena can enter this one.
 
 use std::sync::{Condvar, Mutex};
 use std::thread::{self, ThreadId};
@@ -18,7 +18,7 @@ impl Refill {
         }
     }
 
-    /// Only an outer None means a miss. Drop the pool lock before returning
+    /// only an outer None means a miss. drop the pool lock before returning
     /// from `take`, and publish the new heap and first reservation in `grow`.
     pub(super) fn get_or_grow<T>(
         &self,
@@ -30,12 +30,12 @@ impl Refill {
             return result;
         }
         let permit = self.begin(limit);
-        // Recheck even after a timeout: a piece may have been returned.
+        // recheck even after a timeout: a piece may have been returned.
         if let Some(result) = take() {
             return result;
         }
-        // A timeout or driver callback uses the caller's committed-buffer
-        // fallback. Never race another full heap or change its failure state.
+        // a timeout or driver callback uses the caller's committed-buffer
+        // fallback. never race another full heap or change its failure state.
         let _owner = permit?;
         grow()
     }
@@ -100,7 +100,7 @@ mod tests {
                                 },
                                 || {
                                     allocations.fetch_add(1, Relaxed);
-                                    // The creator reserves offset zero before publishing the rest.
+                                    // the creator reserves offset zero before publishing the rest.
                                     pieces.lock().unwrap().extend(1..N);
                                     Some(0)
                                 },

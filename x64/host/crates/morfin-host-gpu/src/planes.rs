@@ -1,22 +1,22 @@
-//! The display planes of a present, drawn into the window's back buffer.
+//! the display planes of a present, drawn into the window's back buffer.
 //!
-//! The title hands the display one or two planes with each present
+//! the title hands the display one or two planes with each present
 //! (`frame_end`): its back buffer, and, where its video settings ask for a
 //! user interface of its own size (its Series S preset does), a second
 //! back buffer that its HUD phase draws the whole interface into: start
 //! screen, menus, map, HUD (`pass_rphase_hud_postfx_q`; with one plane it
 //! draws the interface into a target of its own and lays that over its
-//! back buffer itself). Each plane covers the whole screen (the placement
+//! back buffer itself). each plane covers the whole screen (the placement
 //! it passes is the constant 0, 0, 1, 1) whatever its size, and the
 //! console's display lays them over each other.
 //!
-//! The window's back buffer has the first plane's resolution. Later planes
+//! the window's back buffer has the first plane's resolution. later planes
 //! are sampled over the full buffer and blended in the order the title
-//! gives them, so a 4K interface scales to a 1080p scene. The interface is
+//! gives them, so a 4K interface scales to a 1080p scene. the interface is
 //! premultiplied by its alpha when drawn into its cleared target, so the
 //! composition uses blend factors one and one minus source alpha.
 //!
-//! Not read in the title: the blend its own one-plane path uses for the
+//! not read in the title: the blend its own one-plane path uses for the
 //! same picture, and the order under an HDR output mode, where `frame_end`
 //! gives the interface first (the layer reports no such mode).
 
@@ -71,11 +71,11 @@ float4 texel(Corner c) : SV_Target {
 }
 "#;
 
-/// Views of planes, in a heap of ours used as a ring: a view lasts until
+/// views of planes, in a heap of ours used as a ring: a view lasts until
 /// its list has run, and a present records one for each plane it draws.
 const VIEWS: u32 = 64;
 
-/// What the planes are drawn with: the heap of their views, the root
+/// what the planes are drawn with: the heap of their views, the root
 /// signature, and a pipeline for each back buffer format, blending or not
 /// (`None`: the host refused).
 struct Pass {
@@ -181,7 +181,7 @@ impl Pass {
         }
     }
 
-    /// The pipeline that draws into a target of `format`, blending over it
+    /// the pipeline that draws into a target of `format`, blending over it
     /// (`blend`) or not.
     fn pipeline(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> Option<ID3D12PipelineState> {
         let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
@@ -244,12 +244,12 @@ impl Pass {
     }
 }
 
-/// Records into `list`, a list of the layer's own, the draw of `plane`
+/// records into `list`, a list of the layer's own, the draw of `plane`
 /// over all of `back`: `back` a render target of `size` and `format`,
 /// `plane` readable by pixel shaders and viewed as `viewed`; blended over
-/// what `back` holds (`blend`) or in place of it. The draw sets the list's
+/// what `back` holds (`blend`) or in place of it. the draw sets the list's
 /// descriptor heap, root signature, pipeline, target, viewport, scissor
-/// and topology and puts none of them back. False if nothing was drawn.
+/// and topology and puts none of them back. false if nothing was drawn.
 pub(crate) fn record(
     host: &crate::host::Host,
     list: &ID3D12GraphicsCommandList,
@@ -329,7 +329,7 @@ fn scene_source(grade: &Grade) -> String {
     )
 }
 
-// Prepare before recording barriers. If the driver rejects this optional
+// prepare before recording barriers. if the driver rejects this optional
 // shader, the normal CopyResource path is still available for this frame.
 pub(crate) struct SceneGrade {
     pass: &'static Pass,

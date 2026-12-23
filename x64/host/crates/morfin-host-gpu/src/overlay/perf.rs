@@ -1,6 +1,6 @@
-//! F9 performance sampling. Hidden, a present only counts the frame for
-//! the advisor and reads the toggle. While visible, the present records
-//! frame times and stages a snapshot every 250 ms. The worker queries the
+//! F9 performance sampling. hidden, a present only counts the frame for
+//! the advisor and reads the toggle. while visible, the present records
+//! frame times and stages a snapshot every 250 ms. the worker queries the
 //! system and passes the view to the overlay worker for drawing.
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use morfin_host_overlay::perf::{Cpu, Lows};
 
-/// The panel's size: off, simple (FPS, frame time, 1% low), or full.
+/// the panel's size: off, simple (FPS, frame time, 1% low), or full.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Size {
     Off = 0,
@@ -26,7 +26,7 @@ impl Size {
     }
 }
 
-/// Presses of F9 so far (`Size::of(TOGGLES)` cycles Off -> Full -> Simple -> Off);
+/// presses of F9 so far (`Size::of(TOGGLES)` cycles Off -> Full -> Simple -> Off);
 /// [`UNREAD`] until the environment was read.
 static TOGGLES: AtomicU32 = AtomicU32::new(UNREAD);
 const UNREAD: u32 = u32::MAX;
@@ -46,15 +46,15 @@ fn toggles() -> u32 {
     TOGGLES.load(Ordering::Acquire)
 }
 
-/// Whether the panel shows (simple or full).
+/// whether the panel shows (simple or full).
 pub(super) fn panel_open() -> bool {
     Size::of(toggles()) != Size::Off
 }
 
-/// Cycles the performance overlay: Off -> Full -> Simple -> Off.
+/// cycles the performance overlay: Off -> Full -> Simple -> Off.
 pub fn toggle() {
     toggles();
-    // Under the sampler's lock, so that a panel being made as it is hidden
+    // under the sampler's lock, so that a panel being made as it is hidden
     // is not shown after.
     let mut held = sampler::lock();
     let next = TOGGLES.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
@@ -65,7 +65,7 @@ pub fn toggle() {
             super::hide_corner();
         }
         Size::Simple | Size::Full => {
-            // Preserve collected frame history when switching Simple -> Full
+            // preserve collected frame history when switching Simple -> Full
             // and force an immediate redraw on the next frame.
             if let Some(s) = held.as_mut() {
                 s.switch_session(next);
@@ -74,42 +74,42 @@ pub fn toggle() {
     }
 }
 
-/// Swap chain presents so far, on either path (the title's frames, and
+/// swap chain presents so far, on either path (the title's frames, and
 /// frame generation's own with them).
 static PRESENTS: AtomicU64 = AtomicU64::new(0);
 
-/// A swap chain present was made.
+/// a swap chain present was made.
 pub(crate) fn presented() {
     PRESENTS.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Frames shown by a present beyond the one it was given: those Streamline's
+/// frames shown by a present beyond the one it was given: those Streamline's
 /// frame generation adds to it.
 pub(crate) fn presented_more(n: u64) {
     PRESENTS.fetch_add(n, Ordering::Relaxed);
 }
 
-/// The frame line's figures of its last second, as f32 bits (NaN before
+/// the frame line's figures of its last second, as f32 bits (NaN before
 /// the first): the card's busy share in percent, and the megabytes of title
 /// memory a frame copied.
 static BUSY: AtomicU32 = AtomicU32::new(u32::MAX);
 static COPIED: AtomicU32 = AtomicU32::new(u32::MAX);
 
-/// The frame line's figures of the second just counted (`host`'s meter).
-/// Starts the advisor's worker the first time.
+/// the frame line's figures of the second just counted (`host`'s meter).
+/// starts the advisor's worker the first time.
 pub(crate) fn second(busy_percent: f64, copied_mb: f64) {
     BUSY.store((busy_percent as f32).to_bits(), Ordering::Relaxed);
     COPIED.store((copied_mb as f32).to_bits(), Ordering::Relaxed);
     super::advisor::start();
 }
 
-/// The card's busy share of the last second, percent; `None` before the
+/// the card's busy share of the last second, percent; `None` before the
 /// first.
 pub(super) fn gpu_busy() -> Option<f32> {
     Some(f32::from_bits(BUSY.load(Ordering::Relaxed))).filter(|b| !b.is_nan())
 }
 
-/// F10 samples on demand, even with F9 off. Count the game's frame starts,
+/// F10 samples on demand, even with F9 off. count the game's frame starts,
 /// so frames added by the swap chain never inflate this rate.
 pub fn settings_stats() -> (Option<f32>, Option<morfin_host_overlay::Vram>) {
     use std::sync::Mutex;
@@ -126,7 +126,7 @@ pub fn settings_stats() -> (Option<f32>, Option<morfin_host_overlay::Vram>) {
 fn settings_fps(last: &mut Option<(Instant, u64)>, now: Instant, frames: u64) -> Option<f32> {
     let (at, count) = last.replace((now, frames))?;
     let seconds = now.duration_since(at).as_secs_f32();
-    // Discard a stale sample after the menu was closed.
+    // discard a stale sample after the menu was closed.
     (seconds > 0.0 && seconds <= 2.0).then(|| frames.saturating_sub(count) as f32 / seconds)
 }
 
@@ -150,7 +150,7 @@ fn vram([budget, used, ..]: [u64; 4]) -> morfin_host_overlay::Vram {
     }
 }
 
-/// Keep up to six entries, including all omitted bytes in one share.
+/// keep up to six entries, including all omitted bytes in one share.
 /// DXGI and the allocator are sampled separately, so either total can lead.
 fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<morfin_host_overlay::Pool> {
     use crate::hostmem::{Place, Pool};
@@ -190,7 +190,7 @@ fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<morfin_host_overla
     entries
 }
 
-/// Thread IDs and kernel + user times from a Windows x64 SystemProcessInformation snapshot.
+/// thread IDs and kernel + user times from a Windows x64 SystemProcessInformation snapshot.
 #[cfg(any(test, all(windows, target_arch = "x86_64")))]
 fn process_threads(mut buf: &[u8], me: u32) -> Vec<(u32, u64)> {
     const HEADER: usize = 0x100;
@@ -226,15 +226,15 @@ fn process_threads(mut buf: &[u8], me: u32) -> Vec<(u32, u64)> {
 fn thread_sample_matches_the_process_id_and_stays_within_its_record() {
     let mut buf = [0u8; 0x350];
     buf[..4].copy_from_slice(&0x100u32.to_le_bytes());
-    buf[0x68..0x70].copy_from_slice(&42u64.to_le_bytes()); // Decoy process key.
+    buf[0x68..0x70].copy_from_slice(&42u64.to_le_bytes()); // decoy process key.
     let process = &mut buf[0x100..];
     process[..4].copy_from_slice(&0x150u32.to_le_bytes());
-    process[4..8].copy_from_slice(&2u32.to_le_bytes()); // Only one complete thread fits.
+    process[4..8].copy_from_slice(&2u32.to_le_bytes()); // only one complete thread fits.
     process[0x50..0x58].copy_from_slice(&42u64.to_le_bytes());
     process[0x100..0x108].copy_from_slice(&7i64.to_le_bytes());
     process[0x108..0x110].copy_from_slice(&11i64.to_le_bytes());
     process[0x130..0x138].copy_from_slice(&17u64.to_le_bytes());
-    process[0x180..0x188].copy_from_slice(&99u64.to_le_bytes()); // In the next process.
+    process[0x180..0x188].copy_from_slice(&99u64.to_le_bytes()); // in the next process.
     assert_eq!(process_threads(&buf, 42), [(17, 18)]);
     assert!(process_threads(&buf, 43).is_empty());
 }
@@ -243,11 +243,11 @@ fn thread_sample_matches_the_process_id_and_stays_within_its_record() {
 /// in percent of all the PC's logical processors, and the busiest thread of
 /// this process, in percent of one processor (near 100% that thread is what
 /// holds the frame rate back). `None` until two readings a second apart.
-/// The thread percentage needs at least one thread common to both readings.
+/// the thread percentage needs at least one thread common to both readings.
 fn cpu_percent() -> Option<Cpu> {
     use std::sync::Mutex;
 
-    /// One reading: when, this process's kernel + user time, and the PC's
+    /// one reading: when, this process's kernel + user time, and the PC's
     /// idle and kernel + user time (all in 100 ns units).
     #[derive(Clone, Copy)]
     struct Reading {
@@ -256,12 +256,12 @@ fn cpu_percent() -> Option<Cpu> {
         idle: u64,
         total: u64,
     }
-    /// The last reading, the figures of the last full second, and each
+    /// the last reading, the figures of the last full second, and each
     /// thread's kernel + user time at the last reading.
     static LAST: Mutex<(Option<Reading>, Option<Cpu>, Vec<(u32, u64)>)> = Mutex::new((None, None, Vec::new()));
 
-    /// Each thread of this process: its id and kernel + user time (100 ns units).
-    /// Uses `NtQuerySystemInformation(SystemProcessInformation)` directly instead
+    /// each thread of this process: its id and kernel + user time (100 ns units).
+    /// uses `NtQuerySystemInformation(SystemProcessInformation)` directly instead
     /// of `CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD)` so it avoids mapping and
     /// unmapping a kernel section (`ZwUnmapViewOfSection`) and ~100 OpenThread
     /// syscalls every second while the F9 overlay is open.
@@ -330,7 +330,7 @@ fn cpu_percent() -> Option<Cpu> {
             GetProcessTimes(GetCurrentProcess(), &mut created, &mut exited, &mut kernel, &mut user) != 0
                 && GetSystemTimes(&mut idle, &mut sys_kernel, &mut sys_user) != 0
         };
-        // The PC's kernel time includes its idle time.
+        // the PC's kernel time includes its idle time.
         ok.then(|| Reading {
             at: Instant::now(),
             process: ticks(kernel) + ticks(user),
@@ -375,7 +375,7 @@ fn cpu_percent() -> Option<Cpu> {
 
 pub(crate) use sampler::frame;
 
-/// Frame times (ms) for the 1% low, 0.1% low, and longest frame. Uses
+/// frame times (ms) for the 1% low, 0.1% low, and longest frame. uses
 /// `select_nth_unstable_by` for the mean duration of the slowest fraction.
 fn frame_lows(times: impl ExactSizeIterator<Item = f32>) -> Option<Lows> {
     let count = times.len();
@@ -429,30 +429,30 @@ mod sampler {
 
     const GRAPH_OVER_MS: f64 = 12_000.0;
     const GRAPH_MAX: usize = 3072;
-    /// How often the panel is made anew.
+    /// how often the panel is made anew.
     const REFRESH: Duration = Duration::from_millis(250);
-    /// The frames the rate and the time are of: the last second's.
+    /// the frames the rate and the time are of: the last second's.
     const RATE_OVER_MS: f32 = 1000.0;
-    /// The frames the lows and the longest frame are of: the last minute's.
+    /// the frames the lows and the longest frame are of: the last minute's.
     const LOWS_OVER_MS: f64 = 60_000.0;
-    /// The samples of the presents' count the presented rate is over (the
+    /// the samples of the presents' count the presented rate is over (the
     /// last second's, at [`REFRESH`]).
     const PRESENT_SAMPLES: usize = 5;
 
-    /// What the panel is made from, kept while it shows.
+    /// what the panel is made from, kept while it shows.
     pub(super) struct Sampler {
-        /// The [`TOGGLES`] it was started at: shown again, it starts anew.
+        /// the [`TOGGLES`] it was started at: shown again, it starts anew.
         toggles: u32,
         last: Instant,
-        /// The last twelve seconds of frame times, capped for uncapped menus.
+        /// the last twelve seconds of frame times, capped for uncapped menus.
         times: VecDeque<f32>,
         times_ms: f64,
-        /// The times of the last [`LOWS_OVER_MS`] of frames, oldest first,
+        /// the times of the last [`LOWS_OVER_MS`] of frames, oldest first,
         /// and their sum.
         minute: VecDeque<f32>,
         minute_ms: f64,
         refreshed: Option<Instant>,
-        /// The presents' count at the last refreshes, oldest first.
+        /// the presents' count at the last refreshes, oldest first.
         presents: VecDeque<(Instant, u64)>,
     }
 
@@ -473,7 +473,7 @@ mod sampler {
         fn record(&mut self, ms: f32) {
             self.times.push_back(ms);
             self.times_ms += f64::from(ms);
-            // Keep the frame straddling the start of each window.
+            // keep the frame straddling the start of each window.
             while self.times.len() > GRAPH_MAX
                 || (self.times.len() > 1 && self.times_ms - f64::from(self.times[0]) >= GRAPH_OVER_MS)
             {
@@ -488,11 +488,11 @@ mod sampler {
 
         pub(super) fn switch_session(&mut self, toggles: u32) {
             self.toggles = toggles;
-            // Force refresh on the very next present without discarding samples.
+            // force refresh on the very next present without discarding samples.
             self.refreshed = Some(self.last.checked_sub(REFRESH).unwrap_or(self.last));
         }
 
-        /// Copies into previously used buffers when the worker has returned them.
+        /// copies into previously used buffers when the worker has returned them.
         fn copy_from(&mut self, from: &Self) {
             self.toggles = from.toggles;
             self.last = from.last;
@@ -511,7 +511,7 @@ mod sampler {
         SAMPLER.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Coalesce pending snapshots and reuse the previous one's buffers.
+    /// coalesce pending snapshots and reuse the previous one's buffers.
     #[derive(Default)]
     struct Work {
         pending: Option<Sampler>,
@@ -555,7 +555,7 @@ mod sampler {
                 work.pending.take().expect("waited for a snapshot")
             };
             let result = std::panic::catch_unwind(|| figures.view());
-            // Serialize publication with clear() so a slow query cannot
+            // serialize publication with clear() so a slow query cannot
             // reopen the panel after F9 hid it or switched sessions.
             let mut work = WORK.lock().unwrap_or_else(|e| e.into_inner());
             if !super::NATIVE_SETTINGS.load(Ordering::Acquire) && figures.toggles == TOGGLES.load(Ordering::Acquire) {
@@ -568,8 +568,8 @@ mod sampler {
         }
     }
 
-    /// One of the title's frames reached the host's present (on either
-    /// path). Hidden, this is a counter add and one atomic read.
+    /// one of the title's frames reached the host's present (on either
+    /// path). hidden, this is a counter add and one atomic read.
     pub(crate) fn frame() {
         advisor::frame();
         if super::NATIVE_SETTINGS.load(Ordering::Acquire) { return; }
@@ -606,7 +606,7 @@ mod sampler {
         }
     }
 
-    /// Frame generation as the panel sees it, from the counters the layer
+    /// frame generation as the panel sees it, from the counters the layer
     /// already keeps (no SDK call): DLSS or FSR's frames generated to each
     /// of the title's, XeSS's pictures shown for each, and the generator.
     #[derive(Clone, Copy, Default)]
@@ -629,7 +629,7 @@ mod sampler {
             self.each > 0 || self.xess.is_some()
         }
 
-        /// What presents the frames: XeSS's proxy swap chain, else the
+        /// what presents the frames: XeSS's proxy swap chain, else the
         /// generator that runs (a stopped one may still own frames in
         /// flight: then it has no name).
         fn backend(self) -> &'static str {
@@ -641,15 +641,15 @@ mod sampler {
         }
     }
 
-    /// The estimated ratio under which frame generation counts as paused:
+    /// the estimated ratio under which frame generation counts as paused:
     /// DLSS-G can stand aside frame by frame (no inputs, no camera, a plain
     /// frame, no Reflex frame) while its count and generator stay set, and
-    /// then the swap chain shows only the title's own frames. Real ratios
+    /// then the swap chain shows only the title's own frames. real ratios
     /// are 2 or more; a window paused for part of the time still shows its
     /// share.
     const FG_PAUSED_BELOW: f64 = 1.1;
 
-    /// Adapted from recompdev/tequila v0.3.0 (49973e7, GPL-3.0).
+    /// adapted from recompdev/tequila v0.3.0 (49973e7, GPL-3.0).
     fn frame_generation(backend: &str, presented: f64, title: f64) -> Option<FrameGeneration> {
         if !(title.is_finite() && presented.is_finite() && title > 0.0 && presented > 0.0) {
             return None;
@@ -663,7 +663,7 @@ mod sampler {
     }
 
     impl Sampler {
-        /// The headline's one-second rate is independent of the graph cap.
+        /// the headline's one-second rate is independent of the graph cap.
         fn rate(&self) -> Option<(f64, f32)> {
             let (mut n, mut sum) = (0u32, 0.0f32);
             for &ms in self.minute.iter().rev() {
@@ -682,7 +682,7 @@ mod sampler {
                 return None;
             }
             // XeSS's proxy presents once per game frame and reports how
-            // many pictures it shows. Other backends already count them.
+            // many pictures it shows. other backends already count them.
             let rate = (c1 - c0) as f64 / t1.duration_since(t0).as_secs_f64();
             frame_generation(fg.backend(), rate * f64::from(fg.xess.unwrap_or(1)), title)
         }
@@ -746,7 +746,7 @@ mod sampler {
     }
 
     fn pipelines([made, loaded, making, waiting]: [u64; 4]) -> Pipelines {
-        // Waiting includes the pipelines being made.
+        // waiting includes the pipelines being made.
         Pipelines { ready: made + loaded, making, queued: waiting.saturating_sub(making) }
     }
 
@@ -818,7 +818,7 @@ mod sampler {
             let mut s = Sampler::new(Size::Simple as u32, Instant::now());
             s.record(16.5);
             s.record(12.0 * 60.0 * 60.0 * 1000.0);
-            // At 12 hours, adding 12.5 ms to an f32 total loses 0.5 ms per frame.
+            // at 12 hours, adding 12.5 ms to an f32 total loses 0.5 ms per frame.
             for _ in 0..4_800 {
                 s.record(12.5);
             }
@@ -847,7 +847,7 @@ mod sampler {
             let view = s.view();
             assert_eq!((view.fps, view.frame_ms), (Some(40.0), Some(25.0)));
 
-            // The outlier before this second affects the lows but not the rate.
+            // the outlier before this second affects the lows but not the rate.
             s.minute = VecDeque::from([100.0]);
             s.minute.extend([10.0; 40]);
             s.minute.extend([5.0; 120]);
@@ -890,7 +890,7 @@ mod sampler {
                         backend: backend.into(), fps: 200.0, ratio: 2.0,
                     }));
                 }
-                // With 100 presents only XeSS's proxy still shows 200 pictures.
+                // with 100 presents only XeSS's proxy still shows 200 pictures.
                 s.presents[1].1 = 1100;
                 let paused = s.view_with(dlss, None);
                 assert_eq!(paused.lows, plain.lows);

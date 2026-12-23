@@ -1,6 +1,6 @@
-//! Frame pacing: the title sets a frame interval and waits for each frame
-//! to begin. Event clocks start together and share an interval, but a missed
-//! blocking wait can shift one clock. The token is the frame number. Each kind
+//! frame pacing: the title sets a frame interval and waits for each frame
+//! to begin. event clocks start together and share an interval, but a missed
+//! blocking wait can shift one clock. the token is the frame number. each kind
 //! (origin, vblank, flip) happens once per tick, so two waits for the same
 //! kind never end on the same tick: the title polls the origin
 //! with "token on time-out" (starting its next frame at once) and is paced
@@ -18,20 +18,20 @@ use crate::object::{HRESULT, S_FALSE, S_OK, This};
 
 pub mod mip_limits;
 
-/// What a wait returns when its time is up first.
+/// what a wait returns when its time is up first.
 const TIMEOUT: HRESULT = S_FALSE;
-/// The frame-origin event: the one that starts frames and makes tokens.
+/// the frame-origin event: the one that starts frames and makes tokens.
 const ORIGIN: u32 = 0;
-/// Make the frame's token even if the wait times out (the title starts the
+/// make the frame's token even if the wait times out (the title starts the
 /// frame early).
 const TOKEN_ON_TIMEOUT: u32 = 2;
 const SIXTIETH: Duration = Duration::from_micros(16_667);
-/// Final spin-wait margin before a frame-wait deadline (`1.5 ms`), absorbing
+/// final spin-wait margin before a frame-wait deadline (`1.5 ms`), absorbing
 /// Windows `sleep()` timer overshoot (~0.5-1.5 ms) for smooth 30/40/60/120 FPS
 /// cap frame pacing.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
 
-/// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
+/// splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
 /// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
 fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
     if wait.is_zero() {
@@ -44,7 +44,7 @@ fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
     }
 }
 
-/// Measure actual blocking against the original target, including coarse overshoot.
+/// measure actual blocking against the original target, including coarse overshoot.
 fn wait_until(deadline: Instant, mut now: impl FnMut() -> Instant, sleep: impl FnOnce(Duration)) -> (Duration, Duration) {
     let began = now();
     let (coarse, _) = sleep_spin_split(deadline.saturating_duration_since(began));
@@ -65,11 +65,11 @@ fn wait_until(deadline: Instant, mut now: impl FnMut() -> Instant, sleep: impl F
 #[derive(Clone, Copy)]
 struct Clock {
     start: Instant,
-    /// The tick number at `start` (ticks go on across interval changes).
+    /// the tick number at `start` (ticks go on across interval changes).
     first: u64,
 }
 
-/// Mip streaming samples the shared cap. Each event tracks its own phase.
+/// mip streaming samples the shared cap. each event tracks its own phase.
 struct Timer {
     interval: Duration,
     clocks: [Clock; LAST.len()],
@@ -81,18 +81,18 @@ impl Timer {
     }
 }
 
-/// A live F10 cap and the commit window that protects it.
+/// a live F10 cap and the commit window that protects it.
 #[derive(Clone, Copy)]
 struct Live {
     interval: Duration,
-    /// The last frame of the window.
+    /// the last frame of the window.
     until: u64,
-    /// The interval before the change: the stale value the title may still
+    /// the interval before the change: the stale value the title may still
     /// ask for in the window. `None` when no clock ran yet.
     stale: Option<Duration>,
 }
 
-// Change the cap and restart the clock under the same lock. A concurrent
+// change the cap and restart the clock under the same lock. a concurrent
 // SetFrameIntervalX must not restore an interval chosen before an F10 edit.
 #[derive(Default)]
 struct FrameClock {
@@ -111,22 +111,22 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
 static FRAME: AtomicU64 = AtomicU64::new(0);
 static INTERVAL_US: AtomicU32 = AtomicU32::new(0);
 
-/// Effective base interval at the last wait, or zero before the first wait.
+/// effective base interval at the last wait, or zero before the first wait.
 pub(crate) fn interval_us() -> u32 {
     INTERVAL_US.load(Ordering::Relaxed)
 }
 
-/// Remember the effective setting at boot without starting the title's clock.
+/// remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
     clock().configured_fps = fps;
 }
 
-/// Apply a live F10 cap immediately, including the title's commit window.
+/// apply a live F10 cap immediately, including the title's commit window.
 pub fn apply_live_fps(fps: Option<u32>) {
     clock().apply(fps, None, current());
 }
 
-/// Returning to the title's own value still needs the brief commit
+/// returning to the title's own value still needs the brief commit
 /// protection, but must not leave a configured cap behind.
 pub fn restore_title_fps(fps: Option<u32>) {
     clock().apply(None, fps, current());
@@ -144,8 +144,8 @@ impl FrameClock {
             return;
         };
         let interval = interval_of(fps);
-        // The title reads the previous value just before committing the
-        // changed settings block. Absorb stale requests for four frames (#219).
+        // the title reads the previous value just before committing the
+        // changed settings block. absorb stale requests for four frames (#219).
         let stale = self.timer.as_ref().map(|clock| clock.interval);
         self.live = Some(Live { interval, until: frame.saturating_add(4), stale });
         self.restart(interval);
@@ -153,7 +153,7 @@ impl FrameClock {
     }
 
     fn restart(&mut self, interval: Duration) {
-        // A new interval starts from now, after the last tick handed out.
+        // a new interval starts from now, after the last tick handed out.
         let first = LAST.iter().map(|t| t.load(Ordering::Relaxed)).max().unwrap_or(0);
         self.timer = Some(Timer::new(Instant::now(), interval, first));
     }
@@ -168,7 +168,7 @@ impl FrameClock {
 
     fn effective_interval_us(&self, asked_us: u32, frame: u64) -> Duration {
         if let Some(live) = self.live && frame <= live.until {
-            // Absorb every request in the window (#219). Under a cap above 60
+            // absorb every request in the window (#219). under a cap above 60
             // (120) alone, a slower request that is neither the previous value
             // nor the title's 60 Hz commit (a 30 FPS cutscene right after
             // choosing 120) is the title's own; caps up to 60 keep the rule.
@@ -181,10 +181,10 @@ impl FrameClock {
                 return live.interval;
             }
         }
-        // Adapted from @Anon0ne's #1073. Series S can request 60 Hz for a
+        // adapted from @Anon0ne's #1073. Series S can request 60 Hz for a
         // configured 40 FPS at boot and on later display commits (#1023).
-        // The same 60 Hz requests can arrive under a configured cap above 60
-        // (120). Keep that cap instead of falling back to 60 after a commit.
+        // the same 60 Hz requests can arrive under a configured cap above 60
+        // (120). keep that cap instead of falling back to 60 after a commit.
         match (asked_us, self.configured_fps) {
             (16_667, Some(40)) => Duration::from_micros(25_000),
             (16_667, Some(fps)) if fps > 60 => interval_of(fps),
@@ -194,7 +194,7 @@ impl FrameClock {
     }
 }
 
-/// The interval of a cap of `fps` frames a second (> 0), rounded to the
+/// the interval of a cap of `fps` frames a second (> 0), rounded to the
 /// nearest microsecond: 8_333 at 120.
 fn interval_of(fps: u32) -> Duration {
     Duration::from_micros((1_000_000u64 + u64::from(fps) / 2) / u64::from(fps))
@@ -204,7 +204,7 @@ fn clock() -> std::sync::MutexGuard<'static, FrameClock> {
     CLOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Device method: a frame every `length` microseconds. The period is how
+/// device method: a frame every `length` microseconds. the period is how
 /// many intervals a frame may take to reach the display (pipeline depth),
 /// not part of the rate.
 pub(crate) extern "system" fn set_interval(
@@ -231,7 +231,7 @@ fn unpaced() -> bool {
     })
 }
 
-/// Device method: events are scheduled at every tick.
+/// device method: events are scheduled at every tick.
 pub(crate) extern "system" fn schedule(
     _: This,
     _kind: u32,
@@ -242,12 +242,12 @@ pub(crate) extern "system" fn schedule(
     S_OK
 }
 
-/// Frames begun so far (frame waits that ended).
+/// frames begun so far (frame waits that ended).
 pub fn current() -> u64 {
     FRAME.load(Ordering::Relaxed)
 }
 
-/// Per event kind (origin, vblank, flip and later kinds): the last tick a
+/// per event kind (origin, vblank, flip and later kinds): the last tick a
 /// wait for it ended on.
 static LAST: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
@@ -301,8 +301,8 @@ fn plan(elapsed: Duration, interval: Duration, first: u64, last: u64, limit: Dur
     let next = first.checked_add(u64::try_from(elapsed.as_nanos() / period).ok()?)?.checked_add(1)?.max(after);
     let at = u128::from(next - first).checked_mul(period)?;
     let remaining = at.saturating_sub(elapsed.as_nanos());
-    // By default even a missed tick requires enough time to reach the next one.
-    // Opted-in polls can take the latest passed tick once, skipping any backlog.
+    // by default even a missed tick requires enough time to reach the next one.
+    // opted-in polls can take the latest passed tick once, skipping any backlog.
     let (tick, hr, planned) = if next > after && (pacing.catch_up || limit.as_nanos() >= remaining) {
         (next - 1, S_OK, Duration::ZERO)
     } else if pacing.replay && !poll {
@@ -316,7 +316,7 @@ fn plan(elapsed: Duration, interval: Duration, first: u64, last: u64, limit: Dur
 }
 
 impl Clock {
-    /// Adapted from `recompdev/tequila` cbae3eddce (GPL-3.0). A late frame
+    /// adapted from `recompdev/tequila` cbae3eddce (GPL-3.0). a late frame
     /// returns immediately, then the next tick is a full interval away.
     fn plan_with_rebase(
         &mut self, now: Instant, interval: Duration, last: u64, limit: Duration, pacing: Pacing,
@@ -325,7 +325,7 @@ impl Clock {
         let Some(p) = plan(elapsed, interval, self.first, last, limit, pacing) else {
             return Plan { tick: last, poll: limit < interval, hr: TIMEOUT, target: elapsed, planned: Duration::ZERO };
         };
-        // Outside unpaced replay, only the missed-tick branch succeeds with zero wait.
+        // outside unpaced replay, only the missed-tick branch succeeds with zero wait.
         if pacing.rebase && !pacing.replay && !p.poll && p.hr == S_OK && p.planned.is_zero() {
             self.start = now;
             self.first = p.tick;
@@ -338,9 +338,9 @@ fn issues_token(kind: u32, hr: HRESULT, flags: u32) -> bool {
     kind == ORIGIN && (hr == S_OK || flags & TOKEN_ON_TIMEOUT != 0)
 }
 
-/// Device method: blocks until the next tick (or the time-out); an origin
-/// wait then hands out the new frame's token. Other events keep the token
-/// the title passes. Each kind keeps its phase between missed blocking waits.
+/// device method: blocks until the next tick (or the time-out); an origin
+/// wait then hands out the new frame's token. other events keep the token
+/// the title passes. each kind keeps its phase between missed blocking waits.
 pub(crate) extern "system" fn wait(
     _: This,
     kind: u32,
@@ -397,11 +397,11 @@ pub(crate) extern "system" fn wait(
         add(C::PaceWaits, 1);
         add(C::PaceUs, wait_us);
     }
-    // A frame begun on a time-out takes no tick: its flip still does.
+    // a frame begun on a time-out takes no tick: its flip still does.
     if issues_token(kind, hr, flags) {
-        // Tokens count frames (consecutive), not ticks.
+        // tokens count frames (consecutive), not ticks.
         let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
-        // The title's frame as it begins one: the origin event's new token.
+        // the title's frame as it begins one: the origin event's new token.
         morfin_host_tracy::frame_mark_named!("title frame (origin event)");
         crate::host::tick();
         crate::cardmem::pressure_tick(frame);
@@ -429,7 +429,7 @@ pub(crate) extern "system" fn wait(
     hr
 }
 
-/// Device method: no statistics are kept, so none are returned.
+/// device method: no statistics are kept, so none are returned.
 pub(crate) extern "system" fn statistics(
     _: This,
     _token: u64,
@@ -587,7 +587,7 @@ mod tests {
             (19, 5, 1, false, (6, S_OK, true, ms(0))),
             (19, 5, 0, false, (7, TIMEOUT, true, ms(0))),
             (1, 7, 10, false, (8, TIMEOUT, false, ms(10))),
-            // Unpaced replay can take either the catch-up or bypass branch.
+            // unpaced replay can take either the catch-up or bypass branch.
             (19, 5, 10, true, (6, S_OK, false, ms(0))),
             (1, 7, 10, true, (8, S_OK, false, ms(0))),
         ] {
@@ -726,7 +726,7 @@ mod tests {
         let clock = FrameClock { configured_fps: Some(120), ..Default::default() };
         assert_eq!(clock.effective_interval_us(16_667, 0), tick);
         assert_eq!(clock.effective_interval_us(8_333, 0), tick);
-        // Other title requests (a 30 FPS cutscene, no interval) stay as asked.
+        // other title requests (a 30 FPS cutscene, no interval) stay as asked.
         assert_eq!(clock.effective_interval_us(33_333, 0), Duration::from_micros(33_333));
         assert_eq!(clock.effective_interval_us(0, 0), SIXTIETH);
 
@@ -734,11 +734,11 @@ mod tests {
         clock.apply(Some(120), None, 100);
         assert_eq!(clock.timer.as_ref().unwrap().interval, tick);
         let start = clock.timer.as_ref().unwrap().clocks[0].start;
-        // Within and after the commit window a 60 Hz request keeps 120.
+        // within and after the commit window a 60 Hz request keeps 120.
         assert_eq!(clock.apply_title_interval(16_667, 104), tick);
         assert_eq!(clock.apply_title_interval(16_667, 200), tick);
         assert_eq!(clock.timer.as_ref().unwrap().clocks[0].start, start);
-        // Returning to 60 or to the title's own value stops the override.
+        // returning to 60 or to the title's own value stops the override.
         clock.apply(Some(60), None, 201);
         assert_eq!(clock.effective_interval_us(16_667, 300), SIXTIETH);
         clock.apply(None, Some(60), 301);
@@ -752,17 +752,17 @@ mod tests {
         let mut clock = FrameClock::default();
         clock.apply_title_interval(16_667, 90);
         clock.apply(Some(120), None, 100);
-        // The stale 60 Hz value and faster requests are absorbed.
+        // the stale 60 Hz value and faster requests are absorbed.
         assert_eq!(clock.apply_title_interval(16_667, 101), tick);
         assert_eq!(clock.apply_title_interval(4_167, 101), tick);
-        // A one-shot 30 FPS cutscene inside N+4 is the title's own.
+        // a one-shot 30 FPS cutscene inside N+4 is the title's own.
         assert_eq!(clock.apply_title_interval(33_333, 102), cutscene);
         assert_eq!(clock.timer.as_ref().unwrap().interval, cutscene);
         assert_eq!(clock.apply_title_interval(33_333, 110), cutscene);
-        // Its end returns to the configured 120.
+        // its end returns to the configured 120.
         assert_eq!(clock.apply_title_interval(16_667, 120), tick);
 
-        // Caps up to 60 keep the prior window: 60 -> 40 absorbs the request.
+        // caps up to 60 keep the prior window: 60 -> 40 absorbs the request.
         let mut clock = FrameClock::default();
         clock.apply_title_interval(16_667, 90);
         clock.apply(Some(40), None, 100);
@@ -770,7 +770,7 @@ mod tests {
         assert_eq!(clock.apply_title_interval(50_000, 103), Duration::from_millis(25));
         assert_eq!(clock.apply_title_interval(33_333, 105), cutscene);
 
-        // From 30, a 30 FPS request in the window is the stale value.
+        // from 30, a 30 FPS request in the window is the stale value.
         let mut clock = FrameClock::default();
         clock.apply_title_interval(33_333, 90);
         clock.apply(Some(120), None, 100);

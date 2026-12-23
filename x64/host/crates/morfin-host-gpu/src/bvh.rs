@@ -1,17 +1,17 @@
-//! The console's ray-tracing structure builder (`XboxBvhBuilder.dll`) at its API boundary:
+//! the console's ray-tracing structure builder (`XboxBvhBuilder.dll`) at its API boundary:
 //! the title's calls into it, hooked at the title's imports (`apps/morfin-host` places them), and
 //! the two title functions every block of structure memory comes from and goes back through
-//! (`xmem_alloc_wc_256_or_break`, `xmem_free_bvh`), detoured beside them. The DLL's prebuild,
+//! (`xmem_alloc_wc_256_or_break`, `xmem_free_bvh`), detoured beside them. the DLL's prebuild,
 //! build, rehydrate and copy are not called while the host has ray tracing: the prebuild is
 //! answered with the host device's sizes, so every size the title holds for a structure and
 //! its scratch is the host's, and the other three with host structures alone (`crate::rt`).
-//! The title's structure memory is then the layer's buffers on the card: each block the title
+//! the title's structure memory is then the layer's buffers on the card: each block the title
 //! asks for is a host buffer and its card address ([`structure_block`]), and a free of one
 //! releases it ([`structure_freed`]); the title's own allocator over its arena's block runs
-//! unchanged, over a card address. Of the DLL only its constructor, its destructor and
-//! `Set64BitMortonCodes` run. Without host ray tracing the prebuild is the DLL's own and the two
+//! unchanged, over a card address. of the DLL only its constructor, its destructor and
+//! `Set64BitMortonCodes` run. without host ray tracing the prebuild is the DLL's own and the two
 //! memory functions run as they were: the title then sizes, allocates and calls as on the
-//! console, and the calls make nothing. The imports and the two detours are placed together
+//! console, and the calls make nothing. the imports and the two detours are placed together
 //! or not at all (`apps/morfin-host` `bvh_builder`); without them nothing builds the title's
 //! structures, and the builder's own programs never run (`crate::pipeline`, `of_builder`).
 
@@ -21,19 +21,19 @@ use crate::copystat::CommandTiming;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
-/// Set once the four are in place (see [`hooked`]).
+/// set once the four are in place (see [`hooked`]).
 static HOOKED: AtomicBool = AtomicBool::new(false);
 
-/// The DLL's `GetRaytracingAccelerationStructurePrebuildInfo`, as the title's import was bound.
+/// the DLL's `GetRaytracingAccelerationStructurePrebuildInfo`, as the title's import was bound.
 static CONSOLE_PREBUILD: AtomicUsize = AtomicUsize::new(0);
 
-/// Whether the calls are hooked: only then are host structures built.
+/// whether the calls are hooked: only then are host structures built.
 pub(crate) fn hooked() -> bool {
     HOOKED.load(Ordering::Relaxed)
 }
 
-/// Reads a `T` of title memory at `at` (any title address); None if it is
-/// not readable. Uses VEH-protected in-place copy (`safecopy::copy_known`)
+/// reads a `T` of title memory at `at` (any title address); None if it is
+/// not readable. uses VEH-protected in-place copy (`safecopy::copy_known`)
 /// first to avoid `ReadProcessMemory` kernel transitions on hot RT arena checks.
 #[inline]
 fn read<T: Copy + Default>(at: u64) -> Option<T> {
@@ -49,18 +49,18 @@ fn read<T: Copy + Default>(at: u64) -> Option<T> {
     crate::host::read_into(at as *const u8, bytes).then_some(v)
 }
 
-/// The bytes of an index buffer in the console's packed format (DXGI
+/// the bytes of an index buffer in the console's packed format (DXGI
 /// format 53 in a geometry description), at `ib`, as the builder's
 /// triangle loaders read it (`ReloadTriangles.ll`, `LoadTriangles.ll`): a
 /// 12-byte header whose first dword's low 17 bits count 16-byte block
 /// records after it, then a dword per triangle (the second header dword
 /// counts them), then 16-bit indices, which a block record places at up
 /// to 2 × 0x1FFFF bytes and a triangle's dword up to 254 bytes further.
-/// The end is taken from the block records (all of them read: #2282); 0
-/// if the header cannot be read. The bytes are read from the system copy
+/// the end is taken from the block records (all of them read: #2282); 0
+/// if the header cannot be read. the bytes are read from the system copy
 /// of a piece's address.
 pub(crate) fn packed_indices(ib: u64) -> u64 {
-    // A piece's address is not memory: its system copy is read
+    // a piece's address is not memory: its system copy is read
     // (`crate::pieces`).
     let ib = crate::pieces::readable(ib, 12, crate::pieces::Reader::PackedIndices);
     let (Some(d0), Some(d1)) = (read::<u32>(ib), read::<u32>(ib + 4)) else {
@@ -70,7 +70,7 @@ pub(crate) fn packed_indices(ib: u64) -> u64 {
 }
 
 /// [`packed_indices`] for header dwords `d0`, `d1`, its block records read
-/// by `read` into this thread's scratch ([`with_records_scratch`]). Records
+/// by `read` into this thread's scratch ([`with_records_scratch`]). records
 /// that cannot be read, whatever part of them `read` wrote before it failed,
 /// are not used: the furthest placement is then the format's furthest.
 fn packed_len_read(d0: u32, d1: u32, read: impl FnOnce(&mut [u8]) -> bool) -> u64 {
@@ -81,20 +81,20 @@ fn packed_len_read(d0: u32, d1: u32, read: impl FnOnce(&mut [u8]) -> bool) -> u6
     })
 }
 
-/// Retained capacity of [`RECORDS_SCRATCH`] between calls: a geometry with
+/// retained capacity of [`RECORDS_SCRATCH`] between calls: a geometry with
 /// more block records (up to 2 MiB) borrows a larger buffer once and gives
 /// the excess back, so an outlier does not pin it on every builder thread.
 const RECORDS_SCRATCH_KEEP: usize = 256 << 10;
 
 thread_local! {
-    /// The block records of [`packed_indices`], reused across calls on
+    /// the block records of [`packed_indices`], reused across calls on
     /// this thread (one per packed-index geometry of every build).
     static RECORDS_SCRATCH: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` over a `len`-byte scratch slice of this thread's
+/// runs `f` over a `len`-byte scratch slice of this thread's
 /// [`RECORDS_SCRATCH`] (a fresh one if it is in use: a nested call), its
-/// capacity trimmed to [`RECORDS_SCRATCH_KEEP`] afterwards. The bytes are
+/// capacity trimmed to [`RECORDS_SCRATCH_KEEP`] afterwards. the bytes are
 /// whatever the last call left: the caller overwrites them all or reads none.
 fn with_records_scratch<R>(len: usize, f: impl FnOnce(&mut [u8]) -> R) -> R {
     RECORDS_SCRATCH.with(|cell| match cell.try_borrow_mut() {
@@ -113,7 +113,7 @@ fn with_records_scratch<R>(len: usize, f: impl FnOnce(&mut [u8]) -> R) -> R {
     })
 }
 
-/// Reads the block records at `src` into `dst`: in place through the
+/// reads the block records at `src` into `dst`: in place through the
 /// VEH-guarded copy first (as [`read`]), else through the kernel.
 fn read_records(src: *const u8, dst: &mut [u8]) -> bool {
     read_records_with(src, dst, crate::safecopy::copy_known, |src, dst| crate::host::read_into(src, dst))
@@ -150,11 +150,11 @@ fn packed_indices_len(d0: u32, d1: u32, records: &[u8]) -> u64 {
     indices + 2 * furthest + 256 + 4
 }
 
-/// The address a view of a ray-tracing structure names, for a shader that takes it as
+/// the address a view of a ray-tracing structure names, for a shader that takes it as
 /// numbers (`draw.rs` `host_word`) or for the host structure mapped there (`crate::rt`): a
 /// shader resource view of dimension
 /// `D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE` (11), no resource, its `Location`
-/// in the description's dwords 4 and 5. Only with the builder's calls hooked: without them no
+/// in the description's dwords 4 and 5. only with the builder's calls hooked: without them no
 /// structure is built, and a program is given 0.
 pub(crate) fn structure_view(view: &crate::descriptor::View) -> Option<u64> {
     if !hooked() {
@@ -163,10 +163,10 @@ pub(crate) fn structure_view(view: &crate::descriptor::View) -> Option<u64> {
     crate::descriptor::structure_address(view).filter(|&at| at != 0)
 }
 
-/// In place of `XboxBvhBuilder::GetRaytracingAccelerationStructurePrebuildInfo(inputs,
+/// in place of `XboxBvhBuilder::GetRaytracingAccelerationStructurePrebuildInfo(inputs,
 /// stream, info)`: `info` (result, scratch and update scratch sizes, 24 bytes) is the host's
-/// answer for the D3D12 inputs at `inputs` (`crate::rt`). With `MORFIN_RT=off` the inputs
-/// get minimal bookkeeping sizes. If hardware mode is unavailable the DLL answers.
+/// answer for the D3D12 inputs at `inputs` (`crate::rt`). with `MORFIN_RT=off` the inputs
+/// get minimal bookkeeping sizes. if hardware mode is unavailable the DLL answers.
 pub extern "system" fn prebuild(this: usize, inputs: *const u8, stream: *const u8, info: *mut u8) {
     let _zone = morfin_host_tracy::zone!("ray tracing: the title asks a structure's sizes");
     match crate::rt::prebuild(inputs as u64, stream as u64) {
@@ -185,15 +185,15 @@ pub extern "system" fn prebuild(this: usize, inputs: *const u8, stream: *const u
     }
 }
 
-/// In place of `XboxBvhBuilder::BuildRaytracingAccelerationStructureBatched2X(
+/// in place of `XboxBvhBuilder::BuildRaytracingAccelerationStructureBatched2X(
 /// list, count, descs)`: the host structures alone.
 pub extern "system" fn build(_this: usize, list: usize, count: u32, descs: *const u8) {
     let _zone = morfin_host_tracy::zone!("ray tracing: the title builds structures");
     crate::rt::built(list, count, descs);
 }
 
-/// In place of `XboxBvhBuilder::RehydrateRaytracingAccelerationStructureBatched2X(
-/// list, count, descs, cpu addresses of the sources)`: the host structures alone. The DLL's
+/// in place of `XboxBvhBuilder::RehydrateRaytracingAccelerationStructureBatched2X(
+/// list, count, descs, cpu addresses of the sources)`: the host structures alone. the DLL's
 /// call is an HRESULT (E_INVALIDARG for a source that is not dehydrated); the host
 /// build does not read the source, and answers S_OK.
 pub extern "system" fn rehydrate(_this: usize, list: usize, count: u32, descs: *const u8, cpu: *const u64) -> i32 {
@@ -202,7 +202,7 @@ pub extern "system" fn rehydrate(_this: usize, list: usize, count: u32, descs: *
     0
 }
 
-/// In place of `XboxBvhBuilder::CopyRaytracingAccelerationStructure(list, destination,
+/// in place of `XboxBvhBuilder::CopyRaytracingAccelerationStructure(list, destination,
 /// source, mode)` (the title compacts with it): the host structures alone (a compaction
 /// compacts the host's).
 pub extern "system" fn copy(_this: usize, list: usize, dest: u64, source: u64, mode: u32) {
@@ -210,14 +210,14 @@ pub extern "system" fn copy(_this: usize, list: usize, dest: u64, source: u64, m
     crate::rt::copied(list, dest, source, mode);
 }
 
-/// In place of `xmem_alloc_wc_256_or_break(size)`: a block of structure memory of `size`
+/// in place of `xmem_alloc_wc_256_or_break(size)`: a block of structure memory of `size`
 /// bytes, a host buffer's card address (`crate::rt::block`); the title's own function (`title`)
 /// makes it without host ray tracing, or where no buffer could be made.
 pub fn structure_block(size: u64, title: impl FnOnce(u64) -> u64) -> u64 {
     crate::rt::block(size, title)
 }
 
-/// In place of `xmem_free_bvh(memory)`: the title gives back the structure memory at `at`
+/// in place of `xmem_free_bvh(memory)`: the title gives back the structure memory at `at`
 /// (`crate::rt::freed`). True: the title's own function is to run as well (a range its arena
 /// handed out goes back to the arena; memory the layer did not make goes where the title sends
 /// it).
@@ -225,9 +225,9 @@ pub fn structure_freed(at: u64) -> bool {
     crate::rt::freed(at)
 }
 
-/// The hooks are in place (`apps/morfin-host` detoured the two memory functions, then wrote the
+/// the hooks are in place (`apps/morfin-host` detoured the two memory functions, then wrote the
 /// title's imports); `console_prebuild` is what the prebuild's import was bound to, called when
-/// the host has no ray tracing. Before this, the detoured memory functions run as they were.
+/// the host has no ray tracing. before this, the detoured memory functions run as they were.
 pub fn now_hooked(console_prebuild: usize) {
     CONSOLE_PREBUILD.store(console_prebuild, Ordering::Release);
     HOOKED.store(true, Ordering::Release);
@@ -237,21 +237,21 @@ pub fn now_hooked(console_prebuild: usize) {
     );
 }
 
-/// The title's global that holds its ray-tracing structure arena (`g_mem_bvh_arena_q`, an
+/// the title's global that holds its ray-tracing structure arena (`g_mem_bvh_arena_q`, an
 /// allocator object or null), in the image (0: not known for this build).
 static ARENA: AtomicUsize = AtomicUsize::new(0);
 
-/// The title's allocation-failure counts of structure memory (`g_mem_bvh_alloc_fail_count_q`,
+/// the title's allocation-failure counts of structure memory (`g_mem_bvh_alloc_fail_count_q`,
 /// two qwords), in the image (0: not known for this build).
 static FAILURES: AtomicUsize = AtomicUsize::new(0);
 
-/// The addresses of the title's `g_mem_bvh_arena_q` and `g_mem_bvh_alloc_fail_count_q`.
+/// the addresses of the title's `g_mem_bvh_arena_q` and `g_mem_bvh_alloc_fail_count_q`.
 pub fn arena_at(global: usize, failures: Option<usize>) {
     ARENA.store(global, Ordering::Release);
     FAILURES.store(failures.unwrap_or(0), Ordering::Release);
 }
 
-/// The title's arena object and its vtable entry at `slot`; `None` without one (not known for
+/// the title's arena object and its vtable entry at `slot`; `None` without one (not known for
 /// this build, none made yet, or after the device's end).
 #[inline]
 fn arena_entry(slot: u64) -> Option<(u64, u64)> {
@@ -282,8 +282,8 @@ fn arena_entry(slot: u64) -> Option<(u64, u64)> {
     Some((arena, entry))
 }
 
-/// The size of the range the title's structure arena handed out at `at` (on its 256 bytes), 0
-/// for an address it did not hand out or without an arena. By the allocator's own size entry
+/// the size of the range the title's structure arena handed out at `at` (on its 256 bytes), 0
+/// for an address it did not hand out or without an arena. by the allocator's own size entry
 /// (its vtable's +0x48, (this, address)), which takes a lock of the title's: call it with no
 /// lock of the layer held.
 pub(crate) fn handed_out(at: u64) -> u64 {
@@ -293,8 +293,8 @@ pub(crate) fn handed_out(at: u64) -> u64 {
     size(arena, at)
 }
 
-/// Whether `at` lies in the title's structure arena's block (its vtable's +0xC0, (this,
-/// address), what `xmem_free_bvh` asks); false without an arena. A title lock, as
+/// whether `at` lies in the title's structure arena's block (its vtable's +0xC0, (this,
+/// address), what `xmem_free_bvh` asks); false without an arena. a title lock, as
 /// [`handed_out`].
 pub(crate) fn in_arena(at: u64) -> bool {
     let Some((arena, entry)) = arena_entry(0xC0) else { return false };
@@ -303,7 +303,7 @@ pub(crate) fn in_arena(at: u64) -> bool {
     owns(arena, at) != 0
 }
 
-/// The title's count of failed allocations of structure memory since its start (the larger of
+/// the title's count of failed allocations of structure memory since its start (the larger of
 /// its two qwords: `rt_scene_render_update` copies the one into the other at each update and
 /// the allocators add to one); `None` where not known for this build.
 #[cfg(feature = "diagnostics")]
@@ -315,13 +315,13 @@ pub(crate) fn alloc_failures() -> Option<u64> {
     Some(read::<u64>(at)?.max(read::<u64>(at + 8)?))
 }
 
-/// Binds since the last report of each program that walks structures ([`walker_bound`]).
+/// binds since the last report of each program that walks structures ([`walker_bound`]).
 #[cfg(feature = "diagnostics")]
 static WALKS: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
 
-/// A compute program that reads title memory by address, or traces a host structure, is bound for a dispatch (diagnostics): one of the title's programs with a node
+/// a compute program that reads title memory by address, or traces a host structure, is bound for a dispatch (diagnostics): one of the title's programs with a node
 /// test, the only ones that do either (64 of them; [`WALKERS`] names the 13 read so far).
-/// Counted by program for the report.
+/// counted by program for the report.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn walker_bound(hash: &str) {
     let mut w = WALKS.lock().unwrap_or_else(|e| e.into_inner());
@@ -331,7 +331,7 @@ pub(crate) fn walker_bound(hash: &str) {
     }
 }
 
-/// The frame line (diagnostics).
+/// the frame line (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     let mut walks = std::mem::take(&mut *WALKS.lock().unwrap_or_else(|e| e.into_inner()));
@@ -353,7 +353,7 @@ pub(crate) fn report(frames: f64) {
     crate::memory::report(frames);
 }
 
-/// The title's programs that walk structures (`image_bvh*`): morfin hash,
+/// the title's programs that walk structures (`image_bvh*`): morfin hash,
 /// name.
 #[cfg(feature = "diagnostics")]
 const WALKERS: [(&str, &str); 13] = [
@@ -372,7 +372,7 @@ const WALKERS: [(&str, &str); 13] = [
     ("f607780aa8e502d0", "IrradianceCache_ShadowTrace_WithFar"),
 ];
 
-/// In the timing run (`MORFIN_GPU_TIMING`): the card's time of each program that walks
+/// in the timing run (`MORFIN_GPU_TIMING`): the card's time of each program that walks
 /// structures (diagnostics). `by`: the commands' time by what they ran (`copystat.rs`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn timing_line(by: &[(String, CommandTiming)], frames: f64) {
@@ -418,7 +418,7 @@ mod tests {
         read_records_with, with_records_scratch,
     };
 
-    /// A 16-byte block record: `x` and `y` as the loaders read them.
+    /// a 16-byte block record: `x` and `y` as the loaders read them.
     fn record(x: u32, y: u32) -> [u8; 16] {
         let mut r = [0u8; 16];
         r[0..4].copy_from_slice(&x.to_le_bytes());
@@ -426,7 +426,7 @@ mod tests {
         r
     }
 
-    /// Within the old 4096-record window the length is what it was.
+    /// within the old 4096-record window the length is what it was.
     #[test]
     fn packed_indices_len_preserved_within_old_cap() {
         let (blocks, d1) = (100u32, 50u32);
@@ -438,7 +438,7 @@ mod tests {
         assert_eq!(packed_indices_len(blocks, d1, &records), expected);
     }
 
-    /// The furthest placement in record 4500, past the old window: the
+    /// the furthest placement in record 4500, past the old window: the
     /// capped scan gave 120272, under-sizing the host copy (#2282).
     #[test]
     fn packed_indices_len_scans_past_4096_records() {
@@ -452,13 +452,13 @@ mod tests {
         assert_eq!(packed_indices_len(blocks, d1, &records), expected);
     }
 
-    /// Records that cannot be read (or none): the format's furthest.
+    /// records that cannot be read (or none): the format's furthest.
     #[test]
     fn packed_indices_len_falls_back_without_records() {
         assert_eq!(packed_indices_len(3, 2, &[]), 12 + 16 * 3 + 4 * 2 + 2 * 0x1FFFF + 256 + 4);
     }
 
-    /// The thread's scratch is reused across calls: same allocation, no
+    /// the thread's scratch is reused across calls: same allocation, no
     /// fresh `Vec` per packed-index geometry.
     #[test]
     fn records_scratch_reuses_one_buffer_per_thread() {
@@ -475,7 +475,7 @@ mod tests {
         .unwrap();
     }
 
-    /// An outlier (up to 2 MiB of records) is served whole, and the
+    /// an outlier (up to 2 MiB of records) is served whole, and the
     /// retained capacity is trimmed back afterwards.
     #[test]
     fn records_scratch_trims_outliers() {
@@ -489,7 +489,7 @@ mod tests {
         .unwrap();
     }
 
-    /// A nested call (the scratch already borrowed) gets its own buffer.
+    /// a nested call (the scratch already borrowed) gets its own buffer.
     #[test]
     fn records_scratch_nested_call_gets_its_own_buffer() {
         with_records_scratch(64, |outer| {
@@ -502,7 +502,7 @@ mod tests {
         });
     }
 
-    /// Records read through the scratch (in place, then kernel fallback)
+    /// records read through the scratch (in place, then kernel fallback)
     /// give the same length as a fresh read, and stale bytes from a longer
     /// earlier call never reach a shorter one.
     #[test]
@@ -529,7 +529,7 @@ mod tests {
         .unwrap();
     }
 
-    /// The in-place copy cannot serve the read (it faults part way, having
+    /// the in-place copy cannot serve the read (it faults part way, having
     /// written some bytes): the kernel reads the whole range again, and the
     /// records are the source's exactly.
     #[test]
@@ -557,12 +557,12 @@ mod tests {
         );
         assert!(ok && kernel_called);
         assert_eq!(dst, src);
-        // The in-place copy served: the kernel is not asked.
+        // the in-place copy served: the kernel is not asked.
         let ok = read_records_with(src.as_ptr(), &mut dst, |_, _, _| true, |_, _| panic!("kernel read"));
         assert!(ok);
     }
 
-    /// Both readers fail after writing part of the scratch: none of those
+    /// both readers fail after writing part of the scratch: none of those
     /// bytes is used (the format's furthest), and the next call, which reads
     /// all its records, sees only its own.
     #[test]
@@ -598,7 +598,7 @@ mod tests {
         .unwrap();
     }
 
-    /// Through real memory: records that end in a page with no access fail
+    /// through real memory: records that end in a page with no access fail
     /// both readers (the in-place copy faults, the kernel reads part) and the
     /// length is the format's furthest; the same records within the readable
     /// page give their own length.
@@ -626,7 +626,7 @@ mod tests {
         for i in 0..blocks {
             records.extend_from_slice(&record(0, if i == 1 { 0x20 } else { 0 }));
         }
-        // Header readable, records run 64 bytes into the inaccessible page.
+        // header readable, records run 64 bytes into the inaccessible page.
         let cut = PAGE - 12 - (records.len() - 64);
         // SAFETY: the header and the records' readable part, in the first page.
         let ib = unsafe { base.add(cut) };
@@ -634,7 +634,7 @@ mod tests {
         // SAFETY: as above.
         unsafe { std::ptr::copy_nonoverlapping(records.as_ptr(), ib.add(12), records.len() - 64) };
         assert_eq!(packed_indices(ib as u64), packed_indices_len(blocks, d1, &[]));
-        // Wholly readable: the records' own length.
+        // wholly readable: the records' own length.
         // SAFETY: well inside the first page.
         let ib = unsafe { base.add(256) };
         header(ib);

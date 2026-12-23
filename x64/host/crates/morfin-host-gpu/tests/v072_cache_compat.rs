@@ -1,7 +1,7 @@
-//! Release guard for v0.7.2 (eeb86ae). Run after building morfin with the release DXC.
-//! Set VODKA_SHADER_REPLACE_DIR to check a staged package instead of the build tree.
-//! Before building, use `-- --skip shipped_replacements` to check just the source invariants.
-//! A new executable still changes the manifest identity. These checks guard the
+//! release guard for v0.7.2 (eeb86ae). run after building morfin with the release DXC.
+//! set VODKA_SHADER_REPLACE_DIR to check a staged package instead of the build tree.
+//! before building, use `-- --skip shipped_replacements` to check just the source invariants.
+//! a new executable still changes the manifest identity. these checks guard the
 //! formats and key inputs, not actual driver acceptance or a warm launch.
 
 use std::collections::BTreeMap;
@@ -66,7 +66,7 @@ fn disk_formats() {
     );
 }
 
-// Conservative source snapshots. Normalize checkout line endings and frame
+// conservative source snapshots. normalize checkout line endings and frame
 // inputs separately so moving bytes from one input to the next is visible.
 fn pin(label: &str, inputs: impl IntoIterator<Item = impl AsRef<str>>, expected: &str) {
     let mut hash = blake3::Hasher::new();
@@ -101,7 +101,7 @@ fn translation_inputs() {
         morfin_host_shader::sources().iter().copied().chain([SHADER]),
         "5c0cd71f6f1dfd810718e3a999338cfbc9019624ca56540eb37102d1f2e465a9",
     );
-    // Per-program rules are deliberately excluded from sources().
+    // per-program rules are deliberately excluded from sources().
     let src = repo().join("crates/morfin-host-shader/src/emit");
     let rules = files(&src.join("by_hash"))
         .into_iter()
@@ -119,7 +119,7 @@ fn translation_inputs() {
     );
 }
 
-// The private key builders have no single version number. Limit the snapshots
+// the private key builders have no single version number. limit the snapshots
 // to the relevant sections so e.g. changing the worker queue stays possible.
 fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
     let from = source
@@ -158,8 +158,8 @@ fn pipeline_keys() {
         ],
         "3f88bd2a41c58cf2603f4537b4f6b412052103f0639891dc9adc1b25206f0fc0",
     );
-    // Stage selection, shared SRVs and descriptor flags affect the serialized
-    // root even before the first root parameter is pushed. Start at fn build(
+    // stage selection, shared SRVs and descriptor flags affect the serialized
+    // root even before the first root parameter is pushed. start at fn build(
     // because HostPipeline::new intentionally routes only the two NVIDIA
     // sun-tile compute shaders to lean=true without altering fn build or any
     // other pipeline's root signature or blob key.
@@ -173,14 +173,14 @@ fn pipeline_keys() {
         ],
         "166e4234f6dee1ad79e7d08bcb762b7b6fb540ba45a82ca0430f1d6720b3ec29",
     );
-    // Include the conversion both to and from sampler words, as well as
+    // include the conversion both to and from sampler words, as well as
     // the ordered table and the places appended to the serialized root.
     pin(
         "static sampler encoding",
         [section(SAMPLERS, "type Words =", "\n#[cfg(test)]")],
         "f99588b336a0e6b8f8b66db2048ef456994e962af844fb600fd60c07dd059fa1",
     );
-    // Identical keys still miss if the host bucket or payload format moves.
+    // identical keys still miss if the host bucket or payload format moves.
     pin(
         "pipeline blob directory and payload",
         [
@@ -197,7 +197,7 @@ fn pipeline_keys() {
 
 #[test]
 fn replacement_inputs() {
-    // A stale build tree must not hide a source edit, addition or removal.
+    // a stale build tree must not hide a source edit, addition or removal.
     let dir = repo().join("shaders/replace");
     let sources = files(&dir)
         .into_iter()
@@ -224,7 +224,7 @@ fn replacement_inputs() {
     );
 }
 
-// morfin-host-gpu has no SHA-256 dependency. Use one batch of the platform's
+// morfin-host-gpu has no SHA-256 dependency. use one batch of the platform's
 // checksum tool, with file names passed as data, never as shell code.
 fn sha256(dir: &Path, names: &[String]) -> Vec<String> {
     #[cfg(windows)]
@@ -300,7 +300,7 @@ fn shipped_replacements() {
         ) {
             continue;
         }
-        // apps/morfin-host builds retired shaders too. Only the packager excludes them.
+        // apps/morfin-host builds retired shaders too. only the packager excludes them.
         if package.is_none() && RETIRED.contains(&stem) {
             continue;
         }
@@ -326,8 +326,8 @@ fn shipped_replacements() {
     }
 }
 
-// Updated 926c46bab3b86bd6.compute.dxil and the 13 guarded ray-query
-// replacement shaders with Windows SDK 10.0.26100.0 DXC. Other files come from
+// updated 926c46bab3b86bd6.compute.dxil and the 13 guarded ray-query
+// replacement shaders with Windows SDK 10.0.26100.0 DXC. other files come from
 // the published vodka-win64.zip (SHA-256
 // 1409b689d96a380bb0b36298226e581eb538212732ccae8a753325f211e23760).
 const SHA256SUMS: &str = "\

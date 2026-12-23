@@ -1,38 +1,38 @@
-//! The NVIDIA driver's shader heap setting for this program, written by
+//! the NVIDIA driver's shader heap setting for this program, written by
 //! the program itself.
 //!
 //! NVIDIA's Windows driver keeps settings per application in profiles (its
 //! driver settings database, by the program's file name) and applies a
-//! process's profile to it. Setting [`SETTING`] is not in NVAPI's header;
+//! process's profile to it. setting [`SETTING`] is not in NVAPI's header;
 //! with bit [`BIT`] the driver's heap for shaders is larger, and without it
-//! the title under the layer is reported to crash on that driver. Until now
+//! the title under the layer is reported to crash on that driver. until now
 //! each user set it by hand with NVIDIA Profile Inspector (a profile, the
-//! setting, the program added to it). Those steps are made here through
+//! setting, the program added to it). those steps are made here through
 //! NVAPI's driver settings calls, before the host device is made:
 //!
-//! - The profile is the one the driver has for this program's path
+//! - the profile is the one the driver has for this program's path
 //!   (`NvAPI_DRS_FindApplicationByName`): one a user made by hand is kept
-//!   and used. With none, the program's file name is put into a profile of
+//!   and used. with none, the program's file name is put into a profile of
 //!   our own ([`PROFILE`]), made if it is not there, so a renamed program
 //!   gets its own entry in the same profile.
-//! - The bit is added to the value the profile has, and the database is
+//! - the bit is added to the value the profile has, and the database is
 //!   saved only when the profile or the value changed: every start after
 //!   the first reads and writes nothing more.
-//! - The change is the user's driver configuration: it stays when the
+//! - the change is the user's driver configuration: it stays when the
 //!   program is gone, and is undone by deleting the profile (Profile
-//!   Inspector, or the driver's own settings program).
+//!   inspector, or the driver's own settings program).
 //!
-//! - Writing the database needs administrator rights: NVAPI refuses
+//! - writing the database needs administrator rights: NVAPI refuses
 //!   `NvAPI_DRS_SetSetting` to a user without them with
 //!   `NVAPI_INVALID_USER_PRIVILEGE` (-137, `nvapi_lite_common.h`), and the
-//!   game is not started as administrator. So the steps are also the
-//!   command `vodka.exe nvprofile` ([`command`]). If it exits with code 2,
-//!   run it once as administrator. At each start the game checks the same
+//!   game is not started as administrator. so the steps are also the
+//!   command `vodka.exe nvprofile` ([`command`]). if it exits with code 2,
+//!   run it once as administrator. at each start the game checks the same
 //!   setting ([`apply`]) and only writes it if needed.
 //!
-//! Not known: whether a write takes effect in the process that made it
+//! not known: whether a write takes effect in the process that made it
 //! (the driver may have read the profile already), so the line of a write
-//! says that the next start has it for certain. Nothing is done under Wine,
+//! says that the next start has it for certain. nothing is done under Wine,
 //! whose driver has no such database, nor where the driver is not NVIDIA's.
 
 use std::ffi::c_void;
@@ -50,11 +50,11 @@ const FIND_APPLICATION_BY_NAME: u32 = 0xEEE5_66B2;
 const SET_SETTING: u32 = 0x577D_D202;
 const GET_SETTING: u32 = 0x73BF_8338;
 
-/// The setting and the bit of its value that is set.
+/// the setting and the bit of its value that is set.
 const SETTING: u32 = 0x001A_BC0F;
 const BIT: u32 = 0x4000_0000;
 
-/// The profile a program with none is put into.
+/// the profile a program with none is put into.
 const PROFILE: &str = "morfin";
 
 /// `NvAPI_Status` values with a meaning here.
@@ -87,7 +87,7 @@ struct Application {
     launcher: Text,
 }
 
-/// A value of `NVDRS_SETTING_V1`: a union whose largest member is the
+/// a value of `NVDRS_SETTING_V1`: a union whose largest member is the
 /// binary one (a length and 4096 bytes), packed to 4; a DWORD is its first
 /// four bytes.
 #[repr(C)]
@@ -117,7 +117,7 @@ const _: () = assert!(
 
 type Handle = *mut c_void;
 
-/// The functions, each with its signature from NVAPI's header.
+/// the functions, each with its signature from NVAPI's header.
 struct Api {
     create_session: unsafe extern "C" fn(*mut Handle) -> i32,
     destroy_session: unsafe extern "C" fn(Handle) -> i32,
@@ -131,7 +131,7 @@ struct Api {
     get_setting: unsafe extern "C" fn(Handle, Handle, u32, *mut Setting) -> i32,
 }
 
-/// A session of the settings database, ended when dropped.
+/// a session of the settings database, ended when dropped.
 struct Session<'a> {
     api: &'a Api,
     handle: Handle,
@@ -144,16 +144,16 @@ impl Drop for Session<'_> {
     }
 }
 
-/// What [`write`] found or did.
+/// what [`write`] found or did.
 pub struct Done {
-    /// The program was in no profile and was put into [`PROFILE`].
+    /// the program was in no profile and was put into [`PROFILE`].
     pub added: bool,
-    /// The setting's value in the profile before, and now.
+    /// the setting's value in the profile before, and now.
     pub before: u32,
     pub now: u32,
 }
 
-/// Why [`write`] did not finish: the step, and NVAPI's status where a call
+/// why [`write`] did not finish: the step, and NVAPI's status where a call
 /// refused (0 otherwise).
 struct Refused {
     why: String,
@@ -176,18 +176,18 @@ impl From<&str> for Refused {
 fn text(text: &str) -> Option<Box<Text>> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let mut out: Box<Text> = Box::new([0; 2048]);
-    // One unit at least stays the terminator.
+    // one unit at least stays the terminator.
     out.get_mut(..units.len()).filter(|_| units.len() < 2048)?.copy_from_slice(&units);
     Some(out)
 }
 
-/// A structure of NVAPI's, zeroed.
+/// a structure of NVAPI's, zeroed.
 fn zeroed<T>() -> Box<T> {
     // SAFETY: called for the structures above, plain integers throughout.
     Box::new(unsafe { std::mem::zeroed() })
 }
 
-/// The functions; `Err` where NVAPI or its driver is not there.
+/// the functions; `Err` where NVAPI or its driver is not there.
 fn load() -> Result<Api, String> {
     let query = crate::reflex::interface()?;
     let find = |id: u32, name: &str| {
@@ -249,7 +249,7 @@ fn ok(status: i32, call: &str) -> Result<(), Refused> {
     if status == 0 { Ok(()) } else { Err(Refused { why: format!("{call}: status {status}"), status }) }
 }
 
-/// Has the bit in the setting of this program's profile (the module's
+/// has the bit in the setting of this program's profile (the module's
 /// comment), through `api`.
 fn write(api: &Api) -> Result<Done, Refused> {
     let path = std::env::current_exe().map_err(|e| format!("the program's path: {e}"))?;
@@ -264,7 +264,7 @@ fn write(api: &Api) -> Result<Done, Refused> {
     // SAFETY: the session.
     ok(unsafe { (api.load_settings)(session.handle) }, "NvAPI_DRS_LoadSettings")?;
 
-    // The profile the driver has for this program, else ours with the
+    // the profile the driver has for this program, else ours with the
     // program put into it.
     let mut profile: Handle = std::ptr::null_mut();
     let mut application = zeroed::<Application>();
@@ -325,23 +325,23 @@ fn write(api: &Api) -> Result<Done, Refused> {
     Ok(Done { added, before, now })
 }
 
-/// What [`ensure`] found or did.
+/// what [`ensure`] found or did.
 pub enum Outcome {
-    /// No NVAPI driver settings here (Wine, another card's driver): why.
+    /// no NVAPI driver settings here (Wine, another card's driver): why.
     NotHere(String),
-    /// The bit was in the profile already: the setting's value.
+    /// the bit was in the profile already: the setting's value.
     Set(u32),
-    /// The bit was written.
+    /// the bit was written.
     Written(Done),
-    /// A step failed: why, and whether it was refused for want of
+    /// a step failed: why, and whether it was refused for want of
     /// administrator rights.
     Refused { why: String, needs_administrator: bool },
 }
 
-/// Has the bit in this program's profile (the module's comment), saying
+/// has the bit in this program's profile (the module's comment), saying
 /// what was found or done.
 pub fn ensure() -> Outcome {
-    // GPU unit tests can create a real host. Keep the test executable out
+    // GPU unit tests can create a real host. keep the test executable out
     // of the driver's settings database (hodenbaer #1496, 15fe5a33).
     if cfg!(test) {
         return Outcome::NotHere("driver profile changes disabled in GPU tests".to_owned());
@@ -365,8 +365,8 @@ fn gpu_tests_leave_the_driver_profile_alone() {
     assert!(matches!(ensure(), Outcome::NotHere(why) if why == "driver profile changes disabled in GPU tests"));
 }
 
-/// Before the host device is made: the setting is in this program's driver
-/// profile from here on (the module's comment). What was found or done is
+/// before the host device is made: the setting is in this program's driver
+/// profile from here on (the module's comment). what was found or done is
 /// said in one line; a failure leaves the steps to the user.
 pub(crate) fn apply() {
     let setting = format_args!("{SETTING:#010x}");
@@ -401,7 +401,7 @@ pub(crate) fn apply() {
     }
 }
 
-/// `vodka.exe nvprofile`: [`ensure`], said in one line on standard output. The
+/// `vodka.exe nvprofile`: [`ensure`], said in one line on standard output. the
 /// exit code: 0 the setting is set (now or before), 1 a step failed, 2 the
 /// write needs administrator rights, 3 nothing to do here (no NVIDIA
 /// driver settings).

@@ -7,7 +7,7 @@ const BASE: Name = Name {
 };
 
 fn volume() -> Record {
-    // RGBA8, SW_64KB_S. The shape is real, but no host device is needed.
+    // RGBA8, SW_64KB_S. the shape is real, but no host device is needed.
     let key = [4, 0, 0, 0, 64, 0, 64, 32, 28, 1, 0, 0x109, 0, 0];
     let shape = crate::texevents::handle_shape(&key, BASE.first).unwrap();
     Record {
@@ -39,7 +39,7 @@ fn volume() -> Record {
     }
 }
 
-// Only the first request is a hand-out. Later requests use set_levels'
+// only the first request is a hand-out. later requests use set_levels'
 // production delta, even when the first request left nothing shown.
 fn hand_out_volume(r: &mut Record) -> &mut Change {
     let new = (r.range.first, levels_of(r));
@@ -51,7 +51,7 @@ fn request(r: &mut Record, first: u32) -> &mut Change {
     enqueue(r, new)
 }
 
-// Inert identities avoid opening a device and starting the creation worker.
+// inert identities avoid opening a device and starting the creation worker.
 fn enqueue(r: &mut Record, new: (u32, u32)) -> &mut Change {
     let first = new.0;
     let shape = crate::texevents::handle_shape(&r.key, first).unwrap();
@@ -130,7 +130,7 @@ fn refused_growth_cannot_supply_a_retained_level_to_the_next_growth() {
         assert_eq!(r.changes.len(), usize::from(queued));
         assert!(Arc::ptr_eq(&r.shown.as_ref().unwrap().2, &old));
 
-        // The old logical delta alone is insufficient. Neither another
+        // the old logical delta alone is insufficient. neither another
         // partial read nor an upload of level 0 can supply missing level 1.
         let zero = request(&mut r, 0);
         assert_eq!(zero.new, (0, 7));
@@ -154,7 +154,7 @@ fn refused_growth_cannot_supply_a_retained_level_to_the_next_growth() {
         assert_eq!(store.by_name.len(), 1);
         assert_eq!(store.by_name[&BASE].users, 1);
 
-        // The store can still answer a drop back to the complete texture.
+        // the store can still answer a drop back to the complete texture.
         let drop = level_delta(&r, 2);
         assert_eq!(drop, (2, 2));
         open_change(&mut store, &mut r, 2, drop);
@@ -168,7 +168,7 @@ fn refused_growth_cannot_supply_a_retained_level_to_the_next_growth() {
     }
 }
 
-// Exercise the selected levels on a complete tiled backing. Simulate only
+// exercise the selected levels on a complete tiled backing. simulate only
 // the device upload, recording a piece after its CPU detile succeeds.
 fn supply_volume(c: &mut Change) {
     let layout = c.shape.as_ref().unwrap().layout();
@@ -252,7 +252,7 @@ fn queued_drop_can_be_the_last_whole_source_before_a_failed_growth() {
     show_base(&mut store, &mut r);
     assert_eq!(request(&mut r, 3).new, (3, 3));
     assert_eq!(request(&mut r, 2).new, (2, 3));
-    // The shown base and latest target agree, but base 3 could replace
+    // the shown base and latest target agree, but base 3 could replace
     // base 2 before the intervening growth fails.
     assert_eq!(level_delta(&r, 1), (1, 7));
 }

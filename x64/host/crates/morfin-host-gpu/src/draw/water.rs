@@ -1,6 +1,6 @@
-//! Full-resolution water resolve, adapted from Nerr/larp-nerr f73e22b
-//! via aqu1nex (VODKA #533). See the paired tile and coordinate rules in
-//! morfin-host-shader's by_hash/code.rs. The title uses the half-size dispatch
+//! full-resolution water resolve, adapted from Nerr/larp-nerr f73e22b
+//! via aqu1nex (VODKA #533). see the paired tile and coordinate rules in
+//! morfin-host-shader's by_hash/code.rs. the title uses the half-size dispatch
 //! record even when only the full-size record has been populated.
 
 use super::*;
@@ -15,16 +15,16 @@ pub(super) struct FullRecord {
     pub needs_split: bool,
 }
 
-// The +0 record counts four 8x8 groups per active 16x16 tile. We know
-// the grid, not the GPU's active count. Only route a redirected record
+// the +0 record counts four 8x8 groups per active 16x16 tile. we know
+// the grid, not the GPU's active count. only route a redirected record
 // through the split pass when the grid can exceed the host X limit.
 fn needs_split((width, height): Extent) -> bool {
     let tiles = width.div_ceil(16).saturating_mul(u64::from(height.div_ceil(16)));
     tiles > u64::from(crate::indirect::PART / 4)
 }
 
-// Settings and internal resolution can change during play. Report each
-// observed layout once, with a hard limit for dynamic resolution. Repeated
+// settings and internal resolution can change during play. report each
+// observed layout once, with a hard limit for dynamic resolution. repeated
 // dispatches read only the initialised entries, even on recording workers.
 type Layout = (Extent, Extent, bool);
 
@@ -55,13 +55,13 @@ fn full_record(
     if offset % 4 != 0 || offset.checked_add(records.bytes)? > bytes {
         return None;
     }
-    // A shadow may contain adjacent title buffers. Never redirect into
+    // a shadow may contain adjacent title buffers. never redirect into
     // the preceding one, even if both addresses share the same copy.
     let at = records.address.checked_sub(RECORD_DISTANCE)?;
     (at >= start && at >= records.buffer_start).then_some(at)
 }
 
-// Heap::index accepts any byte in a slot. The descriptor reader needs a
+// Heap::index accepts any byte in a slot. the descriptor reader needs a
 // complete slot, even for the optional diagnostics at the end of the table.
 fn view_handle(heap: &crate::descriptor::Heap, table: u64, offset_dwords: u32) -> Option<u64> {
     let handle = table.checked_add(u64::from(offset_dwords) * 4)?;
@@ -132,10 +132,10 @@ impl State {
         let record = full_record(records, span, traced, written);
         static SEEN: [std::sync::OnceLock<Layout>; 16] = [const { std::sync::OnceLock::new() }; 16];
         if first_layout(&SEEN, (traced, written, record.is_some())) {
-            // Only inspect the ray IDs for diagnostics. Missing metadata
+            // only inspect the ray IDs for diagnostics. missing metadata
             // must not disable the full-resolution dispatch correction.
             let ray_ids = extent(48, ResourceType::Srv);
-            // The packed output branch uses a second UAV. Record its extent
+            // the packed output branch uses a second UAV. record its extent
             // without assuming which branch the per-dispatch constants select.
             let packed_output = extent(144, ResourceType::Uav);
             tracing::info!(
@@ -169,8 +169,8 @@ mod tests {
             let mut seen = vec![0u8; tiles as usize];
             for base in (0..groups).step_by(part as usize) {
                 for local in 0..part.min(groups - base) {
-                    // The translated group base is added before the shift
-                    // and mask. Part two can begin on the fourth quarter.
+                    // the translated group base is added before the shift
+                    // and mask. part two can begin on the fourth quarter.
                     let group = local + base;
                     let mask = &mut seen[(group >> 2) as usize];
                     let quarter = 1 << (group & 3);
@@ -192,7 +192,7 @@ mod tests {
                 Some(table + u64::from(offset) * 4)
             );
         }
-        // The old range check accepted a read starting four bytes from the end.
+        // the old range check accepted a read starting four bytes from the end.
         assert!(heap.index(heap.end() - 4).is_some());
         assert_eq!(view_handle(&heap, table + 28, 144), None);
         assert_eq!(view_handle(&heap, table + 32, 144), None);
@@ -232,7 +232,7 @@ mod tests {
         for traced in [(960, 540), (960, 1080), (1920, 540)] {
             assert_eq!(record(64, traced), None);
         }
-        // Both records are covered by the shadow but only the second
+        // both records are covered by the shadow but only the second
         // belongs to the resource passed to ExecuteIndirect.
         assert_eq!(full_record(&args(4160, 12, 4160), (4096, 96), full, full), None);
         assert_eq!(full_record(&args(64, 12, 0), (0, 96), (0, 0), (0, 0)), None);

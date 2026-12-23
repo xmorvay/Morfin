@@ -1,4 +1,4 @@
-//! Optional in-memory measurement. Print one summary only after the last
+//! optional in-memory measurement. print one summary only after the last
 //! requested interval, without enabling frame tracing or readback.
 pub(super) struct Window {
     ranges: Vec<(u64, u64)>,
@@ -41,7 +41,7 @@ impl Window {
         })
     }
 
-    /// Returns true once the sample is complete so the caller can drop it.
+    /// returns true once the sample is complete so the caller can drop it.
     pub(super) fn observe(&mut self, frame: u64, us: u32, total_extra: u64) -> bool {
         let additional = total_extra.saturating_sub(self.previous_extra);
         self.previous_extra = total_extra;

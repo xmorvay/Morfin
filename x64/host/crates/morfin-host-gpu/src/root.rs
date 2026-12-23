@@ -1,9 +1,9 @@
-//! Root signatures.
+//! root signatures.
 //!
-//! Serializing goes to the host's `D3D12SerializeRootSignature` (or its
+//! serializing goes to the host's `D3D12SerializeRootSignature` (or its
 //! versioned form): the description is laid out as on PC, and the blob it
 //! returns works as the console's, whose two methods sit in the same slots.
-//! The console's own flags (bit 24 and up) are dropped first.
+//! the console's own flags (bit 24 and up) are dropped first.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use std::ffi::{CStr, c_void};
@@ -37,7 +37,7 @@ pub struct Desc {
     flags: u32,
 }
 
-/// Every version's description starts with the fields of [`Desc`].
+/// every version's description starts with the fields of [`Desc`].
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct VersionedDesc {
@@ -50,7 +50,7 @@ type Serialize =
 type SerializeVersioned =
     unsafe extern "system" fn(*const VersionedDesc, *mut *mut c_void, *mut *mut c_void) -> HRESULT;
 
-/// An export of the host's `d3d12.dll` in System32, looked up once.
+/// an export of the host's `d3d12.dll` in System32, looked up once.
 fn host_export(cache: &OnceLock<Option<usize>>, name: &CStr) -> Option<usize> {
     *cache.get_or_init(|| {
         use windows_sys::Win32::System::LibraryLoader::{
@@ -142,7 +142,7 @@ type Deserialize =
 /// `d3d12_xs!D3D12CreateRootSignatureDeserializer`: our blobs are the
 /// host's serialization, so the host's deserializer reads them, and its
 /// object (IUnknown, then the description getter) is laid out as the
-/// console's. The title's upscaler asks with the PC interface id.
+/// console's. the title's upscaler asks with the PC interface id.
 pub extern "system" fn create_deserializer(
     blob: *const u8,
     size: usize,
@@ -164,11 +164,11 @@ pub extern "system" fn create_deserializer(
 #[repr(C)]
 struct RootSignature {
     object: Object,
-    /// The serialized form, kept for translating pipelines later.
+    /// the serialized form, kept for translating pipelines later.
     blob: Vec<u8>,
 }
 
-/// Device method.
+/// device method.
 pub(crate) extern "system" fn create(
     _: This,
     _nodes: u32,

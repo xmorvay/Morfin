@@ -1,13 +1,13 @@
-//! What frame generation can do in this session, for the F10 menu. Each
+//! what frame generation can do in this session, for the F10 menu. each
 //! generator is settled while the game starts, so a choice made later can be
-//! saved and still have nothing to run on. The menu words what this returns.
+//! saved and still have nothing to run on. the menu words what this returns.
 
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use super::{DLSS_MOST_SETTLED, GAVE_UP, Generator, MOST_GENERATED, OFFERED, most_now};
 use crate::streamline::{self, Cause};
 
-/// The generators F10 offers. XeSS is not a [`Generator`]: its swap chain
+/// the generators F10 offers. XeSS is not a [`Generator`]: its swap chain
 /// presents instead of the layer's ([`crate::xefg`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Backend {
@@ -19,7 +19,7 @@ pub enum Backend {
 impl Backend {
     pub const ALL: [Backend; 3] = [Backend::Dlss, Backend::Fsr, Backend::Xess];
 
-    /// From the setting's number (`frame_generator`).
+    /// from the setting's number (`frame_generator`).
     pub fn from_setting(value: f64) -> Option<Backend> {
         Backend::ALL.into_iter().find(|b| b.setting() == value)
     }
@@ -37,8 +37,8 @@ impl Backend {
     }
 }
 
-/// What the last presents really showed: the generator and its rate in one
-/// value, so a reader never pairs one generator with another's rate. The
+/// what the last presents really showed: the generator and its rate in one
+/// value, so a reader never pairs one generator with another's rate. the
 /// count asked for is elsewhere ([`super::generated_each`]) and stays up
 /// through a pause.
 pub(crate) struct Observed(AtomicU32);
@@ -50,14 +50,14 @@ impl Observed {
         Observed(AtomicU32::new(0))
     }
 
-    /// Generated frames were shown, `rate` pictures to each of the title's.
-    /// A rate of one is none.
+    /// generated frames were shown, `rate` pictures to each of the title's.
+    /// a rate of one is none.
     pub(crate) fn shown(&self, backend: Backend, rate: u32) {
         let rate = rate.min(MOST_GENERATED + 1);
         self.0.store(if rate < 2 { 0 } else { (backend as u32) << 8 | rate }, Relaxed);
     }
 
-    /// Nothing is generated: off, paused, failed, or about to be resized.
+    /// nothing is generated: off, paused, failed, or about to be resized.
     pub(crate) fn clear(&self) {
         self.0.store(0, Relaxed);
     }
@@ -68,10 +68,10 @@ impl Observed {
     }
 }
 
-/// Why a generator cannot run in this session.
+/// why a generator cannot run in this session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blocked {
-    /// It is installed, but only a start can load it.
+    /// it is installed, but only a start can load it.
     Startup,
     /// XeSS was chosen at startup, which keeps the others out.
     XessChosen,
@@ -79,17 +79,17 @@ pub enum Blocked {
     NeedsUnlock,
     NotInstalled,
     RequiresNvidia,
-    /// Given up after errors.
+    /// given up after errors.
     Stopped,
-    /// The layer did not take over the game's upscaler at startup.
+    /// the layer did not take over the game's upscaler at startup.
     NoUpscaler,
     GameBuild,
-    /// With what the player can do about it.
+    /// with what the player can do about it.
     Unsupported(&'static str),
 }
 
 impl Blocked {
-    /// A restart loads it, with the launcher set up for it.
+    /// a restart loads it, with the launcher set up for it.
     pub fn restart(self) -> bool {
         matches!(self, Blocked::Startup | Blocked::XessChosen | Blocked::NeedsUnlock | Blocked::Stopped)
     }
@@ -102,16 +102,16 @@ pub(super) struct Refusal {
     pub why: String,
 }
 
-/// The highest rate a generator runs at (2 to 4).
+/// the highest rate a generator runs at (2 to 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cap {
     pub most: u32,
-    /// False until the generator has run and said so: Streamline can report
+    /// false until the generator has run and said so: Streamline can report
     /// 2x on a 4x card before its first generated frame.
     pub known: bool,
 }
 
-/// What DLSS frame generation runs on.
+/// what DLSS frame generation runs on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DlssStack {
     #[default]
@@ -122,14 +122,14 @@ pub enum DlssStack {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Live {
-    /// By [`Backend`].
+    /// by [`Backend`].
     pub generators: [Result<Cap, Blocked>; 3],
-    /// What Auto generates with now.
+    /// what Auto generates with now.
     pub auto: Option<Backend>,
     pub dlss_stack: DlssStack,
-    /// Seen generating at the last present, and the rate ([`Observed`]).
+    /// seen generating at the last present, and the rate ([`Observed`]).
     pub running: Option<(Backend, u32)>,
-    /// The layer's upscaler is on. Its dispatch feeds every generator, so
+    /// the layer's upscaler is on. its dispatch feeds every generator, so
     /// none is [`Live::ready`] without it.
     pub upscaling: bool,
 }
@@ -151,7 +151,7 @@ impl Live {
         self.generators[backend as usize]
     }
 
-    /// Intel's swap chain presents, so XeSS is the only generator until a restart.
+    /// intel's swap chain presents, so XeSS is the only generator until a restart.
     pub fn xess_presents(&self) -> bool {
         self.of(Backend::Xess).is_ok()
     }
@@ -163,7 +163,7 @@ impl Live {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Xess {
-    /// With the highest rate Intel's library offers on this GPU.
+    /// with the highest rate Intel's library offers on this GPU.
     Presents(u32),
     Failed,
     Idle { installed: bool },
@@ -172,7 +172,7 @@ enum Xess {
 /// `dlss` and `fsr` are the most frames each generates to one of the game's.
 fn assess(dlss: Result<(u32, bool), Blocked>, fsr: Result<u32, Blocked>, xess: Xess) -> Live {
     let (dlss, fsr) = if matches!(xess, Xess::Presents(_)) {
-        // Keep a lasting reason, which a restart would not change.
+        // keep a lasting reason, which a restart would not change.
         let out = |blocked: Option<Blocked>| Err(blocked.filter(|b| !b.restart()).unwrap_or(Blocked::XessChosen));
         (out(dlss.err()), out(fsr.err()))
     } else {
@@ -188,12 +188,12 @@ fn assess(dlss: Result<(u32, bool), Blocked>, fsr: Result<u32, Blocked>, xess: X
         Xess::Idle { installed: false } => Err(Blocked::NotInstalled),
     };
     let generators = [dlss, fsr, xess];
-    // The order of `default_generator`, after XeSS when it presents.
+    // the order of `default_generator`, after XeSS when it presents.
     let auto = [Backend::Xess, Backend::Dlss, Backend::Fsr].into_iter().find(|&b| generators[b as usize].is_ok());
     Live { generators, auto, ..Live::default() }
 }
 
-/// Why Streamline has no DLSS frame generation. `hooked`: the card does it
+/// why Streamline has no DLSS frame generation. `hooked`: the card does it
 /// natively, or through the unlocker or the INT8 package.
 fn dlss_cause(nvidia: bool, xess_chosen: bool, cause: Option<Cause>, hooked: bool) -> Blocked {
     if !nvidia {
@@ -202,7 +202,7 @@ fn dlss_cause(nvidia: bool, xess_chosen: bool, cause: Option<Cause>, hooked: boo
     if xess_chosen {
         return Blocked::XessChosen;
     }
-    // Results of sl_result.h, as in `streamline::support_error`.
+    // results of sl_result.h, as in `streamline::support_error`.
     match cause {
         Some(Cause::Files) => Blocked::NotInstalled,
         Some(Cause::Unsupported(2)) => Blocked::Unsupported("DLSS needs a newer NVIDIA driver. Update it, then restart the game."),
@@ -236,7 +236,7 @@ fn offered(generator: Generator) -> Result<u32, Blocked> {
     }
 }
 
-/// How every generator stands now.
+/// how every generator stands now.
 pub fn live() -> Live {
     let xess = if crate::xefg::presents() {
         Xess::Presents(crate::xefg::most())
@@ -281,7 +281,7 @@ mod tests {
             assert_eq!(live.auto, auto, "{live:?}");
             assert!(live.auto.is_none_or(|b| live.of(b).is_ok()));
             assert_eq!(live.ready().count() == 0, auto.is_none());
-            // Without the upscaler nothing can generate now.
+            // without the upscaler nothing can generate now.
             assert_eq!(Live { upscaling: false, ..live }.ready().count(), 0);
         }
     }
@@ -309,7 +309,7 @@ mod tests {
         assert!(live.xess_presents());
         assert_eq!(live.of(Backend::Dlss), Err(Blocked::XessChosen));
         assert_eq!(live.of(Backend::Fsr), Err(Blocked::XessChosen));
-        // A restart would not bring these, so it must not be suggested.
+        // a restart would not bring these, so it must not be suggested.
         let amd = assess(Err(Blocked::RequiresNvidia), Err(Blocked::NotInstalled), Xess::Presents(2));
         assert_eq!(amd.of(Backend::Dlss), Err(Blocked::RequiresNvidia));
         assert_eq!(amd.of(Backend::Fsr), Err(Blocked::NotInstalled));
@@ -326,7 +326,7 @@ mod tests {
         // RTX 20/30 started without a hook, the reported F10 failure.
         assert_eq!(dlss_cause(true, false, six, false), Blocked::NeedsUnlock);
         assert_eq!(dlss_cause(true, false, Some(Cause::Unsupported(7)), false), Blocked::NeedsUnlock);
-        // With a hook, or on RTX 50, the unlocker is not the remedy.
+        // with a hook, or on RTX 50, the unlocker is not the remedy.
         assert!(matches!(dlss_cause(true, false, six, true), Blocked::Unsupported(_)));
         assert_eq!(dlss_cause(true, false, Some(Cause::Files), false), Blocked::NotInstalled);
         assert_eq!(dlss_cause(true, true, None, false), Blocked::XessChosen);
@@ -350,7 +350,7 @@ mod tests {
                 seen.shown(backend, rate);
                 assert_eq!(seen.get(), Some((backend, rate)));
             }
-            // One picture to each of the title's is no generation.
+            // one picture to each of the title's is no generation.
             seen.shown(backend, 1);
             assert_eq!(seen.get(), None);
             seen.shown(backend, 2);
@@ -358,7 +358,7 @@ mod tests {
             assert_eq!(seen.get(), None);
         }
 
-        // Switching generators never shows one with the other's rate.
+        // switching generators never shows one with the other's rate.
         let (dlss, fsr) = ((Backend::Dlss, 4), (Backend::Fsr, 2));
         std::thread::scope(|scope| {
             scope.spawn(|| {

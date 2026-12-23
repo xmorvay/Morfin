@@ -1,9 +1,9 @@
-//! Final ranges of title memory: bytes the title said, through one of its
+//! final ranges of title memory: bytes the title said, through one of its
 //! own calls, it will not write until a later call of its own says
-//! otherwise. Host copies take them once per generation and then neither
+//! otherwise. host copies take them once per generation and then neither
 //! ask the write watch or the guards about them nor copy them again.
 //!
-//! Each class of final range has its own title events (the front end's
+//! each class of final range has its own title events (the front end's
 //! detours) and its own counts; the mechanism is this one:
 //!
 //! - [`Class::Streamed`] (`crate::streamed`): a streamed resource's
@@ -13,22 +13,22 @@
 //!   its creation with initial data) to the next lock, its release, or a
 //!   fresh allocation over it.
 //!
-//! A final range has a generation no other range has had. A new event over
-//! a final range replaces it; the class's own ends end it. A host copy of
+//! a final range has a generation no other range has had. a new event over
+//! a final range replaces it; the class's own ends end it. a host copy of
 //! title memory (`crate::shadow::Shadow`) takes the bytes of a final range
 //! from title memory once per generation, and from then on neither asks the
 //! write watch or the guards about them nor copies them again
-//! ([`refresh`]). Outside final ranges, and for a range that stopped being
+//! ([`refresh`]). outside final ranges, and for a range that stopped being
 //! final, everything is as before.
 //!
 //! **The layer's own writes.** The title's statements are about its CPU.
-//! The layer writes title memory too: a storage read it performs, a title
+//! the layer writes title memory too: a storage read it performs, a title
 //! copy it carries out in title memory, what shaders wrote put back after a
-//! submission. A final range such a write touches stops being final before
+//! submission. a final range such a write touches stops being final before
 //! the write ([`written`]), and the write watch and the guards cover it as
 //! before.
 //!
-//! Diagnostics builds count all of it per class in the frame lines
+//! diagnostics builds count all of it per class in the frame lines
 //! ([`report`]) and, with the class's check switch, check the title's
 //! statement: a checksum of each final range's title bytes is taken at its
 //! first copy, and each time a copy of it is passed over (once a frame per
@@ -40,35 +40,35 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::{Acquire, Relaxed, Release}, fence};
 use std::sync::{Arc, Mutex, RwLock};
 
-/// The classes of final ranges.
+/// the classes of final ranges.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum Class {
-    /// A streamed resource's physical chunk (`crate::streamed`).
+    /// a streamed resource's physical chunk (`crate::streamed`).
     Streamed = 0,
-    /// A buffer of the write-combined heap (`crate::wcheap`).
+    /// a buffer of the write-combined heap (`crate::wcheap`).
     WcHeap = 1,
 }
 
 #[cfg(feature = "diagnostics")]
 pub(crate) const CLASSES: usize = 2;
 
-/// A final range: title addresses `[start, end)` (for a streamed chunk the
+/// a final range: title addresses `[start, end)` (for a streamed chunk the
 /// address the GPU is given).
 pub(crate) struct Final {
     pub(crate) start: usize,
     pub(crate) end: usize,
-    /// No other range has had it.
+    /// no other range has had it.
     pub(crate) generation: u64,
     pub(crate) class: Class,
-    /// Where the class's title calls name it: a streamed chunk's address in
+    /// where the class's title calls name it: a streamed chunk's address in
     /// window A; a write-combined buffer's memory (its allocation, which a
     /// release names).
     pub(crate) origin: usize,
-    /// Which title event made it final (diagnostics: the check says it).
+    /// which title event made it final (diagnostics: the check says it).
     #[cfg(feature = "diagnostics")]
     pub(crate) how: &'static str,
-    /// The title's frames above that event (diagnostics, with the class's
+    /// the title's frames above that event (diagnostics, with the class's
     /// check switch: the check says them).
     #[cfg(feature = "diagnostics")]
     chain: [u64; crate::writers::DEPTH],
@@ -91,7 +91,7 @@ impl ClassBounds {
     };
 }
 
-/// Final ranges by start (they never overlap), paired with per-class live
+/// final ranges by start (they never overlap), paired with per-class live
 /// `[min, max)` bounds maintained in O(1) amortized.
 struct FinalsTable {
     map: BTreeMap<usize, Arc<Final>>,
@@ -116,8 +116,8 @@ impl FinalsTable {
         }
     }
 
-    /// Incrementally updates per-class bounds after removing `gone` from
-    /// `self.map`. Uses range-limited `BTreeMap` searches anchored at the
+    /// incrementally updates per-class bounds after removing `gone` from
+    /// `self.map`. uses range-limited `BTreeMap` searches anchored at the
     /// removed boundary so updating one class never walks past entries of the
     /// other class sitting outside its address span, for both single- and
     /// multi-range removals.
@@ -150,7 +150,7 @@ impl FinalsTable {
                 *c = ClassBounds::EMPTY;
                 continue;
             }
-            // Ranges do not overlap, so starts and ends are monotonically
+            // ranges do not overlap, so starts and ends are monotonically
             // non-decreasing in key order: nothing of `class` lies below
             // `old_min` or above `old_max_start`.
             if let Some(old_min) = min_removed_start[idx] {
@@ -171,7 +171,7 @@ impl FinalsTable {
         }
     }
 
-    /// Removes all final ranges overlapping `[from, to)` and updates bounds.
+    /// removes all final ranges overlapping `[from, to)` and updates bounds.
     fn remove_overlapping(&mut self, from: usize, to: usize) -> Vec<Arc<Final>> {
         let gone = overlapping(&self.map, from, to);
         if gone.is_empty() {
@@ -184,7 +184,7 @@ impl FinalsTable {
         gone
     }
 
-    /// Inserts `entry`, replacing any overlapping ranges, and updates bounds.
+    /// inserts `entry`, replacing any overlapping ranges, and updates bounds.
     fn insert_replacing(&mut self, entry: Arc<Final>) -> Vec<Arc<Final>> {
         let gone = self.remove_overlapping(entry.start, entry.end);
         let class = entry.class;
@@ -201,7 +201,7 @@ impl FinalsTable {
         gone
     }
 
-    /// Removes all ranges of `class` with `origin` starting at or above `origin`.
+    /// removes all ranges of `class` with `origin` starting at or above `origin`.
     fn remove_origin(&mut self, class: Class, origin: usize) -> Vec<Arc<Final>> {
         let starts: Vec<usize> = self
             .map
@@ -220,7 +220,7 @@ impl FinalsTable {
     }
 }
 
-/// Cache-line-aligned seqlock summary of per-class live bounds in [`FinalsTable`].
+/// cache-line-aligned seqlock summary of per-class live bounds in [`FinalsTable`].
 ///
 /// `Class::Streamed` (streaming arena) and `Class::WcHeap` (write-combined
 /// heap) occupy separate regions of virtual memory; tracking each class's live
@@ -250,10 +250,10 @@ impl FinalsFast {
         }
     }
 
-    /// Marks a write in progress (odd `seq` + `fence(Release)`) *before* any
+    /// marks a write in progress (odd `seq` + `fence(Release)`) *before* any
     /// `FinalsTable` mutation so lock-free readers cannot accept the stale
     /// pre-mutation bounds snapshot while bounds are expanding or shrinking.
-    /// Caller MUST hold `FinalsIndex::table.write()`.
+    /// caller MUST hold `FinalsIndex::table.write()`.
     fn begin_publish(&self) -> u64 {
         let s = self.seq.load(Relaxed);
         debug_assert_eq!(s & 1, 0);
@@ -262,7 +262,7 @@ impl FinalsFast {
         s
     }
 
-    /// Publishes the updated bounds and restores an even `seq` (`Release`).
+    /// publishes the updated bounds and restores an even `seq` (`Release`).
     fn end_publish(&self, s: u64, table: &FinalsTable) {
         let [streamed, wc] = table.classes;
         self.streamed_count.store(streamed.count, Relaxed);
@@ -280,7 +280,7 @@ impl FinalsFast {
         if s1 & 1 != 0 {
             return None;
         }
-        // Payload loads stay `Relaxed` so hot probes avoid 6 acquire loads on
+        // payload loads stay `Relaxed` so hot probes avoid 6 acquire loads on
         // weak architectures; the trailing `fence(Acquire)` pairs with
         // `begin_publish`'s `fence(Release)` (Boehm 2012 §4 / C++11
         // `[atomics.fences]`) before the final `seq.load(Acquire)` re-check.
@@ -392,7 +392,7 @@ impl FinalsIndex {
         if !self.may_have_origin_at_or_after(class, origin) {
             return Vec::new();
         }
-        // Allocator/contiguity invariant (unchanged from original `end_origin`):
+        // allocator/contiguity invariant (unchanged from original `end_origin`):
         // each `(class, origin)` owns a disjoint chunk `[origin, origin + len)`,
         // and the two classes occupy disjoint address spaces (`Streamed` arena
         // vs `WcHeap`), so all live entries belonging to `(class, origin)` are
@@ -422,7 +422,7 @@ impl FinalsIndex {
     }
 }
 
-/// Final ranges by start; they never overlap.
+/// final ranges by start; they never overlap.
 static FINALS: FinalsIndex = FinalsIndex::new();
 static GENERATION: AtomicU64 = AtomicU64::new(1);
 
@@ -430,34 +430,34 @@ fn finals() -> std::sync::RwLockReadGuard<'static, FinalsTable> {
     FINALS.read()
 }
 
-/// Whether `[from, to)` may share a byte with a final range. No lock.
+/// whether `[from, to)` may share a byte with a final range. no lock.
 #[inline]
 pub(crate) fn touches(from: usize, to: usize) -> bool {
     FINALS.may_meet(from, to)
 }
 
-/// Whether `map` contains any final range sharing a byte with `[from, to)`.
+/// whether `map` contains any final range sharing a byte with `[from, to)`.
 #[inline]
 fn has_overlapping(map: &BTreeMap<usize, Arc<Final>>, from: usize, to: usize) -> bool {
     map.range(..to).next_back().is_some_and(|(_, f)| f.end > from)
 }
 
-/// The final ranges sharing a byte with `[from, to)`, in address order.
+/// the final ranges sharing a byte with `[from, to)`, in address order.
 fn overlapping(map: &BTreeMap<usize, Arc<Final>>, from: usize, to: usize) -> Vec<Arc<Final>> {
-    // Ranges do not overlap, so their ends rise with their starts.
+    // ranges do not overlap, so their ends rise with their starts.
     let mut v: Vec<Arc<Final>> =
         map.range(..to).rev().take_while(|(_, f)| f.end > from).map(|(_, f)| f.clone()).collect();
     v.reverse();
     v
 }
 
-/// Whether the byte at `at` lies in a final range of `class`.
+/// whether the byte at `at` lies in a final range of `class`.
 #[inline]
 pub(crate) fn in_class(class: Class, at: usize) -> bool {
     FINALS.in_class(class, at)
 }
 
-/// The final ranges sharing a byte with `[from, to)`, in address order
+/// the final ranges sharing a byte with `[from, to)`, in address order
 /// (diagnostics: the write-combined heap's refreshes are classified by
 /// them).
 #[cfg(feature = "diagnostics")]
@@ -468,11 +468,11 @@ pub(crate) fn meeting(from: usize, to: usize) -> Vec<Arc<Final>> {
     overlapping(&finals().map, from, to)
 }
 
-/// Why final ranges stopped being final.
+/// why final ranges stopped being final.
 #[derive(Clone, Copy)]
 #[repr(u8)]
 pub(crate) enum Ended {
-    /// An event of the title's over them (counted only).
+    /// an event of the title's over them (counted only).
     #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
     Replaced,
     /// `xmem_stream_free_single_chunk_q`.
@@ -480,16 +480,16 @@ pub(crate) enum Ended {
     /// `xmem_resource_map_release_q`: a tiny chunk, or a map going back
     /// whole.
     ReleasedInMap,
-    /// A write of ours that puts what shaders wrote back into title memory.
+    /// a write of ours that puts what shaders wrote back into title memory.
     CopiedBack,
-    /// Any other write of ours: a storage read, a title copy carried out
+    /// any other write of ours: a storage read, a title copy carried out
     /// in title memory.
     Written,
-    /// A write lock of the title's opened over them (`tex_lock`).
+    /// a write lock of the title's opened over them (`tex_lock`).
     LockOpened,
-    /// The buffer's memory went back to the heap (`gbuf_release_parts`).
+    /// the buffer's memory went back to the heap (`gbuf_release_parts`).
     BufferReleased,
-    /// A buffer's fresh allocation over them (`gbuf_create_resource`
+    /// a buffer's fresh allocation over them (`gbuf_create_resource`
     /// without initial data).
     Allocated,
 }
@@ -511,7 +511,7 @@ fn gone_for(gone: &[Arc<Final>], why: Ended) {
     let _ = (gone, why);
 }
 
-/// Ends the final ranges sharing a byte with `[from, to)`, counted under
+/// ends the final ranges sharing a byte with `[from, to)`, counted under
 /// `why`; the write lock only if there are any.
 pub(crate) fn end(from: usize, to: usize, why: Ended) {
     if !touches(from, to) {
@@ -521,7 +521,7 @@ pub(crate) fn end(from: usize, to: usize, why: Ended) {
     if !has_overlapping(&map.map, from, to) {
         return;
     }
-    // A lock of the title's is open and its pointer not yet back with the
+    // a lock of the title's is open and its pointer not yet back with the
     // title: the last moment the range's bytes are as its event left them.
     #[cfg(feature = "diagnostics")]
     let checked = matches!(why, Ended::LockOpened).then(|| overlapping(&map.map, from, to));
@@ -535,7 +535,7 @@ pub(crate) fn end(from: usize, to: usize, why: Ended) {
     gone_for(&FINALS.remove_overlapping(from, to), why);
 }
 
-/// Ends the final ranges of `class` whose origin is `origin`, from `origin`
+/// ends the final ranges of `class` whose origin is `origin`, from `origin`
 /// on in address order (a buffer's: they lie in its allocation, which
 /// starts at its origin and holds no other buffer's).
 pub(crate) fn end_origin(class: Class, origin: usize, why: Ended) {
@@ -544,7 +544,7 @@ pub(crate) fn end_origin(class: Class, origin: usize, why: Ended) {
 
 /// `[start, end)` is final from now on, of `class`, with a new generation,
 /// in place of any final range it overlaps. `how` names the title event
-/// (diagnostics). Returns the range's generation.
+/// (diagnostics). returns the range's generation.
 pub(crate) fn make(class: Class, start: usize, end: usize, origin: usize, how: &'static str) -> u64 {
     let generation = GENERATION.fetch_add(1, Relaxed);
     #[cfg(feature = "diagnostics")]
@@ -571,11 +571,11 @@ pub(crate) fn make(class: Class, start: usize, end: usize, origin: usize, how: &
     generation
 }
 
-/// A write of ours into title memory `[at, at + len)` is about to be made
+/// a write of ours into title memory `[at, at + len)` is about to be made
 /// (`crate::watch`: `writing`, `our_write`, `opening`; `crate::host`'s
-/// title copies); `copy_back`: it puts what shaders wrote back. What is
+/// title copies); `copy_back`: it puts what shaders wrote back. what is
 /// final there stops being so: the write watch and the guards see the
-/// write, as everywhere else. Addresses in the streaming pager's window A
+/// write, as everywhere else. addresses in the streaming pager's window A
 /// are found at their window-B address too.
 pub(crate) fn written(at: usize, len: usize, copy_back: bool) {
     if len == 0 {
@@ -589,10 +589,10 @@ pub(crate) fn written(at: usize, len: usize, copy_back: bool) {
     }
 }
 
-/// The runtime changed what title memory `[at, at + len)` shows. The pager
+/// the runtime changed what title memory `[at, at + len)` shows. the pager
 /// unmaps a chunk's pages only after its release, and the runtime's own
 /// remapping of a view maps the same pages again at the same addresses:
-/// nothing final changes. Counted where it meets a final range (the
+/// nothing final changes. counted where it meets a final range (the
 /// premise is that no new bytes come of it; the check would see them).
 pub(crate) fn remapped(at: usize, len: usize) {
     #[cfg(feature = "diagnostics")]
@@ -605,7 +605,7 @@ pub(crate) fn remapped(at: usize, len: usize) {
     let _ = (at, len);
 }
 
-/// What a host copy holds of final ranges: per range (by start), its
+/// what a host copy holds of final ranges: per range (by start), its
 /// generation and the parts of it copied at that generation, in order and
 /// apart.
 #[derive(Default)]
@@ -621,7 +621,7 @@ impl Held {
         let mut held = self.lock();
         let entry = held.entry(f.start).or_insert_with(|| (f.generation, Vec::new()));
         if entry.0 != f.generation {
-            // Another generation took the entry meanwhile: what was copied
+            // another generation took the entry meanwhile: what was copied
             // here is not its bytes.
             return;
         }
@@ -644,7 +644,7 @@ impl Held {
     }
 }
 
-/// Inserts a range into the sorted intervals, merging touching runs in place.
+/// inserts a range into the sorted intervals, merging touching runs in place.
 fn merge_interval(parts: &mut Vec<(usize, usize)>, a: usize, b: usize) {
     let first = parts.partition_point(|&(_, end)| end < a);
     let end = first + parts[first..].partition_point(|&(start, _)| start <= b);
@@ -656,7 +656,7 @@ fn merge_interval(parts: &mut Vec<(usize, usize)>, a: usize, b: usize) {
     }
 }
 
-/// Visits the gaps of `parts` in `[a, b)`, in order.
+/// visits the gaps of `parts` in `[a, b)`, in order.
 fn missing(parts: &[(usize, usize)], a: usize, b: usize, mut visit: impl FnMut(usize, usize)) {
     let mut at = a;
     let first = parts.partition_point(|&(_, end)| end <= a);
@@ -709,22 +709,22 @@ mod held_tests {
     }
 }
 
-/// Which reader brings a host copy up to date ([`refresh`]).
+/// which reader brings a host copy up to date ([`refresh`]).
 #[derive(Clone, Copy)]
 pub(crate) enum Path {
-    /// A refresh of a buffer's host copy at submission
+    /// a refresh of a buffer's host copy at submission
     /// (`crate::shadow::Shadow::update`).
     Refresh,
-    /// A root view taken by the engine's size
+    /// a root view taken by the engine's size
     /// (`crate::shadow::Shadow::take_exact`).
     BySize,
 }
 
-/// Brings `[from, to)` of a host copy up to date as far as final ranges
+/// brings `[from, to)` of a host copy up to date as far as final ranges
 /// go: the parts of final ranges the copy does not hold at their current
 /// generation are copied with `copy` (from title memory into the copy,
 /// returning the bytes it counts) and noted in `held`; the parts it holds
-/// are left alone, nothing asked. Returns the parts outside final ranges,
+/// are left alone, nothing asked. returns the parts outside final ranges,
 /// in order, for the caller to bring up to date as before, and what `copy`
 /// returned in all. `None` if no final range meets `[from, to)`: nothing
 /// was done.
@@ -750,7 +750,7 @@ pub(crate) fn refresh(
     let mut skipped = [0usize; CLASSES];
     {
         let mut h = held.lock();
-        // Entries of ranges no longer final, inside what is asked: gone.
+        // entries of ranges no longer final, inside what is asked: gone.
         h.retain(|&start, (generation, _)| {
             !(from <= start && start < to)
                 || finals.iter().any(|f| f.start == start && f.generation == *generation)
@@ -845,17 +845,17 @@ pub(crate) fn view_bound(at: usize, len: usize) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum Reader {
-    /// Nothing said: fills of list memory, descriptors, compares and
+    /// nothing said: fills of list memory, descriptors, compares and
     /// checks of ours.
     Other = 0,
-    /// A buffer's refresh as before (pages never copied, said written, not
+    /// a buffer's refresh as before (pages never copied, said written, not
     /// watched).
     Refresh,
-    /// A root view taken by the engine's size.
+    /// a root view taken by the engine's size.
     BySize,
-    /// A final range's one copy.
+    /// a final range's one copy.
     Once,
-    /// The check's checksums.
+    /// the check's checksums.
     Check,
 }
 
@@ -889,23 +889,23 @@ pub(crate) fn read(from: usize, len: usize) {
     }
 }
 
-/// The counts per class, taken by the classes' reports.
+/// the counts per class, taken by the classes' reports.
 #[cfg(feature = "diagnostics")]
 pub(crate) mod counts {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
     use super::{CLASSES, Class, ENDS, Ended, Path, READERS};
 
-    /// Final ranges now and their bytes.
+    /// final ranges now and their bytes.
     static NOW: [[AtomicU64; 2]; CLASSES] = [const { [const { AtomicU64::new(0) }; 2] }; CLASSES];
 
-    /// Ranges made final, and their bytes.
+    /// ranges made final, and their bytes.
     pub(crate) const MADE: usize = 0;
     pub(crate) const MADE_BYTES: usize = 1;
-    /// By [`Ended`] ([`ENDS`]).
+    /// by [`Ended`] ([`ENDS`]).
     pub(crate) const ENDED: usize = 2;
     pub(crate) const REMAPS: usize = ENDED + ENDS;
-    /// By [`Path`] (two): pieces passed over, their bytes, refreshes
+    /// by [`Path`] (two): pieces passed over, their bytes, refreshes
     /// passed over whole (nothing asked, nothing copied); uploads and
     /// their bytes.
     pub(crate) const SKIPS: usize = REMAPS + 1;
@@ -916,15 +916,15 @@ pub(crate) mod counts {
     pub(crate) const VIEWS_INSIDE: usize = UPLOAD_BYTES + 2;
     pub(crate) const VIEWS_PARTLY: usize = VIEWS_INSIDE + 1;
     pub(crate) const VIEWS_OUTSIDE: usize = VIEWS_PARTLY + 1;
-    /// Bytes read inside final ranges, by `Reader` ([`READERS`]).
+    /// bytes read inside final ranges, by `Reader` ([`READERS`]).
     pub(crate) const READ_INSIDE: usize = VIEWS_OUTSIDE + 1;
     pub(crate) const CHECKS: usize = READ_INSIDE + READERS;
     pub(crate) const CHECK_BYTES: usize = CHECKS + 1;
     pub(crate) const N: usize = CHECK_BYTES + 1;
 
-    /// Per frame (taken at each report).
+    /// per frame (taken at each report).
     static FRAME: [[AtomicU64; N]; CLASSES] = [const { [const { AtomicU64::new(0) }; N] }; CLASSES];
-    /// Since the start: ranges ended by copy-backs (final ranges shaders
+    /// since the start: ranges ended by copy-backs (final ranges shaders
     /// wrote), checked ranges whose title bytes differed, ranges whose
     /// bytes could not be read for a checksum.
     static EVER: [[AtomicU64; 3]; CLASSES] = [const { [const { AtomicU64::new(0) }; 3] }; CLASSES];
@@ -936,12 +936,12 @@ pub(crate) mod counts {
         FRAME[class as usize][what].fetch_add(n, Relaxed);
     }
 
-    /// The counts since the last take.
+    /// the counts since the last take.
     pub(crate) fn take(class: Class) -> [u64; N] {
         std::array::from_fn(|i| FRAME[class as usize][i].swap(0, Relaxed))
     }
 
-    /// Final ranges now and their bytes.
+    /// final ranges now and their bytes.
     pub(crate) fn now(class: Class) -> (u64, u64) {
         (NOW[class as usize][0].load(Relaxed), NOW[class as usize][1].load(Relaxed))
     }
@@ -989,7 +989,7 @@ pub(crate) mod counts {
     }
 }
 
-/// The class's check switch (`MORFIN_STREAMED_FINAL_CHECK=1`,
+/// the class's check switch (`MORFIN_STREAMED_FINAL_CHECK=1`,
 /// `MORFIN_WCHEAP_FINAL_CHECK=1`): whether the title's bytes of final
 /// ranges stay what their first copy took.
 #[cfg(feature = "diagnostics")]
@@ -1023,19 +1023,19 @@ pub(crate) mod check {
         })
     }
 
-    /// A final range's checksum and what the check did with it.
+    /// a final range's checksum and what the check did with it.
     #[derive(Default)]
     pub(super) struct State {
-        /// Taken at the range's first copy: `None` not yet, `Some(None)` its
+        /// taken at the range's first copy: `None` not yet, `Some(None)` its
         /// bytes could not be read.
         sum: Mutex<Option<Option<u64>>>,
-        /// The frame (plus one) it was last checksummed again in.
+        /// the frame (plus one) it was last checksummed again in.
         frame: AtomicU64,
-        /// Its difference was said.
+        /// its difference was said.
         said: AtomicBool,
     }
 
-    /// The checksum of title memory `[start, end)`, read as a copy reads
+    /// the checksum of title memory `[start, end)`, read as a copy reads
     /// it; `None` if a page of it cannot be read.
     fn sum(class: Class, start: usize, end: usize) -> Option<u64> {
         thread_local! {
@@ -1057,7 +1057,7 @@ pub(crate) mod check {
         })
     }
 
-    /// A copy took part of `f` from title memory: its checksum is taken
+    /// a copy took part of `f` from title memory: its checksum is taken
     /// if it has none.
     pub(super) fn taken(f: &Final) {
         if !on(f.class) {
@@ -1073,7 +1073,7 @@ pub(crate) mod check {
         }
     }
 
-    /// A copy passed over part of `f`: once a frame, its title bytes are
+    /// a copy passed over part of `f`: once a frame, its title bytes are
     /// checksummed again and held against the first.
     pub(super) fn passed(f: &Final) {
         if !on(f.class) {
@@ -1099,13 +1099,13 @@ pub(crate) mod check {
         let Some(now) = sum(f.class, f.start, f.end) else {
             return;
         };
-        // The range ended while its bytes were read (a lock of the title's
+        // the range ended while its bytes were read (a lock of the title's
         // opened, a release, a placement): what was read may be the next
         // write, which says nothing about this range.
         if now != first && !super::finals().map.get(&f.start).is_some_and(|g| g.generation == f.generation) {
             return;
         }
-        // A write of ours ends the range before it is made
+        // a write of ours ends the range before it is made
         // (`super::written`): a range still final whose bytes differ was
         // written by something else.
         if now != first && !f.check.said.swap(true, Relaxed) {
@@ -1137,7 +1137,7 @@ pub(crate) mod check {
     }
 }
 
-/// The frame lines of each class, with the regions' (diagnostics).
+/// the frame lines of each class, with the regions' (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     crate::streamed::report(frames);
@@ -1190,7 +1190,7 @@ mod tests {
                     "class={class:?} mismatch after {context}: got={a:?} expected={b:?}"
                 );
             }
-            // Fast `may_meet` / `may_meet_class` must never return false whenever
+            // fast `may_meet` / `may_meet_class` must never return false whenever
             // the map-based overlap query finds any candidate.
             for f in table.map.values() {
                 assert!(
@@ -1206,7 +1206,7 @@ mod tests {
                     f.start,
                     f.end
                 );
-                // Probe 1-byte boundaries just inside start and end as well.
+                // probe 1-byte boundaries just inside start and end as well.
                 assert!(idx.may_meet(f.start, f.start + 1));
                 assert!(idx.may_meet(f.end - 1, f.end));
             }
@@ -1236,14 +1236,14 @@ mod tests {
             g
         };
 
-        // 1. Sole range in a class -> remove -> returns to EMPTY (count=0, min=MAX, max=0).
+        // 1. sole range in a class -> remove -> returns to EMPTY (count=0, min=MAX, max=0).
         idx.insert_replacing(make_final(Class::WcHeap, 0x2000, 0x3000, 0x2000, next_gen()));
         assert_bounds_exact(&idx, "insert sole WcHeap");
         idx.remove_overlapping(0x2000, 0x3000);
         assert_bounds_exact(&idx, "remove sole WcHeap");
         assert_eq!(idx.fast.snapshot().unwrap()[Class::WcHeap as usize].count, 0);
 
-        // 2. Remove first range, then last range of the same class.
+        // 2. remove first range, then last range of the same class.
         idx.insert_replacing(make_final(Class::Streamed, 0x1000, 0x2000, 0x1000, next_gen()));
         idx.insert_replacing(make_final(Class::Streamed, 0x3000, 0x4000, 0x3000, next_gen()));
         idx.insert_replacing(make_final(Class::Streamed, 0x5000, 0x6000, 0x5000, next_gen()));
@@ -1255,7 +1255,7 @@ mod tests {
         idx.remove_overlapping(0x3000, 0x4000); // sole remaining
         assert_bounds_exact(&idx, "remove final remaining Streamed");
 
-        // 3. Remove multiple ranges in ONE remove_overlapping where first & last belong to DIFFERENT classes.
+        // 3. remove multiple ranges in ONE remove_overlapping where first & last belong to DIFFERENT classes.
         idx.insert_replacing(make_final(Class::WcHeap, 0x1000, 0x2000, 0x1000, next_gen()));
         idx.insert_replacing(make_final(Class::Streamed, 0x2000, 0x3000, 0x2000, next_gen()));
         idx.insert_replacing(make_final(Class::WcHeap, 0x3000, 0x4000, 0x3000, next_gen()));
@@ -1263,11 +1263,11 @@ mod tests {
         idx.insert_replacing(make_final(Class::WcHeap, 0x6000, 0x7000, 0x6000, next_gen()));
         idx.insert_replacing(make_final(Class::Streamed, 0x7000, 0x8000, 0x7000, next_gen()));
         assert_bounds_exact(&idx, "insert interleaved mixed-class ranges");
-        // Removes [0x1000 WcHeap, 0x2000 Streamed, 0x3000 WcHeap, 0x4000 Streamed] (first=WcHeap, last=Streamed).
+        // removes [0x1000 WcHeap, 0x2000 Streamed, 0x3000 WcHeap, 0x4000 Streamed] (first=WcHeap, last=Streamed).
         let gone = idx.remove_overlapping(0x1000, 0x5000);
         assert_eq!(gone.len(), 4);
         assert_bounds_exact(&idx, "remove multi mixed-class (first=WcHeap, last=Streamed)");
-        // Now reverse order: insert Streamed below WcHeap and remove spanning Streamed..WcHeap.
+        // now reverse order: insert Streamed below WcHeap and remove spanning Streamed..WcHeap.
         idx.insert_replacing(make_final(Class::Streamed, 0x5000, 0x6000, 0x5000, next_gen()));
         let gone = idx.remove_overlapping(0x5000, 0x7000); // first=Streamed, last=WcHeap
         assert_eq!(gone.len(), 2);
@@ -1275,7 +1275,7 @@ mod tests {
         idx.remove_overlapping(0x7000, 0x8000);
         assert_bounds_exact(&idx, "drain all");
 
-        // 4. Randomized model-based test (1,000 steps) across both classes comparing
+        // 4. randomized model-based test (1,000 steps) across both classes comparing
         // published seqlock bounds against full map recomputation after every mutation.
         let mut seed = 0xA1B2_C3D4_E5F6_0718u64;
         let mut next = || {
@@ -1289,20 +1289,20 @@ mod tests {
             let op = next() % 10;
             let class = if next() & 1 == 0 { Class::Streamed } else { Class::WcHeap };
             if op < 5 {
-                // Insert a non-overlapping (or occasionally replacing) range across interleaved addresses.
+                // insert a non-overlapping (or occasionally replacing) range across interleaved addresses.
                 let slot = (next() % 64) as usize;
                 let width = 1 + (next() % 4) as usize;
                 let start = 0x1_0000 + slot * 0x1000;
                 let end = start + width * 0x1000;
                 let origin = 0x1_0000 + ((next() % 8) as usize) * 0x1000;
-                // Keep non-overlapping most of the time by skipping if occupied; allow replace 1/4 of the time.
+                // keep non-overlapping most of the time by skipping if occupied; allow replace 1/4 of the time.
                 if step % 4 != 0 && has_overlapping(&idx.read().map, start, end) {
                     continue;
                 }
                 idx.insert_replacing(make_final(class, start, end, origin, next_gen()));
                 assert_bounds_exact(&idx, &format!("step {step} insert {class:?} {start:#x}..{end:#x}"));
             } else if op < 8 {
-                // Remove a range (single, first, last, or multi-class span).
+                // remove a range (single, first, last, or multi-class span).
                 let slot = (next() % 64) as usize;
                 let width = 1 + (next() % 12) as usize;
                 let from = 0x1_0000 + slot * 0x1000;
@@ -1310,7 +1310,7 @@ mod tests {
                 idx.remove_overlapping(from, to);
                 assert_bounds_exact(&idx, &format!("step {step} remove_overlapping {from:#x}..{to:#x}"));
             } else {
-                // Remove by origin.
+                // remove by origin.
                 let origin = 0x1_0000 + ((next() % 8) as usize) * 0x1000;
                 idx.remove_origin(class, origin);
                 assert_bounds_exact(&idx, &format!("step {step} remove_origin {class:?} {origin:#x}"));
@@ -1348,7 +1348,7 @@ mod tests {
                     assert_eq!(idx.in_class(class, from), ref_in, "in_class({class:?}, {from:#x})");
                 }
             }
-            // Bounds must mirror reference exactly per class.
+            // bounds must mirror reference exactly per class.
             let t = idx.read();
             for class in [Class::Streamed, Class::WcHeap] {
                 let mut count = 0usize;
@@ -1364,7 +1364,7 @@ mod tests {
             }
         };
 
-        // 1. Empty.
+        // 1. empty.
         check(&idx, &reference);
         assert!(!idx.may_meet(0x2000, 0x3000));
         assert!(!idx.may_meet(0x3000, 0x3000));
@@ -1387,7 +1387,7 @@ mod tests {
         assert!(!idx.may_meet_class(Class::Streamed, 0x2000, 0x4000));
         assert!(!idx.may_meet_class(Class::WcHeap, 0x8000, 0xB000));
 
-        // 3. Replace overlapping Streamed range with a wider one.
+        // 3. replace overlapping Streamed range with a wider one.
         gen_id += 1;
         let wide = make_final(Class::Streamed, 0x8800, 0xA800, 0x8800, gen_id);
         let replaced = idx.insert_replacing(wide.clone());
@@ -1471,14 +1471,14 @@ mod tests {
                     start_ref.wait();
                     let mut n = 0usize;
                     while !done_ref.load(Acquire) || n < 64 {
-                        // Permanent sentinels in both classes remain visible.
+                        // permanent sentinels in both classes remain visible.
                         assert!(idx_ref.in_class(Class::WcHeap, 0x1000_1000));
                         assert!(idx_ref.in_class(Class::Streamed, 0x8000_1000));
                         assert!(!idx_ref.in_class(Class::Streamed, 0x1000_1000));
-                        // Inter-heap gap stays clear.
+                        // inter-heap gap stays clear.
                         assert!(!idx_ref.in_class(Class::WcHeap, 0x7000_0000));
                         assert!(!idx_ref.in_class(Class::Streamed, 0x7000_0000));
-                        // Every concurrently inserted range expanding bounds outside
+                        // every concurrently inserted range expanding bounds outside
                         // the previous span must never be rejected by `may_meet`.
                         let k = exp_ref.load(Acquire);
                         if k > 0 {
@@ -1500,7 +1500,7 @@ mod tests {
             s.spawn(move || {
                 start_ref.wait();
                 for step in 0..ITERS {
-                    // Expand WcHeap upper bound outside the previous published span
+                    // expand WcHeap upper bound outside the previous published span
                     // on every 4th step while leaving those ranges live.
                     if step % 4 == 0 {
                         let k = step / 4;
@@ -1534,7 +1534,7 @@ mod tests {
     #[test]
     fn remove_origin_handles_adjacent_origins_and_classes() {
         let idx = FinalsIndex::new();
-        // Adjacent origins and both classes placed tightly in address order:
+        // adjacent origins and both classes placed tightly in address order:
         // [0x1000..0x2000) Streamed origin=0x1000
         // [0x2000..0x3000), [0x3000..0x4000), [0x4000..0x5000) WcHeap origin=0x2000 (contiguous chunk)
         // [0x5000..0x6000) WcHeap origin=0x5000
@@ -1546,13 +1546,13 @@ mod tests {
         idx.insert_replacing(make_final(Class::WcHeap, 0x5000, 0x6000, 0x5000, 5));
         idx.insert_replacing(make_final(Class::Streamed, 0x6000, 0x7000, 0x6000, 6));
 
-        // Wrong class at origin 0x2000 must remove nothing.
+        // wrong class at origin 0x2000 must remove nothing.
         assert!(idx.remove_origin(Class::Streamed, 0x2000).is_empty());
-        // Absent origin below/between/above existing origins must remove nothing.
+        // absent origin below/between/above existing origins must remove nothing.
         assert!(idx.remove_origin(Class::WcHeap, 0x0800).is_empty());
         assert!(idx.remove_origin(Class::WcHeap, 0x9000).is_empty());
 
-        // Removing (WcHeap, 0x2000) must remove all 3 contiguous entries and leave
+        // removing (WcHeap, 0x2000) must remove all 3 contiguous entries and leave
         // both adjacent Streamed origins and the adjacent WcHeap origin 0x5000 intact.
         let gone = idx.remove_origin(Class::WcHeap, 0x2000);
         assert_eq!(gone.len(), 3);
@@ -1562,7 +1562,7 @@ mod tests {
         assert!(!idx.may_meet_class(Class::WcHeap, 0x2000, 0x5000));
         assert!(idx.may_meet_class(Class::WcHeap, 0x5000, 0x6000));
 
-        // Removing the last WcHeap origin resets WcHeap bounds to EMPTY without touching Streamed.
+        // removing the last WcHeap origin resets WcHeap bounds to EMPTY without touching Streamed.
         assert_eq!(idx.remove_origin(Class::WcHeap, 0x5000).len(), 1);
         let snap = idx.fast.snapshot().unwrap();
         assert_eq!((snap[Class::WcHeap as usize].count, snap[Class::WcHeap as usize].min, snap[Class::WcHeap as usize].max), (0, usize::MAX, 0));
@@ -1585,7 +1585,7 @@ mod tests {
             g.insert(wc.start, wc);
             g.insert(st.start, st);
         }
-        // Monolithic SPAN covers [0x2_0000_0000, 0x8_0FF0_0000), so graphics/coherent probes in 0x3..0x7 hit FINALS.read().
+        // monolithic SPAN covers [0x2_0000_0000, 0x8_0FF0_0000), so graphics/coherent probes in 0x3..0x7 hit FINALS.read().
         let old_span = [0x2_0000_0000usize, 0x8_1000_0000usize];
         let probes = [
             (0x3_1000_0000usize, 0x3_1000_4000usize),

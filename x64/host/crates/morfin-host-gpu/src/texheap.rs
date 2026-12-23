@@ -1,37 +1,37 @@
-//! Host textures for the textures the title places, cut from heaps that
+//! host textures for the textures the title places, cut from heaps that
 //! stay.
 //!
-//! A committed texture is an allocation of the graphics kernel's on
-//! Microsoft's runtime, and the title places textures by the thousand a
+//! a committed texture is an allocation of the graphics kernel's on
+//! microsoft's runtime, and the title places textures by the thousand a
 //! second while it streams: a capture of a drive had 171,774 of them in
 //! 150 s at 0.31 ms each on the title's render thread, 72% of the time of
-//! its long frames. A texture placed in a heap that
+//! its long frames. a texture placed in a heap that
 //! is there already asks the kernel for nothing.
 //!
-//! The heaps and their pieces are D3D12 Memory Allocator's (`d3d12ma/`,
-//! built by `build.rs`). The shim keeps separate pools by size and use,
+//! the heaps and their pieces are D3D12 Memory Allocator's (`d3d12ma/`,
+//! built by `build.rs`). the shim keeps separate pools by size and use,
 //! and takes a piece back when the host destroys the texture placed in it
 //! (the piece is the texture's private data).
 //!
-//! Whether a heap may be made for a texture is the budget's word
+//! whether a heap may be made for a texture is the budget's word
 //! (`crate::cardmem::may_grow`): while the card's use with one more heap is
 //! at or under the target, it may; from there a texture takes free space of
 //! the heaps there are, which `crate::mips` holds free by dropping kept
-//! textures. A texture that finds no room there has a heap made all the
-//! same, counted: it is one the title shows. A texture larger than a heap
+//! textures. a texture that finds no room there has a heap made all the
+//! same, counted: it is one the title shows. a texture larger than a heap
 //! has a heap of its own, counted.
 //!
-//! A texture that takes 128 KiB or less at the default 64 KiB is placed
+//! a texture that takes 128 KiB or less at the default 64 KiB is placed
 //! on 4 KiB instead where the host allows it and it then takes less
 //! (`d3d12ma/shim.cpp` `on_4k`): the title streams tens of thousands of
-//! textures smaller than 64 KiB, and at the default each takes that. They
+//! textures smaller than 64 KiB, and at the default each takes that. they
 //! have heaps of their own, so that their coming and going leaves the
 //! larger textures' heaps whole spaces.
-//! Counted with the budget's line (`crate::cardmem`).
+//! counted with the budget's line (`crate::cardmem`).
 //!
-//! The layer lets a texture go only once the submissions that name
+//! the layer lets a texture go only once the submissions that name
 //! it have finished, so a piece is not taken again while the card may use
-//! it. A piece holds what the texture before it held: the levels a
+//! it. a piece holds what the texture before it held: the levels a
 //! placement shows are uploaded before they are read
 //! (`crate::texevents`).
 
@@ -76,14 +76,14 @@ unsafe extern "C" {
 const INFO_CACHE: u32 = 1;
 const NARROW_SEARCH: u32 = 2;
 
-/// Whether the device's answers for a description are kept, and a
+/// whether the device's answers for a description are kept, and a
 /// texture's bytes taken from its placing.
 fn info_cache() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     crate::perf_flags::env_bool(&ON, "MORFIN_TEXTURE_ALLOC_INFO_CACHE", "placed textures' allocation info asked once")
 }
 
-/// Whether the allocator's search of a heap looks only where a texture could fit.
+/// whether the allocator's search of a heap looks only where a texture could fit.
 fn narrow_search() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     crate::perf_flags::env_bool(&ON, "MORFIN_TEXHEAP_FAST_SEARCH", "placed textures' heap search narrowed")
@@ -93,9 +93,9 @@ fn allocator_flags() -> u32 {
     u32::from(info_cache()) * INFO_CACHE | u32::from(narrow_search()) * NARROW_SEARCH
 }
 
-// Larger blocks amortize driver heap creation, but each size pool can
+// larger blocks amortize driver heap creation, but each size pool can
 // retain an empty block and compaction normally waits for three top blocks of slack.
-// The choice lasts for the run. Allow for a 10-12 GiB launch budget falling
+// the choice lasts for the run. allow for a 10-12 GiB launch budget falling
 // below 10 GiB while streaming (#871), even with ample room at startup.
 const BLOCK: u64 = 64 << 20;
 const BLOCK_COMPACT: u64 = 32 << 20;
@@ -117,14 +117,14 @@ fn select_block_size(override_mb: Option<&str>, figures: Option<crate::cardmem::
     }
 }
 
-/// The heap size of the pools now: the allocator's base block
+/// the heap size of the pools now: the allocator's base block
 /// (`Allocator::block`), or the default before the first texture.
 /// (`crate::mips` `compact` sizes the stranded space by it.)
 pub(crate) fn block() -> u64 {
     ALLOCATOR.get().and_then(|a| a.as_ref()).map_or(BLOCK, |a| a.block)
 }
 
-/// The allocator and its pools (the shim's `Heaps`), kept for the run.
+/// the allocator and its pools (the shim's `Heaps`), kept for the run.
 struct Allocator {
     raw: *mut c_void,
     block: u64,
@@ -141,7 +141,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
     if let Some(a) = ALLOCATOR.get() {
         return a.as_ref();
     }
-    // Query budget before entering `OnceLock::get_or_init` to avoid any re-entrancy
+    // query budget before entering `OnceLock::get_or_init` to avoid any re-entrancy
     // through `cardmem::look() -> texheap::bytes()`.
     let override_mb = std::env::var("MORFIN_TEX_BLOCK_MB").ok();
     let block = select_block_size(override_mb.as_deref(), crate::cardmem::figures());
@@ -176,7 +176,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
         .as_ref()
 }
 
-/// A host texture of `desc` (the host's layout) in `state`, placed in a
+/// a host texture of `desc` (the host's layout) in `state`, placed in a
 /// piece of a heap of the allocator's (module comment: whether one may be
 /// made for it). `None`, said once, if the allocator or the host refuses
 /// it.
@@ -231,8 +231,8 @@ pub(crate) fn texture(
     Some((unsafe { ID3D12Resource::from_raw(texture) }, bytes))
 }
 
-/// The bytes of the heaps on the card and, of them, those in pieces taken
-/// (the allocator's own counts); `None` before the first texture. A piece
+/// the bytes of the heaps on the card and, of them, those in pieces taken
+/// (the allocator's own counts); `None` before the first texture. a piece
 /// given back is free space of its heap, for the next texture: the heap
 /// itself goes back to the system only when it is empty, so letting
 /// textures go lowers the second figure and, as a rule, not the card's
@@ -245,7 +245,7 @@ pub(crate) fn bytes() -> Option<[u64; 2]> {
     Some([heaps, taken])
 }
 
-/// The heap `texture` was placed in, as a number (never 0); `None` for a
+/// the heap `texture` was placed in, as a number (never 0); `None` for a
 /// texture with a heap of its own, or one not placed here.
 /// (LarpCity PR #5691: heap compaction.)
 pub(crate) fn heap_of(texture: &ID3D12Resource) -> Option<u64> {
@@ -257,7 +257,7 @@ pub(crate) fn heap_of(texture: &ID3D12Resource) -> Option<u64> {
     (heap != 0).then_some(heap)
 }
 
-/// The heaps of the pools for textures that are no targets that hold at
+/// the heaps of the pools for textures that are no targets that hold at
 /// most `most_milli` thousandths of their size, those that hold least first
 /// (at most `cap`), and the free bytes of the other heaps of those pools.
 /// (LarpCity PR #5691: heap compaction.)
@@ -272,7 +272,7 @@ pub(crate) fn sparse(most_milli: u64, cap: usize) -> Option<(Vec<u64>, u64)> {
     Some((heaps, free))
 }
 
-/// A texture like `old` (its description, in the copy-destination state),
+/// a texture like `old` (its description, in the copy-destination state),
 /// placed in the free space of a heap that holds more than `old`'s heap: no
 /// heap is made for it. `None` where there is no such room, or `old` was not
 /// placed in a pool's heap. `old` is left as it is: the caller copies it into
@@ -303,13 +303,13 @@ pub(crate) fn relocate(host: &crate::host::Host, old: &ID3D12Resource) -> Option
     Some((unsafe { ID3D12Resource::from_raw(texture) }, bytes))
 }
 
-/// Whether the pools' heaps hold enough free space for their textures to be
+/// whether the pools' heaps hold enough free space for their textures to be
 /// moved together ([`sparse`], `crate::mips` `compact`): `heaps` bytes of
-/// heaps, `taken` of them in pieces. Past [`COMPACT_SLACK_BLOCKS`] heaps'
+/// heaps, `taken` of them in pieces. past [`COMPACT_SLACK_BLOCKS`] heaps'
 /// worth and a quarter of the heaps, the free space is stranded in heaps
-/// that hold a few textures each. With the card past its target
+/// that hold a few textures each. with the card past its target
 /// (`card_over`), the quarter is not waited for: the streaming pressure
-/// thins textures then. Only past the budget do we accept two blocks
+/// thins textures then. only past the budget do we accept two blocks
 /// of slack, leaving one spare after reclaiming a whole block.
 /// (LarpCity PR #5691: heap compaction.)
 pub(crate) fn compaction_wanted(heaps: u64, taken: u64, block: u64, card_over: bool) -> bool {
@@ -332,7 +332,7 @@ fn compaction_wanted_with(
     if free >= block * COMPACT_SLACK_BLOCKS {
         return card_over || free * 4 >= heaps;
     }
-    // The caller reports crossing the target. Only query the budget in
+    // the caller reports crossing the target. only query the budget in
     // the narrow range where the answer changes the decision.
     card_over && over_budget()
 }
@@ -340,9 +340,9 @@ fn compaction_wanted_with(
 /// [`compaction_wanted`]'s free space, in heaps. (LarpCity PR #5691.)
 const COMPACT_SLACK_BLOCKS: u64 = 3;
 
-/// The pools' heaps, their count and bytes, and the bytes of all the
+/// the pools' heaps, their count and bytes, and the bytes of all the
 /// allocator's heaps (the rest are heaps of one texture); `None` before
-/// the first texture. A pass over the heaps: for a line, not a frame.
+/// the first texture. a pass over the heaps: for a line, not a frame.
 pub(crate) fn blocks() -> Option<[u64; 3]> {
     block_usage().map(|([count, pooled, all, _], _)| [count, pooled, all])
 }
@@ -350,7 +350,7 @@ pub(crate) fn blocks() -> Option<[u64; 3]> {
 /// [Block bytes, allocated bytes] in pool_for order: medium, targets, 4 KiB, large, huge.
 pub(crate) type PoolBytes = [[u64; 2]; 5];
 
-/// Sample the pool pairs alongside the totals, without a second statistics walk.
+/// sample the pool pairs alongside the totals, without a second statistics walk.
 pub(crate) fn block_usage() -> Option<([u64; 4], PoolBytes)> {
     sample_blocks(ALLOCATOR.get()?.as_ref())
 }
@@ -376,7 +376,7 @@ mod tests {
         assert_eq!(sample_blocks(None), None);
     }
 
-    /// The cache's key holds every field of a description: two that differ
+    /// the cache's key holds every field of a description: two that differ
     /// in any one are two keys.
     #[cfg(windows)]
     #[test]
@@ -424,14 +424,14 @@ mod tests {
     #[test]
     fn compaction_waits_for_stranded_space() {
         const B: u64 = 32 << 20;
-        // Full heaps, or one heap's worth free: nothing to gain.
+        // full heaps, or one heap's worth free: nothing to gain.
         assert!(!super::compaction_wanted(20 * B, 20 * B, B, false));
         assert!(!super::compaction_wanted(20 * B, 19 * B, B, false));
-        // A drive on a 6 GB card: 37 heaps holding 16 heaps' worth.
+        // a drive on a 6 GB card: 37 heaps holding 16 heaps' worth.
         assert!(super::compaction_wanted(37 * B, 16 * B, B, false));
-        // Three heaps free of forty: under a quarter.
+        // three heaps free of forty: under a quarter.
         assert!(!super::compaction_wanted(40 * B, 37 * B, B, false));
-        // No heaps, or an allocator not made.
+        // no heaps, or an allocator not made.
         assert!(!super::compaction_wanted(0, 0, B, false));
         assert!(!super::compaction_wanted(10 * B, 0, 0, false));
     }
@@ -464,10 +464,10 @@ mod tests {
         fn morfin_d3d12ma_fail_growths(count: i32);
     }
 
-    /// The shim's counts of its heaps grow a map and a list, which throw where
+    /// the shim's counts of its heaps grow a map and a list, which throw where
     /// memory is short: the shim answers a failure and gives the allocator's
     /// piece back, and nothing is thrown across to Rust (which would end the
-    /// process). On WARP, which every Windows has.
+    /// process). on WARP, which every Windows has.
     /// (LarpCity PR #5691.)
     #[test]
     fn a_failed_growth_of_the_shims_counts_is_an_answer_and_gives_the_piece_back() {
@@ -514,14 +514,14 @@ mod tests {
                 taken
             };
 
-            // Both tries (on 4 KiB, then at the default alignment) fail to count their piece.
+            // both tries (on 4 KiB, then at the default alignment) fail to count their piece.
             morfin_d3d12ma_fail_growths(2);
             let mut texture = std::ptr::null_mut();
             assert_eq!(place(&mut texture), E_OUTOFMEMORY);
             assert!(texture.is_null());
             assert_eq!(taken(), 0, "the allocator's piece is given back");
 
-            // And the shim works on: no lock is left taken, nothing is counted twice.
+            // and the shim works on: no lock is left taken, nothing is counted twice.
             morfin_d3d12ma_fail_growths(0);
             place(&mut texture).ok().expect("placed once memory is there");
             let texture = ID3D12Resource::from_raw(texture);
@@ -530,7 +530,7 @@ mod tests {
             assert_eq!(pools.iter().map(|p| p[0]).sum::<u64>(), pooled);
             assert_eq!(pools.iter().map(|p| p[1]).sum::<u64>(), allocated);
 
-            // The sparse heaps' list cannot grow: none is found, nothing is free.
+            // the sparse heaps' list cannot grow: none is found, nothing is free.
             let (mut sparse, mut count, mut free) = ([0u64; 4], 7, 7);
             morfin_d3d12ma_fail_growths(1);
             morfin_d3d12ma_sparse(heaps, 1000, sparse.as_mut_ptr(), 4, &mut count, &mut free);
@@ -566,7 +566,7 @@ mod tests {
 
     #[test]
     fn launch_block_allows_compaction_after_a_budget_drop() {
-        // #871: the budget fell to 9864 MiB with 10195 MiB in use. The
+        // #871: the budget fell to 9864 MiB with 10195 MiB in use. the
         // original 128 MiB blocks left 375 MiB just below the normal slack gate.
         let launch = crate::cardmem::Figures {
             budget: 11175 << 20,

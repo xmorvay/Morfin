@@ -1,4 +1,4 @@
-//! Shared by the runtime advisor and launcher diagnostics. All costs are MiB.
+//! shared by the runtime advisor and launcher diagnostics. all costs are MiB.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -187,7 +187,7 @@ impl Model {
         }
     }
 
-    // Match pager::auto_category_target at 64 KiB precision. The advisor can
+    // match pager::auto_category_target at 64 KiB precision. the advisor can
     // still use an observed budget when the physical size is unavailable.
     fn auto_stream_mib(&self, budget: i64, adapter: Adapter, x: bool) -> f64 {
         let physical = if adapter.dedicated_bytes == 0 {
@@ -213,7 +213,7 @@ impl Model {
         let x = s.console == "series-x";
         let enabled = s.upscaler != "off";
         let dlss = nvidia && matches!(s.upscaler.as_str(), "default" | "dlss");
-        // Match dlss::native_allowed and the launcher's allowsNative without
+        // match dlss::native_allowed and the launcher's allowsNative without
         // changing the saved settings used to identify observations.
         let native_allowed = s.console != "series-s"
             || (dlss
@@ -309,7 +309,7 @@ impl Model {
             c.neural = self.neural_base
                 + (self.neural_rate * (out / (self.output_pixels / 1e6)) * nr * nr).round() as i64;
         }
-        // An imported DLSS preference resolves to Auto (FSR) at most 2x.
+        // an imported DLSS preference resolves to Auto (FSR) at most 2x.
         let imported_dlss = !nvidia && s.frame_generator == "dlss";
         let alternate = imported_dlss || matches!(s.frame_generator.as_str(), "fsr" | "xess");
         if enabled

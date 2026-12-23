@@ -6,12 +6,12 @@
 //! reads it and recorded by Intel's runtime into the title's host list
 //! where the dispatch stands.
 //!
-//! The runtime is Intel's `libxess.dll` (XeSS SDK, `xess.h`,
+//! the runtime is Intel's `libxess.dll` (XeSS SDK, `xess.h`,
 //! `xess_d3d12.h`), loaded by path from `xess\` beside `vodka.exe`,
-//! `vodka.exe`'s own folder, or the folder `MORFIN_XESS_PATH` names. It runs
+//! `vodka.exe`'s own folder, or the folder `MORFIN_XESS_PATH` names. it runs
 //! on any D3D12 card with shader model 6.4 (the DP4a path off Intel cards).
 //!
-//! What the SDK's guide (`xess_sr_developer_guide_english.md`) asks, and
+//! what the SDK's guide (`xess_sr_developer_guide_english.md`) asks, and
 //! how the title's description gives it:
 //! - inputs in `NON_PIXEL_SHADER_RESOURCE`, the output in
 //!   `UNORDERED_ACCESS`: the states the DLSS path puts them in
@@ -30,7 +30,7 @@
 //!   picked from the title's largest render size against its output size
 //!   ([`preset`]), and each dispatch passes its render size.
 //!
-//! The context is initialised at the first dispatch, when it is known
+//! the context is initialised at the first dispatch, when it is known
 //! whether the title hands an exposure texture; its pipelines are built
 //! (blocking) when the title makes its context, at its start or reset.
 
@@ -136,7 +136,7 @@ type SetOne = unsafe extern "C" fn(Handle, f32) -> i32;
 type LogCallback = unsafe extern "C" fn(message: *const std::ffi::c_char, level: i32);
 type SetLogging = unsafe extern "C" fn(Handle, level: i32, Option<LogCallback>) -> i32;
 
-/// The runtime's exports.
+/// the runtime's exports.
 struct Api {
     create: CreateContext,
     build: BuildPipelines,
@@ -150,15 +150,15 @@ struct Api {
 
 static API: OnceLock<Api> = OnceLock::new();
 
-/// The runtime's version, as `xessGetVersion` names it.
+/// the runtime's version, as `xessGetVersion` names it.
 static VERSION: OnceLock<String> = OnceLock::new();
 
-/// The version of the runtime [`prepare`] loaded, where it is ready.
+/// the version of the runtime [`prepare`] loaded, where it is ready.
 pub fn version() -> Option<String> {
     if ready() { VERSION.get().cloned() } else { None }
 }
 
-/// Since the start: contexts made, refused, released; since the last
+/// since the start: contexts made, refused, released; since the last
 /// report: executions, failed ones, ones with nothing recorded.
 static CREATED: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
@@ -167,10 +167,10 @@ static EVALUATED: AtomicU64 = AtomicU64::new(0);
 static FAILED: AtomicU64 = AtomicU64::new(0);
 static SKIPPED: AtomicU64 = AtomicU64::new(0);
 
-/// The library's file name.
+/// the library's file name.
 const LIBRARY: &str = "libxess.dll";
 
-/// The library to load: in the folder `MORFIN_XESS_PATH` names; without it,
+/// the library to load: in the folder `MORFIN_XESS_PATH` names; without it,
 /// the first of `xess\` beside `vodka.exe` and `vodka.exe`'s own folder that
 /// holds one.
 fn library_path() -> Result<String, String> {
@@ -200,9 +200,9 @@ fn export(module: usize, name: &std::ffi::CStr) -> Result<usize, String> {
     }
 }
 
-/// Loads the runtime once the host device is made and makes a context on
+/// loads the runtime once the host device is made and makes a context on
 /// it to see that the card takes XeSS. Ok: the line to print; Err: why
-/// XeSS is not used. Calling again returns the first answer.
+/// XeSS is not used. calling again returns the first answer.
 pub fn prepare() -> Result<String, String> {
     static ANSWER: OnceLock<Result<String, String>> = OnceLock::new();
     // (asked before the host device is made: not answered for good, as
@@ -214,13 +214,13 @@ pub fn prepare() -> Result<String, String> {
 }
 
 /// XeSS can answer: [`prepare`] found the runtime and the card takes it.
-/// The first call loads it (morfin loads XeSS only once it is asked for, so
+/// the first call loads it (morfin loads XeSS only once it is asked for, so
 /// a run that never picks it never touches Intel's runtime).
 pub fn ready() -> bool {
     prepare().is_ok()
 }
 
-/// The runtime is loaded (a [`prepare`] went well); never loads it.
+/// the runtime is loaded (a [`prepare`] went well); never loads it.
 pub fn loaded() -> bool {
     API.get().is_some()
 }
@@ -259,7 +259,7 @@ fn load() -> Result<String, String> {
     } else {
         "?".to_owned()
     };
-    // A context made and dropped: the runtime says here whether the card
+    // a context made and dropped: the runtime says here whether the card
     // takes XeSS (an unsupported device or driver is refused at once).
     let mut probe: Handle = std::ptr::null_mut();
     // SAFETY: the host device and an out pointer.
@@ -296,7 +296,7 @@ fn result_name(result: i32) -> String {
     format!("{result}, {name}")
 }
 
-/// The runtime's messages, warnings and errors, into the log.
+/// the runtime's messages, warnings and errors, into the log.
 unsafe extern "C" fn log(message: *const std::ffi::c_char, level: i32) {
     if message.is_null() {
         return;
@@ -312,7 +312,7 @@ unsafe extern "C" fn log(message: *const std::ffi::c_char, level: i32) {
 
 /// `xess_quality_settings_t` for a ratio of output to render size: the
 /// preset whose range of input sizes (`xess_sr_developer_guide`, "Dynamic
-/// Input Resolution", XeSS 1.3 and later) holds it, the tightest first.
+/// input Resolution", XeSS 1.3 and later) holds it, the tightest first.
 fn preset(ratio: f32) -> (i32, &'static str) {
     match ratio {
         r if r <= 1.01 => (106, "native anti-aliasing"),
@@ -324,11 +324,11 @@ fn preset(ratio: f32) -> (i32, &'static str) {
     }
 }
 
-/// A context of the runtime's, destroyed when the last list that recorded
+/// a context of the runtime's, destroyed when the last list that recorded
 /// with it has run (each holds a share).
 struct Runtime {
     handle: Handle,
-    /// What the context runs with, once initialised: its init flags, and
+    /// what the context runs with, once initialised: its init flags, and
     /// the last velocity scale and exposure multiplier set.
     state: Mutex<State>,
 }
@@ -338,7 +338,7 @@ struct State {
     initialised: Option<u32>,
     velocity_scale: [f32; 2],
     exposure_multiplier: f32,
-    /// Only a successful immediately preceding dispatch preserves history.
+    /// only a successful immediately preceding dispatch preserves history.
     evaluated: bool,
 }
 
@@ -357,11 +357,11 @@ impl Drop for Runtime {
     }
 }
 
-/// The XeSS side of a context the title made: none where the runtime
+/// the XeSS side of a context the title made: none where the runtime
 /// refused it.
 pub(crate) struct Context {
     runtime: Option<Arc<Runtime>>,
-    /// The title's create flags, largest render size and output size.
+    /// the title's create flags, largest render size and output size.
     flags: u32,
     max_render: [u32; 2],
     output: [u32; 2],
@@ -389,7 +389,7 @@ impl State {
     }
 }
 
-// Complete under the same guard as begin(). Restoration can run after
+// complete under the same guard as begin(). restoration can run after
 // unlocking and must never resurrect success over a newer missed dispatch.
 fn finish_attempt(
     mut state: std::sync::MutexGuard<'_, State>,
@@ -414,7 +414,7 @@ fn set_changed<T: PartialEq>(cached: &mut T, value: T, set: impl FnOnce() -> i32
     Ok(())
 }
 
-/// The init flags for the title's create flags, with or without the
+/// the init flags for the title's create flags, with or without the
 /// title's exposure texture.
 fn init_flags(ffx_flags: u32, exposure_texture: bool) -> u32 {
     let mut flags = 0;
@@ -471,7 +471,7 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     unsafe { (api.logging)(handle, 2, Some(log)) };
     let runtime = Arc::new(Runtime { handle, state: Mutex::new(State::default()) });
     CREATED.fetch_add(1, Relaxed);
-    // The pipelines for the flags the first dispatch most likely asks (no
+    // the pipelines for the flags the first dispatch most likely asks (no
     // exposure texture where the title asks for auto exposure), built
     // before the title's first frame needs them.
     let predicted = init_flags(flags, flags & FFX_AUTO_EXPOSURE == 0);
@@ -503,7 +503,7 @@ fn once_failed(what: &str, result: i32) {
     }
 }
 
-/// What a dispatch hands XeSS, read from the title's description by
+/// what a dispatch hands XeSS, read from the title's description by
 /// [`crate::dlss::dispatch`].
 pub(crate) struct Dispatch {
     pub color: This,
@@ -519,13 +519,13 @@ pub(crate) struct Dispatch {
     pub reset: bool,
 }
 
-/// The jitter as passed: the title's, or flipped (`MORFIN_XESS_JITTER=negate`).
+/// the jitter as passed: the title's, or flipped (`MORFIN_XESS_JITTER=negate`).
 fn negate_jitter() -> bool {
     static NEGATE: OnceLock<bool> = OnceLock::new();
     *NEGATE.get_or_init(|| std::env::var("MORFIN_XESS_JITTER").as_deref() == Ok("negate"))
 }
 
-/// Records XeSS into the title's host list where its dispatch stands. Ok:
+/// records XeSS into the title's host list where its dispatch stands. Ok:
 /// recorded (the list then holds the context's share); the caller does the
 /// rest a recorded upscale is followed by.
 pub(crate) fn dispatch(
@@ -679,7 +679,7 @@ pub(crate) fn dispatch(
     // resources in the states the runtime asks.
     let result = unsafe { (api.execute)(runtime.handle, list.list.as_raw(), &params) };
     let recorded = finish_attempt(s, result, Recorded { reset, jitter }, || {
-        // The runtime may have recorded commands even on failure.
+        // the runtime may have recorded commands even on failure.
         state.after_foreign(list);
         list.hold(Box::new(runtime.clone()));
     }).map_err(|code| once_failed("executing", code))?;
@@ -687,7 +687,7 @@ pub(crate) fn dispatch(
     Ok(recorded)
 }
 
-/// The XeSS part of the upscaler's report line (diagnostics builds).
+/// the XeSS part of the upscaler's report line (diagnostics builds).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) -> String {
     let per = |v: &AtomicU64| v.swap(0, Relaxed) as f64 / frames;
@@ -738,7 +738,7 @@ mod tests {
             assert_eq!(reset, expected);
             let recorded = finish_attempt(guard, result, Recorded { reset, jitter }, || {
                 holds += 1;
-                // A later recorder can miss before this recorder returns.
+                // a later recorder can miss before this recorder returns.
                 if index == 5 { state.try_lock().unwrap().evaluated = false; }
             });
             assert_eq!(holds, index + 1);
@@ -770,7 +770,7 @@ mod tests {
 
     #[test]
     fn flags_follow_the_title() {
-        // The title's 0x29: HDR, inverted depth, auto exposure.
+        // the title's 0x29: HDR, inverted depth, auto exposure.
         assert_eq!(init_flags(0x29, false), INVERTED_DEPTH | ENABLE_AUTOEXPOSURE);
         assert_eq!(init_flags(0x29, true), INVERTED_DEPTH | ENABLE_AUTOEXPOSURE);
         assert_eq!(init_flags(FFX_DEPTH_INVERTED, true), LDR_INPUT_COLOR | INVERTED_DEPTH | EXPOSURE_SCALE_TEXTURE);

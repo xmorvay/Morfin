@@ -2,20 +2,20 @@
 //! write watch, protection changes, queries, reads and writes of our own
 //! process) and the phases of a submission they are made in.
 //!
-//! Under Wine every one of these calls takes the process's one lock over
+//! under Wine every one of these calls takes the process's one lock over
 //! its memory map, which the title's changes of mapping hold across their
 //! wineserver requests (2,400 changes a frame while the world streams, 1.9 s
-//! a frame "under way" in one run). A call that walks a handful of pages
-//! then waits a millisecond or more. What a submission costs is then the
+//! a frame "under way" in one run). a call that walks a handful of pages
+//! then waits a millisecond or more. what a submission costs is then the
 //! number of such calls rather than the bytes copied: in that run the process ran
-//! 1.5 s of processor time in a 3.6 s frame. These counters say how much of
+//! 1.5 s of processor time in a 3.6 s frame. these counters say how much of
 //! each phase of a submission is spent in those calls, and how many there
 //! are, so that what an engine hook would spare can be counted in calls.
 //!
-//! Without the `diagnostics` feature [`timed`] is the call alone and the
+//! without the `diagnostics` feature [`timed`] is the call alone and the
 //! phases are nothing.
 
-/// The calls counted.
+/// the calls counted.
 #[derive(Clone, Copy)]
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) enum Vm {
@@ -32,18 +32,18 @@ pub(crate) enum Vm {
     Read,
     /// `NtWriteVirtualMemory` / `WriteProcessMemory`.
     Write,
-    /// The runtime's changes of mapping (`morfin-host-hle` xmem): mapping a view
+    /// the runtime's changes of mapping (`morfin-host-hle` xmem): mapping a view
     /// into a placeholder (the split before it is [`Vm::Split`]).
     Map,
-    /// Taking a view away (back to a placeholder).
+    /// taking a view away (back to a placeholder).
     Unmap,
-    /// Splitting a placeholder around the range of a view about to be
+    /// splitting a placeholder around the range of a view about to be
     /// mapped, that succeeded.
     Split,
-    /// A split that failed: the range was one placeholder already, or lay
+    /// a split that failed: the range was one placeholder already, or lay
     /// over several.
     SplitFailed,
-    /// A read of title memory in place (`crate::safecopy`): no call into
+    /// a read of title memory in place (`crate::safecopy`): no call into
     /// the system, counted beside the kernel's reads it spares.
     ReadInPlace,
 }
@@ -64,60 +64,60 @@ const KIND_NAMES: [&str; KINDS] = [
     "read in place (no call)",
 ];
 
-/// Where a call is made: the phase of a submission on the submitting
+/// where a call is made: the phase of a submission on the submitting
 /// thread, or anything else.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) enum Phase {
-    /// Not in a submission (the title's threads, recording, guard faults,
+    /// not in a submission (the title's threads, recording, guard faults,
     /// the pass over the heap's views, the submitting thread between
-    /// submissions). Never entered: it is where a thread stands at first.
+    /// submissions). never entered: it is where a thread stands at first.
     #[allow(dead_code)]
     Outside,
-    /// A submission before its preparing: flights settled, the sweep, slots
+    /// a submission before its preparing: flights settled, the sweep, slots
     /// made.
     Begin,
-    /// The one write-watch asking for the submission (`crate::watch::ask_once`).
+    /// the one write-watch asking for the submission (`crate::watch::ask_once`).
     AskOnce,
-    /// The lists' deferred steps and the refreshes of host copies (what is
+    /// the lists' deferred steps and the refreshes of host copies (what is
     /// not counted under the phases below).
     Refresh,
-    /// Snapshots of ranges shaders may write.
+    /// snapshots of ranges shaders may write.
     Snapshot,
-    /// Sending changed ranges of card copies up, and settles for it.
+    /// sending changed ranges of card copies up, and settles for it.
     CardBefore,
-    /// Waiting for the card.
+    /// waiting for the card.
     Card,
-    /// Copying back what shaders wrote, read backs, writes at the bottom of
+    /// copying back what shaders wrote, read backs, writes at the bottom of
     /// the pipe.
     Back,
-    /// The pass over the view heap's buffers and textures for shaders that
+    /// the pass over the view heap's buffers and textures for shaders that
     /// pick them by index (`draw::State::heap_buffers`), on a thread that
     /// records the frame.
     HeapPass,
-    /// A submission waiting for the relay thread to land what is in the
+    /// a submission waiting for the relay thread to land what is in the
     /// air (every settle).
     RelayWait,
-    /// The relay thread landing flights: copy-back, read backs,
+    /// the relay thread landing flights: copy-back, read backs,
     /// bottom-of-pipe writes.
     RelayLand,
-    /// Inside [`Phase::Refresh`]: the refresh of one copy before ranges of
+    /// inside [`Phase::Refresh`]: the refresh of one copy before ranges of
     /// it are declared written by shaders (`Batch::flush_one` at a
     /// `Step::GpuWrite`), on the submitting thread.
     RefreshOne,
-    /// Inside [`Phase::Refresh`]: flushes of fewer than four copies' refreshes
+    /// inside [`Phase::Refresh`]: flushes of fewer than four copies' refreshes
     /// on the submitting
     /// thread, with their write-watch asking.
     RefreshSmall,
-    /// Inside [`Phase::Refresh`]: flushes spread over the kept threads (wall
+    /// inside [`Phase::Refresh`]: flushes spread over the kept threads (wall
     /// time; the calls are the submitting thread's own jobs), with their
     /// write-watch asking.
     RefreshWide,
-    /// Inside [`Phase::Refresh`]: steps of ours (`Step::Run`, `Step::Host`,
+    /// inside [`Phase::Refresh`]: steps of ours (`Step::Run`, `Step::Host`,
     /// `Step::HostRead`), the title's buffer copies and fills done on the
     /// CPU.
     Steps,
-    /// Inside [`Phase::Snapshot`]: ranges declared written by shaders
+    /// inside [`Phase::Snapshot`]: ranges declared written by shaders
     /// (`Shadow::writing`), as the lists' steps come; [`Phase::Snapshot`]
     /// is then the taking of the snapshots alone.
     Declare,
@@ -148,42 +148,42 @@ const PHASE_NAMES: [&str; PHASES] = [
 mod stats {
     use super::{KINDS, PHASES};
     use std::sync::atomic::{AtomicU64, AtomicUsize};
-    /// Per phase and kind: calls, microseconds, calls of a millisecond or
+    /// per phase and kind: calls, microseconds, calls of a millisecond or
     /// more, their microseconds.
     pub(super) static CALLS: [[[AtomicU64; 4]; KINDS]; PHASES] =
         [const { [const { [const { AtomicU64::new(0) }; 4] }; KINDS] }; PHASES];
-    /// Per phase: wall microseconds on the submitting thread (exclusive of
+    /// per phase: wall microseconds on the submitting thread (exclusive of
     /// the phases entered inside it).
     pub(super) static WALL: [AtomicU64; PHASES] = [const { AtomicU64::new(0) }; PHASES];
-    /// Per phase: write-watch askings not made because the memory is a
+    /// per phase: write-watch askings not made because the memory is a
     /// known view.
     pub(super) static SPARED: [AtomicU64; PHASES] = [const { AtomicU64::new(0) }; PHASES];
-    /// The runtime's reports of views mapped or unmapped
+    /// the runtime's reports of views mapped or unmapped
     /// (`crate::watch::title_memory_remapped`, one per view a change of
     /// mapping takes away or maps): reports, bytes, microseconds of our
     /// bookkeeping in them.
     pub(super) static REMAPPED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
-    /// The runtime's scattered mappings: calls, pages, runs; pages mapped
+    /// the runtime's scattered mappings: calls, pages, runs; pages mapped
     /// where they were shown already; splits not made as the range was a
     /// known placeholder, those mappings failing (`crate::mapping_note`).
     pub(super) static MAPPINGS: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
-    /// Return addresses of the title's direct `XMemMapPhysicalPages`
+    /// return addresses of the title's direct `XMemMapPhysicalPages`
     /// calls counted apart, claimed in turn (0 free); the title's image.
     pub(super) static CALLERS: [AtomicUsize; super::CALLERS] = [const { AtomicUsize::new(0) }; super::CALLERS];
     pub(super) static IMAGE: AtomicUsize = AtomicUsize::new(0);
-    /// Changes of mapping by origin (`crate::mapping_change`): scattered
+    /// changes of mapping by origin (`crate::mapping_change`): scattered
     /// mappings, the title's direct calls from each of `CALLERS`, from
     /// elsewhere. Each: map calls, pages mapped, clear calls, pages cleared.
     pub(super) static ORIGINS: [[AtomicU64; 4]; super::CALLERS + 2] =
         [const { [const { AtomicU64::new(0) }; 4] }; super::CALLERS + 2];
-    /// In `crate::watch::title_memory_remapped`: guarded blocks whose
+    /// in `crate::watch::title_memory_remapped`: guarded blocks whose
     /// aliases were released, protection changes that gave aliases write
     /// access back.
     pub(super) static ALIASES: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
-    /// The longest call since the last report, microseconds, and its kind.
+    /// the longest call since the last report, microseconds, and its kind.
     pub(super) static LONGEST: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
     thread_local! {
-        /// The thread's phase and since when.
+        /// the thread's phase and since when.
         pub(super) static NOW: std::cell::Cell<(u8, Option<std::time::Instant>)> = const { std::cell::Cell::new((0, None)) };
     }
 }
@@ -219,7 +219,7 @@ pub(crate) fn timed<T>(f: impl FnOnce() -> T, kind: impl FnOnce(&T) -> Vm) -> T 
     }
 }
 
-/// A write-watch asking was not made: the memory is a known view
+/// a write-watch asking was not made: the memory is a known view
 /// (`crate::watch::known_view`).
 #[inline]
 pub(crate) fn spared() {
@@ -230,7 +230,7 @@ pub(crate) fn spared() {
     }
 }
 
-/// Counts a view of `len` bytes mapped or unmapped by the runtime, and the
+/// counts a view of `len` bytes mapped or unmapped by the runtime, and the
 /// time of our bookkeeping for it (until the result is dropped).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn remapped(len: usize) -> impl Drop {
@@ -254,7 +254,7 @@ pub(crate) fn mapping_note(what: usize, n: u64) {
     }
 }
 
-/// How many return addresses of the title's direct `XMemMapPhysicalPages`
+/// how many return addresses of the title's direct `XMemMapPhysicalPages`
 /// calls are counted apart; the others are counted together.
 #[cfg(feature = "diagnostics")]
 const CALLERS: usize = 4;
@@ -267,7 +267,7 @@ pub(crate) fn mapping_change(origin: crate::MappingOrigin, map: bool, pages: u64
         crate::MappingOrigin::Scatter => 0,
         crate::MappingOrigin::Title { at, image } => {
             stats::IMAGE.store(image, Relaxed);
-            // The first `CALLERS` addresses seen keep a slot each.
+            // the first `CALLERS` addresses seen keep a slot each.
             let slot = (at != 0)
                 .then(|| {
                     stats::CALLERS.iter().position(|c| match c.compare_exchange(0, at, Relaxed, Relaxed) {
@@ -285,7 +285,7 @@ pub(crate) fn mapping_change(origin: crate::MappingOrigin, map: bool, pages: u64
     c[i + 1].fetch_add(pages, Relaxed);
 }
 
-/// In `crate::watch::title_memory_remapped`: a guarded block's aliases
+/// in `crate::watch::title_memory_remapped`: a guarded block's aliases
 /// released, `opened` of them given write access back.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn aliases_released(opened: usize) {
@@ -294,7 +294,7 @@ pub(crate) fn aliases_released(opened: usize) {
     stats::ALIASES[1].fetch_add(opened as u64, Relaxed);
 }
 
-/// The phase entered by [`enter`]; the one before it again when dropped.
+/// the phase entered by [`enter`]; the one before it again when dropped.
 pub(crate) struct Entered(#[cfg(feature = "diagnostics")] u8);
 
 #[cfg(feature = "diagnostics")]
@@ -313,7 +313,7 @@ fn switch_to(p: u8) -> u8 {
     })
 }
 
-/// The submitting thread enters phase `p` until the result is dropped.
+/// the submitting thread enters phase `p` until the result is dropped.
 #[inline]
 pub(crate) fn enter(p: Phase) -> Entered {
     #[cfg(feature = "diagnostics")]
@@ -327,7 +327,7 @@ pub(crate) fn enter(p: Phase) -> Entered {
     }
 }
 
-/// The submitting thread goes on to phase `p` (in place of the one it is in).
+/// the submitting thread goes on to phase `p` (in place of the one it is in).
 #[inline]
 pub(crate) fn set(p: Phase) {
     #[cfg(feature = "diagnostics")]
@@ -343,7 +343,7 @@ impl Drop for Entered {
     }
 }
 
-/// The report, with the copy statistics.
+/// the report, with the copy statistics.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     #[cfg(feature = "diagnostics")]

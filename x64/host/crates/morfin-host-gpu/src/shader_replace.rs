@@ -1,7 +1,7 @@
-//! Our own compiled shaders in place of the translator's output, chosen by
+//! our own compiled shaders in place of the translator's output, chosen by
 //! the title program's hash (the binding contract: `shaders/replace/README.md`).
 //!
-//! The folder ([`folder`]) is `MORFIN_SHADER_REPLACE=<folder>` when that is
+//! the folder ([`folder`]) is `MORFIN_SHADER_REPLACE=<folder>` when that is
 //! set, else the first that exists of `shader-replace` in the executable's
 //! folder (a distribution's layout) and `..\..\shader-replace` from it (the
 //! build tree: the executable is `target\<target>\<profile>\vodka.exe`,
@@ -10,31 +10,31 @@
 //! they looked for, when none is found or it cannot be read ([`open`]):
 //! the programs the layer runs are those with their replacements.
 //!
-//! The folder holds `<hash>.<stage>.dxil`: the 16 hex digits the layer
-//! prints for a program, and `vertex`, `pixel`, `compute` or `mesh`. Only
+//! the folder holds `<hash>.<stage>.dxil`: the 16 hex digits the layer
+//! prints for a program, and `vertex`, `pixel`, `compute` or `mesh`. only
 //! the code is replaced: the translation still runs (or comes from the
 //! shader cache, which therefore never holds a replacement) and its
-//! [`HostShader`] is kept, its `dxil` swapped for the file's bytes. So a
+//! [`HostShader`] is kept, its `dxil` swapped for the file's bytes. so a
 //! replacement binds a subset of what the translation binds; that is
 //! checked against the container's `PSV0` at the program's first use.
 //!
-//! The folder is read once per process, at [`open`]; every file is checked
+//! the folder is read once per process, at [`open`]; every file is checked
 //! then and a file that is not a usable container is refused with one
-//! line. A refused file, or a replacement whose bindings the host does not
+//! line. a refused file, or a replacement whose bindings the host does not
 //! declare, leaves the translation in place.
 //!
-//! Beside a container, `<hash>.<stage>.views` declares the structure views
+//! beside a container, `<hash>.<stage>.views` declares the structure views
 //! the replacement traces with ray queries ([`View`]): what the translation
 //! of a program in `sites::TABLE` declares when its walk is substituted, for
 //! a program whose walk is not. [`apply`] adds them to the translation's
-//! interface. A view declared with `positions` also has its top level's
+//! interface. a view declared with `positions` also has its top level's
 //! instance array and the pool of the triangles' positions (`crate::rt`) and
-//! the counters (`u252`) bound, for the replacement's position reads. A
+//! the counters (`u252`) bound, for the replacement's position reads. a
 //! `heap` line says the replacement also traces structures it picks from the
 //! view heap by index, which the layer shows in their slots (`crate::rt`
 //! "heap slots").
 //!
-//! A program that does not translate has no interface to take. Its
+//! a program that does not translate has no interface to take. its
 //! replacement comes with `<hash>.<stage>.interface` ([`Interface`]): the
 //! interface is made from the console's layout and that file
 //! ([`without_translation`]).
@@ -51,7 +51,7 @@ use morfin_host_shader::emit::{
 };
 use morfin_host_shader::{Container, DxilProgram, FourCC, HwStage, NativeProgram, ResourceType, RootType, ShaderKind};
 
-/// The stages a replacement can be for, as the layer names them.
+/// the stages a replacement can be for, as the layer names them.
 const STAGES: [(&str, ShaderKind); 4] = [
     ("vertex", ShaderKind::Vertex),
     ("pixel", ShaderKind::Pixel),
@@ -59,7 +59,7 @@ const STAGES: [(&str, ShaderKind); 4] = [
     ("mesh", ShaderKind::Mesh),
 ];
 
-/// The layer's name of a translated program's stage.
+/// the layer's name of a translated program's stage.
 pub fn stage_name(stage: HwStage) -> Option<&'static str> {
     match stage {
         HwStage::Vs => Some("vertex"),
@@ -70,7 +70,7 @@ pub fn stage_name(stage: HwStage) -> Option<&'static str> {
     }
 }
 
-/// A resource bound by register, as `PSV0` lists it.
+/// a resource bound by register, as `PSV0` lists it.
 #[derive(Debug, Clone, Copy)]
 struct Binding {
     /// PSV resource type: 1 sampler, 2 CBV, 3 to 5 SRV (typed, raw,
@@ -91,8 +91,8 @@ impl Binding {
         self.resource_kind == Some(KIND_STRUCTURE)
     }
 
-    /// The low seven bits of a sidecar shape use DXIL ResourceKind values.
-    /// PSV0 does not encode the unsigned-view flag. Older records without a
+    /// the low seven bits of a sidecar shape use DXIL ResourceKind values.
+    /// PSV0 does not encode the unsigned-view flag. older records without a
     /// dimension can only establish the raw/typed distinction.
     fn matches_shape(&self, shape: u8) -> bool {
         let dimension = shape & 0x7f;
@@ -101,14 +101,14 @@ impl Binding {
     }
 }
 
-/// A structure view a replacement declares: the host top level bound at
+/// a structure view a replacement declares: the host top level bound at
 /// `t<SLOT_RTAS + k> space1` is the one the title's view names that begins
 /// at dword `dword` of the descriptor table at root parameter `slot`, as the
 /// translation of a substituted walk declares it (`emit::sites`: root SRV
 /// `SLOT_RTAS + k` and a user-data dword of kind `USER_RTAS + k` naming the
 /// table and dword, which the shader does not read).
 ///
-/// With `positions` (the word after the dword): also the root UAVs
+/// with `positions` (the word after the dword): also the root UAVs
 /// `u<SLOT_INSTANCES + k> space1`, the instance array of that top level,
 /// `u<SLOT_POOL> space1`, the pool of the bottom levels' copies of their
 /// triangles' positions, and `u<SLOT_RT_COUNTS> space1`, the counters the
@@ -145,7 +145,7 @@ impl std::fmt::Display for Binding {
     }
 }
 
-/// A replacement filename's 16 lowercase hexadecimal digits.
+/// a replacement filename's 16 lowercase hexadecimal digits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct ReplacementHash(u64);
 
@@ -167,8 +167,8 @@ impl std::fmt::Display for ReplacementHash {
 type ReplacementKey = (ReplacementHash, &'static str);
 
 // PSV0 identifies the host registers but cannot tell us which guest entry
-// belongs in each one. These are source inputs, available even when building
-// morfin-host-gpu alone, before the application's DXC pass. Compare parsed values
+// belongs in each one. these are source inputs, available even when building
+// morfin-host-gpu alone, before the application's DXC pass. compare parsed values
 // so line endings and comments do not affect runtime selection.
 macro_rules! promotion_contract {
     ($stem:literal) => {
@@ -188,40 +188,40 @@ const PROMOTIONS: &[(&str, [&str; 4])] = &[
     promotion_contract!("f0c91b4d2578f5bf.compute"),
 ];
 
-/// A usable file of the folder.
+/// a usable file of the folder.
 struct File {
     path: PathBuf,
-    /// The container, its digest set if the file's did not match.
+    /// the container, its digest set if the file's did not match.
     bytes: Vec<u8>,
-    /// Whether the file's digest was wrong (zero: compiled without
+    /// whether the file's digest was wrong (zero: compiled without
     /// validation) and was set.
     digest_set: bool,
     bindings: Vec<Binding>,
-    /// The structure views its `.views` file declares (none without one).
+    /// the structure views its `.views` file declares (none without one).
     views: Vec<View>,
-    /// Its `.views` file has a `heap` line: it picks structures from the view heap.
+    /// its `.views` file has a `heap` line: it picks structures from the view heap.
     heap: bool,
-    /// Native root CBVs declared by `<hash>.<stage>.cbvs`: `(b_reg, table_slot, entry)`.
+    /// native root CBVs declared by `<hash>.<stage>.cbvs`: `(b_reg, table_slot, entry)`.
     cbvs: Vec<(u8, u8, u32)>,
-    /// Native root SRVs declared by `<hash>.<stage>.srvs`: `(t_reg, table_slot, entry, max_bytes)`.
+    /// native root SRVs declared by `<hash>.<stage>.srvs`: `(t_reg, table_slot, entry, max_bytes)`.
     srvs: Vec<(u8, u8, u32, u32)>,
-    /// User-data dword index for `USER_PROMOTED_SRV_SHIFTS` declared by `.srvs` or `.tsrvs`.
+    /// user-data dword index for `USER_PROMOTED_SRV_SHIFTS` declared by `.srvs` or `.tsrvs`.
     srv_shift_dword: Option<u32>,
-    /// Tier-3 1-DWORD descriptor-table SRVs declared by `<hash>.<stage>.tsrvs`:
+    /// tier-3 1-DWORD descriptor-table SRVs declared by `<hash>.<stage>.tsrvs`:
     /// `(t_reg, table_slot, entry, encoded_shape)` in `PROMOTED_TABLE_SRV_SPACE`.
     tsrvs: Vec<(u8, u8, u32, u8)>,
-    /// Optional `shift <dword>` declared by `.tsrvs` when `.srvs` is absent.
+    /// optional `shift <dword>` declared by `.tsrvs` when `.srvs` is absent.
     tsrv_shift_dword: Option<u32>,
     /// 1-DWORD descriptor-table texture UAVs declared by
     /// `<hash>.<stage>.tuavs`: `(u_reg, table_slot, entry, encoded_shape)` in
     /// `PROMOTED_TABLE_SRV_SPACE` (`HostShader::promoted_table_uavs`).
     tuavs: Vec<(u8, u8, u32, u8)>,
-    /// Its `.interface` file, for a program that does not translate.
+    /// its `.interface` file, for a program that does not translate.
     interface: Option<Interface>,
 }
 
 impl File {
-    /// Older updaters copied the DXIL but skipped promotion declarations. Check
+    /// older updaters copied the DXIL but skipped promotion declarations. check
     /// each register before selecting a replacement or hashing it into the manifest.
     fn missing_promotion(&self) -> Option<&Binding> {
         use morfin_host_shader::emit::{PROMOTED_CBV_BASE, PROMOTED_SRV_BASE, PROMOTED_TABLE_SRV_SPACE};
@@ -235,7 +235,7 @@ impl File {
                 (ROOT_CBV_SPACE, 2) => {
                     !covered(b.lower.max(PROMOTED_CBV_BASE.into()), b.upper, |r| self.cbvs.iter().any(|v| v.0 == r))
                 }
-                // Higher slots are reserved for structures and the host's own tables.
+                // higher slots are reserved for structures and the host's own tables.
                 (ROOT_CBV_SPACE, 4) if !b.structure() => {
                     let first = b.lower.max(PROMOTED_SRV_BASE.into());
                     let last = b.upper.min(u32::from(SLOT_RTAS) - 1);
@@ -255,7 +255,7 @@ impl File {
         })
     }
 
-    /// Both sets of raw biases share one user-data dword. The root fields
+    /// both sets of raw biases share one user-data dword. the root fields
     /// grow from bit 0 and the table fields from bit 30, indexed by register
     /// even if some registers are unused (pipeline::host and draw).
     fn validate_shifts(&self) -> Result<(), String> {
@@ -305,8 +305,8 @@ impl File {
             return Ok(());
         }
         self.validate_contract()?;
-        // Also check the reverse direction. An older DXIL with new sidecars
-        // must not acquire bindings it never used. Custom packs may declare
+        // also check the reverse direction. an older DXIL with new sidecars
+        // must not acquire bindings it never used. custom packs may declare
         // extra views or leave their declaration to the translation.
         let bound = |space, kind, reg: u8| {
             self.bindings.iter().any(|b| {
@@ -345,7 +345,7 @@ impl File {
 const SHADOW: ReplacementKey = (ReplacementHash(0x191e_caed_66ee_a3b1), "compute");
 
 // iws322112 via lucasreis1 (vodka-rdna #51) and m0rsec (VODKA #1192,
-// RX 7900 GRE on RADV). The portable CS_FormulaOperation uses the
+// RX 7900 GRE on RADV). the portable CS_FormulaOperation uses the
 // null slot and shared constant-buffer view from view_heap_layout.hlsli.
 const FACE_RIG: ReplacementKey = (ReplacementHash(0x0aa7_9340_9479_4dbf), "compute");
 
@@ -355,7 +355,7 @@ fn face_rig_supported(amd: bool, wine: bool, wave: u32, null: u32, heap_view: u3
 
 // #939 (ly05010419, LarpCity #5603): only bypass the Blackwell workaround
 // for the known structured -O3 build (DXC 1.8.2502.11, cs_6_6, -Qstrip_reflect).
-// load() validates the container and recalculates this digest. Older packs,
+// load() validates the container and recalculates this digest. older packs,
 // custom replacements and other compiler outputs keep the guarded path.
 const STRUCTURED_SHADOW: [u8; 16] = [
     0x81, 0xe6, 0xd9, 0xbc, 0xb4, 0xe0, 0x88, 0x58, 0x03, 0xea, 0x12, 0x92, 0xe8, 0x74, 0x84, 0xa3,
@@ -367,25 +367,25 @@ fn structured_shadow(bytes: &[u8]) -> bool {
 
 struct Replacements {
     files: HashMap<ReplacementKey, File>,
-    // The folder opens before adapter selection. Only the affected host reads this file.
+    // the folder opens before adapter selection. only the affected host reads this file.
     shadow_od: OnceLock<Option<File>>,
 }
 
-/// The usable files of the folder, or why the folder was not read.
+/// the usable files of the folder, or why the folder was not read.
 static FOLDER: OnceLock<Result<Replacements, String>> = OnceLock::new();
 
-/// Programs replaced; files refused (when the folder was read, or at a
+/// programs replaced; files refused (when the folder was read, or at a
 /// program's first use); files whose program does not translate.
 static REPLACED: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 static UNTRANSLATED: AtomicU64 = AtomicU64::new(0);
-/// Programs replaced without a translation (an interface from the layout and the file).
+/// programs replaced without a translation (an interface from the layout and the file).
 static WITHOUT: AtomicU64 = AtomicU64::new(0);
 
-/// The programs whose replacement in use picks structures from the view heap, by hash.
+/// the programs whose replacement in use picks structures from the view heap, by hash.
 static HEAP: std::sync::Mutex<Vec<ReplacementHash>> = std::sync::Mutex::new(Vec::new());
 
-/// What `<hash>.<stage>.interface` declares, one per line (`#` begins a comment):
+/// what `<hash>.<stage>.interface` declares, one per line (`#` begins a comment):
 /// - `user <index> group-base`: user-data dword `index` is the number of the first thread
 ///   group in x (`USER_GROUP_BASE`), which a dispatch in parts sets;
 /// - `strides`: the root SRV `t<SLOT_STRIDES> space1`, the stride table of the view heap's
@@ -394,7 +394,7 @@ static HEAP: std::sync::Mutex<Vec<ReplacementHash>> = std::sync::Mutex::new(Vec:
 ///   console's four sampler words in hex (a comparison sampler with `compare`), `n` from 0
 ///   without gaps.
 ///
-/// The rest of the interface is the console layout's (see [`without_translation`]).
+/// the rest of the interface is the console layout's (see [`without_translation`]).
 #[derive(Debug, Clone, Default)]
 struct Interface {
     group_base: Option<u32>,
@@ -402,14 +402,14 @@ struct Interface {
     samplers: Vec<([u32; 4], bool)>,
 }
 
-/// The usable file for program `hash` of `stage`.
+/// the usable file for program `hash` of `stage`.
 fn file(hash: &str, stage: &str) -> Option<&'static File> {
     let stage = STAGES.iter().find(|s| s.0 == stage)?.0;
     let key = (ReplacementHash::parse(hash)?, stage);
     files().active(key, crate::host::shadow_od())
 }
 
-/// Reads the folder, once. Called at the start of `morfin run` and
+/// reads the folder, once. called at the start of `morfin run` and
 /// `translate`, before any program is translated; each stops on the error,
 /// which names the folders looked for.
 pub fn open() -> Result<(), String> {
@@ -419,8 +419,8 @@ pub fn open() -> Result<(), String> {
     }).as_ref().map(|_| ()).map_err(Clone::clone)
 }
 
-// The launcher sets MORFIN_SHADER_REPLACE even for the default folder.
-// Compare resolved paths so relative paths and junctions behave identically.
+// the launcher sets MORFIN_SHADER_REPLACE even for the default folder.
+// compare resolved paths so relative paths and junctions behave identically.
 fn bundled_dir(dir: &Path) -> bool {
     if std::env::var_os("MORFIN_SHADER_REPLACE").is_none() {
         return true;
@@ -430,12 +430,12 @@ fn bundled_dir(dir: &Path) -> bool {
     dir.canonicalize().is_ok_and(|path| path == default)
 }
 
-/// The usable files, read by [`open`] at the start.
+/// the usable files, read by [`open`] at the start.
 fn files() -> &'static Replacements {
     FOLDER.get().and_then(|f| f.as_ref().ok()).expect("shader_replace::open succeeded at the start")
 }
 
-/// A deterministic digest of every active shader replacement (bytes, `.views`,
+/// a deterministic digest of every active shader replacement (bytes, `.views`,
 /// and `.interface`), for the pipeline warm manifest (`pipeline::manifest`).
 pub(crate) fn identity() -> [u8; 32] {
     match FOLDER.get() {
@@ -449,8 +449,8 @@ impl Replacements {
         key == SHADOW && guarded && self.files.get(&key).is_some_and(|base| !structured_shadow(&base.bytes))
     }
 
-    /// All lookups (including untranslated programs) and the warm manifest
-    /// must agree. A missing or refused sidecar never falls back to -O3.
+    /// all lookups (including untranslated programs) and the warm manifest
+    /// must agree. a missing or refused sidecar never falls back to -O3.
     fn active(&self, key: ReplacementKey, use_od: bool) -> Option<&File> {
         let base = self.files.get(&key)?;
         if base.uses_promoted_bindings() && !morfin_host_shader::emit::promote_bindings_enabled() {
@@ -491,8 +491,8 @@ impl Replacements {
 
     fn identity(&self, use_od: bool) -> [u8; 32] {
         let mut hash = blake3::Hasher::new();
-        // A replacement for another adapter must not change even the file
-        // count. A missing required sidecar still needs its refusal marker.
+        // a replacement for another adapter must not change even the file
+        // count. a missing required sidecar still needs its refusal marker.
         let mut selected = Vec::with_capacity(self.files.len());
         for &key in self.files.keys() {
             let file = self.active(key, use_od);
@@ -569,7 +569,7 @@ impl Replacements {
     }
 }
 
-/// The replacements' folder: `MORFIN_SHADER_REPLACE` when set, else the
+/// the replacements' folder: `MORFIN_SHADER_REPLACE` when set, else the
 /// first that exists of `<executable's folder>\shader-replace` and
 /// `<executable's folder>\..\..\shader-replace`.
 fn folder() -> Result<PathBuf, String> {
@@ -592,7 +592,7 @@ fn folder() -> Result<PathBuf, String> {
 
 include!("retired_shaders.rs");
 
-/// Whether `name` (`<hash>.<stage>.<extension>`) belongs to a retired replacement.
+/// whether `name` (`<hash>.<stage>.<extension>`) belongs to a retired replacement.
 fn retired(name: &str) -> bool {
     RETIRED.iter().any(|r| name.strip_prefix(r).is_some_and(|rest| rest.starts_with('.')))
 }
@@ -656,7 +656,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
                     Ok(())
                 }
                 Err(why) => {
-                    // The container was written to trace these views: without them it is not used.
+                    // the container was written to trace these views: without them it is not used.
                     let name = files.remove(&key).map(|f| f.path.display().to_string()).unwrap_or_default();
                     Err(format!("{why}; the replacement {name} beside it is not used"))
                 }
@@ -820,7 +820,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
     Ok(Replacements { files, shadow_od: OnceLock::new() })
 }
 
-/// The (hash, stage name, stage) a file of the folder is for, by its name:
+/// the (hash, stage name, stage) a file of the folder is for, by its name:
 /// `<16 lower-case hex digits>.<stage><suffix>`.
 fn key(name: &str, suffix: &str) -> Option<(ReplacementHash, &'static str, ShaderKind)> {
     let (hash, stage) = name.strip_suffix(suffix)?.split_once('.')?;
@@ -828,12 +828,12 @@ fn key(name: &str, suffix: &str) -> Option<(ReplacementHash, &'static str, Shade
     STAGES.iter().find(|s| s.0 == stage).map(|s| (hash, s.0, s.1))
 }
 
-/// The structure views a `.views` file declares: one per line, `<k> <root
+/// the structure views a `.views` file declares: one per line, `<k> <root
 /// parameter> <dword>` (decimal; `#` begins a comment), `k` below
 /// `RTAS_VIEWS` and each at most once, the dword a multiple of 8 (a view
 /// descriptor is 32 bytes), optionally followed by the word `positions`
 /// ([`View`]); and a line `heap` for a replacement that also picks
-/// structures from the view heap. Whether it has that line.
+/// structures from the view heap. whether it has that line.
 fn views(path: &Path) -> Result<(Vec<View>, bool), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("unreadable: {e}"))?;
     let mut views: Vec<View> = Vec::new();
@@ -880,7 +880,7 @@ fn views(path: &Path) -> Result<(Vec<View>, bool), String> {
     Ok((views, heap))
 }
 
-/// Native root CBVs a `.cbvs` sidecar declares: one per line,
+/// native root CBVs a `.cbvs` sidecar declares: one per line,
 /// `<b_reg> <table_root_slot> <entry_index>` (decimal; `#` begins a comment),
 /// `b_reg >= PROMOTED_CBV_BASE` and each at most once.
 fn read_cbvs(path: &Path) -> Result<Vec<(u8, u8, u32)>, String> {
@@ -920,7 +920,7 @@ fn cbvs_of(text: &str) -> Result<Vec<(u8, u8, u32)>, String> {
     Ok(out)
 }
 
-/// Native root SRVs a `.srvs` sidecar declares:
+/// native root SRVs a `.srvs` sidecar declares:
 /// - `shift <user_data_dword>` (required once; holds packed 2-bit 4-byte biases);
 /// - `<t_reg> <table_root_slot> <entry_index> <max_bytes>` (decimal; `#` begins a comment),
 ///   `t_reg` in `PROMOTED_SRV_BASE..PROMOTED_SRV_BASE + 16`, `max_bytes` in `16..=65536`.
@@ -985,7 +985,7 @@ fn srvs_of(text: &str) -> Result<(u32, Vec<(u8, u8, u32, u32)>), String> {
     Ok((shift, out))
 }
 
-/// Tier-3 1-DWORD descriptor-table SRVs a `.tsrvs` sidecar declares (`space2`).
+/// tier-3 1-DWORD descriptor-table SRVs a `.tsrvs` sidecar declares (`space2`).
 fn read_tsrvs(path: &Path) -> Result<(Option<u32>, Vec<(u8, u8, u32, u8)>), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("unreadable: {e}"))?;
     tsrvs_of(&text)
@@ -1101,7 +1101,7 @@ fn tuavs_of(text: &str) -> Result<Vec<(u8, u8, u32, u8)>, String> {
     Ok(out)
 }
 
-/// What an `.interface` file declares ([`Interface`]).
+/// what an `.interface` file declares ([`Interface`]).
 fn read_interface(path: &Path) -> Result<Interface, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("unreadable: {e}"))?;
     let mut f = Interface::default();
@@ -1147,10 +1147,10 @@ fn read_interface(path: &Path) -> Result<Interface, String> {
     Ok(f)
 }
 
-/// A file of the folder: its key (hash, stage) and contents, or why it is
+/// a file of the folder: its key (hash, stage) and contents, or why it is
 /// refused.
 fn load(path: &Path) -> Result<(ReplacementKey, File), String> {
-    // The guarded variant is loaded lazily after adapter selection.
+    // the guarded variant is loaded lazily after adapter selection.
     load_file(path, path.parent().and_then(Path::parent).is_some_and(bundled_dir))
 }
 
@@ -1201,7 +1201,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
     Ok(((hash, stage), file))
 }
 
-/// The resources a container binds by register (`PSV0`: the runtime
+/// the resources a container binds by register (`PSV0`: the runtime
 /// info's size and the info, the resource count, the record size, the
 /// records, each starting type, space, lower and upper register, from
 /// version 1 (24-byte records) then the resource kind and flags).
@@ -1235,12 +1235,12 @@ fn bindings(c: &Container) -> Result<Vec<Binding>, String> {
         .collect()
 }
 
-/// Whether the host's root signature declares register `register` of
+/// whether the host's root signature declares register `register` of
 /// binding `b`'s kind for a stage translated as `host`
 /// (`pipeline::host::HostPipeline::new`): user data as root constants at
 /// `b0 space0`, root views at `b/t/u<root parameter> space1` (SRVs and UAVs
 /// are raw views or, the layer's own, root descriptors), immediate samplers
-/// at `s<n> space0`. A structure binds only at a host structure's slot
+/// at `s<n> space0`. a structure binds only at a host structure's slot
 /// (`t<SLOT_RTAS + k>`), and nothing else does.
 fn declared(host: &HostShader, b: &Binding, register: u32) -> bool {
     let root = |slots: &[u8]| b.space == ROOT_CBV_SPACE && u8::try_from(register).is_ok_and(|r| slots.contains(&r));
@@ -1259,7 +1259,7 @@ fn declared(host: &HostShader, b: &Binding, register: u32) -> bool {
             (root(&host.root_srvs) && u8::try_from(register).is_ok_and(is_rtas_slot) == b.structure())
                 || table(&host.promoted_table_srvs)
         }
-        // A typed UAV: a promoted table UAV (`.tuavs`), at its register.
+        // a typed UAV: a promoted table UAV (`.tuavs`), at its register.
         6 => table(&host.promoted_table_uavs),
         7 => root(&host.root_uavs),
         1 => b.space == SAMPLER_SPACE && (register as usize) < host.static_samplers.len(),
@@ -1267,7 +1267,7 @@ fn declared(host: &HostShader, b: &Binding, register: u32) -> bool {
     }
 }
 
-/// What the host declares for a stage translated as `host`, for the log.
+/// what the host declares for a stage translated as `host`, for the log.
 fn interface(host: &HostShader) -> String {
     let slots = |s: &[u8]| s.iter().map(u8::to_string).collect::<Vec<_>>().join(",");
     let user = host
@@ -1289,7 +1289,7 @@ fn interface(host: &HostShader) -> String {
     )
 }
 
-/// The declared structure views, for the log: `t<slot>=<root parameter>/<dword>`, and
+/// the declared structure views, for the log: `t<slot>=<root parameter>/<dword>`, and
 /// `+positions` for one declared with them.
 fn views_text(views: &[View]) -> String {
     if views.is_empty() {
@@ -1309,7 +1309,7 @@ fn views_text(views: &[View]) -> String {
         .join(" ")
 }
 
-/// Whether a container binds the positions' pool (`u<SLOT_POOL> space1`).
+/// whether a container binds the positions' pool (`u<SLOT_POOL> space1`).
 fn reads_positions(file: &File) -> bool {
     file.bindings.iter().any(|b| {
         b.kind == 7 && b.space == ROOT_CBV_SPACE && (b.lower..=b.upper).contains(&u32::from(crate::rt::SLOT_POOL))
@@ -1326,7 +1326,7 @@ fn fnv1(bytes: &[u8]) -> u64 {
 /// substituted walk declares them (`emit::sites`): root SRV `SLOT_RTAS + k`,
 /// and a user-data dword of kind `USER_RTAS + k` naming the view's table and
 /// dword, at the first dword after the translation's last (so the root
-/// constants, `user_data_dwords`, cover it). A view the translation already
+/// constants, `user_data_dwords`, cover it). a view the translation already
 /// declares must be declared at the same place; why not otherwise.
 fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
     let mut with = host.clone();
@@ -1359,9 +1359,9 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
     Ok(with)
 }
 
-/// Puts the replacement for program `hash` of `stage`, if the folder has a
+/// puts the replacement for program `hash` of `stage`, if the folder has a
 /// usable one, in place of `host`'s code, with the structure views it
-/// declares added to the interface. The file's path when it did.
+/// declares added to the interface. the file's path when it did.
 pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
     let file = file(hash, stage)?;
     let mut with = match with_views(host, &file.views) {
@@ -1377,9 +1377,9 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
             return None;
         }
     };
-    // Hand-written replacements read table CBVs/SRVs through `t252` (`SLOT_TABLES`)
+    // hand-written replacements read table CBVs/SRVs through `t252` (`SLOT_TABLES`)
     // and view shifts through `t253` (`SLOT_SHIFTS`), not promoted root CBVs/SRVs or
-    // packed shifts. Normalize `with` BEFORE validating replacement bindings so
+    // packed shifts. normalize `with` BEFORE validating replacement bindings so
     // stock `.dxil` replacements are never refused on promoted caches.
     let had_abi_opt = !with.promoted_cbvs.is_empty()
         || !with.promoted_srvs.is_empty()
@@ -1488,11 +1488,11 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
     }
     *host = with;
     host.dxil = file.bytes.clone();
-    // The replacement's own code says how it reads its views: no place is
+    // the replacement's own code says how it reads its views: no place is
     // shown an unsigned twin for it (`crate::halves`).
     host.half_views.clear();
     host.half_accesses = 0;
-    // And it takes every entry of its tables as a view's slot alone: none
+    // and it takes every entry of its tables as a view's slot alone: none
     // is named by its bytes' place for it
     // (`morfin_host_shader::emit::BYTES_IN_HEAP`).
     host.slot_views = host
@@ -1530,19 +1530,19 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
     Some(&file.path)
 }
 
-/// Whether the folder has a usable replacement for program `hash` of `stage`.
+/// whether the folder has a usable replacement for program `hash` of `stage`.
 pub fn has(hash: &str, stage: &str) -> bool {
     file(hash, stage).is_some()
 }
 
-/// Program `hash` of `stage` does not translate: said if the folder has a
+/// program `hash` of `stage` does not translate: said if the folder has a
 /// replacement for it, which then is not used.
 pub fn untranslated(hash: &str, stage: &str) {
     let Some(file) = file(hash, stage) else {
         return;
     };
     if file.interface.is_some() {
-        // Its interface from the layout was refused: said there.
+        // its interface from the layout was refused: said there.
         return;
     }
     UNTRANSLATED.fetch_add(1, Relaxed);
@@ -1555,9 +1555,9 @@ pub fn untranslated(hash: &str, stage: &str) {
     );
 }
 
-/// For program `hash` of `stage`, which does not translate, the interface
+/// for program `hash` of `stage`, which does not translate, the interface
 /// its replacement's `.interface` file asks for, if the folder has both: what
-/// [`apply`] then puts the replacement in. Made from the console layout
+/// [`apply`] then puts the replacement in. made from the console layout
 /// `native`, as the translation binds the same parameters:
 /// - user data for each `Constants` and `Table` parameter: dword `d` of the
 ///   parameter at index `user_data + d` (a parameter's ranges share it);
@@ -1567,7 +1567,7 @@ pub fn untranslated(hash: &str, stage: &str) {
 ///   root UAV gets no bias dword: the replacement reads it from its start);
 /// - what the file adds ([`Interface`]).
 ///
-/// A program with a spilled user-data table is refused (its parameters'
+/// a program with a spilled user-data table is refused (its parameters'
 /// dwords are not where the layout says), as is a layout parameter of another
 /// kind.
 pub fn without_translation(hash: &str, stage: &str, native: &NativeProgram) -> Option<HostShader> {
@@ -1640,7 +1640,7 @@ pub fn without_translation(hash: &str, stage: &str, native: &NativeProgram) -> O
     if f.strides {
         host.root_srvs.push(SLOT_STRIDES);
     }
-    // The bytes each raw buffer view of the heap begins early by, as the
+    // the bytes each raw buffer view of the heap begins early by, as the
     // translation binds them for a program that reads views from tables or
     // the heap.
     if views_in_tables || f.strides {
@@ -1673,19 +1673,19 @@ pub fn without_translation(hash: &str, stage: &str, native: &NativeProgram) -> O
     Some(host)
 }
 
-/// Whether the replacement in use for program `hash` picks structures from
+/// whether the replacement in use for program `hash` picks structures from
 /// the view heap (its `.views` file's `heap` line).
 pub fn heap_structures(hash: &str) -> bool {
     ReplacementHash::parse(hash).is_some_and(|hash| HEAP.lock().unwrap_or_else(|e| e.into_inner()).contains(&hash))
 }
 
-/// Programs replaced, files refused and files for programs that do not
+/// programs replaced, files refused and files for programs that do not
 /// translate (and have no interface of their own), since the start.
 pub fn counts() -> [u64; 3] {
     [REPLACED.load(Relaxed), REFUSED.load(Relaxed), UNTRANSLATED.load(Relaxed)]
 }
 
-/// The diagnostics report's line.
+/// the diagnostics report's line.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report() {
     let [replaced, refused, untranslated] = counts();
@@ -1752,7 +1752,7 @@ mod tests {
         assert!(file.views.is_empty() && !file.heap && file.interface.is_none());
     }
 
-    // Packaging checks file names and digests. Also run both actual files
+    // packaging checks file names and digests. also run both actual files
     // through the runtime parser and selector for the system in #894.
     #[test]
     #[ignore = "requires the unpacked Windows release from scripts/build-release.ps1"]
@@ -1769,8 +1769,8 @@ mod tests {
         let guarded = replacements.active(SHADOW, selected(1692));
         let normal = replacements.active(SHADOW, selected(2147)).expect("load standard shader");
         assert_eq!(normal.path, dir.join(name));
-        // Pin both DXC 1.8.2502.11 release fixtures independently of the
-        // selection logic. A stale allowlist must fail the structured case.
+        // pin both DXC 1.8.2502.11 release fixtures independently of the
+        // selection logic. a stale allowlist must fail the structured case.
         match normal.bytes.len() {
             40_636 => {
                 assert_eq!(normal.bytes[4..20], 0x81e6d9bcb4e0885803ea1292e87484a3u128.to_be_bytes());
@@ -1780,7 +1780,7 @@ mod tests {
             }
             173_416 => {
                 assert_eq!(normal.bytes[4..20], 0xdb878502998aab18dab0af2f90bd33b4u128.to_be_bytes());
-                // v0.6.3 shipped the flat shader without a sidecar. Exercise
+                // v0.6.3 shipped the flat shader without a sidecar. exercise
                 // both that layout and the later guarded package.
                 let sidecar = dir.join("nvidia-od").join(name);
                 if sidecar.try_exists().unwrap() {
@@ -2082,7 +2082,7 @@ mod tests {
         let mut promoted_file = make_file("2dc364df5d3278b8.compute.dxil", vec![(128, 0, 0)], Vec::new());
         let plain_file = make_file("1111222233334444.compute.dxil", Vec::new(), Vec::new());
         let tuav_file = make_file("2dc364df5d3278b8.compute.dxil", Vec::new(), vec![(0, 1, 16, 2)]);
-        // A nonempty sidecar covering only the first register is still incomplete.
+        // a nonempty sidecar covering only the first register is still incomplete.
         promoted_file.bindings.push(super::Binding { kind: 2, space: 1, lower: 128, upper: 129, resource_kind: None });
         assert!(promoted_file.missing_promotion().is_some());
         promoted_file.cbvs.push((129, 0, 1));
@@ -2095,19 +2095,19 @@ mod tests {
             files: std::collections::HashMap::from([(promoted_key, promoted_file), (plain_key, plain_file)]),
             shadow_od: OnceLock::new(),
         };
-        // With promotions disabled on this thread, the promoted replacement is cleanly
+        // with promotions disabled on this thread, the promoted replacement is cleanly
         // bypassed (`None`, zero refusals) while non-promoted replacements stay active.
         morfin_host_shader::emit::with_promote_cbvs_disabled(|| {
             assert!(folder.active(promoted_key, false).is_none());
             assert!(folder.active(plain_key, false).is_some());
         });
-        // With promotions enabled (unless `MORFIN_PROMOTE_BINDINGS=0` in process env), active matches flag.
+        // with promotions enabled (unless `MORFIN_PROMOTE_BINDINGS=0` in process env), active matches flag.
         assert_eq!(
             folder.active(promoted_key, false).is_some(),
             morfin_host_shader::emit::promote_bindings_enabled()
         );
 
-        // Validate all 16 sidecar files for the 4 promoted replacements in `shaders/replace/`.
+        // validate all 16 sidecar files for the 4 promoted replacements in `shaders/replace/`.
         let replace_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace");
         for hash in ["2dc364df5d3278b8", "34fb51b8a0312e82", "940c2635dc1312f4", "f0c91b4d2578f5bf"] {
             let cbvs = super::read_cbvs(&replace_dir.join(format!("{hash}.compute.cbvs")))

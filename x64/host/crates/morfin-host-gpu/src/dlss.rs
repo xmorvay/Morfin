@@ -1,20 +1,20 @@
 //! NVIDIA DLSS or AMD FSR in place of the title's FidelityFX upscaler
 //! (on by default; `MORFIN_UPSCALER=off` leaves the title as it is).
 //!
-//! The title calls FidelityFX through four imports of
+//! the title calls FidelityFX through four imports of
 //! `amd_fidelityfx_loader_xbox.dll`; `apps/morfin-host` puts [`create_context`],
 //! [`destroy_context`], [`query`] and [`dispatch`] in their slots, so the
-//! console's FidelityFX code never runs. The descriptions are FidelityFX's
+//! console's FidelityFX code never runs. the descriptions are FidelityFX's
 //! public API (`ffx_api.h`, `ffx_upscale.h`): a context is an object of
 //! ours, made for DLSS or for FSR ([`crate::fsr`]) as the upscaler taken
-//! when the title makes it. On a DLSS context the jitter queries are
+//! when the title makes it. on a DLSS context the jitter queries are
 //! answered as FSR answers them, and a dispatch is a DLSS evaluation
 //! recorded into the title's host list where the dispatch stands; on an
-//! FSR context both are AMD's runtime's. The title picks the FidelityFX path
+//! FSR context both are AMD's runtime's. the title picks the FidelityFX path
 //! only on a Series S; `apps/morfin-host` detours its pick, after [`prepare`]
 //! or [`crate::fsr::prepare`] said one of the two is ready.
 //!
-//! Which upscaler answers (the title's own, DLSS or FSR), and at what part
+//! which upscaler answers (the title's own, DLSS or FSR), and at what part
 //! of the output size the title renders for DLSS or FSR, is asked for at any
 //! time ([`ask_upscaler`], [`ask_scale`]: the layer's settings) and taken up
 //! where the title takes up its own
@@ -23,23 +23,23 @@
 //! asks for anew: every reset
 //! destroys the title's FidelityFX context and makes it again (its callback
 //! 18, "FidelityFX upscaler (FSR)"), so a change between DLSS and FSR is
-//! a context of the other kind. The reset's
+//! a context of the other kind. the reset's
 //! callback that sets those sizes is detoured ([`resetting`]) and what is
 //! asked is taken there, so every size the reset reads is the new one and
 //! none read before it is; outside a reset the title is answered as it was
-//! at the last. A change asks the title for the reset by the request its
+//! at the last. a change asks the title for the reset by the request its
 //! own settings raise, on the title's render thread as it begins a frame
-//! ([`render_frame_begins`]). The thread matters: the render thread tests
+//! ([`render_frame_begins`]). the thread matters: the render thread tests
 //! the request twice at a frame's end, before and after it lets the update
-//! thread go on. A reset found at the first test runs while the update
+//! thread go on. a reset found at the first test runs while the update
 //! thread waits; one found only at the second runs while the update thread
 //! builds the next frame, which is then recorded with pointers the reset
-//! freed (the cascade shadows' shader instance, for one). Raised on the
+//! freed (the cascade shadows' shader instance, for one). raised on the
 //! render thread at its frame's begin, the request is there at the first test.
 //!
 //! NGX is called by function pointer from the driver's core library
 //! (`_nvngx.dll`), not linked: nothing of NVIDIA's is part of this program.
-//! Its parameter maps are a C++ interface, called through its table of
+//! its parameter maps are a C++ interface, called through its table of
 //! virtual functions, whose layout is checked at start ([`Layout`]).
 
 use std::ffi::c_void;
@@ -56,7 +56,7 @@ use crate::object::This;
 mod bias_mask;
 pub mod nr;
 
-/// The title's upscaler is answered by DLSS or FSR where the host has one
+/// the title's upscaler is answered by DLSS or FSR where the host has one
 /// (checked when the title loads; with neither, the title keeps its own).
 /// `MORFIN_UPSCALER=off` leaves the title's own, unhooked.
 pub fn wanted() -> bool {
@@ -64,44 +64,44 @@ pub fn wanted() -> bool {
     *ON.get_or_init(|| std::env::var("MORFIN_UPSCALER").map_or(true, |v| !v.trim().eq_ignore_ascii_case("off")))
 }
 
-/// The upscalers: the title's own (TAA2), DLSS, FSR, XeSS.
+/// the upscalers: the title's own (TAA2), DLSS, FSR, XeSS.
 pub const OWN: u32 = 0;
 pub const DLSS: u32 = 1;
 pub const FSR: u32 = 2;
 pub const XESS: u32 = 3;
-/// Asked for: the default ([`ask_upscaler`]).
+/// asked for: the default ([`ask_upscaler`]).
 const DEFAULT: u32 = u32::MAX;
 
-/// What is asked for: the upscaler, and the render size as a part of the
+/// what is asked for: the upscaler, and the render size as a part of the
 /// output size (an `f32`'s bits, or DEFAULT to follow the console).
 static ASKED_UPSCALER: AtomicU32 = AtomicU32::new(DEFAULT);
 static ASKED_SCALE: AtomicU32 = AtomicU32::new(DEFAULT);
 
-/// What the title is answered with: the scale's bits, the upscaler above
+/// what the title is answered with: the scale's bits, the upscaler above
 /// them ([`UPSCALER_SHIFT`]); nothing until the title first asks.
 static TAKEN: AtomicU64 = AtomicU64::new(NOT_TAKEN);
 const NOT_TAKEN: u64 = u64::MAX;
 const UPSCALER_SHIFT: u32 = 32;
 
-/// Why DLSS, FSR and XeSS, by their number less one, cannot answer in this run.
+/// why DLSS, FSR and XeSS, by their number less one, cannot answer in this run.
 static MISSING: [OnceLock<String>; 3] = [const { OnceLock::new() }; 3];
 
-/// The title's request for its frame reset (`g_frame_reset_request`, a
+/// the title's request for its frame reset (`g_frame_reset_request`, a
 /// byte), as an address; 0 where the reset is not hooked, and what is asked
 /// later than the start is then for the next start.
 static RESET_REQUEST: AtomicUsize = AtomicUsize::new(0);
 
-/// The title's render thread tells its frames' begins
+/// the title's render thread tells its frames' begins
 /// ([`render_frame_begins`]); without them the request is not raised.
 static RENDER_THREAD: AtomicBool = AtomicBool::new(false);
 
-/// Why neither DLSS nor FSR answers in this run, where neither can.
+/// why neither DLSS nor FSR answers in this run, where neither can.
 static NOT_USED: OnceLock<String> = OnceLock::new();
 
-/// Tile edge used by the title's spatial filters and sixteenth-size targets.
+/// tile edge used by the title's spatial filters and sixteenth-size targets.
 const GRID: i32 = 16;
 
-/// Whether `upscaler` can answer in this run.
+/// whether `upscaler` can answer in this run.
 fn ready(upscaler: u32) -> bool {
     match upscaler {
         DLSS => NGX.get().is_some(),
@@ -120,19 +120,19 @@ pub(crate) fn name(upscaler: u32) -> &'static str {
     }
 }
 
-/// The upscaler of what is asked or taken.
+/// the upscaler of what is asked or taken.
 fn upscaler_of(taken: u64) -> u32 {
     (taken >> UPSCALER_SHIFT) as u32
 }
 
-/// The upscaler asked for, as it can answer: the default is DLSS where it
+/// the upscaler asked for, as it can answer: the default is DLSS where it
 /// is ready, else FSR where it is, else the title's own; one asked that is
 /// not ready leaves the title's own ([`status`] says why).
 fn asked_upscaler() -> u32 {
     resolve_upscaler(ASKED_UPSCALER.load(Relaxed), ready)
 }
 
-/// The backend Auto would use with the runtimes already prepared for this run.
+/// the backend Auto would use with the runtimes already prepared for this run.
 pub fn default_upscaler() -> u32 {
     evidence_upscaler(None, false)
 }
@@ -155,7 +155,7 @@ fn evidence_resolves_auto_and_explicit_backends_like_play() {
     assert_eq!(resolve_upscaler(OWN, |_| true), OWN);
 }
 
-// Play has already probed the runtimes. Full only needs to probe the
+// play has already probed the runtimes. full only needs to probe the
 // requested candidates, once, after offline preparation has finished.
 pub(crate) fn evidence_upscaler(requested: Option<u32>, offline: bool) -> u32 {
     if !wanted() || NOT_USED.get().is_some() {
@@ -170,12 +170,12 @@ pub(crate) fn evidence_upscaler(requested: Option<u32>, offline: bool) -> u32 {
     })
 }
 
-/// The settled output, only after the host has enlarged the write-combined
+/// the settled output, only after the host has enlarged the write-combined
 /// heap and alias pool and checked the back-buffer budget for this size.
-/// Missing hooks, a partial patch or an unknown build leave this unset.
+/// missing hooks, a partial patch or an unknown build leave this unset.
 static BUDGETED_OUTPUT: OnceLock<(u32, u32)> = OnceLock::new();
 
-/// Called once by the host's first settings apply after all budget patches succeed.
+/// called once by the host's first settings apply after all budget patches succeed.
 pub fn render_pools_ready(width: u32, height: u32) {
     if BUDGETED_OUTPUT.set((width, height)).is_ok()
         && TAKEN.load(Relaxed) == NOT_TAKEN && SIZES.load(Relaxed) == 0
@@ -187,26 +187,26 @@ pub fn render_pools_ready(width: u32, height: u32) {
 }
 
 /// Series S needs the enlarged pools even when the output is a stock size.
-/// Limit native mode to the output presets through 1440p.
+/// limit native mode to the output presets through 1440p.
 fn native_allowed(console: Console, upscaler: u32, output: Option<(u32, u32)>) -> bool {
     console == Console::SeriesX
         || (upscaler == DLSS
             && matches!(output, Some((1280, 720 | 800) | (1664, 936) | (1680, 1050) | (1920, 1080 | 1200) | (2560, 1440))))
 }
 
-/// The same decision for F10 and the next frame reset, including Auto's
+/// the same decision for F10 and the next frame reset, including Auto's
 /// actual backend and the output the title settled on.
 pub fn native_available() -> bool {
     let backend = if NOT_USED.get().is_some() { OWN } else { asked_upscaler() };
     native_allowed(crate::console::current(), backend, BUDGETED_OUTPUT.get().copied())
 }
 
-// Keep the previous Series S guard for custom near-native scales. Only
+// keep the previous Series S guard for custom near-native scales. only
 // exactly 1.0 opts into DLAA, including MORFIN_UPSCALER_SCALE overrides.
 const NATIVE: f32 = 0.98;
 const QUALITY: f32 = 2.0 / 3.0;
 
-/// The host upscaler's Auto choice, shared with the F10 value label.
+/// the host upscaler's Auto choice, shared with the F10 value label.
 pub const fn default_scale(console: Console) -> f32 {
     match console {
         Console::SeriesS => QUALITY,
@@ -222,7 +222,7 @@ fn resolved_scale(scale: f32, console: Console, upscaler: u32, output: Option<(u
 }
 
 fn request_for(console: Console, upscaler: u32, requested: u32, output: Option<(u32, u32)>) -> u64 {
-    // No host scale applies to TAAU. Changing a dormant preference must
+    // no host scale applies to TAAU. changing a dormant preference must
     // not trigger a frame reset while the title handles upscaling.
     if upscaler == OWN {
         return 0;
@@ -244,8 +244,8 @@ fn native_fallback(taken: u64) -> bool {
         && f32::from_bits(taken as u32) == QUALITY
 }
 
-/// Asks for an upscaler: [`OWN`], [`DLSS`] or [`FSR`]; `None` (or any other
-/// number) for the default. From any thread, taken at the title's frame
+/// asks for an upscaler: [`OWN`], [`DLSS`] or [`FSR`]; `None` (or any other
+/// number) for the default. from any thread, taken at the title's frame
 /// reset (module comment).
 pub fn ask_upscaler(which: Option<u32>) {
     let which = which.filter(|w| matches!(*w, OWN | DLSS | FSR | XESS)).unwrap_or(DEFAULT);
@@ -260,35 +260,35 @@ pub fn missing(upscaler: u32, why: &str) {
     }
 }
 
-/// Asks for a render size of `scale` of the output size (see
+/// asks for a render size of `scale` of the output size (see
 /// [`render_size`]); from any thread, taken at the title's frame
-/// reset. None follows the console, including after an F10 reset.
+/// reset. none follows the console, including after an F10 reset.
 pub fn ask_scale(scale: Option<f64>) {
     ASKED_SCALE.store(scale.map_or(DEFAULT, |value| (value as f32).to_bits()), Relaxed);
 }
 
-/// The title's frame reset is hooked ([`resetting`] is called from it) and
+/// the title's frame reset is hooked ([`resetting`] is called from it) and
 /// its request is the byte at `request`.
 pub fn reset_hooked(request: usize) {
     RESET_REQUEST.store(request, Relaxed);
-    // Both upscaler hooks are installed and the title has not started.
+    // both upscaler hooks are installed and the title has not started.
     if let Some(scale) = dlss_mip_scale(selection(), None) {
         crate::mip_bias::set_scale(Some(scale));
     }
 }
 
-/// The begin of the render thread's frames is hooked
+/// the begin of the render thread's frames is hooked
 /// ([`render_frame_begins`] is called from it).
 pub fn render_thread_hooked() {
     RENDER_THREAD.store(true, Relaxed);
 }
 
-/// Neither DLSS nor FSR can answer in this run: why, for [`status`].
+/// neither DLSS nor FSR can answer in this run: why, for [`status`].
 pub fn not_used(why: &str) {
     let _ = NOT_USED.set(why.to_owned());
 }
 
-/// What is asked for is taken while the title runs.
+/// what is asked for is taken while the title runs.
 pub fn live() -> bool {
     NOT_USED.get().is_none() && RESET_REQUEST.load(Relaxed) != 0 && RENDER_THREAD.load(Relaxed)
 }
@@ -301,7 +301,7 @@ fn unavailable(asked: u32, why: &str, missing: &[OnceLock<String>]) -> String {
     }
 }
 
-/// For the settings menu: how the upscaler stands against what was asked
+/// for the settings menu: how the upscaler stands against what was asked
 /// for: which answers (and FSR's version), why one asked is not there, or
 /// when what is asked is taken; empty with nothing to say.
 pub fn status() -> String {
@@ -331,7 +331,7 @@ pub fn status() -> String {
     said.join(" ")
 }
 
-/// What the title is answered with: at its first question what is asked,
+/// what the title is answered with: at its first question what is asked,
 /// from then on what its last frame reset took ([`resetting`]).
 fn taken() -> u64 {
     let asked = asked_for();
@@ -341,7 +341,7 @@ fn taken() -> u64 {
     }
 }
 
-/// The title's render thread begins a frame: while what is asked is not
+/// the title's render thread begins a frame: while what is asked is not
 /// what the title was answered with, its request for the frame reset is
 /// raised, here and on this thread so that the frame's end finds it at its
 /// first test (module comment), and at every frame until the reset has
@@ -357,7 +357,7 @@ pub fn render_frame_begins() {
     }
 }
 
-/// The upscaler that answers as the title was last told, or as asked
+/// the upscaler that answers as the title was last told, or as asked
 /// before it was told anything (for the settings menu): [`OWN`], [`DLSS`]
 /// or [`FSR`].
 pub(crate) fn upscaler() -> u32 {
@@ -377,8 +377,8 @@ pub(crate) fn on() -> bool {
     upscaler() != OWN
 }
 
-// Tequila 94e3ef8: the first samplers can precede the first dispatch.
-// Use only the selected, available DLSS backend and replace the provisional
+// tequila 94e3ef8: the first samplers can precede the first dispatch.
+// use only the selected, available DLSS backend and replace the provisional
 // scale as soon as the title sizes its targets (including tile rounding).
 fn dlss_mip_scale(selected: u64, measured: Option<f32>) -> Option<f32> {
     (upscaler_of(selected) == DLSS)
@@ -386,7 +386,7 @@ fn dlss_mip_scale(selected: u64, measured: Option<f32>) -> Option<f32> {
         .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
 }
 
-/// The title's frame reset is about to set its output and render size, the
+/// the title's frame reset is about to set its output and render size, the
 /// first thing it makes again: what is asked is taken from here on.
 pub fn resetting() {
     SIZES.store(0, Relaxed);
@@ -411,12 +411,12 @@ pub fn answers() -> bool {
     NOT_USED.get().is_none() && upscaler_of(taken()) != OWN
 }
 
-/// Ask the title for the active image size before it builds its render targets.
+/// ask the title for the active image size before it builds its render targets.
 /// NGX receives the actual dispatch rectangle, independent of context capacity.
 pub fn render_size(width: i32, height: i32) -> (i32, i32) {
     let selected = taken();
     let mut scale = f32::from_bits(selected as u32);
-    // Check the hook arguments too: a changed or substituted output must
+    // check the hook arguments too: a changed or substituted output must
     // never inherit a different size's permission to render natively.
     let mismatch = scale == 1.0
         && crate::console::current() == Console::SeriesS
@@ -435,7 +435,7 @@ pub fn render_size(width: i32, height: i32) -> (i32, i32) {
         }
     }
     let render = scaled_size(width, height, scale, upscaler_of(selected));
-    // The size hook can be installed even if the mode hook failed.
+    // the size hook can be installed even if the mode hook failed.
     if width > 0 && render.0 > 0 && NOT_USED.get().is_none()
         && let Some(scale) = dlss_mip_scale(selected, Some(render.0 as f32 / width as f32))
     {
@@ -445,9 +445,9 @@ pub fn render_size(width: i32, height: i32) -> (i32, i32) {
 }
 
 fn scaled_size(width: i32, height: i32, scale: f32, backend: u32) -> (i32, i32) {
-    // Scaled render targets must agree with the number of full 16x16 tiles.
-    // For example, 3440x1440 Balanced rounded to 1995x835 in 0.6.2 (#807).
-    // Native DLAA uses the output rectangle itself, including 1080-line modes.
+    // scaled render targets must agree with the number of full 16x16 tiles.
+    // for example, 3440x1440 Balanced rounded to 1995x835 in 0.6.2 (#807).
+    // native DLAA uses the output rectangle itself, including 1080-line modes.
     let unit = if backend == DLSS && scale == 1.0 { 1 } else { GRID };
     let side = |output: i32| {
         let lines = (f64::from(output) * f64::from(scale) / f64::from(unit)).round() as i32;
@@ -492,7 +492,7 @@ pub(crate) fn succeeded(result: u32) -> bool {
     result & 0xFFF0_0000 != 0xBAD0_0000
 }
 
-// The core's exports (`nvsdk_ngx.h`; `__cdecl`, the Win64 convention).
+// the core's exports (`nvsdk_ngx.h`; `__cdecl`, the Win64 convention).
 type InitProjectId = unsafe extern "C" fn(
     project: *const u8,
     engine: i32,
@@ -528,7 +528,7 @@ pub(crate) struct Params {
     vtable: *const usize,
 }
 
-/// Where each `Set` and `Get` overload of `NVSDK_NGX_Parameter` is in its
+/// where each `Set` and `Get` overload of `NVSDK_NGX_Parameter` is in its
 /// table. Declared: `Set` for u64, f32, f64, u32, i32, D3D11, D3D12,
 /// pointer, the same eight `Get`, then `Reset`. MSVC places the overloads
 /// of one name in reverse order of declaration; which layout the core has
@@ -571,7 +571,7 @@ const LAYOUTS: [Layout; 2] = [
     },
 ];
 
-/// A parameter map of NGX's and the layout of its table.
+/// a parameter map of NGX's and the layout of its table.
 #[derive(Clone, Copy)]
 pub(crate) struct Map {
     pub(crate) params: *mut Params,
@@ -624,7 +624,7 @@ impl Map {
         unsafe { f(self.params, name.as_ptr().cast(), value) };
     }
 
-    /// A `Get` overload into eight bytes (wider than any of the kinds read).
+    /// a `Get` overload into eight bytes (wider than any of the kinds read).
     fn get(&self, index: usize, name: &std::ffi::CStr) -> Option<u64> {
         let mut out = 0u64;
         // SAFETY: the table's entry; every overload takes a pointer to at
@@ -645,14 +645,14 @@ impl Map {
     }
 }
 
-/// The core's functions and what init gave.
+/// the core's functions and what init gave.
 pub(crate) struct Ngx {
     pub(crate) allocate: GetParams,
     /// `NVSDK_NGX_D3D12_GetCapabilityParameters`: a map of the caller's own
     /// with the core's capabilities in it ([`crate::dlss::nr`] makes its
     /// feature with one).
     pub(crate) capability: GetParams,
-    /// Keep the model directory distinct from the other NGX search paths.
+    /// keep the model directory distinct from the other NGX search paths.
     model_dir: Option<String>,
     extra_dirs: Vec<String>,
     pub(crate) destroy: DestroyParams,
@@ -672,7 +672,7 @@ unsafe impl Sync for Ngx {}
 
 static NGX: OnceLock<Ngx> = OnceLock::new();
 
-/// The core, once [`prepare`] made it ready.
+/// the core, once [`prepare`] made it ready.
 pub(crate) fn ngx() -> Option<&'static Ngx> {
     NGX.get()
 }
@@ -681,7 +681,7 @@ pub fn rr_available() -> bool {
     NGX.get().is_some_and(|ngx| ngx.rr_available)
 }
 
-/// Whether startup would use DLSS with the RR runtime available.
+/// whether startup would use DLSS with the RR runtime available.
 pub fn rr_at_start() -> bool {
     rr_available() && asked_upscaler() == DLSS
 }
@@ -693,15 +693,15 @@ pub(crate) fn lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A UTF-16 string, terminated.
+/// a UTF-16 string, terminated.
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-/// The folders the registry names for NGX's core, in the order NVIDIA's
+/// the folders the registry names for NGX's core, in the order NVIDIA's
 /// own loader reads them (`nvsdk_ngx_loader.h`): the driver's keys (a
 /// driver installed into the driver store), then the older location, which
-/// is the one Wine and Proton set. The loader's first source, a query of
+/// is the one Wine and Proton set. the loader's first source, a query of
 /// the adapter for the same path, is not made.
 fn core_folders() -> Vec<String> {
     [
@@ -714,7 +714,7 @@ fn core_folders() -> Vec<String> {
     .collect()
 }
 
-/// A text value under `HKEY_LOCAL_MACHINE`.
+/// a text value under `HKEY_LOCAL_MACHINE`.
 pub(super) fn registry_text(key: &str, value: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
     let key = wide(key);
@@ -740,7 +740,7 @@ pub(super) fn registry_text(key: &str, value: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&buffer[..len]))
 }
 
-/// Loads NGX's core: from the registry's folders, else by name.
+/// loads NGX's core: from the registry's folders, else by name.
 fn load_core() -> Result<(usize, String), String> {
     use windows_sys::Win32::System::LibraryLoader::LoadLibraryW;
     let mut tried = Vec::new();
@@ -776,8 +776,8 @@ unsafe extern "C" fn ngx_log(message: *const u8, _level: u32, _feature: i32) {
     tracing::debug!("NGX: the library says: {}", text.to_string_lossy().trim_end());
 }
 
-/// Which layout the core's parameter maps have: an integer and a float set
-/// and read back on a map of its own. None if neither layout reads them.
+/// which layout the core's parameter maps have: an integer and a float set
+/// and read back on a map of its own. none if neither layout reads them.
 fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
     for layout in LAYOUTS {
         let mut params = std::ptr::null_mut();
@@ -799,7 +799,7 @@ fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
     None
 }
 
-/// The preset asked (`MORFIN_DLSS_PRESET`: a letter or the number), else K.
+/// the preset asked (`MORFIN_DLSS_PRESET`: a letter or the number), else K.
 fn preset() -> u32 {
     match std::env::var("MORFIN_DLSS_PRESET") {
         Ok(v) => {
@@ -827,7 +827,7 @@ pub(crate) fn active_preset() -> Option<String> {
     NGX.get().filter(|_| upscaler() == DLSS).map(|ngx| preset_name(ngx.preset))
 }
 
-/// NGX searches the executable and the optional model directory. An
+/// NGX searches the executable and the optional model directory. an
 /// already-loaded runtime can also come from the driver or an interposer.
 fn rr_runtime_present(model: Option<&str>) -> bool {
     const DLL: &str = "nvngx_dlssd.dll";
@@ -840,7 +840,7 @@ fn rr_runtime_present(model: Option<&str>) -> bool {
         || std::path::Path::new(DLL).is_file()
 }
 
-/// Makes NGX ready on the host device, before the title runs: loads the
+/// makes NGX ready on the host device, before the title runs: loads the
 /// core, initialises it with a project identifier, asks whether DLSS is
 /// there and checks the parameter maps' layout. Ok: the line to print;
 /// Err: why DLSS is not used.
@@ -878,7 +878,7 @@ pub fn prepare() -> Result<String, String> {
             std::mem::transmute::<usize, ReleaseFeature>(release),
         )
     };
-    // The model's folder (plus any Reflex 2 latewarp folder), searched after the program's own.
+    // the model's folder (plus any Reflex 2 latewarp folder), searched after the program's own.
     let model = std::env::var("MORFIN_DLSS_PATH").ok().filter(|p| !p.trim().is_empty());
     let mut extra_dirs: Vec<String> = Vec::new();
     for extra in [
@@ -894,7 +894,7 @@ pub fn prepare() -> Result<String, String> {
             extra_dirs.push(t.to_owned());
         }
     }
-    // Kept for the run: NGX may look in these folders after init returns.
+    // kept for the run: NGX may look in these folders after init returns.
     let paths: &'static [*const u16] = Box::leak(
         model
             .iter()
@@ -914,7 +914,7 @@ pub fn prepare() -> Result<String, String> {
     }));
     // NGX writes its own files (logs) under this folder.
     let data = wide(&std::env::temp_dir().to_string_lossy());
-    // A project identifier of ours (GUID form), engine "custom".
+    // a project identifier of ours (GUID form), engine "custom".
     const PROJECT: &std::ffi::CStr = c"6e0c1f52-5b0a-4c1e-9d63-2f1a7c9b4d10";
     // SAFETY: the export, with terminated strings, the live host device and
     // an information block that outlives the call.
@@ -985,7 +985,7 @@ pub fn prepare() -> Result<String, String> {
     ))
 }
 
-/// The title's mode pick went through the detour: `picked` is what the
+/// the title's mode pick went through the detour: `picked` is what the
 /// title's function gave, `answered` what the title is told.
 pub fn mode_picked(picked: u32, answered: u32) {
     static SAID: AtomicBool = AtomicBool::new(false);
@@ -995,20 +995,20 @@ pub fn mode_picked(picked: u32, answered: u32) {
     FORCED.fetch_add(u64::from(picked != answered), Relaxed);
 }
 
-/// A DLSS feature and the parameter map it is evaluated with. Released
+/// a DLSS feature and the parameter map it is evaluated with. released
 /// when the last share goes: the context's, and each host list's that
 /// evaluated it ([`crate::host::HostList::hold`]), let go once it has run.
 struct Feature {
     handle: usize,
     params: usize,
-    /// Render and output size it was made for.
+    /// render and output size it was made for.
     render: [u32; 2],
     output: [u32; 2],
     quality: i32,
-    /// Made to find the exposure itself (the context's flag, or a dispatch
+    /// made to find the exposure itself (the context's flag, or a dispatch
     /// without an exposure texture).
     auto_exposure: bool,
-    /// None for Super Resolution, or whether RR packs roughness with normals.
+    /// none for Super Resolution, or whether RR packs roughness with normals.
     packed: Option<bool>,
     last_evaluated: AtomicU64,
 }
@@ -1030,7 +1030,7 @@ impl Drop for Feature {
     }
 }
 
-/// A context the title made.
+/// a context the title made.
 struct Context {
     flags: u32,
     max_render: [u32; 2],
@@ -1038,18 +1038,18 @@ struct Context {
     feature: Mutex<FeatureSlot>,
     rr_feature: Mutex<FeatureSlot>,
     dispatches: AtomicU64,
-    /// Made for FSR: the runtime's side ([`crate::fsr`]); none, for DLSS.
+    /// made for FSR: the runtime's side ([`crate::fsr`]); none, for DLSS.
     fsr: Option<crate::fsr::Context>,
-    /// Made for XeSS: the runtime's side ([`crate::xess`]).
+    /// made for XeSS: the runtime's side ([`crate::xess`]).
     xess: Option<crate::xess::Context>,
 }
 
-/// Since the start: features made and released, the detour's answers that
+/// since the start: features made and released, the detour's answers that
 /// were not the title's.
 static CREATED: AtomicU64 = AtomicU64::new(0);
 static RELEASED: AtomicU64 = AtomicU64::new(0);
 static FORCED: AtomicU64 = AtomicU64::new(0);
-/// Since the last report: evaluations, failed evaluations or creations,
+/// since the last report: evaluations, failed evaluations or creations,
 /// resets asked, dispatches with nothing recorded (no host list or
 /// resource), dispatches without an exposure texture, queries by type
 /// (phase count, jitter, memory, other), and descriptions not known.
@@ -1059,7 +1059,7 @@ static RESETS: AtomicU64 = AtomicU64::new(0);
 static SKIPPED: AtomicU64 = AtomicU64::new(0);
 static NO_EXPOSURE: AtomicU64 = AtomicU64::new(0);
 static QUERIES: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
-/// One snapshot so the overlay never mixes two dispatches during a resize.
+/// one snapshot so the overlay never mixes two dispatches during a resize.
 static SIZES: AtomicU64 = AtomicU64::new(0);
 
 fn pack_sizes(sizes: [u32; 4]) -> u64 {
@@ -1078,7 +1078,7 @@ pub(crate) fn dispatch_sizes() -> Option<[u32; 4]> {
     (bits != 0).then(|| unpack_sizes(bits))
 }
 
-/// Wait for the actual dispatch size when an upscaler is running.
+/// wait for the actual dispatch size when an upscaler is running.
 pub(crate) fn output_size() -> Option<(u32, u32)> {
     if on() {
         dispatch_sizes().map(|[_, _, w, h]| (w, h))
@@ -1087,7 +1087,7 @@ pub(crate) fn output_size() -> Option<(u32, u32)> {
     }
 }
 
-/// The jitter passed since the last report: x and y, least and most.
+/// the jitter passed since the last report: x and y, least and most.
 static JITTER: Mutex<Option<[f32; 4]>> = Mutex::new(None);
 /// Diagnostics: the pre-exposure passed since the last report, least and
 /// most, and how many were not finite.
@@ -1166,7 +1166,7 @@ fn read<T: Copy>(desc: *const u8, offset: usize) -> T {
 /// `ffxCreateContext(context, description, allocator)`: a context for the
 /// upscaler taken ([`upscaler_of`]), fixed for its life; with the title's
 /// own taken (the title took the FidelityFX path itself), for the default.
-/// A context is written whatever the runtime answered: the title does not
+/// a context is written whatever the runtime answered: the title does not
 /// test the result (`gctx_ffx_fsr_create_context_q`).
 pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8, _alloc: *const c_void) -> u32 {
     let _zone = morfin_host_tracy::zone!("upscaler: create context");
@@ -1281,7 +1281,7 @@ pub extern "system" fn query(context: *mut *mut c_void, desc: *mut u8) -> u32 {
             if render == 0 || out.is_null() {
                 return FFX_PARAMETER;
             }
-            // As FSR: 8 times the ratio of pixel areas.
+            // as FSR: 8 times the ratio of pixel areas.
             let count = (8.0f32 * (display as f32 / render as f32).powf(2.0)) as i32;
             // SAFETY: the title's out pointer.
             unsafe { out.write(count) };
@@ -1343,7 +1343,7 @@ fn once_failed(what: &str, result: u32) {
     }
 }
 
-/// The perf-quality value for a render-to-output ratio. Ultra Quality (0.77) is told as MaxQuality: NGX has a value for
+/// the perf-quality value for a render-to-output ratio. ultra Quality (0.77) is told as MaxQuality: NGX has a value for
 /// UltraQuality (4) but refuses to make a feature with it (0xBAD00010,
 /// for DLSS and Ray Reconstruction alike), and takes any render size up to
 /// the output's under MaxQuality.
@@ -1351,13 +1351,13 @@ fn perf_quality(ratio: f32) -> i32 {
     match ratio {
         r if r >= NATIVE => 5, // DLAA
         r if r >= 0.65 => 2,   // MaxQuality (0.667; Ultra Quality's 0.77 too)
-        r if r >= 0.57 => 1,   // Balanced (0.58)
+        r if r >= 0.57 => 1,   // balanced (0.58)
         r if r >= 0.49 => 0,   // MaxPerf (0.5)
         _ => 3,                // UltraPerformance (0.333)
     }
 }
 
-/// Makes a feature on `list` for a render size up to `render` and an output
+/// makes a feature on `list` for a render size up to `render` and an output
 /// of `output`.
 fn make_feature(
     ngx: &Ngx,
@@ -1463,7 +1463,7 @@ fn make_feature(
     }
     CREATED.fetch_add(1, Relaxed);
     if packed.is_none() {
-        // Count successful SR creation (including standby) from the start
+        // count successful SR creation (including standby) from the start
         // of the request, so a slow NGX call cannot hide a quick fallback.
         SR_BACKOFF.lock().unwrap_or_else(|e| e.into_inner()).created(started);
     }
@@ -1498,8 +1498,8 @@ struct FeatureRequest {
     packed: Option<bool>,
 }
 
-/// Choose the NGX mode from the active rectangle, never the allocation ceiling.
-/// A near-native or one-axis match is still super resolution.
+/// choose the NGX mode from the active rectangle, never the allocation ceiling.
+/// a near-native or one-axis match is still super resolution.
 fn feature_request(
     console: Console,
     native_output: Option<(u32, u32)>,
@@ -1527,7 +1527,7 @@ fn feature_request(
 
 struct FeatureSlot<T = Feature> {
     feature: Option<Arc<T>>,
-    /// A refused creation is only retried with a different request.
+    /// a refused creation is only retried with a different request.
     refused: Option<FeatureRequest>,
     idle: SrIdle,
 }
@@ -1558,8 +1558,8 @@ fn ensure_feature(
     }) {
         return (slot.feature.clone(), false);
     }
-    // A refused request can coexist with a different, prewarmed SR
-    // feature. A cache hit on the refusal must leave that fallback intact.
+    // a refused request can coexist with a different, prewarmed SR
+    // feature. a cache hit on the refusal must leave that fallback intact.
     if slot.refused == Some(request) {
         return (None, false);
     }
@@ -1569,13 +1569,13 @@ fn ensure_feature(
     };
     slot.refused = feature.is_none().then_some(request);
     let old = std::mem::replace(&mut slot.feature, feature.clone());
-    // Dropping the last share calls NGX and takes its lock.
+    // dropping the last share calls NGX and takes its lock.
     drop(slot);
     drop(old);
     (feature, true)
 }
 
-// Decide and detach under the same lock as ensure_feature. Drop the share
+// decide and detach under the same lock as ensure_feature. drop the share
 // outside it: the last share calls NGX, and submitted lists hold their own.
 fn release_idle<T>(slot: &Mutex<FeatureSlot<T>>, release: impl FnOnce(&mut SrIdle) -> bool) -> bool {
     let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
@@ -1597,13 +1597,13 @@ fn sr_override(value: &str) -> Option<bool> {
 }
 
 /// MORFIN_DLSS_KEEP_SR: 1/true/on/yes keeps SR resident, 0/false/off/no
-/// releases it on the first RR success. Unset or unrecognized selects auto.
+/// releases it on the first RR success. unset or unrecognized selects auto.
 fn keep_sr_with_rr() -> Option<bool> {
     static KEEP: OnceLock<Option<bool>> = OnceLock::new();
     *KEEP.get_or_init(|| std::env::var("MORFIN_DLSS_KEEP_SR").ok().and_then(|s| sr_override(&s)))
 }
 
-// A context can be replaced during a settings change. Keep backoff for
+// a context can be replaced during a settings change. keep backoff for
 // the whole session, independently of each slot's consecutive RR frames.
 enum SrBackoff {
     Armed,
@@ -1636,7 +1636,7 @@ struct SrIdle {
 }
 
 impl SrIdle {
-    // Brief fades can alternate RR and SR (Xmarc / @recompdev). Require
+    // brief fades can alternate RR and SR (Xmarc / @recompdev). require
     // both elapsed time and consecutive successes before querying DXGI.
     fn after_rr(
         &mut self,
@@ -1658,7 +1658,7 @@ impl SrIdle {
         if self.clean < 4 || now.duration_since(since) < Duration::from_secs(3) {
             return false;
         }
-        // Recheck a retained feature at most once per grace interval.
+        // recheck a retained feature at most once per grace interval.
         *self = Self::default();
         let mut backoff = backoff.lock().unwrap_or_else(|e| e.into_inner());
         if matches!(*backoff, SrBackoff::Disabled) || room() {
@@ -1669,14 +1669,14 @@ impl SrIdle {
     }
 }
 
-// A resident feature needs less spare memory than a speculative creation.
+// a resident feature needs less spare memory than a speculative creation.
 fn keep_sr_room(budget: u64, used: u64) -> bool {
     budget >= 10 << 30 && budget.saturating_sub(used) >= 1 << 30
 }
 
-// Tequila 94e3ef8: RR can first succeed well after dispatch one. Prepare
+// tequila 94e3ef8: RR can first succeed well after dispatch one. prepare
 // SR on that creation if there's room and the fallback slot is vacant.
-// Check vacancy under the same lock as creation so a concurrent SR
+// check vacancy under the same lock as creation so a concurrent SR
 // evaluation can never lose its feature or its refusal history.
 fn standby_request(rr: FeatureRequest, resident: bool, refused: Option<FeatureRequest>) -> Option<FeatureRequest> {
     let sr = FeatureRequest { packed: None, ..rr };
@@ -1687,9 +1687,9 @@ fn prewarm_room(budget: u64, used: u64) -> bool {
     budget >= 10 << 30 && budget.saturating_sub(used) >= 2 << 30
 }
 
-// A fresh RR context can briefly have room for a standby just after we
-// released SR. Creating it now would disable auto-release for the whole
-// session without a single SR fallback. Real SR requests bypass this gate.
+// a fresh RR context can briefly have room for a standby just after we
+// released SR. creating it now would disable auto-release for the whole
+// session without a single SR fallback. real SR requests bypass this gate.
 fn should_prewarm_sr(budget: u64, used: u64, now: Instant, backoff: &Mutex<SrBackoff>) -> bool {
     if !prewarm_room(budget, used) {
         return false;
@@ -1699,7 +1699,7 @@ fn should_prewarm_sr(budget: u64, used: u64, now: Instant, backoff: &Mutex<SrBac
         if now.saturating_duration_since(at) < SrBackoff::RECREATE_WINDOW)
 }
 
-// Only the feature changes on success. A prior refusal belongs to the
+// only the feature changes on success. a prior refusal belongs to the
 // real SR request and must survive either outcome of this speculative one.
 impl<T> FeatureSlot<T> {
     fn install_standby(&mut self, standby: &Option<Arc<T>>) {
@@ -1708,8 +1708,8 @@ impl<T> FeatureSlot<T> {
     }
 }
 
-// Adapted from vaststudios #672 (e52c97c1). Return the reset NGX actually
-// used only on success. A failed RR attempt leaves SR's history independent.
+// adapted from vaststudios #672 (e52c97c1). return the reset NGX actually
+// used only on success. a failed RR attempt leaves SR's history independent.
 fn evaluate_with_history(
     last_evaluated: &AtomicU64,
     dispatch: u64,
@@ -1776,21 +1776,21 @@ fn set_eval_common(
     map.set_f32(c"FrameTimeDeltaInMsec", frame_ms);
 }
 
-/// The title's pre-exposure where DLSS can use it (finite and above 0),
+/// the title's pre-exposure where DLSS can use it (finite and above 0),
 /// else 1: a NaN, an infinity, a 0 or a negative one would darken or blank
 /// the picture DLSS hands back.
 fn sanitize_pre_exposure(pre_exposure: f32) -> f32 {
     if pre_exposure.is_finite() && pre_exposure > 0.0 { pre_exposure } else { 1.0 }
 }
 
-/// A title resource's host copy, made readable as a draw's shader view is
+/// a title resource's host copy, made readable as a draw's shader view is
 /// (`draw.rs` `readable`): the title hands its upscaler inputs in a layout
 /// shaders read them in.
 fn input(list: &crate::host::HostList, resource: This) -> Option<*mut c_void> {
     input_resource(list, resource).map(ID3D12Resource::as_raw)
 }
 
-/// As [`input`], the host copy itself (for [`crate::fsr`]).
+/// as [`input`], the host copy itself (for [`crate::fsr`]).
 pub(crate) fn input_resource<'a>(list: &crate::host::HostList, resource: This) -> Option<&'a ID3D12Resource> {
     resolved_input(list, resource, crate::resource::alias_of(resource))
 }
@@ -1818,13 +1818,13 @@ fn resolved_input<'a>(
     crate::resource::host_resource(resource)
 }
 
-/// The output's host copy: the title hands its upscaler an output in the
+/// the output's host copy: the title hands its upscaler an output in the
 /// unordered access layout.
 fn output(list: &crate::host::HostList, resource: This) -> Option<*mut c_void> {
     output_resource(list, resource).map(ID3D12Resource::as_raw)
 }
 
-/// As [`output`], the host copy itself (for [`crate::fsr`]).
+/// as [`output`], the host copy itself (for [`crate::fsr`]).
 pub(crate) fn output_resource<'a>(list: &crate::host::HostList, resource: This) -> Option<&'a ID3D12Resource> {
     const UNORDERED_ACCESS: u32 = 0x8;
     if resource.is_null() {
@@ -1834,7 +1834,7 @@ pub(crate) fn output_resource<'a>(list: &crate::host::HostList, resource: This) 
     crate::resource::host_resource(resource)
 }
 
-// Adapted from ZerefDragnee1l's LarpCity #1558. The title can leave the
+// adapted from ZerefDragnee1l's LarpCity #1558. the title can leave the
 // reactive mask in its producer's UAV layout. input() tracks use, while
 // transitions on title textures must be recorded as enhanced barriers.
 const MASK_READ: u32 = 0x40; // D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
@@ -1842,7 +1842,7 @@ const MASK_OFFSET: usize = 0xD8;
 const MASK_STATE: usize = MASK_OFFSET + std::mem::offset_of!(crate::ffx::Resource, state);
 const _: () = assert!(MASK_STATE == 0x100);
 
-/// RR and its SR fallback borrow the same title texture. Restore the
+/// RR and its SR fallback borrow the same title texture. restore the
 /// producer's layout once, including on a failed fallback's early return.
 struct RestoreMask<F: Fn(u32, u32)> {
     transition: F,
@@ -1872,8 +1872,8 @@ fn reactive_input<T, F: Fn(u32, u32)>(
         }
         return (None, None);
     };
-    // For a format alias the input path copies into an untracked placed
-    // texture in COMMON. The producer layout does not describe that copy.
+    // for a format alias the input path copies into an untracked placed
+    // texture in COMMON. the producer layout does not describe that copy.
     let restore = (!placed_alias && before & MASK_READ == 0).then(|| {
         transition(before, MASK_READ);
         RestoreMask { transition, before }
@@ -2037,7 +2037,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
     }
     crate::list::with_state(title_list, |list, state| {
         ran = true;
-        // The colour's host copy once, for the upscaler and Ray Reconstruction both.
+        // the colour's host copy once, for the upscaler and Ray Reconstruction both.
         let color_res = input_resource(list, title_color).cloned();
         let found = (color_res.as_ref().map(Interface::as_raw), input(list, depth), input(list, vectors), output(list, out));
         let (Some(color), Some(depth), Some(vectors), Some(out)) = found else {
@@ -2133,7 +2133,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
                                 let _held = lock();
                                 make_feature(ngx, ctx, raw, sr).map(Arc::new)
                             };
-                            // A speculative failure must not poison a real SR request.
+                            // a speculative failure must not poison a real SR request.
                             slot.install_standby(&standby);
                             drop(slot);
                             state.after_foreign(list);
@@ -2200,7 +2200,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
             if let Some((src, strength, mode)) = sharpen_src {
                 crate::sharpen::record_from(list, state, &src, out, hdr, strength, mode);
             }
-            // The frame's depth, motion vectors and camera, for the frame
+            // the frame's depth, motion vectors and camera, for the frame
             // generated at its present.
             crate::dlssfg::dispatched(
                 list,
@@ -2246,7 +2246,7 @@ unsafe impl Send for Feature {}
 // SAFETY: as above.
 unsafe impl Sync for Feature {}
 
-/// The report's line (diagnostics builds): what was counted since the last.
+/// the report's line (diagnostics builds): what was counted since the last.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn report(frames: f64) {
     if NGX.get().is_none() && !crate::fsr::ready() && !crate::xess::ready() {
@@ -2334,7 +2334,7 @@ mod tests {
         use super::{AtomicU64, evaluate_with_history};
         let sr = AtomicU64::new(0);
         let rr = AtomicU64::new(0);
-        // The caller supplies the title reset or a change of mode. A gap
+        // the caller supplies the title reset or a change of mode. a gap
         // in this feature's dispatch numbers can also force a reset.
         for (feature, dispatch, requested, expected) in [
             (&sr, 1, false, false),
@@ -2359,8 +2359,8 @@ mod tests {
     fn frame_history_only_publishes_the_successful_fallback() {
         use super::{AtomicU64, evaluate_with_history};
         const FAILED: u32 = 0xBAD0_0001;
-        // A failed switch away from continuous SR must not reset SR.
-        // Conversely, falling back from continuous RR must reset SR.
+        // a failed switch away from continuous SR must not reset SR.
+        // conversely, falling back from continuous RR must reset SR.
         for was_rr in [false, true] {
             let rr = AtomicU64::new(if was_rr { 5 } else { 4 });
             let sr = AtomicU64::new(if was_rr { 4 } else { 5 });
@@ -2379,7 +2379,7 @@ mod tests {
 
     #[test]
     fn reactive_mask_missing_or_invalid_does_not_bind_or_transition() {
-        // None covers an opt-out, null resource or absent host copy. The
+        // none covers an opt-out, null resource or absent host copy. the
         // unsupported state must not accidentally turn into COMMON.
         for state in [None, Some(0), Some(1 << 7), Some(1 << 6), Some(0x8000_0004), Some(2 | 4)] {
             let (input, restore) = super::reactive_input::<u32, _>(
@@ -2466,7 +2466,7 @@ mod tests {
     #[test]
     fn auto_follows_the_profile_and_explicit_scales_survive_switches() {
         use super::{ASKED_SCALE, DEFAULT, Relaxed, TAKEN, ask_scale, render_size, request_for, upscaler_of};
-        // Keep the process-wide console, live selection and mip bias private.
+        // keep the process-wide console, live selection and mip bias private.
         const CHILD: &str = "MORFIN_TEST_UPSCALER_PROFILES";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -2482,7 +2482,7 @@ mod tests {
             for console in [Console::SeriesX, Console::SeriesS, Console::SeriesX] {
                 crate::console::set(console);
                 let series_s = console == Console::SeriesS;
-                // Supply an available backend without loading a vendor runtime.
+                // supply an available backend without loading a vendor runtime.
                 let take = || {
                     let selection = request_for(console, backend, ASKED_SCALE.load(Relaxed), Some((1920, 1080)));
                     assert_eq!(upscaler_of(selection), backend);
@@ -2655,8 +2655,8 @@ mod tests {
             })
         };
         assert!(!rr(1, 0));
-        assert!(!rr(2, 3000)); // A pause alone is not enough.
-        // Missing dispatches represent SR fallbacks or skipped evaluations.
+        assert!(!rr(2, 3000)); // a pause alone is not enough.
+        // missing dispatches represent SR fallbacks or skipped evaluations.
         assert!(!rr(4, 4000));
         assert!(!rr(5, 4022));
         assert!(!rr(6, 4044));
@@ -2730,8 +2730,8 @@ mod tests {
             assert_eq!(released, n == 4);
         }
         let released = start + Duration::from_secs(3);
-        // Replacing the RR context briefly restores 2 GiB of headroom.
-        // No frame has actually needed SR since the release.
+        // replacing the RR context briefly restores 2 GiB of headroom.
+        // no frame has actually needed SR since the release.
         let reset = released + Duration::from_secs(1);
         if super::should_prewarm_sr(11 * gb, 9 * gb, reset, &backoff) {
             backoff.get_mut().unwrap().created(reset);
@@ -2759,7 +2759,7 @@ mod tests {
         let mut backoff = Mutex::new(SrBackoff::Released(released));
         let now = released + Duration::from_millis(14_999);
         assert!(!super::should_prewarm_sr(11 << 30, 9 << 30, now, &backoff));
-        // A successful real SR request still reports creation directly.
+        // a successful real SR request still reports creation directly.
         backoff.get_mut().unwrap().created(now);
         assert!(matches!(backoff.get_mut().unwrap(), SrBackoff::Disabled));
         for keep in [true, false] {
@@ -2806,7 +2806,7 @@ mod tests {
         assert_eq!(sanitize_pre_exposure(4.0), 4.0);
     }
 
-    /// Each mode's render width on the title's grid, at the common output
+    /// each mode's render width on the title's grid, at the common output
     /// widths, gives that mode's perf-quality value.
     #[test]
     fn perf_quality_by_mode_on_the_grid() {

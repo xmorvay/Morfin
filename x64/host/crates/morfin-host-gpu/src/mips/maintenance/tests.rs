@@ -212,7 +212,7 @@ fn worker_completes_its_scan_after_contention_while_submission_skips_it() {
 fn calm_compaction_slices_and_submission_deadline_bound_work_and_allow_concurrent_readers() {
     let (m, _, _) = fixture(1, true);
     let lock = RwLock::new(Some(m));
-    // A concurrent reader (e.g. view_of or dstorage destination lookup) must
+    // a concurrent reader (e.g. view_of or dstorage destination lookup) must
     // not block candidates() when no kept textures need dropping.
     let reader = lock.read().unwrap();
     let order = candidates(&lock, &[7], Caller::Submission).expect("shared read scan");
@@ -236,7 +236,7 @@ fn calm_compaction_slices_and_submission_deadline_bound_work_and_allow_concurren
     assert_eq!(pressure.max_bytes, COMPACT_MOST_BYTES);
     assert!(pressure.deadline.is_some());
 
-    // An already-expired deadline stops after at most one placement so a sync
+    // an already-expired deadline stops after at most one placement so a sync
     // pass cannot stall the submission thread across dozens of relocations.
     let many: Vec<Group> = (0..20)
         .map(|_| Group {

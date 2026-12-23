@@ -1,5 +1,5 @@
-//! Narrow port of iceboerg00/larp-amd fdfe2bd (GPL-3.0) via
-//! VGLALALA/vodka-rdna bbd26617 (v1.2.3). Only the D3D12 call is in SEH.
+//! narrow port of iceboerg00/larp-amd fdfe2bd (GPL-3.0) via
+//! VGLALALA/vodka-rdna bbd26617 (v1.2.3). only the D3D12 call is in SEH.
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,12 +10,12 @@ use windows::Win32::Graphics::Direct3D12::ID3D12PipelineState;
 use windows::core::Result;
 
 thread_local! {
-    // The shared Host calls its creator synchronously on the preparation worker.
-    // Keep only the container identity, never a driver blob or live pipeline key.
+    // the shared Host calls its creator synchronously on the preparation worker.
+    // keep only the container identity, never a driver blob or live pipeline key.
     static OFFLINE: std::cell::Cell<Option<(u64, HwStage)>> = const { std::cell::Cell::new(None) };
 }
 
-/// Identify the shader under test for one offline check, including replacements.
+/// identify the shader under test for one offline check, including replacements.
 pub fn with_offline_shader<T>(hash: &str, stage: HwStage, check: impl FnOnce() -> T) -> T {
     struct Restore(Option<(u64, HwStage)>);
     impl Drop for Restore {
@@ -28,7 +28,7 @@ pub fn with_offline_shader<T>(hash: &str, stage: HwStage, check: impl FnOnce() -
     check()
 }
 
-// Format only on a fault or an explicitly traced native call. The partner
+// format only on a fault or an explicitly traced native call. the partner
 // follows translate::check_pipeline and has no source container of its own.
 #[cfg(any(test, feature = "diagnostics", all(windows, target_env = "msvc", target_arch = "x86_64")))]
 fn shader_label(blob: Option<&str>) -> String {
@@ -49,7 +49,7 @@ fn shader_label(blob: Option<&str>) -> String {
     }
 }
 
-/// The offline host uses the selected hardware device. WARP uses the
+/// the offline host uses the selected hardware device. WARP uses the
 /// shader crate's direct creator and never enters this function.
 pub(crate) unsafe fn offline(desc: PipelineDesc<'_>) -> Result<ID3D12PipelineState> {
     #[cfg(feature = "diagnostics")]
@@ -72,8 +72,8 @@ thread_local! {
     static REQUEST: Cell<Option<Request>> = const { Cell::new(None) };
 }
 
-/// A rejected load may be promoted to a draw before its fresh creation.
-/// Recheck the atomic for each attempt, without taking a queue or map lock.
+/// a rejected load may be promoted to a draw before its fresh creation.
+/// recheck the atomic for each attempt, without taking a queue or map lock.
 pub(crate) fn with_request<T>(key: &str, startup: bool, asked: &AtomicU64, build: impl FnOnce() -> T) -> T {
     struct Restore(Option<Request>);
     impl Drop for Restore {
@@ -98,7 +98,7 @@ fn observe<T>(
     };
     // SAFETY: only with_request installs this pointer, on this thread,
     // with a live shared borrow through the call and restoration on unwind.
-    // No pointer escapes to the observer.
+    // no pointer escapes to the observer.
     let speculative = request.startup && unsafe { (*request.asked).load(Ordering::Relaxed) == u64::MAX };
     let mut call = Some(call);
     let mut result = None;
@@ -107,11 +107,11 @@ fn observe<T>(
             result = Some(call());
         }
     });
-    // Even a disabled or failing observer must never swallow a creation.
+    // even a disabled or failing observer must never swallow a creation.
     result.unwrap_or_else(|| call.unwrap()())
 }
 
-/// The caller must supply a valid, live D3D12 descriptor and device.
+/// the caller must supply a valid, live D3D12 descriptor and device.
 pub(crate) unsafe fn create(
     desc: PipelineDesc<'_>,
     name: &str,
@@ -193,7 +193,7 @@ mod native {
         let mut out = std::ptr::null_mut();
         let iid = &ID3D12PipelineState::IID;
         // SAFETY: each arm pairs the descriptor with its required COM
-        // interface. The C shim makes one synchronous call, never into Rust.
+        // interface. the C shim makes one synchronous call, never into Rust.
         let hr = unsafe {
             match desc {
                 PipelineDesc::Compute(device, d) => {
@@ -221,7 +221,7 @@ mod native {
         unsafe { finish(hr, out) }
     }
 
-    // Preserve the exact HRESULT on ordinary failure and only take
+    // preserve the exact HRESULT on ordinary failure and only take
     // ownership of a successfully returned interface, as windows-rs does.
     unsafe fn finish(hr: HRESULT, out: *mut c_void) -> Result<ID3D12PipelineState> {
         hr.ok()?;
@@ -256,7 +256,7 @@ mod native {
                     fault: *mut Fault,
                 ) -> i32;
             }
-            // Supply the test image as the expected module. No real fault,
+            // supply the test image as the expected module. no real fault,
             // driver, D3D12 device or invalid pointer dereference is needed.
             let image = unsafe { GetModuleHandleW(std::ptr::null()) };
             assert!(!image.is_null());
@@ -313,7 +313,7 @@ mod tests {
                 assert!(matches!(kind, "compute" | "graphics" | "stream"));
                 assert_eq!(speculative, mode == "load");
                 call();
-                call(); // An observer cannot repeat the driver call.
+                call(); // an observer cannot repeat the driver call.
             },
         };
         for kind in ["compute", "graphics", "stream"] {

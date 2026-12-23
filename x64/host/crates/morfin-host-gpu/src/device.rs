@@ -1,7 +1,7 @@
-//! The device titles get from device creation, laid out as their inlined
-//! code expects: the object header, then device fields. Its table starts
+//! the device titles get from device creation, laid out as their inlined
+//! code expects: the object header, then device fields. its table starts
 //! like the PC device interface (IUnknown, the object methods, then the
-//! device methods in PC order); console additions follow. Methods we have
+//! device methods in PC order); console additions follow. methods we have
 //! not written log their table offset and fail, so a run shows what to
 //! write next.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -16,10 +16,10 @@ use crate::{
     descriptor, dxgi, fence, frame, list, pipeline, query, queue, resource, root, signature,
 };
 
-/// What D3D returns when none of the requested feature levels is supported.
+/// what D3D returns when none of the requested feature levels is supported.
 const UNSUPPORTED: HRESULT = 0x887A_0004_u32 as i32;
 
-/// The device interface id (the same as on PC). Titles also import it as
+/// the device interface id (the same as on PC). titles also import it as
 /// data.
 pub static IID: Iid = guid(
     0x189819f1,
@@ -28,9 +28,9 @@ pub static IID: Iid = guid(
     [0xbe, 0x54, 0x18, 0x21, 0x33, 0x9b, 0x85, 0xf7],
 );
 
-/// The levels the device answers to, as on PC: `ID3D12Device1` to
+/// the levels the device answers to, as on PC: `ID3D12Device1` to
 /// `ID3D12Device8`, and `ID3D12Device11`, which the title creates
-/// its device as. Each level's table is the one before plus its methods.
+/// its device as. each level's table is the one before plus its methods.
 const LEVEL_IIDS: [Iid; 9] = [
     guid(
         0x77acce80,
@@ -88,16 +88,16 @@ const LEVEL_IIDS: [Iid; 9] = [
     ),
 ];
 
-/// Whether `iid` names the device: its first interface or a newer level.
+/// whether `iid` names the device: its first interface or a newer level.
 pub(crate) fn is_device(iid: *const Iid) -> bool {
     object::is(iid, &[IID]) || object::is(iid, &LEVEL_IIDS)
 }
 
-/// The interface version these layouts were checked against (2.4). Both
-/// Minecraft (March 2022) and the title (April 2026) pass it.
+/// the interface version these layouts were checked against (2.4). both
+/// minecraft (March 2022) and the title (April 2026) pass it.
 pub const CHECKED_VERSION: u32 = 0x0002_0004;
 
-/// Feature level 12_2, what the console hardware supports.
+/// feature level 12_2, what the console hardware supports.
 const HIGHEST_FEATURE_LEVEL: u32 = 0xc200;
 
 #[repr(C)]
@@ -105,13 +105,13 @@ pub struct Device {
     object: Object,
     /// GPU address of a null constant buffer; none yet.
     null_constant_buffer: u64,
-    /// Byte 0 non-zero: calls the title would otherwise inline come to the
-    /// table. The rest is reserved.
+    /// byte 0 non-zero: calls the title would otherwise inline come to the
+    /// table. the rest is reserved.
     out_of_line: [u32; 16],
 }
 const _: () = assert!(size_of::<Device>() == 0x58);
 
-/// One device per process, as on the console.
+/// one device per process, as on the console.
 pub(crate) static DEVICE: Device = Device {
     object: Object::new(&FUNCTIONS),
     null_constant_buffer: 0,
@@ -122,7 +122,7 @@ pub(crate) fn device() -> This {
     (&raw const DEVICE).cast()
 }
 
-/// Device creation: `(adapter, parameters, iid, out)`. The parameters start
+/// device creation: `(adapter, parameters, iid, out)`. the parameters start
 /// with the interface version; the rest (ring and scratch sizes, features
 /// to leave out) does not matter to us yet.
 pub extern "system" fn create(
@@ -156,7 +156,7 @@ pub extern "system" fn create(
     object::answer(object::DEVICE, iid, Some(device()), out)
 }
 
-/// Set when the title creates the device as `ID3D12Device11`. Its lists and
+/// set when the title creates the device as `ID3D12Device11`. its lists and
 /// queues then have the newer layouts (two more methods each; see
 /// `list` and `queue`), although the interface version stays 2.4.
 /// shortcut: the creation interface is the only sign of the newer layouts
@@ -168,7 +168,7 @@ pub(crate) fn newer() -> bool {
     NEWER.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The device, or its DXGI side.
+/// the device, or its DXGI side.
 extern "system" fn query_interface(this: This, iid: *const Iid, out: *mut This) -> HRESULT {
     let found = if is_device(iid) {
         Some(this)
@@ -180,13 +180,13 @@ extern "system" fn query_interface(this: This, iid: *const Iid, out: *mut This) 
     object::answer(object::DEVICE, iid, found, out)
 }
 
-/// What `D3D12ConfigureVirtualMemoryX` takes and fills in.
+/// what `D3D12ConfigureVirtualMemoryX` takes and fills in.
 #[repr(C)]
 pub struct VirtualMemory {
     flags: u32,
     /// GPU page table size in 4 MiB pages.
     page_table_pages: u32,
-    /// Memory kept across title processes for the frame buffer.
+    /// memory kept across title processes for the frame buffer.
     preserved_bytes: u32,
     /// Out: the range graphics addresses fall in.
     lowest: u64,
@@ -195,7 +195,7 @@ pub struct VirtualMemory {
 const _: () = assert!(size_of::<VirtualMemory>() == 0x20);
 
 /// `d3d12_xs!D3D12ConfigureVirtualMemoryX`, called before any graphics
-/// allocation. The inputs size console structures we do not have; the
+/// allocation. the inputs size console structures we do not have; the
 /// range out is all of user space, since GPU addresses are CPU addresses.
 pub extern "system" fn configure_virtual_memory(config: *mut VirtualMemory) -> HRESULT {
     // SAFETY: the title passes its configuration (null is tolerated).
@@ -228,7 +228,7 @@ extern "system" fn node_count(_: This) -> u32 {
     1
 }
 
-/// Feature query 2: the highest of the requested feature levels we support.
+/// feature query 2: the highest of the requested feature levels we support.
 #[repr(C)]
 struct FeatureLevels {
     count: u32,
@@ -236,7 +236,7 @@ struct FeatureLevels {
     highest: u32,
 }
 
-/// Feature query 0, what an RDNA 2 GPU reports. The console's layout has
+/// feature query 0, what an RDNA 2 GPU reports. the console's layout has
 /// one field more than PC's (index 11).
 const OPTIONS: [u32; 16] = [
     1,  // double-precision shader operations
@@ -294,7 +294,7 @@ extern "system" fn check_feature_support(
             if a[0] != 0 {
                 return E_INVALIDARG; // one node only
             }
-            // Not tile-based; unified, cache-coherent memory.
+            // not tile-based; unified, cache-coherent memory.
             a[1..].copy_from_slice(&[0, 1, 1]);
             S_OK
         }
@@ -310,7 +310,7 @@ extern "system" fn check_feature_support(
         MULTISAMPLE => {
             // SAFETY: checked size and non-null.
             let q = unsafe { &mut *data.cast::<[u32; 4]>() };
-            // Format, sample count, flags in; one quality level out for the
+            // format, sample count, flags in; one quality level out for the
             // counts the hardware has.
             q[3] = u32::from(matches!(q[1], 1 | 2 | 4 | 8));
             S_OK
@@ -341,9 +341,9 @@ fn feature_levels(data: *mut c_void) -> HRESULT {
     }
 }
 
-/// Device methods 0x1c8 and 0x218 (`SLOT`): the title's fast path into its
+/// device methods 0x1c8 and 0x218 (`SLOT`): the title's fast path into its
 /// precompiled pipeline library, tried in one burst at the shader load.
-/// Both fail here with `out` null, and for each pipeline the title falls
+/// both fail here with `out` null, and for each pipeline the title falls
 /// back to a creation method the layer implements.
 extern "system" fn unknown_pipeline<const SLOT: usize>(
     _: This,
@@ -362,7 +362,7 @@ extern "system" fn unknown_pipeline<const SLOT: usize>(
 /// methods `ID3D12Device1` to `ID3D12Device8` add, in order: 3, 1, 3, 6, 9,
 /// 1, 2, 9 (0x298-0x3a0, the console's own among them), then those of
 /// `ID3D12Device9` to `ID3D12Device11`, whose console layout is unknown.
-/// Every slot exists so that a call to one we have not written logs it.
+/// every slot exists so that a call to one we have not written logs it.
 static FUNCTIONS: Table<160> = {
     let mut f = object::d3d12_object(object::missing_table::<{ object::DEVICE }, 160>());
     f[0] = query_interface as *const (); // 0x00

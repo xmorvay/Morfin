@@ -1,51 +1,51 @@
 //! NVIDIA DLSS 5 neural rendering ("DLSS-NR") on the title's finished
-//! picture. Experimental and off by default. Enable via F10 or the launcher.
+//! picture. experimental and off by default. enable via F10 or the launcher.
 //!
-//! Adapted from bangforyourbuck-sudo (VODKA #479, 27e8bae), with the
-//! capability and debounce design from somacoder (#272, f83fb8d). Based on
+//! adapted from bangforyourbuck-sudo (VODKA #479, 27e8bae), with the
+//! capability and debounce design from somacoder (#272, f83fb8d). based on
 //! work by Git-Uzair and morphberry, HDR by Giuseppe Barchetta and
 //! resolution scaling by Jx275. GPL-3.0.
 //!
-//! Feature 18 is reserved in the public NGX headers. The parameter names
+//! feature 18 is reserved in the public NGX headers. the parameter names
 //! come from the community integrations and may change with the driver.
 //!
-//! Native Windows, GeForce RTX only. Every copy of nvngx_dlssnr.dll on
+//! native Windows, GeForce RTX only. every copy of nvngx_dlssnr.dll on
 //! NGX's search path must be Authenticode-signed by NVIDIA Corporation.
-//! Prefer the signed model when NGX reports support. The separate openNR
+//! prefer the signed model when NGX reports support. the separate openNR
 //! backend accepts only the pinned build in dlss-nr-compat, outside NGX's
 //! folders (larpcity/larp#3157, @Git-Uzair, @morphberry, @clshortfuse).
 //!
-//! It runs at the title's present ([`present`], from `Host::present`), on
+//! it runs at the title's present ([`present`], from `Host::present`), on
 //! the picture the title hands to the display, before frame generation
-//! reads it, so generated frames are made from the picture it gives. Its
+//! reads it, so generated frames are made from the picture it gives. its
 //! guides are the frame's depth and motion vectors, the copies frame
 //! generation gathers at the title's upscaler dispatch
 //! ([`crate::dlssfg::peek_for_nr`]); a present without them (a menu, a
-//! film) is shown as it is. All on a list of ours on the graphics queue,
+//! film) is shown as it is. all on a list of ours on the graphics queue,
 //! behind the title's lists and before the present's own: behind every
 //! compute flight of the title's in the air too, and marked so that its
 //! later compute work goes behind it, since the picture and the guides
-//! may be made there (`Host::run_own_over_picture`). It holds the picture
+//! may be made there (`Host::run_own_over_picture`). it holds the picture
 //! until it has run (`nr/shader.hlsl` does the colour work):
 //!
 //! - a pass of ours makes the "proxy" the model is shown: the picture as
 //!   8-bit, display-encoded colour at the model's working size ([`scale`]:
-//!   100%, 75%, 50% or 25% of each side). An HDR10 picture is
+//!   100%, 75%, 50% or 25% of each side). an HDR10 picture is
 //!   brought to linear light relative to the paper white and pressed into
 //!   the proxy's range by one hue-keeping scalar;
 //! - the model is evaluated on the proxy;
 //! - a second pass lays the model's answer on the picture at its own size
-//!   and in its own encoding, into a private presentation texture. The
-//!   title's image is never a copy destination. Where the source matches
-//!   the proxy (full-size SDR), we use the model's answer. Where the source
+//!   and in its own encoding, into a private presentation texture. the
+//!   title's image is never a copy destination. where the source matches
+//!   the proxy (full-size SDR), we use the model's answer. where the source
 //!   is finer or brighter than that (the model worked smaller, or an HDR
 //!   highlight was pressed into the proxy), the model's change is laid on
 //!   as a ratio of each channel's light, so the picture keeps its own
 //!   detail and highlights.
 //!
-//! Not done: the model's interface and mask inputs (planes the title lays
+//! not done: the model's interface and mask inputs (planes the title lays
 //! over its picture stay out of it; an interface drawn into the picture
-//! goes through the model). A floating-point HDR picture (scRGB) is shown
+//! goes through the model). a floating-point HDR picture (scRGB) is shown
 //! as it is; the title presents HDR10.
 
 mod runtime;
@@ -75,12 +75,12 @@ use crate::host::{Host, transition};
 /// `NVSDK_NGX_Feature_Reserved18` (`nvsdk_ngx_defs.h`): neural rendering.
 const NGX_FEATURE_NEURAL_RENDERING: i32 = 18;
 
-/// The state the proxy is in between lists: read by the model.
+/// the state the proxy is in between lists: read by the model.
 const PROXY_REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-/// The model output rests in UAV state. The presentation surface rests in COMMON.
+/// the model output rests in UAV state. the presentation surface rests in COMMON.
 const OUTPUT_REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 
-/// The proxy's and the model's format: the one the model was seen to take.
+/// the proxy's and the model's format: the one the model was seen to take.
 const PROXY_FORMAT: DXGI_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 
 /// HDR10: the most a pixel's light is raised by the model's change (a
@@ -88,12 +88,12 @@ const PROXY_FORMAT: DXGI_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 /// below the picture's).
 const MAX_RATIO: f32 = 2.0;
 
-/// Evaluations NGX refuses in a row before neural rendering is given up.
+/// evaluations NGX refuses in a row before neural rendering is given up.
 const GIVE_UP_AFTER: u32 = 8;
 
-// Only settings.ini drives these choices. No shader preparation inputs,
-// polling or global search path changes. The direct safety override is read once.
-// Zero is off, one is waiting for the runtime check. Values above one
+// only settings.ini drives these choices. no shader preparation inputs,
+// polling or global search path changes. the direct safety override is read once.
+// zero is off, one is waiting for the runtime check. values above one
 // identify a specific activation, so a late probe cannot undo an F10 edit.
 const PENDING: u64 = 1;
 static ASKED_SCALE: AtomicU32 = AtomicU32::new(1.0_f32.to_bits());
@@ -112,8 +112,8 @@ fn held<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-// #3123 (@0xNic11). The owner is held even while NR is off, including
-// after consuming an interrupted session. A second process cannot mistake
+// #3123 (@0xNic11). the owner is held even while NR is off, including
+// after consuming an interrupted session. a second process cannot mistake
 // a live marker for a crash or disarm another process's marker.
 static RUN: OnceLock<Mutex<Run>> = OnceLock::new();
 static DIRECT_LEGACY: AtomicBool = AtomicBool::new(false);
@@ -156,7 +156,7 @@ impl Run {
         })
     }
 
-    // Never parse a stale marker. Even a zero-byte write is evidence.
+    // never parse a stale marker. even a zero-byte write is evidence.
     fn start(&mut self) -> io::Result<bool> {
         match fs::symlink_metadata(&self.marker) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -186,7 +186,7 @@ impl Run {
             .create_new(true)
             .share_mode(0)
             .open(&self.marker)?;
-        // Keep a torn marker on failure. Never enter the backend before sync.
+        // keep a torn marker on failure. never enter the backend before sync.
         write(&mut file)?;
         file.sync_all()?;
         self.armed = true;
@@ -215,7 +215,7 @@ fn direct_override(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
-/// Before settings are applied, including when the saved preference is off.
+/// before settings are applied, including when the saved preference is off.
 pub fn begin_run(marker: PathBuf, build: &'static str) {
     DIRECT_LEGACY.store(
         direct_override(std::env::var("MORFIN_NR_DIRECT_LEGACY").ok().as_deref()),
@@ -241,7 +241,7 @@ fn session_error(reason: &str, e: io::Error) {
     give_up(format!("{reason} ({detail})"));
 }
 
-/// No presenter, fence or driver waits on the exit path. Serialize with
+/// no presenter, fence or driver waits on the exit path. serialize with
 /// marker creation so no toggle can rearm it after a clean close.
 pub fn clean_exit(code: u32) {
     if code == 0 {
@@ -270,7 +270,7 @@ pub fn asked() -> bool {
     EPOCH.load(Relaxed) != 0
 }
 
-/// The dispatch path only needs an atomic read. Never verify a DLL or ask
+/// the dispatch path only needs an atomic read. never verify a DLL or ask
 /// the driver from a dispatch, a settings query or offline preparation.
 pub(crate) fn epoch() -> u64 {
     match EPOCH.load(Relaxed) {
@@ -279,7 +279,7 @@ pub(crate) fn epoch() -> u64 {
     }
 }
 
-/// The model's working scale, each side as a part of the picture's: one
+/// the model's working scale, each side as a part of the picture's: one
 /// of the scales it is offered ([`SCALES`]), the nearest to what is asked.
 pub fn ask_scale(scale: Option<f64>) {
     let bits = scale
@@ -289,7 +289,7 @@ pub fn ask_scale(scale: Option<f64>) {
     ASKED_SCALE.store(bits, Relaxed);
 }
 
-/// Fractions of each output dimension, largest first to break ties.
+/// fractions of each output dimension, largest first to break ties.
 pub const SCALES: [f32; 4] = [1.0, 0.75, 0.5, 0.25];
 
 fn nearest_scale(v: f32) -> f32 {
@@ -306,7 +306,7 @@ pub fn scale() -> f32 {
     f32::from_bits(ASKED_SCALE.load(Relaxed))
 }
 
-/// Keep using the current feature while a sequence of scale edits settles.
+/// keep using the current feature while a sequence of scale edits settles.
 struct Resolution {
     applied: f32,
     pending: Option<(f32, Instant)>,
@@ -336,7 +336,7 @@ impl Resolution {
     }
 }
 
-/// The model's working size for a picture of `size` at `scale`: even, and
+/// the model's working size for a picture of `size` at `scale`: even, and
 /// at least 64 pixels a side (the picture's own size at a scale of 1).
 fn work_size(size: [u32; 2], scale: f32) -> [u32; 2] {
     if scale >= 1.0 {
@@ -346,7 +346,7 @@ fn work_size(size: [u32; 2], scale: f32) -> [u32; 2] {
     [side(size[0]), side(size[1])]
 }
 
-/// Model defaults shared by creation and evaluation.
+/// model defaults shared by creation and evaluation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Tuning {
     preset: u32,
@@ -369,7 +369,7 @@ impl Tuning {
         auto_mask: true,
     };
 
-    /// Read by the model when the feature is made, and given again at
+    /// read by the model when the feature is made, and given again at
     /// every evaluation.
     fn set(&self, map: &Map) {
         map.set_f32(c"DLSSNR.Intensity", self.intensity);
@@ -386,7 +386,7 @@ fn feature_creation_error(result: u32) -> String {
 }
 
 fn failure_status(why: &str) -> String {
-    // One 74-column F10 row. Long driver errors remain in the local log.
+    // one 74-column F10 row. long driver errors remain in the local log.
     let message = format!("{why}. Restart to retry.");
     if message.chars().count() <= 74 {
         message
@@ -395,11 +395,11 @@ fn failure_status(why: &str) -> String {
     }
 }
 
-// F10 has one 74-column row. The log gives the full warning (#2435, #3756).
+// F10 has one 74-column row. the log gives the full warning (#2435, #3756).
 const DIRECT_PAUSE: &str =
     "openNR paused: MFG Unlocker GPU hang risk. Force: MORFIN_NR_DIRECT_LEGACY=1";
 
-/// The latest frame determines status. A cumulative count cannot establish
+/// the latest frame determines status. a cumulative count cannot establish
 /// that a new resolution or a resumed scene actually evaluated.
 pub fn status() -> String {
     if let Some(why) = GIVEN_UP.get() {
@@ -432,7 +432,7 @@ fn scale_name(scale: f32) -> String {
     format!("{:.0}% resolution", scale.min(1.0) * 100.0)
 }
 
-/// Keep the saved preference, but require fresh guides when upscaling resumes.
+/// keep the saved preference, but require fresh guides when upscaling resumes.
 fn suspend() {
     let _ = EPOCH.fetch_update(Relaxed, Relaxed, |current| {
         (current > PENDING).then_some(PENDING)
@@ -440,7 +440,7 @@ fn suspend() {
     ACTIVE_SCALE.store(0, Relaxed);
 }
 
-/// Ends neural rendering for the run, saying why once.
+/// ends neural rendering for the run, saying why once.
 fn give_up(why: String) {
     suspend();
     if GIVEN_UP.set(why.clone()).is_ok() {
@@ -448,22 +448,22 @@ fn give_up(why: String) {
     }
 }
 
-/// How our passes read and write the title's picture.
+/// how our passes read and write the title's picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Picture {
     /// HDR10: PQ over BT.2020.
     hdr: bool,
-    /// The format our passes view the picture in.
+    /// the format our passes view the picture in.
     view: DXGI_FORMAT,
-    /// That view decodes sRGB itself.
+    /// that view decodes sRGB itself.
     srgb_view: bool,
-    /// The resolved picture's format: the view's without sRGB (an
+    /// the resolved picture's format: the view's without sRGB (an
     /// unordered access view cannot be sRGB), and one a copy takes to the
     /// picture.
     store: DXGI_FORMAT,
 }
 
-/// The picture's resource format as our passes take it, where they can:
+/// the picture's resource format as our passes take it, where they can:
 /// 8 or 10 bits a channel, and HDR10 (`hdr`, the swap chain's colour
 /// space) only in 10 bits.
 fn picture(resource: DXGI_FORMAT, hdr: bool) -> Option<Picture> {
@@ -531,7 +531,7 @@ fn usable(device: &ID3D12Device, format: DXGI_FORMAT, store: bool, sample: bool)
 }
 
 fn fits_budget(memory: Option<crate::cardmem::Figures>, size: [u32; 2], work: [u32; 2]) -> bool {
-    // Lower bound for the two proxy-sized textures and full-size resolve.
+    // lower bound for the two proxy-sized textures and full-size resolve.
     // NGX can still refuse creation if its own allocations do not fit.
     let Some(crate::cardmem::Figures { budget, used, .. }) = memory else {
         return false;
@@ -552,12 +552,12 @@ fn slot_available(next: u64, finished: u64) -> bool {
     next.saturating_sub(u64::from(VIEW_RING)) <= finished
 }
 
-/// A motion vector scale as the upscalers take it: 0 says none, which is 1.
+/// a motion vector scale as the upscalers take it: 0 says none, which is 1.
 fn scale_or_one(v: f32) -> f32 {
     if v == 0.0 { 1.0 } else { v }
 }
 
-/// The part of a guide texture the frame uses, within the texture: the
+/// the part of a guide texture the frame uses, within the texture: the
 /// whole texture where the frame did not say (a size of 0).
 fn guide_region(used: [u32; 2], texture: [u32; 2]) -> [u32; 2] {
     [
@@ -574,17 +574,17 @@ fn guide_region(used: [u32; 2], texture: [u32; 2]) -> [u32; 2] {
     ]
 }
 
-/// The NGX feature and the map it is made and evaluated with.
+/// the NGX feature and the map it is made and evaluated with.
 struct Feature {
     inner: Arc<runtime::Feature>,
-    /// Our fence's value behind the list that made it: evaluated only on
+    /// our fence's value behind the list that made it: evaluated only on
     /// lists that run after that one has finished.
     made_at: u64,
-    /// Nothing was evaluated with it yet: the model's history starts anew.
+    /// nothing was evaluated with it yet: the model's history starts anew.
     fresh: bool,
 }
 
-/// Our three textures: the proxy the model is shown and what it gives,
+/// our three textures: the proxy the model is shown and what it gives,
 /// at its working size, and the resolved picture at the picture's.
 struct Textures {
     proxy: ID3D12Resource,
@@ -592,7 +592,7 @@ struct Textures {
     resolved: Arc<HostTexture>,
 }
 
-/// What the textures and the feature are made for: made again when any of
+/// what the textures and the feature are made for: made again when any of
 /// it changes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Made {
@@ -601,7 +601,7 @@ struct Made {
     picture: Picture,
 }
 
-/// Our compute passes (`nr/shader.hlsl`): the root signature, the
+/// our compute passes (`nr/shader.hlsl`): the root signature, the
 /// pipeline and a ring of descriptors.
 #[derive(Clone)]
 struct Pass {
@@ -616,7 +616,7 @@ struct Pass {
 
 const SHADER: &str = include_str!("nr/shader.hlsl");
 
-/// The shader's constants, as its `Params`.
+/// the shader's constants, as its `Params`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 struct Constants {
@@ -634,10 +634,10 @@ struct Constants {
 const CONSTANT_WORDS: u32 = (size_of::<Constants>() / 4) as u32;
 const _: () = assert!(CONSTANT_WORDS == 12);
 
-/// Descriptors a frame takes: three views read and one written, for each
+/// descriptors a frame takes: three views read and one written, for each
 /// of the two passes.
 const VIEWS_PER_FRAME: u32 = 8;
-/// Frames whose descriptors are kept before they are written again: more
+/// frames whose descriptors are kept before they are written again: more
 /// than lists of ours are ever in flight.
 const VIEW_RING: u32 = 16;
 
@@ -751,13 +751,13 @@ impl Pass {
         }
     }
 
-    /// Records one dispatch over `groups_of` pixels into `list`: `read` as
+    /// records one dispatch over `groups_of` pixels into `list`: `read` as
     /// t0 to t2 (none: a null view), `target` as u0, with `constants`.
-    /// Descriptors from `slot` on are written: no list still to run may
+    /// descriptors from `slot` on are written: no list still to run may
     /// use them.
     ///
     /// # Safety
-    /// An open list of ours; the resources live and in the states the
+    /// an open list of ours; the resources live and in the states the
     /// views ask for until the list has run.
     unsafe fn dispatch(
         &self,
@@ -840,7 +840,7 @@ impl Pass {
     }
 }
 
-/// A title texture a list of ours reads, held until that list
+/// a title texture a list of ours reads, held until that list
 /// has run (the title may let go of it before then), and let go of then
 /// the way the host lets go of what its lists name ([`crate::host::retire`]).
 struct Held(Option<ID3D12Resource>);
@@ -853,34 +853,34 @@ impl Drop for Held {
     }
 }
 
-/// A list of ours and its allocator, and our fence's value behind its last run.
+/// a list of ours and its allocator, and our fence's value behind its last run.
 struct OwnList {
     allocator: ID3D12CommandAllocator,
     list: ID3D12GraphicsCommandList,
     sent: u64,
 }
 
-/// Everything neural rendering has on the host, under one lock.
+/// everything neural rendering has on the host, under one lock.
 struct State {
     fence: ID3D12Fence,
-    /// The value last signalled behind a list of ours.
+    /// the value last signalled behind a list of ours.
     sent: u64,
     lists: Vec<OwnList>,
-    /// What the textures and the feature are made for.
+    /// what the textures and the feature are made for.
     made_for: Option<Made>,
-    /// Our passes, made at the first frame.
+    /// our passes, made at the first frame.
     pass: Option<Pass>,
     textures: Option<Textures>,
     session: Option<Arc<runtime::Backend>>,
     feature: Option<Feature>,
-    /// Things lists of ours name, each until our fence passes its value.
+    /// things lists of ours name, each until our fence passes its value.
     retiring: Vec<(u64, Box<dyn Any + Send>)>,
-    /// The dispatch whose inputs were last evaluated with.
+    /// the dispatch whose inputs were last evaluated with.
     last_serial: u64,
     epoch: u64,
     resolution: Resolution,
     timer: Option<timing::Timer>,
-    /// The last present was not evaluated: the model's history is not of
+    /// the last present was not evaluated: the model's history is not of
     /// the frame before this one.
     gap: bool,
     failures: u32,
@@ -894,7 +894,7 @@ const DIRECT: u32 = 2;
 static PAUSE: AtomicU32 = AtomicU32::new(0);
 
 fn pause(reason: u32) {
-    // The presenter is the sole writer. F10 only reads the snapshot.
+    // the presenter is the sole writer. F10 only reads the snapshot.
     if PAUSE.load(Relaxed) != reason {
         PAUSE.store(reason, Relaxed);
         match reason {
@@ -908,7 +908,7 @@ fn pause(reason: u32) {
     }
 }
 
-// Lives across teardown and F10 changes. Only the presenter advances it.
+// lives across teardown and F10 changes. only the presenter advances it.
 #[derive(Default)]
 struct Recovery {
     good: u16,
@@ -978,7 +978,7 @@ impl Presenter {
 }
 
 fn reap_completed<T>(finished: u64, retiring: &mut Vec<(u64, T)>) -> Option<u64> {
-    // D3D12 reports device removal as UINT64_MAX. No work can be inferred
+    // D3D12 reports device removal as UINT64_MAX. no work can be inferred
     // complete, including timestamp readbacks and command allocator reuse.
     if finished == u64::MAX {
         return None;
@@ -1014,7 +1014,7 @@ impl State {
         })
     }
 
-    /// Lets go of what lists that have finished named; our fence's value.
+    /// lets go of what lists that have finished named; our fence's value.
     fn reap(&mut self) -> u64 {
         // SAFETY: our fence.
         let finished = unsafe { self.fence.GetCompletedValue() };
@@ -1029,12 +1029,12 @@ impl State {
         finished
     }
 
-    /// Keeps `thing` until the list of ours run last has finished.
+    /// keeps `thing` until the list of ours run last has finished.
     fn retire(&mut self, thing: Box<dyn Any + Send>) {
         self.retiring.push((self.sent, thing));
     }
 
-    /// The feature and the textures, kept until no list names them.
+    /// the feature and the textures, kept until no list names them.
     fn retire_made(&mut self) {
         if let Some(feature) = self.feature.take() {
             self.retire(Box::new(feature));
@@ -1046,12 +1046,12 @@ impl State {
         self.gap = true;
     }
 
-    /// Records with `record` into a list of ours whose last run has
+    /// records with `record` into a list of ours whose last run has
     /// finished (a new one if none has), runs it on the graphics queue
     /// behind everything sent to it so far and every compute flight in the
     /// air, as a send the compute queue's later work goes behind
     /// (`Host::run_own_over_picture`), and signals our fence behind it.
-    /// False if there was no list or it did not run.
+    /// false if there was no list or it did not run.
     fn run(&mut self, host: &Host, record: impl FnOnce(&ID3D12GraphicsCommandList)) -> bool {
         let finished = self.reap();
         let index = match self.lists.iter().position(|l| l.sent <= finished) {
@@ -1104,7 +1104,7 @@ impl State {
             tracing::warn!(%error, "DLSS neural rendering: a list of ours did not record");
             return false;
         }
-        // The queue may have accepted the list before signalling failed:
+        // the queue may have accepted the list before signalling failed:
         // what it names cannot be let go without the fence.
         if let Err(error) = host.run_own_over_picture(&own.list, &self.fence, self.sent + 1) {
             crate::host::fail_hr(error.code(), format_args!(
@@ -1117,7 +1117,7 @@ impl State {
     }
 }
 
-/// A texture of ours for a picture of `width` by `height` in `format`.
+/// a texture of ours for a picture of `width` by `height` in `format`.
 fn texture(
     host: &Host,
     [width, height]: [u32; 2],
@@ -1165,7 +1165,7 @@ fn texture(
         .ok_or_else(|| "a texture was not made".to_owned())
 }
 
-/// A map of the core's for the feature, with what the model reads when the
+/// a map of the core's for the feature, with what the model reads when the
 /// feature is made: its size, its tuning, and no interface or mask inputs.
 fn configure_creation(map: &Map, [width, height]: [u32; 2], tuning: &Tuning) {
     map.set_u32(c"DLSSNR.Enabled", 1);
@@ -1202,7 +1202,7 @@ fn configure_creation(map: &Map, [width, height]: [u32; 2], tuning: &Tuning) {
     }
 }
 
-/// What one evaluation is given.
+/// what one evaluation is given.
 struct Frame<'a> {
     textures: &'a Textures,
     inputs: &'a crate::dlssfg::NrInputs,
@@ -1210,7 +1210,7 @@ struct Frame<'a> {
     reset: bool,
 }
 
-/// What the model reads at an evaluation: the frame's resources, the part
+/// what the model reads at an evaluation: the frame's resources, the part
 /// of each it uses, and how its guides are encoded.
 fn set_evaluation(map: &Map, frame: &Frame, tuning: &Tuning) {
     let Frame {
@@ -1270,13 +1270,13 @@ fn set_evaluation(map: &Map, frame: &Frame, tuning: &Tuning) {
         map.set_u32(width, region[0]);
         map.set_u32(height, region[1]);
     }
-    // The title's own encoding, as its upscaler is told it.
+    // the title's own encoding, as its upscaler is told it.
     map.set_f32(c"DLSSNR.MVecScaleX", scale_or_one(inputs.vectors_scale[0]));
     map.set_f32(c"DLSSNR.MVecScaleY", scale_or_one(inputs.vectors_scale[1]));
     tuning.set(map);
 }
 
-/// Lets go of everything once no list of ours is still to run; until then
+/// lets go of everything once no list of ours is still to run; until then
 /// it is kept, and asked again at the next present.
 fn release(state: &mut Option<State>) {
     let Some(s) = state.as_mut() else { return };
@@ -1292,9 +1292,9 @@ fn release(state: &mut Option<State>) {
     }
 }
 
-/// Called under the presenter lock. All consumers submit their reads to
+/// called under the presenter lock. all consumers submit their reads to
 /// the graphics queue before the next resolve can overwrite this surface.
-/// Each consumer retains the resource to its own fence, including when
+/// each consumer retains the resource to its own fence, including when
 /// the next present changes dimensions or disables NR.
 pub(crate) fn present(
     host: &Host,
@@ -1474,7 +1474,7 @@ fn evaluate(
         picture: kind,
     };
     if s.made_for != Some(made) {
-        // Another picture or working size: the feature and the textures
+        // another picture or working size: the feature and the textures
         // are made again.
         s.retire_made();
         s.reap();
@@ -1501,7 +1501,7 @@ fn evaluate(
         }
     }
     if s.feature.is_none() {
-        // Made on a list of its own: it is evaluated only once that list
+        // made on a list of its own: it is evaluated only once that list
         // has run, so this frame is shown as it is.
         if s.session.is_none() {
             let Some(run) = RUN.get() else {
@@ -1559,7 +1559,7 @@ fn evaluate(
     let finished = s.reap();
     let next = s.sent + 1;
     if !slot_available(next, finished) {
-        // This frame's views take the slot of the list sent `VIEW_RING`
+        // this frame's views take the slot of the list sent `VIEW_RING`
         // lists before it, which has not run yet.
         return aside(s, &BUSY);
     }
@@ -1567,7 +1567,7 @@ fn evaluate(
         return;
     };
     if feature.made_at > finished {
-        // The list that makes the feature has not run yet.
+        // the list that makes the feature has not run yet.
         s.gap = true;
         return;
     }
@@ -1598,7 +1598,7 @@ fn evaluate(
         max_ratio: MAX_RATIO,
         pad: [0.0; 2],
     };
-    // Each frame's descriptors in a slot of the ring of its own.
+    // each frame's descriptors in a slot of the ring of its own.
     let slot = (next % u64::from(VIEW_RING)) as u32 * VIEWS_PER_FRAME;
     let (proxy, model, resolved) = (&textures.proxy, &textures.model, &textures.resolved.texture);
     let picture_view = Some((&shown.texture, kind.view));
@@ -1726,7 +1726,7 @@ fn evaluate(
             }
         }
     }
-    // Until that list has run: the frame's guides, our textures, and the
+    // until that list has run: the frame's guides, our textures, and the
     // unmodified title picture it reads.
     s.retire(Box::new((
         inputs.hold,
@@ -1737,7 +1737,7 @@ fn evaluate(
     )));
 }
 
-/// The part of a frame's depth (or motion vector) texture it uses, for the log.
+/// the part of a frame's depth (or motion vector) texture it uses, for the log.
 fn frame_region(frame: &Frame, vectors: bool) -> [u32; 2] {
     let (used, texture) = if vectors {
         (frame.inputs.vectors_size, &frame.inputs.vectors)
@@ -2010,7 +2010,7 @@ mod tests {
                 (format, format, false, false)
             );
         }
-        // An sRGB view decodes itself. Resolve to a plain UNORM texture.
+        // an sRGB view decodes itself. resolve to a plain UNORM texture.
         let kind = picture(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, false).unwrap();
         assert_eq!(
             (kind.view, kind.store, kind.srgb_view),

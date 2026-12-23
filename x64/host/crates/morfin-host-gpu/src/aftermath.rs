@@ -1,17 +1,17 @@
 //! NVIDIA's Aftermath on Windows (`MORFIN_AFTERMATH=<folder>`): the card
 //! driver's own record of a fault, taken by the program itself.
 //!
-//! For a device that asked, the driver keeps what the card was at when it
+//! for a device that asked, the driver keeps what the card was at when it
 //! stopped: the kind of fault, the faulting address and the resource it
 //! lay in (alive or destroyed, by the name the layer gave it,
 //! `crate::host::names_on`), and the shaders that ran. NVIDIA's library
 //! (`GFSDK_Aftermath_Lib.x64.dll` of the Aftermath SDK, whose headers are
 //! the source of every declaration here: API version 2.27) asks for that
-//! and is handed the record as a dump. Without the library the record goes
+//! and is handed the record as a dump. without the library the record goes
 //! only to Nsight Graphics' crash-dump monitor, which must be installed and
 //! running, with the driver's setting changed for the whole machine.
 //!
-//! The folder then holds, for a fault:
+//! the folder then holds, for a fault:
 //! - `morfin-<pid>-<date>_<time>.nv-gpudmp`: the dump, as Nsight Graphics
 //!   opens it;
 //! - the same name with `.json`: the dump decoded by the library, without
@@ -20,15 +20,15 @@
 //! - `shader-<id>.nvdbg`: the driver's line tables of the shaders in the
 //!   dump, which Nsight Graphics reads beside it.
 //!
-//! Built only with the `aftermath` feature. The library is looked for in
-//! `MORFIN_AFTERMATH_PATH`, else beside the program. Nothing is loaded
-//! without the switch. Not under Wine, where
+//! built only with the `aftermath` feature. the library is looked for in
+//! `MORFIN_AFTERMATH_PATH`, else beside the program. nothing is loaded
+//! without the switch. not under Wine, where
 //! D3D12 is vkd3d-proton and not NVIDIA's driver: the library loads there
 //! and refuses to enable crash dumps (driver version not supported, in a
 //! bare prefix of Proton's Wine).
 //!
-//! The driver's features asked for: resource tracking and the shaders'
-//! debug information. Not its shader error reporting, with which the card
+//! the driver's features asked for: resource tracking and the shaders'
+//! debug information. not its shader error reporting, with which the card
 //! stops at reads it otherwise lets pass; not event markers, which the
 //! layer does not set; not call stacks.
 
@@ -68,7 +68,7 @@ const COLLECTING_FAILED: u32 = 2;
 const FINISHED: u32 = 4;
 const UNKNOWN: u32 = 5;
 
-/// How long after a dump the run is ended if nothing else ended it.
+/// how long after a dump the run is ended if nothing else ended it.
 const END_S: u64 = 15;
 
 /// `GFSDK_Aftermath_GpuCrashDumpCb` and `_ShaderDebugInfoCb`: the data, its
@@ -79,7 +79,7 @@ type AddDescription = unsafe extern "C" fn(u32, *const c_char);
 /// `GFSDK_Aftermath_GpuCrashDumpDescriptionCb`.
 type DescriptionCb = unsafe extern "C" fn(AddDescription, *mut c_void);
 
-/// The library with crash dumps enabled, and the dumps' folder.
+/// the library with crash dumps enabled, and the dumps' folder.
 struct Lib {
     folder: PathBuf,
     /// `GFSDK_Aftermath_DX12_Initialize(version, flags, device)`.
@@ -110,7 +110,7 @@ struct Lib {
 
 static LIB: OnceLock<Lib> = OnceLock::new();
 
-/// The dumps' folder, if the switch is set and this is Windows itself.
+/// the dumps' folder, if the switch is set and this is Windows itself.
 fn folder() -> Option<&'static PathBuf> {
     static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
     FOLDER
@@ -125,7 +125,7 @@ fn folder() -> Option<&'static PathBuf> {
         .as_ref()
 }
 
-/// Whether Aftermath is asked for: host objects are then named
+/// whether Aftermath is asked for: host objects are then named
 /// (`crate::host::names_on`).
 pub(crate) fn wanted() -> bool {
     folder().is_some()
@@ -136,7 +136,7 @@ fn ok(result: u32) -> bool {
     result & 0xFFF0_0000 != 0xBAD0_0000
 }
 
-/// A `GFSDK_Aftermath_Result` for the log: the failures of enabling and
+/// a `GFSDK_Aftermath_Result` for the log: the failures of enabling and
 /// of the device's initialisation by name.
 fn said(result: u32) -> String {
     let name = match result {
@@ -154,8 +154,8 @@ fn said(result: u32) -> String {
     if name.is_empty() { format!("result {result:#x}") } else { format!("{name} (result {result:#x})") }
 }
 
-/// Loads the library and enables crash dumps, if the switch is set; says
-/// why not. Before the host device is made: the library takes no device
+/// loads the library and enables crash dumps, if the switch is set; says
+/// why not. before the host device is made: the library takes no device
 /// made earlier.
 pub(crate) fn enable() {
     let Some(folder) = folder() else { return };
@@ -179,7 +179,7 @@ pub(crate) fn enable() {
         );
         return;
     }
-    // An export of the library as the function its header declares.
+    // an export of the library as the function its header declares.
     macro_rules! export {
         ($name:literal) => {{
             // SAFETY: a null-terminated name, a module that stays loaded.
@@ -218,7 +218,7 @@ pub(crate) fn enable() {
         get_json: export!("GFSDK_Aftermath_GpuCrashDump_GetJSON"),
     };
     // SAFETY: the call as the header declares it; the callbacks are
-    // functions of ours that live as long as the process. None comes
+    // functions of ours that live as long as the process. none comes
     // before a device has faulted, by when `LIB` is set.
     let result = unsafe {
         enable(
@@ -239,7 +239,7 @@ pub(crate) fn enable() {
     let _ = LIB.set(lib);
 }
 
-/// Asks the driver for its features on the host device, just made (the
+/// asks the driver for its features on the host device, just made (the
 /// driver tracks the resources made after this).
 pub(crate) fn initialize(device: &ID3D12Device) {
     let Some(lib) = LIB.get() else { return };
@@ -258,7 +258,7 @@ pub(crate) fn initialize(device: &ID3D12Device) {
     }
 }
 
-/// After the host device was found removed: waits until the driver has
+/// after the host device was found removed: waits until the driver has
 /// handed its dump over and [`on_dump`] has written it, so that the
 /// process does not end under it. 10 s for the driver to say it saw a
 /// fault of the card (a device removed for another reason has none), then
@@ -281,7 +281,7 @@ pub(crate) fn wait_dump() {
         std::thread::sleep(Duration::from_millis(50));
     }
     match status {
-        // Said by `on_dump`.
+        // said by `on_dump`.
         FINISHED => {}
         COLLECTING_FAILED => tracing::error!("Aftermath: the driver could not collect its dump"),
         NOT_STARTED | UNKNOWN => tracing::error!("Aftermath: no dump, the driver named no fault of the card in 10 s"),
@@ -289,7 +289,7 @@ pub(crate) fn wait_dump() {
     }
 }
 
-/// The local time as `<date>_<time>`, as the crash-dump monitor names its
+/// the local time as `<date>_<time>`, as the crash-dump monitor names its
 /// dumps.
 fn stamp() -> String {
     let mut t = windows_sys::Win32::Foundation::SYSTEMTIME::default();
@@ -299,7 +299,7 @@ fn stamp() -> String {
 }
 
 impl Lib {
-    /// The dump decoded as JSON text.
+    /// the dump decoded as JSON text.
     ///
     /// # Safety
     /// `dump` is a dump of `size` bytes, as the library handed it over.
@@ -331,7 +331,7 @@ impl Lib {
             if !ok(result) {
                 return Err(said(result));
             }
-            // The text ends in a zero.
+            // the text ends in a zero.
             while text.last() == Some(&0) {
                 text.pop();
             }
@@ -340,8 +340,8 @@ impl Lib {
     }
 }
 
-/// The driver's dump of a fault, on a thread of the driver's: written to
-/// the folder, and decoded beside it. The card has stopped, and a thread
+/// the driver's dump of a fault, on a thread of the driver's: written to
+/// the folder, and decoded beside it. the card has stopped, and a thread
 /// of ours that waits on it may wait for good: the run is ended from here
 /// [`END_S`] seconds on, if the thread that finds the device removed has
 /// not ended it by then (`crate::host::fail`, which waits for this call
@@ -377,7 +377,7 @@ unsafe extern "C" fn on_dump(dump: *const c_void, size: u32, _user: *mut c_void)
     });
 }
 
-/// The driver's line tables of one shader in a dump (before [`on_dump`]):
+/// the driver's line tables of one shader in a dump (before [`on_dump`]):
 /// written to the folder under the name NVIDIA's sample gives them, the
 /// identifier the dump refers to them by.
 unsafe extern "C" fn on_debug_info(data: *const c_void, size: u32, _user: *mut c_void) {
@@ -400,7 +400,7 @@ unsafe extern "C" fn on_debug_info(data: *const c_void, size: u32, _user: *mut c
     }
 }
 
-/// What the dump says of the program that made it.
+/// what the dump says of the program that made it.
 unsafe extern "C" fn on_description(add: AddDescription, _user: *mut c_void) {
     // SAFETY: the library's function, called on this thread before the
     // callback returns, as it asks.

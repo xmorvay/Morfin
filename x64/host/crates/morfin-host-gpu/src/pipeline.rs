@@ -1,17 +1,17 @@
-//! Pipeline states. Both descriptions start as on PC: the root signature,
+//! pipeline states. both descriptions start as on PC: the root signature,
 //! then the shader stages (five for graphics, one for compute); streams
 //! carry the rest of the graphics state as subobjects of the standard
 //! types.
 //!
-//! Host pipelines are made on a pipeline's first draw, not at creation:
-//! The title creates some 60,000 pipelines in its first 20
-//! seconds and draws with a few dozen (decision 0007, step 3). Shader
+//! host pipelines are made on a pipeline's first draw, not at creation:
+//! the title creates some 60,000 pipelines in its first 20
+//! seconds and draws with a few dozen (decision 0007, step 3). shader
 //! containers are shared by content hash and translated once, on first
 //! use (decision 0003).
 //!
 //! shortcut: only vertex plus pixel pipelines from streams and compute
 //! pipelines get host pipelines; mesh, tessellation and geometry stages,
-//! and the plain graphics description, keep their containers only. The 32-byte
+//! and the plain graphics description, keep their containers only. the 32-byte
 //! packet after the header stays zero: titles only copy it inline, which
 //! our null command-list limits keep from running.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -50,7 +50,7 @@ pub(crate) struct Bytecode {
 #[repr(C)]
 pub(crate) struct GraphicsHead {
     root: This,
-    /// Vertex, pixel, domain, hull, geometry.
+    /// vertex, pixel, domain, hull, geometry.
     stages: [Bytecode; 5],
 }
 
@@ -60,14 +60,14 @@ pub(crate) struct ComputeHead {
     stage: Bytecode,
 }
 
-/// Read only when initializing a cache, never on a cache hit.
+/// read only when initializing a cache, never on a cache hit.
 pub(crate) fn hot_flags_cache() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| !std::env::var_os("MORFIN_HOT_FLAGS_CACHE").is_some_and(|v| v == "0"))
 }
 
-/// Non-owning shortcut to an immutable OnceLock result, including a terminal
-/// failure. Only the append-only maps can opt in. Standalone values (including
+/// non-owning shortcut to an immutable OnceLock result, including a terminal
+/// failure. only the append-only maps can opt in. standalone values (including
 /// synthetic quad stages) can move and always use the owning cell directly.
 struct Published<T> {
     ptr: AtomicPtr<Option<T>>,
@@ -81,8 +81,8 @@ impl<T> Published<T> {
 
     #[inline(always)]
     fn get(&self) -> Option<&Option<T>> {
-        // SAFETY: publish requires a permanent cell. Acquire pairs with its
-        // Release store, and a null pointer means there is no shortcut yet.
+        // SAFETY: publish requires a permanent cell. acquire pairs with its
+        // release store, and a null pointer means there is no shortcut yet.
         unsafe { self.ptr.load(Ordering::Acquire).as_ref() }
     }
 
@@ -107,25 +107,25 @@ impl<T> Default for Published<T> {
     }
 }
 
-/// A shader container a title passed, shared by every pipeline with the
+/// a shader container a title passed, shared by every pipeline with the
 /// same bytes.
 pub(crate) struct Shader {
     pub(crate) stage: &'static str,
-    /// The first 8 bytes of its BLAKE3, as logged.
+    /// the first 8 bytes of its BLAKE3, as logged.
     pub(crate) hash: String,
-    /// Builds or consumes data in the title's culling chain.
+    /// builds or consumes data in the title's culling chain.
     cull: bool,
     container: Vec<u8>,
-    /// Cached [`Shader::is_builder_spilled`] result (#1700).
+    /// cached [`Shader::is_builder_spilled`] result (#1700).
     builder_spilled: OnceLock<bool>,
-    /// Worker first-use bits (regular and quad, updated under QUEUE) and
+    /// worker first-use bits (regular and quad, updated under QUEUE) and
     /// the independently published regular translation.
     compile_started: CompileState,
     translated: OnceLock<Option<Translated>>,
-    /// Pure translation without `shader_replace`, made only if D3D12 refuses a
+    /// pure translation without `shader_replace`, made only if D3D12 refuses a
     /// pipeline that used a shader replacement.
     unreplaced: OnceLock<Option<Translated>>,
-    /// A pixel program's quad mask variant ([`Shader::quad_translated`]).
+    /// a pixel program's quad mask variant ([`Shader::quad_translated`]).
     quad: OnceLock<Option<Translated>>,
 }
 
@@ -135,15 +135,15 @@ impl std::fmt::Debug for Shader {
     }
 }
 
-/// Every container seen, by full content hash.
+/// every container seen, by full content hash.
 static SHADERS: Mutex<Option<HashMap<[u8; 32], Arc<Shader>>>> = Mutex::new(None);
 
-/// For the memory lines: containers kept and their bytes, translations
-/// kept and the bytes of their host code. None of them is ever let go.
+/// for the memory lines: containers kept and their bytes, translations
+/// kept and the bytes of their host code. none of them is ever let go.
 static KEPT: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
-// Containers are never let go; translated DXIL may be shed after warmup (shed_dxil).
+// containers are never let go; translated DXIL may be shed after warmup (shed_dxil).
 
-/// What the shader table keeps in memory: containers and their bytes,
+/// what the shader table keeps in memory: containers and their bytes,
 /// translations and their bytes.
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) fn kept() -> [u64; 4] {
@@ -156,8 +156,8 @@ pub(crate) fn kept() -> [u64; 4] {
     ]
 }
 
-/// Whether translated DXIL blobs are shed once warmup finishes (default on;
-/// `MORFIN_SHED_DXIL=0` disables). Ported from DarlingLucia `03ad2d8`.
+/// whether translated DXIL blobs are shed once warmup finishes (default on;
+/// `MORFIN_SHED_DXIL=0` disables). ported from DarlingLucia `03ad2d8`.
 fn shed_dxil_enabled_from(val: Option<&str>) -> bool {
     !val.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
@@ -165,7 +165,7 @@ fn shed_dxil_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| shed_dxil_enabled_from(std::env::var("MORFIN_SHED_DXIL").ok().as_deref()))
 }
-/// Late pipelines can translate again if the entry disappeared after shedding.
+/// late pipelines can translate again if the entry disappeared after shedding.
 fn reload_dxil(container: &[u8], quad: bool) -> Option<Arc<[u8]>> {
     let reloaded = if quad {
         crate::shader_cache::host_shader_quad_masked(container)
@@ -180,10 +180,10 @@ fn reload_dxil(container: &[u8], quad: bool) -> Option<Arc<[u8]>> {
         }
     }
 }
-/// Drops translated DXIL bytecodes from non-replaced shaders once warmup has
-/// finished, keeping `Shader::container` and binding metadata resident. Late
+/// drops translated DXIL bytecodes from non-replaced shaders once warmup has
+/// finished, keeping `Shader::container` and binding metadata resident. late
 /// pipelines reload DXIL on demand via `Shader::dxil_bytes` without re-pinning.
-/// Only sheds a slot when the disk entry contains the held bytes.
+/// only sheds a slot when the disk entry contains the held bytes.
 pub(crate) fn shed_dxil() {
     if !shed_dxil_enabled() {
         return;
@@ -210,16 +210,16 @@ pub(crate) fn shed_dxil() {
         tracing::info!(count, freed_mb = format_args!("{:.1}", freed as f64 / (1024.0 * 1024.0)), "shader translations: shed DXIL blobs after warmup (reloaded from shader cache on demand)");
     }
 }
-/// The shared container for `bytes`.
+/// the shared container for `bytes`.
 fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
     shared_shader(stage, blake3::hash(bytes), Cow::Borrowed(bytes))
 }
 
-/// Replay has already hashed the full container when indexing the file.
+/// replay has already hashed the full container when indexing the file.
 fn shared_shader(stage: &'static str, full: blake3::Hash, bytes: Cow<'_, [u8]>) -> Arc<Shader> {
     let mut shaders = SHADERS.lock().unwrap_or_else(|e| e.into_inner());
     match shaders.get_or_insert_with(HashMap::new).entry(*full.as_bytes()) {
-        // On a hit the guard drops before the unused replay bytes are freed.
+        // on a hit the guard drops before the unused replay bytes are freed.
         Entry::Occupied(entry) => Arc::clone(entry.get()),
         Entry::Vacant(entry) => {
             KEPT[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -244,31 +244,31 @@ fn shared_shader(stage: &'static str, full: blake3::Hash, bytes: Cow<'_, [u8]>) 
     }
 }
 
-/// A translated shader and the console resources its code reads.
+/// a translated shader and the console resources its code reads.
 pub(crate) struct Translated {
     pub(crate) host: morfin_host_shader::emit::HostShader,
     pub(crate) used: Vec<morfin_host_shader::UsedResource>,
-    /// Whether the shader's code can store to buffer memory ([`stores`]);
+    /// whether the shader's code can store to buffer memory ([`stores`]);
     /// true when its code is not known.
     pub(crate) stores: bool,
-    /// Whether it can store through raw addresses ([`stores_by_address`]);
+    /// whether it can store through raw addresses ([`stores_by_address`]);
     /// true when its code is not known.
     pub(crate) stores_by_address: bool,
-    /// Whether it can store to textures through unordered access
+    /// whether it can store to textures through unordered access
     /// ([`stores_images`]); true when its code is not known.
     pub(crate) stores_images: bool,
-    /// A compute program's thread-group size on the console (`numthreads`;
+    /// a compute program's thread-group size on the console (`numthreads`;
     /// a host group runs one console group, whatever its own size).
     pub(crate) threads: Option<[u32; 3]>,
-    /// Its code is a replacement's (`crate::shader_replace`), not the translation's.
+    /// its code is a replacement's (`crate::shader_replace`), not the translation's.
     pub(crate) replaced: bool,
-    /// Host DXIL bytecode; shed after warmup ([`shed_dxil`]) and reloaded from the on-disk shader cache on demand.
+    /// host DXIL bytecode; shed after warmup ([`shed_dxil`]) and reloaded from the on-disk shader cache on demand.
     dxil: Mutex<Option<Arc<[u8]>>>,
     plan: OnceLock<Arc<host::Plan>>,
 }
 
 impl Translated {
-    /// Moves `host.dxil` into the sheddable slot and records its bytes in `KEPT`.
+    /// moves `host.dxil` into the sheddable slot and records its bytes in `KEPT`.
     fn store_dxil(&mut self) {
         let bytes: Arc<[u8]> = Arc::from(std::mem::take(&mut self.host.dxil));
         let len = bytes.len() as u64;
@@ -276,14 +276,14 @@ impl Translated {
         KEPT[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         KEPT[3].fetch_add(len, std::sync::atomic::Ordering::Relaxed);
     }
-    /// Returns the shared binding plan computed once for this translation.
+    /// returns the shared binding plan computed once for this translation.
     pub(crate) fn plan(&self) -> Arc<host::Plan> {
         Arc::clone(self.plan.get_or_init(|| Arc::new(host::Plan::of(self))))
     }
 }
 
 impl Shader {
-    /// Returns whether this compute shader has a spilled user-data table
+    /// returns whether this compute shader has a spilled user-data table
     /// (console ray-tracing structure builder), caching the result (#1700).
     pub(crate) fn is_builder_spilled(&self) -> bool {
         *self.builder_spilled.get_or_init(|| {
@@ -300,11 +300,11 @@ impl Shader {
         })
     }
 
-    /// Host DXIL for pipeline creation: held buffer, or reloaded from the shader cache once shed (without re-pinning). `fallback` mirrors `host::translation`'s unreplaced fallback selection.
+    /// host DXIL for pipeline creation: held buffer, or reloaded from the shader cache once shed (without re-pinning). `fallback` mirrors `host::translation`'s unreplaced fallback selection.
     pub(crate) fn dxil_bytes(&self, quad: bool, fallback: bool) -> Option<Arc<[u8]>> {
         self.dxil_bytes_with(quad, fallback, &reload_dxil)
     }
-    /// Like [`Self::dxil_bytes`], also selecting the unpromoted (`lean`) translation when
+    /// like [`Self::dxil_bytes`], also selecting the unpromoted (`lean`) translation when
     /// requested by the 64-DWORD root-signature budget guard.
     pub(crate) fn dxil_bytes_for(&self, quad: bool, fallback: bool, lean: bool) -> Option<Arc<[u8]>> {
         if lean {
@@ -323,7 +323,7 @@ impl Shader {
         }
         reload(&self.container, quad)
     }
-    /// Sheds held DXIL when safely reloadable; returns bytes freed. Never sheds `container`.
+    /// sheds held DXIL when safely reloadable; returns bytes freed. never sheds `container`.
     pub(crate) fn shed_dxil_if_safe(&self, quad: bool) -> Option<u64> {
         self.shed_dxil_if_safe_with(quad, shed_dxil_enabled(), &crate::shader_cache::cached_dxil)
     }
@@ -352,7 +352,7 @@ impl Shader {
         }
         shed_slot(&self.unreplaced, &self.container, false, probe)
     }
-    /// The translation, made on first use; a shader that does not
+    /// the translation, made on first use; a shader that does not
     /// translate is logged once.
     #[inline(always)]
     pub(crate) fn translated(&self) -> Option<&Translated> {
@@ -361,7 +361,7 @@ impl Shader {
         }
         let result = self.translated.get().unwrap_or_else(|| self.translated_slow());
         // SAFETY: only shared_shader enables publication. SHADERS owns an
-        // Arc permanently, and shedding only takes the inner DXIL bytes.
+        // arc permanently, and shedding only takes the inner DXIL bytes.
         unsafe { self.compile_started.translation.publish(result) };
         result.as_ref()
     }
@@ -377,7 +377,7 @@ impl Shader {
                 let unpromoted = crate::shader_cache::replacement_abi(&self.container, &self.hash, Some(self.stage));
                 let mut done = translate(&self.container, false, unpromoted, spill_cell);
                 drop(zone);
-                // A program that does not translate, with a replacement whose interface is made
+                // a program that does not translate, with a replacement whose interface is made
                 // from the console layout (`shader_replace::without_translation`).
                 let mut without = false;
                 if let Err(e) = &done
@@ -403,7 +403,7 @@ impl Shader {
                         let _ = std::fs::write(dir.join(format!("{stem}.dxil")), &t.host.dxil);
                     }
                 }
-                // Our own code for the program in place of the translation's, its bindings the
+                // our own code for the program in place of the translation's, its bindings the
                 // translation's (`shader_replace`); after the save, which keeps the translator's
                 // output.
                 match &mut done {
@@ -483,7 +483,7 @@ impl Shader {
         )
     }
 
-    /// Pure translation of the console container without `shader_replace`,
+    /// pure translation of the console container without `shader_replace`,
     /// used only as a fallback if D3D12 refuses a pipeline built with a
     /// replaced shader (e.g. an incompatible third-party shader pack).
     #[inline(always)]
@@ -520,9 +520,9 @@ impl Shader {
         })
     }
 
-    /// The translation with no binding promoted out of its tables
+    /// the translation with no binding promoted out of its tables
     /// (`morfin_host_shader::emit::with_promote_cbvs_disabled`) and no replacement:
-    /// the stage's smallest set of root parameters. Stored in a side table so
+    /// the stage's smallest set of root parameters. stored in a side table so
     /// `struct Shader`'s layout stays unchanged across parallel workers.
     #[inline(always)]
     pub(crate) fn unpromoted_translated(&self, quad: bool) -> Option<&Translated> {
@@ -578,13 +578,13 @@ impl Shader {
         })
     }
 
-    /// A pixel program's quad mask variant, made on first use: its translation
+    /// a pixel program's quad mask variant, made on first use: its translation
     /// that begins by killing the pixels the draw's quad sample mask leaves out
     /// and is depth-tested after it runs
-    /// (`morfin_host_shader::emit::translate_quad_masked`). None for other stages, for
+    /// (`morfin_host_shader::emit::translate_quad_masked`). none for other stages, for
     /// a program that does not translate, and for one whose code is a
     /// replacement's (a replacement has no variant): its draws with a quad
-    /// sample mask are drawn whole. Each is said once.
+    /// sample mask are drawn whole. each is said once.
     #[inline(always)]
     pub(crate) fn quad_translated(&self) -> Option<&Translated> {
         if let Some(t) = self.quad.get() {
@@ -640,7 +640,7 @@ impl Shader {
     }
 }
 
-/// Only a read of the persisted variant can justify dropping the held bytes.
+/// only a read of the persisted variant can justify dropping the held bytes.
 fn shed_slot(
     slot: &OnceLock<Option<Translated>>,
     container: &[u8],
@@ -661,11 +661,11 @@ fn shed_slot(
     KEPT[3].fetch_sub(len, std::sync::atomic::Ordering::Relaxed);
     Some(len)
 }
-/// The time taken to have a shader's translation (or its quad mask
+/// the time taken to have a shader's translation (or its quad mask
 /// variant's), in ns since the start: by the thread that made it (with the
 /// cache's read and the console program's parse; a variant's includes its
 /// program's translation where that was made for it), and by threads that
-/// waited for another's to be made. Read by the "host pipelines: all made" line.
+/// waited for another's to be made. read by the "host pipelines: all made" line.
 pub(crate) static TRANSLATION_NS: [std::sync::atomic::AtomicU64; 2] =
     [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
@@ -690,9 +690,9 @@ fn timed_result(cell: &OnceLock<Option<Translated>>, init: impl FnOnce() -> Opti
     t
 }
 
-/// Whether the console depth-tests the pixel program of `container` before it
+/// whether the console depth-tests the pixel program of `container` before it
 /// runs (its depth control's test-before-the-program bit, 12, with no depth,
-/// stencil or coverage export, bits 0 to 2 and 8). For the diagnostics'
+/// stencil or coverage export, bits 0 to 2 and 8). for the diagnostics'
 /// counts: the translation declares such a program early depth and stencil
 /// to the host unless its outputs' kinds forbid it (`morfin_host_shader`
 /// `lower::early_depth`), and its quad mask variant does not.
@@ -710,7 +710,7 @@ fn depth_first(container: &[u8]) -> bool {
     })
 }
 
-/// The pixel stage of the quad mask variant of a pipeline that has none, for
+/// the pixel stage of the quad mask variant of a pipeline that has none, for
 /// its first stage `first` (`morfin_host_shader::emit::quad_mask_ps`): it reads
 /// nothing of the title's and stores nothing.
 pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
@@ -749,10 +749,10 @@ pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
     }))
 }
 
-/// Select the same DXIL for offline pipeline checks and gameplay. A translation
-/// that omits a screen effect must stay in use. For example, restoring the
+/// select the same DXIL for offline pipeline checks and gameplay. a translation
+/// that omits a screen effect must stay in use. for example, restoring the
 /// gradient in the composite alone produces blocks the size of the exposure
-/// grid. An interface-only replacement has no translation to strip or fall
+/// grid. an interface-only replacement has no translation to strip or fall
 /// back to, so it must actually supply code.
 fn replace(
     container: &[u8],
@@ -799,8 +799,8 @@ fn offline_and_gameplay_share_replacement_and_fallback_rules() {
     assert!(matches!(err, Err(e) if e == "raw"));
 }
 
-/// Use the discovered container hash and the owned result from
-/// [`crate::shader_cache::warm_container`]. The raw disk entry stays reusable
+/// use the discovered container hash and the owned result from
+/// [`crate::shader_cache::warm_container`]. the raw disk entry stays reusable
 /// when a replacement is updated, removed or rejected.
 pub fn shader_for_preparation(
     container: &[u8],
@@ -820,7 +820,7 @@ pub fn shader_for_preparation(
     Ok(host)
 }
 
-/// For a program that does not translate, what its replacement binds when
+/// for a program that does not translate, what its replacement binds when
 /// the folder has one with an interface (`shader_replace::without_translation`),
 /// and the console resources its code reads, as [`translate`] gives them.
 fn untranslated(
@@ -842,7 +842,7 @@ fn untranslated(
     Some(native_half(host, programs))
 }
 
-/// The translation of `container`, or with `quad_masked` its quad mask variant
+/// the translation of `container`, or with `quad_masked` its quad mask variant
 /// (`morfin_host_shader::emit::translate_quad_masked`).
 fn translate(
     container: &[u8],
@@ -851,7 +851,7 @@ fn translate(
     builder_spilled: Option<&OnceLock<bool>>,
 ) -> Result<Translated, String> {
     use morfin_host_shader::{Container, FourCC};
-    // The translation depends on it (a view index past a capped heap).
+    // the translation depends on it (a view index past a capped heap).
     crate::descriptor::host::probe_view_limit();
     let c = Container::parse(container).map_err(|e| e.to_string())?;
     let programs = match c.part(FourCC::DXIL) {
@@ -907,25 +907,25 @@ fn native_half(host: morfin_host_shader::emit::HostShader, programs: Vec<morfin_
     Translated { host, used, stores, stores_by_address, stores_images, threads, replaced: false, dxil: Mutex::new(None), plan: OnceLock::new() }
 }
 
-/// The console's ray-tracing structure builder (`XboxBvhBuilder.dll`; its programs are the
+/// the console's ray-tracing structure builder (`XboxBvhBuilder.dll`; its programs are the
 /// ones with a spilled user-data table) never runs: its calls are answered by host structures
-/// (`crate::bvh`), so its stages are dispatched only when those calls are not hooked. Its
+/// (`crate::bvh`), so its stages are dispatched only when those calls are not hooked. its
 /// pipelines are created by the DLL as any other; none gets a host pipeline, and a dispatch of
 /// one is dropped (`draw.rs`).
-/// Whether `shaders` are a pipeline of the structure builder.
+/// whether `shaders` are a pipeline of the structure builder.
 fn of_builder(shaders: &[Arc<Shader>]) -> bool {
     let [shader] = shaders else { return false };
     shader.is_builder_spilled()
 }
 
-/// Whether the title's pipeline `this` is one of the structure builder's.
+/// whether the title's pipeline `this` is one of the structure builder's.
 pub(crate) fn is_builder(this: This) -> bool {
     !this.is_null() && pipeline(this).builder
 }
 
-/// Classifies a console program's store capabilities in a single GFX10 decode pass (#1700):
-/// `(stores, stores_by_address, stores_images)`. Unknown/undecodable programs or indirect
-/// jumps fail closed (`true`). Scratch stores never count as buffer or address stores.
+/// classifies a console program's store capabilities in a single GFX10 decode pass (#1700):
+/// `(stores, stores_by_address, stores_images)`. unknown/undecodable programs or indirect
+/// jumps fail closed (`true`). scratch stores never count as buffer or address stores.
 fn store_flags(program: &morfin_host_shader::NativeProgram) -> (bool, bool, bool) {
     use morfin_host_shader::gfx10::{Encoding, decode};
     let Ok(code) = decode(&program.code) else {
@@ -970,23 +970,23 @@ fn store_flags(program: &morfin_host_shader::NativeProgram) -> (bool, bool, bool
 struct Pipeline {
     object: Object,
     packet: [u32; 8],
-    /// Each used stage's container.
+    /// each used stage's container.
     shaders: Vec<Arc<Shader>>,
-    /// Whether a list has bound it yet (its shaders are logged then).
+    /// whether a list has bound it yet (its shaders are logged then).
     bound: std::sync::atomic::AtomicBool,
-    /// What its host pipeline is made from, and the host pipeline once made
+    /// what its host pipeline is made from, and the host pipeline once made
     /// (by a worker: the title may release the pipeline meanwhile).
     host: Arc<make::Pending>,
-    /// Its quad mask variant's ([`quad_pipeline`]): the one queued at the
+    /// its quad mask variant's ([`quad_pipeline`]): the one queued at the
     /// start if the list had it (`make::listed`), else queued when a draw
     /// first asks for it.
     quad: OnceLock<Arc<make::Pending>>,
-    /// One of the ray-tracing structure builder's ([`of_builder`]): never made nor run.
+    /// one of the ray-tracing structure builder's ([`of_builder`]): never made nor run.
     builder: bool,
 }
 const _: () = assert!(offset_of!(Pipeline, packet) == 0x10);
 
-/// Stage names, in description order.
+/// stage names, in description order.
 const GRAPHICS_STAGES: [&str; 5] = ["vertex", "pixel", "domain", "hull", "geometry"];
 
 fn pipeline<'a>(this: This) -> &'a Pipeline {
@@ -994,7 +994,7 @@ fn pipeline<'a>(this: This) -> &'a Pipeline {
     unsafe { &*this.cast::<Pipeline>() }
 }
 
-/// List method: logs each pipeline's shaders the first time a list binds
+/// list method: logs each pipeline's shaders the first time a list binds
 /// it, so a run lists the shaders its frames need first.
 pub(crate) fn bound(this: This) {
     use std::sync::atomic::Ordering::Relaxed;
@@ -1003,8 +1003,8 @@ pub(crate) fn bound(this: This) {
         return;
     }
     let p = pipeline(this);
-    // Shared by recording workers. Only first use needs an exclusive cache
-    // line. A racing first bind must still elect exactly one logger.
+    // shared by recording workers. only first use needs an exclusive cache
+    // line. a racing first bind must still elect exactly one logger.
     if p.bound.load(Relaxed) || p.bound.swap(true, Relaxed) {
         return;
     }
@@ -1014,21 +1014,21 @@ pub(crate) fn bound(this: This) {
     }
 }
 
-/// Process-local diagnostic ID for a retained host pipeline's name. The
+/// process-local diagnostic ID for a retained host pipeline's name. the
 /// address is an opaque key only, never dereferenced or written to disk.
 #[inline(always)]
 pub(crate) fn pipeline_id(name: &Arc<str>) -> u64 {
     name.as_ptr() as u64
 }
 
-/// Resolve at report time only. Use the original Arc path when the hot
-/// cache is disabled. A busy index can leave a diagnostic ID unresolved.
+/// resolve at report time only. use the original Arc path when the hot
+/// cache is disabled. a busy index can leave a diagnostic ID unresolved.
 #[allow(dead_code)]
 pub(crate) fn pipeline_name(id: u64) -> Option<Arc<str>> {
     make::pipeline_name(id)
 }
 
-/// The host pipeline of a title pipeline; `None` if one of its shaders does
+/// the host pipeline of a title pipeline; `None` if one of its shaders does
 /// not translate, the host refuses it, or it is still being made (its first
 /// use starts that, see [`make`]).
 pub(crate) fn host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
@@ -1038,7 +1038,7 @@ pub(crate) fn host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     make::ready(&pipeline(this).host)
 }
 
-/// Non-blocking peek of a title pipeline's host pipeline for read-only draw
+/// non-blocking peek of a title pipeline's host pipeline for read-only draw
 /// probes so they never queue or trigger a pipeline wait before `prepare`.
 pub(crate) fn peek_host_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     if this.is_null() {
@@ -1047,10 +1047,10 @@ pub(crate) fn peek_host_pipeline<'a>(this: This) -> Option<&'a host::HostPipelin
     make::peek(&pipeline(this).host)
 }
 
-/// The quad mask variant of a title pipeline's host pipeline: its pixel
+/// the quad mask variant of a title pipeline's host pipeline: its pixel
 /// program's variant in place of the program (`Shader::quad_translated`), or a
 /// pixel stage that kills by the mask where it has none, and the sample mask
-/// all enabled (the quad mask takes the pipeline's place). Queued on first use;
+/// all enabled (the quad mask takes the pipeline's place). queued on first use;
 /// `None` while it is being made, or if it cannot be made.
 pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     if this.is_null() {
@@ -1060,12 +1060,12 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
     make::ready(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
 }
 
-/// Host pipelines queued and not made yet.
+/// host pipelines queued and not made yet.
 pub(crate) fn making() -> u64 {
     make::waiting()
 }
 
-/// Host pipelines, for the performance panel: made (compiled by the
+/// host pipelines, for the performance panel: made (compiled by the
 /// driver) and loaded from the library since the start; being made now (our
 /// translation and the driver's compile), and queued and not made yet.
 pub(crate) fn host_counts() -> [u64; 4] {
@@ -1073,12 +1073,12 @@ pub(crate) fn host_counts() -> [u64; 4] {
     [blobs::MADE.load(Relaxed), blobs::LOADED.load(Relaxed), make::making_now(), make::waiting()]
 }
 
-/// Draws and dispatches dropped since the last [`take_drops`], by reason
+/// draws and dispatches dropped since the last [`take_drops`], by reason
 /// (diagnostics).
 #[cfg(feature = "diagnostics")]
 static DROPS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
 
-/// Shader hashes as printed in the pipeline diagnostics.
+/// shader hashes as printed in the pipeline diagnostics.
 fn parse_skip_hashes(value: &str) -> Vec<String> {
     value
         .split(',')
@@ -1102,7 +1102,7 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
 fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
     static HAS_SKIPPED_SHADERS: AtomicU8 = AtomicU8::new(0);
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
-    // This byte only answers "empty". The cell still synchronizes all
+    // this byte only answers "empty". the cell still synchronizes all
     // accesses to the actual hashes, including racing first lookups.
     if HAS_SKIPPED_SHADERS.load(Ordering::Relaxed) == 1 {
         return None;
@@ -1150,7 +1150,7 @@ pub(crate) fn is_skipped(this: This) -> bool {
     !this.is_null() && skipped_shader(&pipeline(this).shaders).is_some()
 }
 
-/// Counts a draw or dispatch of `this` intentionally skipped or dropped
+/// counts a draw or dispatch of `this` intentionally skipped or dropped
 /// for want of a host pipeline (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn note_drop(this: This) {
@@ -1173,7 +1173,7 @@ pub(crate) fn note_drop(this: This) {
     }
 }
 
-/// Counts a draw or dispatch dropped for `why` (diagnostics).
+/// counts a draw or dispatch dropped for `why` (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn note_why(why: String) {
     note_why_of(std::ptr::null_mut(), why);
@@ -1201,18 +1201,18 @@ pub(crate) fn note_why_of(this: This, why: String) {
     *drops.get_or_insert_with(HashMap::new).entry(why).or_default() += 1;
 }
 
-/// The drops counted since the last call, most first (diagnostics).
+/// the drops counted since the last call, most first (diagnostics).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn take_drops() -> Vec<(String, u64)> {
     let drops = DROPS.lock().unwrap_or_else(|e| e.into_inner()).take();
     let mut drops: Vec<(String, u64)> = drops.into_iter().flatten().collect();
-    // Frame reports only show the first 40 reasons. Keep ties ordered so
+    // frame reports only show the first 40 reasons. keep ties ordered so
     // a HashMap iteration order change cannot change which reasons appear.
     drops.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     drops
 }
 
-/// The stage's container, if it has one.
+/// the stage's container, if it has one.
 fn copy(stage: &'static str, code: &Bytecode) -> Option<Arc<Shader>> {
     if code.code.is_null() || code.size == 0 {
         return None;
@@ -1233,7 +1233,7 @@ fn hand_out(
     tracing::trace!(?shaders, "pipeline: created");
     let host = make::Pending::new(shaders.clone(), graphics);
     let builder = of_builder(&shaders);
-    // The structure builder's are never made; every other is queued for
+    // the structure builder's are never made; every other is queued for
     // the workers now, and listed for the next start.
     let host = if builder || shaders.is_empty() {
         Arc::new(host)
@@ -1257,7 +1257,7 @@ fn hand_out(
     object::hand_out(PIPELINE, pipeline, iid, &PIPELINE_IIDS, out)
 }
 
-/// Device method.
+/// device method.
 pub(crate) extern "system" fn create_graphics(
     _: This,
     desc: *const GraphicsHead,
@@ -1273,7 +1273,7 @@ pub(crate) extern "system" fn create_graphics(
     hand_out(shaders, None, created::Record::new(false), iid, out)
 }
 
-/// Device method.
+/// device method.
 pub(crate) extern "system" fn create_compute(
     _: This,
     desc: *const ComputeHead,
@@ -1293,7 +1293,7 @@ pub(crate) extern "system" fn create_compute(
     )
 }
 
-/// Device method 0x1f0: the plain compute description plus console
+/// device method 0x1f0: the plain compute description plus console
 /// extensions `(desc, extension count, extensions, iid, out)`.
 /// shortcut: the extensions (console shader settings) are ignored, as is
 /// the rest of the description.
@@ -1308,7 +1308,7 @@ pub(crate) extern "system" fn create_compute_x(
     create_compute(this, desc, iid, out)
 }
 
-/// A pipeline described as a stream: its size and the subobjects, each a
+/// a pipeline described as a stream: its size and the subobjects, each a
 /// type then its data, padded to 8 bytes.
 #[repr(C)]
 pub(crate) struct StreamDesc {
@@ -1316,8 +1316,8 @@ pub(crate) struct StreamDesc {
     stream: *const u8,
 }
 
-/// A subobject type's size (type included), and the stage it is if it is a
-/// shader. The console numbers amplification and mesh shaders 23 and 24
+/// a subobject type's size (type included), and the stage it is if it is a
+/// shader. the console numbers amplification and mesh shaders 23 and 24
 /// (PC: 24 and 25); its own types from 25 on are not sized yet.
 fn subobject(kind: u32) -> Option<(usize, Option<&'static str>)> {
     let stage = |name| Some((24, Some(name)));
@@ -1344,7 +1344,7 @@ fn subobject(kind: u32) -> Option<(usize, Option<&'static str>)> {
     }
 }
 
-/// Device method: a pipeline from a stream; the shaders are kept, and the
+/// device method: a pipeline from a stream; the shaders are kept, and the
 /// graphics state for the host pipeline.
 pub(crate) extern "system" fn create_stream(
     _: This,
@@ -1418,8 +1418,8 @@ mod manifest;
 
 pub use host::compiler_guard::with_offline_shader;
 
-/// App-owned crash reporting. Only the request key identifies work at queue
-/// admission. Blob name, descriptor kind and load/make belong to one attempt.
+/// app-owned crash reporting. only the request key identifies work at queue
+/// admission. blob name, descriptor kind and load/make belong to one attempt.
 pub struct PsoObserver {
     pub defer: fn(u128) -> bool,
     pub attempt: fn(u128, bool, &str, &str, &str, &mut dyn FnMut()),
@@ -1436,7 +1436,7 @@ fn pso_observer() -> Option<&'static PsoObserver> {
     PSO_OBSERVER.get().filter(|_| crate::vendor::policy().journal_startup_psos && make::lazy_pipelines())
 }
 
-/// Called only after require_gameplay_device selected and published the host.
+/// called only after require_gameplay_device selected and published the host.
 pub fn startup_journal_adapter() -> Option<u64> {
     pso_observer()?;
     // SAFETY: the initialized gameplay host owns the device.
@@ -1444,13 +1444,13 @@ pub fn startup_journal_adapter() -> Option<u64> {
     Some((luid.HighPart as u64) << 32 | u64::from(luid.LowPart))
 }
 
-/// Has the blobs' writer append to the lists of the title's creations
+/// has the blobs' writer append to the lists of the title's creations
 /// (`blobs::save_soon`); called by the host's sweep.
 pub(crate) fn save_lists_soon() {
     blobs::save_soon();
 }
 
-/// The pipelines' part of the report when the host device is removed
+/// the pipelines' part of the report when the host device is removed
 /// (`blobs::removal_note`).
 pub(crate) fn removal_note() -> String {
     blobs::removal_note()
@@ -1463,20 +1463,20 @@ pub fn stacks_at_stall(dump: fn()) {
     crate::stall::stacks_with(dump);
 }
 
-/// Keeps compiled host pipelines, and the list of the pipelines the title
+/// keeps compiled host pipelines, and the list of the pipelines the title
 /// creates, in `dir` (a folder of the cache) across runs.
 pub fn use_pipeline_cache(dir: std::path::PathBuf) {
     blobs::use_pipeline_cache(dir);
 }
 
-/// The title's watchdog heartbeat is at `at` (`morfin_host_loader::watchdog_heartbeat`):
+/// the title's watchdog heartbeat is at `at` (`morfin_host_loader::watchdog_heartbeat`):
 /// while the title's threads wait for pipelines it is fed ([`make`]).
 pub fn feed_watchdog_at(at: usize) {
     make::feed_watchdog_at(at);
 }
 
-// Set once, before title code starts, only for builds with a verified loading
-// barrier. An unknown build or a failed hook retains the original menu hold.
+// set once, before title code starts, only for builds with a verified loading
+// barrier. an unknown build or a failed hook retains the original menu hold.
 static PHASE_WAIT_INSTALLED: AtomicBool = AtomicBool::new(false);
 
 pub fn render_phase_wait_installed() {
@@ -1487,7 +1487,7 @@ fn gate_menu_input(startup: bool, phase_wait_installed: bool) -> bool {
     startup && !phase_wait_installed
 }
 
-/// All keyboard, controller and mouse paths consult the same gate. Background
+/// all keyboard, controller and mouse paths consult the same gate. background
 /// compilation still uses its full startup worker pool until the queue drains.
 pub fn holding_input() -> bool {
     gate_menu_input(make::startup_active(), PHASE_WAIT_INSTALLED.load(Ordering::Acquire))
@@ -1511,13 +1511,13 @@ fn only_a_working_render_phase_barrier_allows_input_during_startup() {
     }
 }
 
-/// Holds the calling title thread until every queued pipeline is made
+/// holds the calling title thread until every queued pipeline is made
 /// (`make::wait_until_all_made`).
 pub fn wait_until_all_made() {
     make::wait_until_all_made();
 }
 
-/// How many of `max` threads compiling host pipelines may compile at once
+/// how many of `max` threads compiling host pipelines may compile at once
 /// with the available commit and physical memory (`make::effective_compile_slots`):
 /// for an offline warm of the cache, by the same line a run's bulk
 /// compile is throttled at.
@@ -1537,7 +1537,7 @@ impl MemoryLimit {
     }
 }
 
-/// Report the constraint from the same Windows sample used for admission.
+/// report the constraint from the same Windows sample used for admission.
 pub fn compile_budget(max: usize) -> (usize, Option<MemoryLimit>) {
     budget_for(max, make::avail_memory_headroom())
 }
@@ -1556,21 +1556,21 @@ fn offline_limit_only_reports_reduced_parallelism() {
     assert_eq!(budget_for(8, None), (8, None));
 }
 
-/// Graphics shader hashes worth a host pipeline check in balanced offline
-/// preparation. No history is normal on the first run. Shader translation
+/// graphics shader hashes worth a host pipeline check in balanced offline
+/// preparation. no history is normal on the first run. shader translation
 /// and the actual in-game pipeline cache are independent of this hint.
 pub fn drawn_shaders_to_prepare() -> std::collections::HashSet<String> {
     let drawn = created::drawn();
     if drawn.is_empty() {
         return Default::default();
     }
-    // Hardware driver blobs cannot cover WARP validation. Retain the
+    // hardware driver blobs cannot cover WARP validation. retain the
     // draw list without probing a hardware adapter for a manifest.
     let hardware = !crate::shader_cache::offline_warp();
     if hardware {
         manifest::load();
     }
-    // Take the union of shaders from *uncovered* draws. A shared shader is
+    // take the union of shaders from *uncovered* draws. a shared shader is
     // still useful if even one of its previously used pipelines is missing.
     let mut needed = std::collections::HashSet::new();
     for item in created::list() {
@@ -1589,15 +1589,15 @@ pub fn drawn_shaders_to_prepare() -> std::collections::HashSet<String> {
     needed
 }
 
-/// Whether to omit the glass prepass for this program hash (16 hex digits)
+/// whether to omit the glass prepass for this program hash (16 hex digits)
 /// under the same AMD driver policy used during live pipeline creation.
 pub fn left_out_on_amd(hash: &str) -> bool {
     make::left_out_on_amd(hash)
 }
 
-/// Shader translation and pipeline creation can share a deferred list
-/// worker's stack (#481). Reserve 8 MiB by default, or 64 MiB on Wine
-/// for vkd3d's DXIL-to-SPIR-V compiler (PR #204). An explicit zero in
+/// shader translation and pipeline creation can share a deferred list
+/// worker's stack (#481). reserve 8 MiB by default, or 64 MiB on Wine
+/// for vkd3d's DXIL-to-SPIR-V compiler (PR #204). an explicit zero in
 /// MORFIN_WORKER_STACK_MB leaves the stack size to Rust.
 pub fn worker_builder() -> std::thread::Builder {
     let builder = std::thread::Builder::new();
@@ -1627,12 +1627,12 @@ fn worker_stack_override_preserves_zero_and_caps_large_requests() {
     }
 }
 
-/// Before the host device is made (`blobs::prepare_host`).
+/// before the host device is made (`blobs::prepare_host`).
 pub(crate) fn prepare_host() {
     blobs::prepare_host();
 }
 
-/// At the end of a run: the pipelines' blobs still queued are written
+/// at the end of a run: the pipelines' blobs still queued are written
 /// (`blobs::end`), and the title's creations the lists on disk lack
 /// (`created::save`).
 pub fn save_pipeline_cache() {
@@ -1640,24 +1640,24 @@ pub fn save_pipeline_cache() {
     blobs::save_created();
 }
 
-/// The diagnostics report's line of the pipeline blobs (`blobs::report`).
+/// the diagnostics report's line of the pipeline blobs (`blobs::report`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn blobs_report() {
     blobs::report();
 }
 
-/// Pixel programs translated (or taken from the cache) whose killed lanes go on with their
+/// pixel programs translated (or taken from the cache) whose killed lanes go on with their
 /// quad, and their kills (`morfin_host_shader::emit::live_quad_kills`).
 #[cfg(feature = "diagnostics")]
 static LIVE_QUADS: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
-/// Compute programs translated (or taken from the cache), not replaced, whose console waves run
+/// compute programs translated (or taken from the cache), not replaced, whose console waves run
 /// as two host waves that meet around their LDS accesses, with their meetings made and left out
 /// (`morfin_host_shader::emit::HostShader::lds_meetings`).
 #[cfg(feature = "diagnostics")]
 static LDS_MEETINGS: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
-/// The diagnostics report's line of [`LDS_MEETINGS`].
+/// the diagnostics report's line of [`LDS_MEETINGS`].
 #[cfg(feature = "diagnostics")]
 pub(crate) fn lds_meetings_report() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -1671,13 +1671,13 @@ pub(crate) fn lds_meetings_report() {
     );
 }
 
-/// Programs translated (or taken from the cache) that read other lanes as the console's lanes, and
+/// programs translated (or taken from the cache) that read other lanes as the console's lanes, and
 /// those instructions, by kind (`morfin_host_shader::emit::lane_reads`): pixel reads within a quad,
 /// compute samples with implicit derivatives, `ds_bpermute_b32` in a compute wave of 64.
 #[cfg(feature = "diagnostics")]
 static LANE_READS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
-/// The diagnostics report's line of [`LANE_READS`].
+/// the diagnostics report's line of [`LANE_READS`].
 #[cfg(feature = "diagnostics")]
 pub(crate) fn lane_reads_report() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -1696,7 +1696,7 @@ pub(crate) fn lane_reads_report() {
     );
 }
 
-/// The diagnostics report's line of [`LIVE_QUADS`].
+/// the diagnostics report's line of [`LIVE_QUADS`].
 #[cfg(feature = "diagnostics")]
 pub(crate) fn live_quads_report() {
     use std::sync::atomic::Ordering::Relaxed;
@@ -1711,11 +1711,11 @@ pub(crate) fn live_quads_report() {
 #[cfg(test)]
 mod shed_tests {
     use super::*;
-    // Each fixture changes the same process-wide retained blob and byte counts.
-    // Keep the store/shed/cleanup sequences from overlapping the counter assertions.
+    // each fixture changes the same process-wide retained blob and byte counts.
+    // keep the store/shed/cleanup sequences from overlapping the counter assertions.
     static DXIL_FIXTURES: Mutex<()> = Mutex::new(());
 
-    // Ported from DarlingLucia 03ad2d8 (MORFIN_SHED_DXIL).
+    // ported from DarlingLucia 03ad2d8 (MORFIN_SHED_DXIL).
     fn host_shader(dxil: Vec<u8>) -> morfin_host_shader::emit::HostShader {
         morfin_host_shader::emit::HostShader {
             stage: morfin_host_shader::HwStage::Ps,

@@ -1,4 +1,4 @@
-//! Command signatures: the record layout of indirect execution. Kept for
+//! command signatures: the record layout of indirect execution. kept for
 //! translating it later.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -23,7 +23,7 @@ const SIGNATURE_IIDS: [Iid; 4] = [
 pub(crate) struct Desc {
     stride: u32,
     count: u32,
-    /// Each a type and up to three 32-bit fields.
+    /// each a type and up to three 32-bit fields.
     arguments: *const [u32; 4],
     nodes: u32,
 }
@@ -35,7 +35,7 @@ struct Signature {
     arguments: Vec<[u32; 4]>,
 }
 
-/// Device method.
+/// device method.
 pub(crate) extern "system" fn create(
     _: This,
     desc: *const Desc,
@@ -65,7 +65,7 @@ pub(crate) extern "system" fn create(
     object::hand_out(COMMAND_SIGNATURE, signature, iid, &SIGNATURE_IIDS, out)
 }
 
-/// A signature's record stride and arguments (type, then up to three
+/// a signature's record stride and arguments (type, then up to three
 /// fields each).
 pub(crate) fn layout<'a>(this: This) -> Option<(u32, &'a [[u32; 4]])> {
     if this.is_null() {

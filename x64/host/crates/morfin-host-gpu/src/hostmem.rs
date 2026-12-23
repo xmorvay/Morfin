@@ -1,46 +1,46 @@
-//! The memory the layer takes on the host device, by pool: what each pool
+//! the memory the layer takes on the host device, by pool: what each pool
 //! holds now, in every build, for a log line ([`second`]) and the
 //! performance panel (`crate::overlay::perf`).
 //!
-//! A pool is a purpose, as one tuning memory names it ([`Pool`]); the
+//! a pool is a purpose, as one tuning memory names it ([`Pool`]); the
 //! maker of a resource names the pool, as a parameter of the function that
-//! makes it (`Host::uav_buffer` and its kin, `crate::heaps::buffer`). Each
+//! makes it (`Host::uav_buffer` and its kin, `crate::heaps::buffer`). each
 //! count says where the memory lies ([`Place`], from the heap's
 //! properties): the card's own memory (heap types DEFAULT and GPU_UPLOAD,
 //! a custom heap in pool L1) or the PC's (UPLOAD, READBACK, the custom
 //! write-back heap of `Host::shared_buffer`).
 //!
-//! What is counted, and its bytes:
-//! - A committed resource ([`committed`]): a buffer's width on 64 KiB (the
+//! what is counted, and its bytes:
+//! - a committed resource ([`committed`]): a buffer's width on 64 KiB (the
 //!   step D3D12 places a buffer on), a texture's `GetResourceAllocationInfo`
 //!   size.
-//! - A heap used whole by one maker ([`heap`]): its size. A resource placed
+//! - a heap used whole by one maker ([`heap`]): its size. a resource placed
 //!   in it takes nothing more (`Host::uav_buffer_from`).
-//! - A piece of a heap of `crate::heaps`' ([`piece`]): the piece's length,
+//! - a piece of a heap of `crate::heaps`' ([`piece`]): the piece's length,
 //!   in the maker's pool; the heaps themselves ([`heap_of_pieces`]) are
 //!   counted apart, and what pieces do not take of them is their free
 //!   space.
-//! - The textures the title places (`crate::texheap`): D3D12 Memory
-//!   Allocator's own counts of its heaps and of the pieces taken, read when
+//! - the textures the title places (`crate::texheap`): D3D12 Memory
+//!   allocator's own counts of its heaps and of the pieces taken, read when
 //!   the account is read; the pieces are [`Pool::Streamed`], the rest of
 //!   those heaps is free space.
 //!
-//! What is done with the account, the card's budget and what each pool
+//! what is done with the account, the card's budget and what each pool
 //! gives up for it, is `crate::cardmem`; its figures end the line.
 //!
-//! So the pools on the card and the free space of the layer's heaps there
-//! are the card's memory the layer took. The system's count of the card's
+//! so the pools on the card and the free space of the layer's heaps there
+//! are the card's memory the layer took. the system's count of the card's
 //! memory in use (`Host::video_memory_groups`) less that is memory nothing
 //! here names: the runtime's and the driver's own, DLSS's, the swap chain,
 //! pipelines, descriptor and query heaps (not counted: small, and their
 //! memory is the host's to lay out).
 //!
-//! A count ends when the host destroys the object: a private-data object of
+//! a count ends when the host destroys the object: a private-data object of
 //! the resource's or the heap's ([`Tag`]), which the host releases then, as
 //! `crate::host`'s `Gone` and `crate::heaps`' pieces are; no release path
-//! has to know of the account. A piece of `crate::heaps` is taken out by
+//! has to know of the account. a piece of `crate::heaps` is taken out by
 //! that module's own private data, so a piece costs two atomic adds and
-//! nothing else. The counts are atomics, read without a lock of the
+//! nothing else. the counts are atomics, read without a lock of the
 //! layer's by the panel four times a second ([`now`]).
 
 use std::ffi::c_void;
@@ -51,57 +51,57 @@ use std::time::{Duration, Instant};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::core::{GUID, HRESULT, IUnknown, Interface};
 
-/// What memory is for.
+/// what memory is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
 pub(crate) enum Pool {
-    /// The textures the title places in its memory and streams: pieces of
+    /// the textures the title places in its memory and streams: pieces of
     /// D3D12 Memory Allocator's heaps (`crate::texheap`), the kept mip
     /// textures among them (`crate::mips`).
     Streamed = 0,
-    /// The title's texture objects (its render targets and the other
+    /// the title's texture objects (its render targets and the other
     /// textures it makes as objects, `crate::resource` `host_texture`),
     /// their depth twins and the buffers copies between twins and aliased
     /// textures go through.
     Textures,
-    /// Host copies of title memory (`crate::shadow`): buffers on the card,
+    /// host copies of title memory (`crate::shadow`): buffers on the card,
     /// windows mapped on the card or in the PC's memory, buffer objects'
     /// copies, the hashes of copies' pieces on the card.
     Copies,
-    /// The title's graphics heap fed on the card (`crate::heapfeed`,
+    /// the title's graphics heap fed on the card (`crate::heapfeed`,
     /// `Host::uav_buffer_in_heap`).
     FedHeap,
-    /// The buffers streamed geometry is cut from (`crate::pieces`).
+    /// the buffers streamed geometry is cut from (`crate::pieces`).
     Geometry,
-    /// Ray tracing (`crate::rt`): structures, scratch, the positions' pool,
+    /// ray tracing (`crate::rt`): structures, scratch, the positions' pool,
     /// decoded inputs, instance arrays, counts.
     RayTracing,
-    /// What binding takes: the lists' scratch chunks and constants on the
+    /// what binding takes: the lists' scratch chunks and constants on the
     /// card, indirect work's budget and arguments, the shift table
     /// (`crate::descriptor::host`), the walks' directory and tables
     /// (`crate::memory`), buffers a list's copy goes through.
     Bind,
-    /// Frame generation's own textures (`crate::dlssfg`).
+    /// frame generation's own textures (`crate::dlssfg`).
     FrameGen,
-    /// The sharpening pass's copy of the upscaled picture (`crate::sharpen`).
+    /// the sharpening pass's copy of the upscaled picture (`crate::sharpen`).
     Sharpen,
-    /// Ray Reconstruction's guide textures (`crate::rr`).
+    /// ray Reconstruction's guide textures (`crate::rr`).
     RayReconstruction,
-    /// Upload and staging memory the CPU fills for the card to read.
+    /// upload and staging memory the CPU fills for the card to read.
     Upload,
-    /// Memory the card writes for the CPU to read: read-back buffers,
+    /// memory the card writes for the CPU to read: read-back buffers,
     /// textures' read-back buffers (`crate::copyback`), what shaders wrote
     /// to copies fetched back, occlusion query results.
     ReadBack,
-    /// Diagnostics and timing: time stamps, the pass recorder, captures.
+    /// diagnostics and timing: time stamps, the pass recorder, captures.
     Diagnostics,
-    /// The heaps the title's alias pool's host copies share
+    /// the heaps the title's alias pool's host copies share
     /// (`crate::poolheap`); without sharing those copies are with the
     /// texture objects and the title memory copies.
     AliasPool,
 }
 
-/// Every pool, in [`Pool`]'s order.
+/// every pool, in [`Pool`]'s order.
 pub(crate) const POOLS: [Pool; 14] = [
     Pool::Streamed,
     Pool::Textures,
@@ -121,7 +121,7 @@ pub(crate) const POOLS: [Pool; 14] = [
 const N: usize = POOLS.len();
 
 impl Pool {
-    /// Its name in the log line and on the panel (20 characters at most).
+    /// its name in the log line and on the panel (20 characters at most).
     pub(crate) fn name(self) -> &'static str {
         match self {
             Pool::Streamed => "streamed textures",
@@ -142,17 +142,17 @@ impl Pool {
     }
 }
 
-/// Where memory lies.
+/// where memory lies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
 pub(crate) enum Place {
-    /// The card's own memory.
+    /// the card's own memory.
     Card = 0,
-    /// The PC's memory.
+    /// the PC's memory.
     Pc = 1,
 }
 
-/// Where a heap of `heap`'s properties lies.
+/// where a heap of `heap`'s properties lies.
 pub(crate) fn place_of(heap: &D3D12_HEAP_PROPERTIES) -> Place {
     match heap.Type {
         D3D12_HEAP_TYPE_DEFAULT | D3D12_HEAP_TYPE_GPU_UPLOAD => Place::Card,
@@ -161,14 +161,14 @@ pub(crate) fn place_of(heap: &D3D12_HEAP_PROPERTIES) -> Place {
     }
 }
 
-/// Bytes alive by pool and place: committed resources, heaps used whole,
+/// bytes alive by pool and place: committed resources, heaps used whole,
 /// pieces of `crate::heaps`' heaps (not `crate::texheap`'s, read at
 /// [`now`]).
 static BYTES: [[AtomicU64; 2]; N] = [const { [const { AtomicU64::new(0) }; 2] }; N];
 /// `crate::heaps`' heaps by place, and the bytes of their pieces taken.
 static HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static IN_HEAPS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
-/// Objects that took no private data, so are not counted (said once).
+/// objects that took no private data, so are not counted (said once).
 static UNTAGGED: AtomicU64 = AtomicU64::new(0);
 
 fn add(pool: Pool, place: Place, bytes: u64) {
@@ -202,37 +202,37 @@ pub(crate) fn heap(pool: Pool, heap: &ID3D12Heap) {
     tag(heap, pool, place_of(&desc.Properties), desc.SizeInBytes);
 }
 
-/// A heap of `crate::heaps`' of `bytes` was made at `place`;
+/// a heap of `crate::heaps`' of `bytes` was made at `place`;
 /// [`heap_of_pieces_gone`] when it is released.
 pub(crate) fn heap_of_pieces(place: Place, bytes: u64) {
     HEAPS[place as usize].fetch_add(bytes, Ordering::Relaxed);
 }
 
-/// A heap [`heap_of_pieces`] counted was released.
+/// a heap [`heap_of_pieces`] counted was released.
 pub(crate) fn heap_of_pieces_gone(place: Place, bytes: u64) {
     HEAPS[place as usize].fetch_sub(bytes, Ordering::Relaxed);
 }
 
-/// A piece of `bytes` of a heap of `crate::heaps`' at `place` was taken for
+/// a piece of `bytes` of a heap of `crate::heaps`' at `place` was taken for
 /// `pool`; [`piece_back`] when it is given back.
 pub(crate) fn piece(pool: Pool, place: Place, bytes: u64) {
     add(pool, place, bytes);
     IN_HEAPS[place as usize].fetch_add(bytes, Ordering::Relaxed);
 }
 
-/// A piece [`piece`] counted was given back.
+/// a piece [`piece`] counted was given back.
 pub(crate) fn piece_back(pool: Pool, place: Place, bytes: u64) {
     sub(pool as usize, place as usize, bytes);
     IN_HEAPS[place as usize].fetch_sub(bytes, Ordering::Relaxed);
 }
 
-/// Counts `bytes` at `place` into `pool` until the host destroys `object`.
+/// counts `bytes` at `place` into `pool` until the host destroys `object`.
 fn tag(object: &ID3D12Object, pool: Pool, place: Place, bytes: u64) {
     let tag = Box::into_raw(Box::new(Tag { methods: &METHODS, refs: AtomicU32::new(1), pool, place, bytes }));
     // SAFETY: a COM object of ours, its first field its method table; the
     // `IUnknown` made here owns the reference it was made with.
     let unknown = unsafe { IUnknown::from_raw(tag.cast()) };
-    // Counted first: the host may release the tag at once on a refusal.
+    // counted first: the host may release the tag at once on a refusal.
     add(pool, place, bytes);
     // SAFETY: a plain call on a live object; the host takes a reference of
     // its own and releases it when it destroys the object.
@@ -244,7 +244,7 @@ fn tag(object: &ID3D12Object, pool: Pool, place: Place, bytes: u64) {
     }
 }
 
-/// A counted object's pool, place and bytes: private data of the object, a
+/// a counted object's pool, place and bytes: private data of the object, a
 /// minimal COM object (its first field the table of `IUnknown`'s three
 /// methods) whose last release takes the bytes out.
 #[repr(C)]
@@ -265,7 +265,7 @@ struct Methods {
 
 static METHODS: Methods = Methods { query: Tag::query, add_ref: Tag::add_ref, release: Tag::release };
 
-/// The key of a [`Tag`] in an object's private data.
+/// the key of a [`Tag`] in an object's private data.
 const KEY: GUID = GUID::from_u128(0x2b7e_41c9_d305_4a86_b1f2_6c0e_93a5_d71b);
 
 impl Tag {
@@ -302,23 +302,23 @@ impl Tag {
     }
 }
 
-/// The account as it stands.
+/// the account as it stands.
 pub(crate) struct Account {
-    /// Bytes by pool and place.
+    /// bytes by pool and place.
     pub(crate) pools: [[u64; 2]; N],
-    /// The free space of the layer's heaps by place, and of it what is in
+    /// the free space of the layer's heaps by place, and of it what is in
     /// the streamed textures' heaps (on the card).
     pub(crate) free: [u64; 2],
     pub(crate) streamed_free: u64,
 }
 
 impl Account {
-    /// What the layer took at `place`: its pools and its heaps' free space.
+    /// what the layer took at `place`: its pools and its heaps' free space.
     pub(crate) fn total(&self, place: Place) -> u64 {
         self.pools.iter().map(|p| p[place as usize]).sum::<u64>() + self.free[place as usize]
     }
 
-    /// The pools at `place` with bytes, largest first.
+    /// the pools at `place` with bytes, largest first.
     pub(crate) fn largest(&self, place: Place) -> Vec<(Pool, u64)> {
         let mut pools: Vec<(Pool, u64)> =
             POOLS.iter().map(|&p| (p, self.pools[p as usize][place as usize])).filter(|&(_, b)| b > 0).collect();
@@ -327,7 +327,7 @@ impl Account {
     }
 }
 
-/// Reads the account: atomics, and D3D12 Memory Allocator's own counts
+/// reads the account: atomics, and D3D12 Memory Allocator's own counts
 /// (`crate::texheap::bytes`, under the allocator's budget lock, which it
 /// writes only when it asks the system for the budget; no lock of the
 /// layer's).
@@ -345,11 +345,11 @@ pub(crate) fn now() -> Account {
     Account { pools, free, streamed_free }
 }
 
-/// The title's write-combined heap's allocator object, 0 until named
+/// the title's write-combined heap's allocator object, 0 until named
 /// ([`title_wc_heap`]).
 static TITLE_WC_HEAP: AtomicU64 = AtomicU64::new(0);
 
-/// Names the title's write-combined heap's allocator (the object's address;
+/// names the title's write-combined heap's allocator (the object's address;
 /// `morfin_host_game::hooks::Capacities::wc_heap_allocator`), for the line's
 /// reading of how full that heap is: the title stops at a break when an
 /// allocation finds no room in it.
@@ -357,9 +357,9 @@ pub fn title_wc_heap(allocator: usize) {
     TITLE_WC_HEAP.store(allocator as u64, Ordering::Relaxed);
 }
 
-/// The title's write-combined heap as its allocator counts it: bytes
+/// the title's write-combined heap as its allocator counts it: bytes
 /// handed out, the heap's size, and the largest allocation made so far.
-/// Zeros before the title made the heap.
+/// zeros before the title made the heap.
 fn title_wc_heap_use() -> Option<[u64; 3]> {
     let allocator = TITLE_WC_HEAP.load(Ordering::Relaxed) as usize;
     if allocator == 0 {
@@ -371,9 +371,9 @@ fn title_wc_heap_use() -> Option<[u64; 3]> {
     Some([88, 48, 128].map(|at| unsafe { ((allocator + at) as *const u64).read_volatile() }))
 }
 
-/// How often the line is written.
+/// how often the line is written.
 const EVERY: Duration = Duration::from_secs(30);
-/// How often the line is written when `MORFIN_MEM_LOG=1` is set in release builds.
+/// how often the line is written when `MORFIN_MEM_LOG=1` is set in release builds.
 const EVERY_MEM_LOG: Duration = Duration::from_secs(10);
 
 fn mem_log_enabled() -> bool {
@@ -381,13 +381,13 @@ fn mem_log_enabled() -> bool {
     *ON.get_or_init(|| std::env::var("MORFIN_MEM_LOG").as_deref() == Ok("1"))
 }
 
-/// When the line was last written, in milliseconds from [`START`]; whether
+/// when the line was last written, in milliseconds from [`START`]; whether
 /// the card's use was above its budget at the last look.
 static START: OnceLock<Instant> = OnceLock::new();
 static WRITTEN: AtomicU64 = AtomicU64::new(0);
 static OVER: AtomicBool = AtomicBool::new(false);
 
-/// Once a second (the frame line's): writes the account's line every
+/// once a second (the frame line's): writes the account's line every
 /// [`EVERY`], and at once when the card's use first passes its budget.
 pub(crate) fn second() {
     let force_info = mem_log_enabled();
@@ -408,7 +408,7 @@ pub(crate) fn second() {
     line(groups, passed, force_info);
 }
 
-/// The account's line. The kept mip textures' bytes in it are read under
+/// the account's line. the kept mip textures' bytes in it are read under
 /// the mip handles' lock (`crate::mips::kept_bytes`): once a line, not by
 /// the panel.
 fn line(groups: Option<[[u64; 4]; 2]>, passed: bool, as_info: bool) {

@@ -3,13 +3,13 @@
 //! it writes and how big its buffers are (hooks there could replace finding
 //! out after the fact: guards, write watching, snapshots and compares).
 //!
-//! A guard fault (`crate::watch`) is the first write to a guarded block of
+//! a guard fault (`crate::watch`) is the first write to a guarded block of
 //! view memory since it was copied: its chain is unwound from the faulting
-//! context. Memory the kernel write-watches takes no fault, so its writers
+//! context. memory the kernel write-watches takes no fault, so its writers
 //! are unknown; with `MORFIN_WRITERS=1` ([`observing`]) its blocks are made
 //! read-only too after each refresh, only to take that fault and name the
-//! writer (`crate::watch::observe`). Chains are kept per reservation
-//! (`crate::regions`), and each is logged at least once. A fault names the
+//! writer (`crate::watch::observe`). chains are kept per reservation
+//! (`crate::regions`), and each is logged at least once. a fault names the
 //! byte written exactly (the fault's address), so each chain's faults are
 //! counted by the creation holding that byte (`crate::bufobj::seen`, either
 //! heap), with the buffer object there and what the title's events say of
@@ -17,14 +17,14 @@
 //! write of ours, outside any lock, or memory whose locks are not
 //! followed); and, since only a block's first write faults, how many
 //! faults fell in blocks other creations meet too (their later writers go
-//! unseen until a refresh marks the block again). A chain whose nearest
+//! unseen until a refresh marks the block again). a chain whose nearest
 //! frame in the title's image or the layer's module is the layer's is
 //! marked: a write of the layer's that tells the write watch nothing.
-//! A root view is bound by the title calling the command list
+//! a root view is bound by the title calling the command list
 //! (`crate::list`): its chain is the title's frames above our method, taken
 //! with `MORFIN_WRITERS=1` only (a stack walk at each of some thousands of
 //! binds a frame, on the recording threads).
-//! Addresses are raw; the log's "image mapped base=..." lines turn them into
+//! addresses are raw; the log's "image mapped base=..." lines turn them into
 //! offsets in the title's image.
 
 use std::collections::HashMap;
@@ -38,7 +38,7 @@ use windows_sys::Win32::System::LibraryLoader::{
     GetModuleHandleW,
 };
 
-/// Frames kept per chain.
+/// frames kept per chain.
 pub(crate) const DEPTH: usize = 6;
 
 #[derive(Default, Clone, Copy)]
@@ -59,7 +59,7 @@ impl Seen {
     }
 }
 
-/// What the written byte was in at a fault, as the title's events say.
+/// what the written byte was in at a fault, as the title's events say.
 const ATS: usize = 5;
 const AT_OPEN: usize = 0;
 const AT_FINAL: usize = 1;
@@ -74,56 +74,56 @@ const AT_WORDS: [&str; ATS] = [
     "where locks are not followed",
 ];
 
-/// The block [`crate::watch::observe`] marks read-only.
+/// the block [`crate::watch::observe`] marks read-only.
 const BLOCK: usize = 64 * 1024;
 
-/// The faults of one chain into one creation (or into none).
+/// the faults of one chain into one creation (or into none).
 #[derive(Clone, Copy)]
 struct Hit {
     count: u64,
     lowest: u64,
     highest: u64,
     at: [u64; ATS],
-    /// Of them, into a 64 KiB block that another creation meets too.
+    /// of them, into a 64 KiB block that another creation meets too.
     shared: u64,
-    /// The buffer object of `crate::bufobj` there at the last fault:
+    /// the buffer object of `crate::bufobj` there at the last fault:
     /// `Some(None)` in the class, `Some(Some(why))` left it.
     object: Option<Option<&'static str>>,
 }
 
-/// The faults of one chain into one reservation.
+/// the faults of one chain into one reservation.
 #[derive(Default)]
 struct Writes {
     seen: Seen,
     at: [u64; ATS],
-    /// Faults into a 64 KiB block that another creation meets too.
+    /// faults into a 64 KiB block that another creation meets too.
     shared: u64,
-    /// By the innermost creation holding the written address
+    /// by the innermost creation holding the written address
     /// (`crate::bufobj::seen`; `None`: in none).
     hits: HashMap<Option<crate::bufobj::seen::Desc>, Hit>,
 }
 
-/// By chain and the base of the reservation written (0: in none).
+/// by chain and the base of the reservation written (0: in none).
 static FAULTS: Mutex<Option<HashMap<([u64; DEPTH], usize), Writes>>> = Mutex::new(None);
-/// The chains a report has shown.
+/// the chains a report has shown.
 static SHOWN: Mutex<Option<std::collections::HashSet<([u64; DEPTH], usize)>>> = Mutex::new(None);
 
 /// `MORFIN_WRITERS=1`: the first write to each 64 KiB block of
 /// write-watched title memory after a refresh took it is named too, as the
-/// writes to view memory are. The kernel's write watch stays what the
-/// copies go by; the read-only blocks only tell who writes. Each such write
+/// writes to view memory are. the kernel's write watch stays what the
+/// copies go by; the read-only blocks only tell who writes. each such write
 /// costs a fault and each refresh a protection change per block opened
-/// since, so a run with it says nothing about frame time. The binders of
+/// since, so a run with it says nothing about frame time. the binders of
 /// root views are named with it too ([`view`]).
 pub(crate) fn observing() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MORFIN_WRITERS").is_some_and(|v| v == "1"))
 }
 static VIEWS: Mutex<Option<HashMap<([u64; DEPTH], u8), Seen>>> = Mutex::new(None);
-/// Those of them the engine's setters gave no size for (`crate::rootsize`).
+/// those of them the engine's setters gave no size for (`crate::rootsize`).
 static SIZELESS: Mutex<Option<HashMap<([u64; DEPTH], u8), Seen>>> = Mutex::new(None);
 
-/// A guard fault at `at`, from the faulting thread's `context`: unwinds the
+/// a guard fault at `at`, from the faulting thread's `context`: unwinds the
 /// title's frames from it.
 pub(crate) fn fault(context: *const CONTEXT, at: usize) {
     let mut chain = [0u64; DEPTH];
@@ -141,7 +141,7 @@ pub(crate) fn fault(context: *const CONTEXT, at: usize) {
         unsafe {
             let entry = RtlLookupFunctionEntry(pc, &mut base, std::ptr::null_mut());
             if entry.is_null() {
-                // A leaf: its return address is on top of the stack.
+                // a leaf: its return address is on top of the stack.
                 ctx.Rip = *(ctx.Rsp as *const u64);
                 ctx.Rsp += 8;
             } else {
@@ -151,13 +151,13 @@ pub(crate) fn fault(context: *const CONTEXT, at: usize) {
             }
         }
     }
-    // What the written byte is in now: the creation holding it, the buffer
-    // object there, whether a write lock is open over it. Each lock is
+    // what the written byte is in now: the creation holding it, the buffer
+    // object there, whether a write lock is open over it. each lock is
     // taken alone (the guards' is not held: `crate::watch`'s handler lets
     // it go first), as the hooks take them.
     let desc = crate::bufobj::seen::holding(at);
     let object = crate::bufobj::holding(at);
-    // An object in the class counts its own write locks; one that left it
+    // an object in the class counts its own write locks; one that left it
     // is a mirrored buffer again, whose locks only the write-combined
     // heap's hooks follow (`crate::wcheap::locked`).
     let class = match &object {
@@ -192,7 +192,7 @@ pub(crate) fn fault(context: *const CONTEXT, at: usize) {
     hit.object = state;
 }
 
-/// The layer's frame that made a write, if the chain's nearest frame in
+/// the layer's frame that made a write, if the chain's nearest frame in
 /// the title's image or the layer's module is the layer's (frames in
 /// other modules, such as the runtime's copy routines, are passed over):
 /// its offset in the layer's module.
@@ -209,14 +209,14 @@ fn layers_frame(chain: &[u64; DEPTH]) -> Option<u64> {
     None
 }
 
-/// Counts by what the written byte was in, as the lines print them.
+/// counts by what the written byte was in, as the lines print them.
 fn at_words(at: &[u64; ATS]) -> String {
     let parts: Vec<String> =
         AT_WORDS.iter().zip(at).filter(|(_, n)| **n > 0).map(|(w, n)| format!("{w} {n}")).collect();
     if parts.is_empty() { "none".to_owned() } else { parts.join(", ") }
 }
 
-/// A buffer object's state at the last fault, as the lines print it.
+/// a buffer object's state at the last fault, as the lines print it.
 fn object_words(object: Option<Option<&'static str>>) -> String {
     match object {
         None => String::new(),
@@ -225,10 +225,10 @@ fn object_words(object: Option<Option<&'static str>>) -> String {
     }
 }
 
-/// The title bound a root view at `address` (`compute`, root `slot`): the
+/// the title bound a root view at `address` (`compute`, root `slot`): the
 /// title's frames above ours. `sizeless`: the hooks in the engine's setters
 /// are in and none of them stored a size for this address, so the chain
-/// leads to a setter not hooked yet. With [`observing`] only: the walk
+/// leads to a setter not hooked yet. with [`observing`] only: the walk
 /// up the stack is made at every bind.
 pub(crate) fn view(compute: bool, slot: u32, address: u64, sizeless: bool) {
     if !observing() {
@@ -245,7 +245,7 @@ pub(crate) fn view(compute: bool, slot: u32, address: u64, sizeless: bool) {
     }
 }
 
-/// The calling thread's frames outside our module, nearest first: the
+/// the calling thread's frames outside our module, nearest first: the
 /// title's above a method or a detour of ours.
 pub(crate) fn title_chain() -> [u64; DEPTH] {
     title_chain_within::<16>()
@@ -265,7 +265,7 @@ pub(crate) fn title_chain_within<const FRAMES: usize>() -> [u64; DEPTH] {
     chain
 }
 
-/// A chain as the reports print it.
+/// a chain as the reports print it.
 pub(crate) fn chain_text(chain: &[u64; DEPTH]) -> String {
     chain.iter().take_while(|&&f| f != 0).map(|f| format!("{f:#x}")).collect::<Vec<_>>().join(" < ")
 }
@@ -289,7 +289,7 @@ fn ours() -> usize {
     *OURS.get_or_init(|| unsafe { GetModuleHandleW(std::ptr::null()) } as usize)
 }
 
-/// Logs the chains seen since the last report, most frequent first, then
+/// logs the chains seen since the last report, most frequent first, then
 /// those no report has shown yet, and starts over.
 pub(crate) fn report() {
     use crate::bufobj::seen::{Desc, Kind};
@@ -342,7 +342,7 @@ pub(crate) fn report() {
             );
         }
     }
-    // By what was written: every kind of creation (all but start and size)
+    // by what was written: every kind of creation (all but start and size)
     // and the bytes in none, per reservation.
     #[derive(Default)]
     struct Group {
@@ -444,7 +444,7 @@ pub(crate) fn report() {
             chain(c)
         );
     }
-    // With the hooks in only: the binds they do not cover.
+    // with the hooks in only: the binds they do not cover.
     let Some(sizeless) = SIZELESS.lock().unwrap_or_else(|e| e.into_inner()).take() else {
         return;
     };

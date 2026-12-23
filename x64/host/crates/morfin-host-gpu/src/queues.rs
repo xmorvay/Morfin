@@ -1,29 +1,29 @@
-//! The host's two queues. The title has one graphics queue and four
+//! the host's two queues. the title has one graphics queue and four
 //! compute queues, ordered against each other only by its own fences (its
-//! value waits and bottom-of-pipe writes, and its queue fences). Its
+//! value waits and bottom-of-pipe writes, and its queue fences). its
 //! graphics queue's submissions run on host queue [`GRAPHICS`], those of
 //! its compute queues on [`COMPUTE`], one host queue for the four, in the
 //! order they are submitted.
 //!
-//! The copies into buffers in the card's memory that a title event says
+//! the copies into buffers in the card's memory that a title event says
 //! are final and that no list still to run depends on as they were (the
 //! fed graphics heap, buffer objects, taken buffers, the pieces' bytes)
 //! go to the copy queue (`crate::host::Host::copy_send`, `pieces_send`);
-//! every submission's queue goes behind its fence. Optional fed-heap
+//! every submission's queue goes behind its fence. optional fed-heap
 //! scatter writes the same disjoint ranges on graphics without waiting
-//! for compute. Later compute submissions wait for its graphics mark.
-//! Everything else of the layer's own that goes to the
+//! for compute. later compute submissions wait for its graphics mark.
+//! everything else of the layer's own that goes to the
 //! card ahead of a submission's lists (the readback objects' bytes,
 //! textures, the sends to copies in the card's memory, the card copies
 //! between host copies) goes to [`GRAPHICS`],
 //! whichever queue the lists run on: those sends are numbered and ordered
 //! on one queue (`crate::shadow`'s notes on the relay, `QUEUE_ORDER` in `crate::host`),
 //! and the relay's fetch of card copies' pieces is ordered among them
-//! there. A submission's lists run on its own host queue with their
+//! there. a submission's lists run on its own host queue with their
 //! preludes (the fills on the card), the copies behind them and the compare
 //! of copies in the card's memory.
 //!
-//! The two queues are ordered against each other by host fence waits
+//! the two queues are ordered against each other by host fence waits
 //! (`ID3D12CommandQueue::Wait` on the other queue's fence, at a value
 //! already signalled), each placed by `crate::host::Host::order`, only
 //! where something asks ([`WHY_TITLE`] to [`WHY_FETCH`]), the same way
@@ -46,7 +46,7 @@
 //!   does not name and may reach through a view picked from a heap: behind
 //!   the whole flight, where the title's waits put the submission behind a
 //!   mark inside it (the copy back follows the flight's marks) or the
-//!   flight does not write the texture (`crate::host` `bracketed`). The
+//!   flight does not write the texture (`crate::host` `bracketed`). the
 //!   layout changes the title's barriers state order nothing here: they
 //!   stand where they stand on the console (`crate::barriers`), and the
 //!   title orders them by its fences;
@@ -62,34 +62,34 @@
 //!   it go behind it, so that it never reads a piece a later flight is
 //!   writing.
 //!
-//! Settles and the title's fence waits order the queues on the CPU: what
+//! settles and the title's fence waits order the queues on the CPU: what
 //! they wait for has run.
 
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_COMMAND_LIST_TYPE, D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_DIRECT,
 };
 
-/// The host queue of the title's graphics queue, of the layer's own sends,
+/// the host queue of the title's graphics queue, of the layer's own sends,
 /// presents and synchronous submissions.
 pub(crate) const GRAPHICS: usize = 0;
-/// The host queue of the title's compute queues.
+/// the host queue of the title's compute queues.
 pub(crate) const COMPUTE: usize = 1;
 
-/// The type of host queue [`COMPUTE`]. A second direct queue takes the
+/// the type of host queue [`COMPUTE`]. a second direct queue takes the
 /// host lists as they are made (all direct) and every resource state the
-/// layer moves textures to. A compute queue (`D3D12_COMMAND_LIST_TYPE_COMPUTE`)
+/// layer moves textures to. a compute queue (`D3D12_COMMAND_LIST_TYPE_COMPUTE`)
 /// would need the compute queues' host lists and their preludes made of
 /// that type, and no move to or from a state of the graphics stages
-/// (targets, depth, pixel-shader reads) on them. The waits between the
+/// (targets, depth, pixel-shader reads) on them. the waits between the
 /// queues are fence waits, which a compute queue takes as they are.
 /// `MORFIN_ASYNC_COMPUTE=1`: run the title's compute queues on a true D3D12
 /// `D3D12_COMMAND_LIST_TYPE_COMPUTE` queue (with compute-typed allocators/lists
 /// and sanitized compute barriers) so compute work can overlap graphics on GPU.
-/// Disabled when `MORFIN_ONE_QUEUE=1`.
+/// disabled when `MORFIN_ONE_QUEUE=1`.
 pub(crate) fn async_compute() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        // Default ON in VODKA (benchmarked +14.2% city 1% lows, faster load); opt out via `MORFIN_ASYNC_COMPUTE=0`/`off`.
+        // default ON in VODKA (benchmarked +14.2% city 1% lows, faster load); opt out via `MORFIN_ASYNC_COMPUTE=0`/`off`.
         let on = !one()
             && match std::env::var("MORFIN_ASYNC_COMPUTE").ok().as_deref().map(str::trim) {
                 Some("0" | "off" | "false" | "no" | "OFF" | "FALSE" | "NO") => false,
@@ -102,7 +102,7 @@ pub(crate) fn async_compute() -> bool {
     })
 }
 
-/// The D3D12 command queue type for host queue [`COMPUTE`].
+/// the D3D12 command queue type for host queue [`COMPUTE`].
 pub(crate) fn compute_type() -> D3D12_COMMAND_LIST_TYPE {
     if async_compute() {
         D3D12_COMMAND_LIST_TYPE_COMPUTE
@@ -111,7 +111,7 @@ pub(crate) fn compute_type() -> D3D12_COMMAND_LIST_TYPE {
     }
 }
 
-/// The `crate::allocators` kind for a list submitted to `compute_queue`.
+/// the `crate::allocators` kind for a list submitted to `compute_queue`.
 pub(crate) fn allocator_kind(compute_queue: bool) -> usize {
     if compute_queue && async_compute() {
         crate::allocators::COMPUTE
@@ -120,7 +120,7 @@ pub(crate) fn allocator_kind(compute_queue: bool) -> usize {
     }
 }
 
-/// The title's queue kind (`D3D12_COMMAND_LIST_TYPE`: 2 compute) as the
+/// the title's queue kind (`D3D12_COMMAND_LIST_TYPE`: 2 compute) as the
 /// host queue its submissions run on.
 pub(crate) fn for_kind(kind: u32) -> usize {
     if kind == 2 && !one() { COMPUTE } else { GRAPHICS }
@@ -140,52 +140,52 @@ fn one() -> bool {
     })
 }
 
-/// The other host queue.
+/// the other host queue.
 pub(crate) const fn other(queue: usize) -> usize {
     1 - queue
 }
 
-/// A host queue's name for the log.
+/// a host queue's name for the log.
 pub(crate) fn name(queue: usize) -> &'static str {
     if queue == COMPUTE { "compute" } else { "graphics" }
 }
 
-/// Why a host queue was told to wait for the other ([`waited`]): a value
+/// why a host queue was told to wait for the other ([`waited`]): a value
 /// wait of the title's met by a flight's bottom-of-pipe write.
 pub(crate) const WHY_TITLE: usize = 0;
-/// Its lists, or the layer's work in them (copies on the card, the
+/// its lists, or the layer's work in them (copies on the card, the
 /// compare of copies in the card's memory, fills on the card), touch a
 /// texture or a range of a host copy that a flight of the other queue
 /// touches, one of the two writing it (a texture: or taking it to a copy
 /// layout and back for a copy back).
 pub(crate) const WHY_SHARED: usize = 1;
-/// The layer's sends to the graphics queue: there, a send ahead of its
+/// the layer's sends to the graphics queue: there, a send ahead of its
 /// lists (readback objects' bytes and textures up, card copies, the
 /// relay's fetch, tile mappings) touching what a compute
 /// flight names; on
 /// the compute queue, the lists behind the sends before them. (The copy
 /// queue's are not waits for the other queue.)
 pub(crate) const WHY_SEND: usize = 2;
-/// A send on the graphics queue, or a texture a submission does not write
+/// a send on the graphics queue, or a texture a submission does not write
 /// that the layer takes to a copy layout and back, where the layer cannot
 /// tell whether a flight of the other queue
 /// reads it (views picked from a heap by a computed index are not
-/// tracked): behind every flight of the other queue. Or a texture a flight
+/// tracked): behind every flight of the other queue. or a texture a flight
 /// of the other queue takes to a copy layout and back that the
 /// submission may reach so: behind that flight.
 pub(crate) const WHY_UNTOLD: usize = 3;
-/// A title list with a wait for earlier work (its setup lists, run before
+/// a title list with a wait for earlier work (its setup lists, run before
 /// a list that reuses a transient page another queue released): behind
 /// everything submitted before it on the other host queue.
 pub(crate) const WHY_SETUP: usize = 4;
-/// On the compute queue: behind the relay's fetch of card copies' pieces
+/// on the compute queue: behind the relay's fetch of card copies' pieces
 /// on the graphics queue (a wait on the relay's own fence).
 pub(crate) const WHY_FETCH: usize = 5;
-/// The reasons counted.
+/// the reasons counted.
 #[cfg(feature = "diagnostics")]
 const WHYS: usize = 6;
 
-/// Diagnostics, since the last report, per host queue: the title's
+/// diagnostics, since the last report, per host queue: the title's
 /// submissions prepared for it, the `ExecuteCommandLists` of their lists,
 /// of them those sent with work of the other queue the card may still run
 /// that the queue was not told to wait for, the waits for the other queue
@@ -193,19 +193,19 @@ const WHYS: usize = 6;
 #[cfg(feature = "diagnostics")]
 static COUNTS: [[std::sync::atomic::AtomicU64; 3 + WHYS]; 2] =
     [const { [const { std::sync::atomic::AtomicU64::new(0) }; 3 + WHYS] }; 2];
-/// Diagnostics, since the last report, per host queue: of the submissions
+/// diagnostics, since the last report, per host queue: of the submissions
 /// that were told to wait for [`WHY_UNTOLD`] by them, the textures
 /// `crate::host`'s `untold` found in the submissions, and those its
 /// `bracketed` found in the other queue's flights.
 #[cfg(feature = "diagnostics")]
 static UNTOLD: [[std::sync::atomic::AtomicU64; 2]; 2] = [const { [const { std::sync::atomic::AtomicU64::new(0) }; 2] }; 2];
-/// Diagnostics, since the last report: the graphics queue's waits for
+/// diagnostics, since the last report: the graphics queue's waits for
 /// [`WHY_UNTOLD`] asked by a send of the layer's, by the send's kind (the
 /// `SEND_` places).
 #[cfg(feature = "diagnostics")]
 static UNTOLD_SENDS: [std::sync::atomic::AtomicU64; 7] = [const { std::sync::atomic::AtomicU64::new(0) }; 7];
 
-/// The kinds of the layer's sends to the graphics queue that go behind the
+/// the kinds of the layer's sends to the graphics queue that go behind the
 /// compute flights (`crate::host::Host::graphics_send`): the readback
 /// objects' bytes, the texture events' uploads, the mip handles' copies,
 /// the uploads into title texture objects, the sends to copies in the
@@ -221,7 +221,7 @@ pub(crate) const SEND_COPIES: usize = 4;
 pub(crate) const SEND_TILES: usize = 5;
 pub(crate) const SEND_LAYER_PASSES: usize = 6;
 
-/// Diagnostics, since the last report, per host queue: of its
+/// diagnostics, since the last report, per host queue: of its
 /// submissions against the flights of the other queue the card may still
 /// run that the title's waits leave unordered, the pairs where one writes
 /// a texture the other touches, a range of a host copy the other touches,
@@ -229,18 +229,18 @@ pub(crate) const SEND_LAYER_PASSES: usize = 6;
 /// object.
 #[cfg(feature = "diagnostics")]
 static UNORDERED: [[std::sync::atomic::AtomicU64; 3]; 2] = [const { [const { std::sync::atomic::AtomicU64::new(0) }; 3] }; 2];
-/// Diagnostics, since the last report: settles that waited for compute
+/// diagnostics, since the last report: settles that waited for compute
 /// flights.
 #[cfg(feature = "diagnostics")]
 static SETTLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// Diagnostics, since the last report, per host queue: title lists
+/// diagnostics, since the last report, per host queue: title lists
 /// submitted again with no reset since their last submission; of them,
 /// those with a wait for earlier work; and those whose first submission
 /// did work besides (not run again).
 #[cfg(feature = "diagnostics")]
 static REPEATS: [[std::sync::atomic::AtomicU64; 3]; 2] = [const { [const { std::sync::atomic::AtomicU64::new(0) }; 3] }; 2];
 
-/// A title list is submitted to host queue `queue` again with no reset
+/// a title list is submitted to host queue `queue` again with no reset
 /// since; whether it holds a wait for earlier work, and whether its first
 /// submission did other work (diagnostics).
 pub(crate) fn repeated(queue: usize, syncs: bool, worked: bool) {
@@ -265,7 +265,7 @@ fn recent_compute(frame: u64, last: u64) -> bool {
     frame.checked_sub(last).is_some_and(|age| age <= 4)
 }
 
-/// Expose the upload fence ahead of title work only while compute is active.
+/// expose the upload fence ahead of title work only while compute is active.
 pub(crate) fn split_async_prelude() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| async_compute() && !std::env::var("MORFIN_ASYNC_PRELUDE_SPLIT")
@@ -281,7 +281,7 @@ fn async_prelude_requires_recent_compute() {
     assert!(!recent_compute(13, 8));
 }
 
-/// A submission is prepared for host queue `queue`.
+/// a submission is prepared for host queue `queue`.
 pub(crate) fn submitted(queue: usize) {
     if queue == COMPUTE {
         LAST_COMPUTE_FRAME.store(crate::frame::current(), std::sync::atomic::Ordering::Relaxed);
@@ -290,7 +290,7 @@ pub(crate) fn submitted(queue: usize) {
     count(queue, 0);
 }
 
-/// A submission's lists went to host queue `queue`; `beside`: the other
+/// a submission's lists went to host queue `queue`; `beside`: the other
 /// queue had work the card may still run that this one was not told to
 /// wait for (diagnostics).
 pub(crate) fn sent(queue: usize, beside: bool) {
@@ -305,7 +305,7 @@ pub(crate) fn sent(queue: usize, beside: bool) {
     let _ = (queue, beside);
 }
 
-/// Host queue `queue` was told to wait for the other, for `why`
+/// host queue `queue` was told to wait for the other, for `why`
 /// (diagnostics).
 pub(crate) fn waited(queue: usize, why: usize) {
     #[cfg(feature = "diagnostics")]
@@ -314,7 +314,7 @@ pub(crate) fn waited(queue: usize, why: usize) {
     let _ = (queue, why);
 }
 
-/// The textures `crate::host`'s `untold` and `bracketed` found for a
+/// the textures `crate::host`'s `untold` and `bracketed` found for a
 /// submission to host queue `queue`; `waited`: the queue was told to wait
 /// for [`WHY_UNTOLD`] by them (diagnostics).
 pub(crate) fn untold_textures(queue: usize, found: [u32; 2], waited: bool) {
@@ -328,7 +328,7 @@ pub(crate) fn untold_textures(queue: usize, found: [u32; 2], waited: bool) {
     let _ = (queue, found, waited);
 }
 
-/// The graphics queue was told to wait for [`WHY_UNTOLD`] by a send of the
+/// the graphics queue was told to wait for [`WHY_UNTOLD`] by a send of the
 /// layer's of `kind` (a `SEND_` place; diagnostics).
 pub(crate) fn untold_send(kind: usize) {
     #[cfg(feature = "diagnostics")]
@@ -337,13 +337,13 @@ pub(crate) fn untold_send(kind: usize) {
     let _ = kind;
 }
 
-/// A settle waited while compute flights were in the air (diagnostics).
+/// a settle waited while compute flights were in the air (diagnostics).
 pub(crate) fn settled() {
     #[cfg(feature = "diagnostics")]
     SETTLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Pairs of a submission to host queue `queue` and flights of the other
+/// pairs of a submission to host queue `queue` and flights of the other
 /// queue that the title's waits leave unordered: one writing a texture the
 /// other touches, one writing a range of a host copy the other touches,
 /// both naming a copy of memory the GPU owns or a buffer object
@@ -357,13 +357,13 @@ pub(crate) fn unordered(queue: usize, pairs: [u64; 3]) {
     let _ = (queue, pairs);
 }
 
-/// Kinds of the title's bottom-of-pipe writes ([`write`]): a value of 32
+/// kinds of the title's bottom-of-pipe writes ([`write`]): a value of 32
 /// or 64 bits, the GPU clock, the system clock.
 pub(crate) const WRITE_VALUE32: usize = 0;
 pub(crate) const WRITE_VALUE64: usize = 1;
 pub(crate) const WRITE_GPU_CLOCK: usize = 2;
 pub(crate) const WRITE_SYSTEM_CLOCK: usize = 3;
-/// What became of a value write ([`write`]): at memory a value wait has
+/// what became of a value write ([`write`]): at memory a value wait has
 /// named; of those, the host list ended at it, the write joined to the
 /// host list before (nothing recorded between), left to its flight's end
 /// for want of a host list.
@@ -372,7 +372,7 @@ pub(crate) const WRITE_ENDED: usize = 5;
 pub(crate) const WRITE_JOINED: usize = 6;
 pub(crate) const WRITE_NO_LIST: usize = 7;
 
-/// Diagnostics, since the last report: the title's bottom-of-pipe writes by
+/// diagnostics, since the last report: the title's bottom-of-pipe writes by
 /// kind and what became of them (the `WRITE_` places); per host queue, the
 /// groups its submissions were sent in beyond one each (each an
 /// `ExecuteCommandLists` and a fence signal: a list ending at a value
@@ -381,7 +381,7 @@ pub(crate) const WRITE_NO_LIST: usize = 7;
 #[cfg(feature = "diagnostics")]
 static WRITES: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
 
-/// A bottom-of-pipe write of the title's, or what became of one (a
+/// a bottom-of-pipe write of the title's, or what became of one (a
 /// `WRITE_` place; diagnostics).
 pub(crate) fn write(what: usize) {
     #[cfg(feature = "diagnostics")]
@@ -390,7 +390,7 @@ pub(crate) fn write(what: usize) {
     let _ = what;
 }
 
-/// A submission to host queue `queue` was sent in one more group
+/// a submission to host queue `queue` was sent in one more group
 /// (diagnostics).
 pub(crate) fn marked(queue: usize) {
     #[cfg(feature = "diagnostics")]
@@ -399,7 +399,7 @@ pub(crate) fn marked(queue: usize) {
     let _ = queue;
 }
 
-/// A wait for a memory value was met by the write of a flight in the air;
+/// a wait for a memory value was met by the write of a flight in the air;
 /// `early`: from a mark before the flight's end (diagnostics).
 pub(crate) fn met_at(early: bool) {
     #[cfg(feature = "diagnostics")]
@@ -408,7 +408,7 @@ pub(crate) fn met_at(early: bool) {
     let _ = early;
 }
 
-/// The diagnostics report's line of the bottom-of-pipe writes, per frame.
+/// the diagnostics report's line of the bottom-of-pipe writes, per frame.
 #[cfg(feature = "diagnostics")]
 fn writes_line(frames: f64) {
     use std::sync::atomic::Ordering::Relaxed;
@@ -435,7 +435,7 @@ fn writes_line(frames: f64) {
     );
 }
 
-/// The diagnostics report's line, per frame.
+/// the diagnostics report's line, per frame.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn line(frames: f64) {
     writes_line(frames);

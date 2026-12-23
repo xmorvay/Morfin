@@ -1,4 +1,4 @@
-//! Read-only evidence for the opt-in Full and Play collector.
+//! read-only evidence for the opt-in Full and Play collector.
 use super::{blobs, make, manifest};
 use crate::{
     host,
@@ -28,7 +28,7 @@ pub(crate) struct Session {
     presents: AtomicU64,
 }
 
-/// Register before the first lookup. Each process owns exactly one run.
+/// register before the first lookup. each process owns exactly one run.
 pub fn install_evidence(observer: Observer, force_fallback: bool) {
     let _ = SESSION.set(Session::new(observer, force_fallback));
 }
@@ -53,12 +53,12 @@ pub(crate) fn session() -> Option<&'static Session> {
     SESSION.get()
 }
 
-/// Only inspect the device selected by the real launch.
+/// only inspect the device selected by the real launch.
 pub fn evidence_device(requested: Option<u32>) -> Option<(String, String, u64, u32)> {
     host::evidence_device(requested)
 }
 
-/// Full has drained all workers and translation canaries by this point.
+/// full has drained all workers and translation canaries by this point.
 pub fn evidence_prepare() -> (bool, u64) {
     let hit = session().is_some_and(|s| s.prepared.get().is_some() && s.current());
     (hit, blobs::write_failures())
@@ -70,7 +70,7 @@ struct Profile {
 }
 
 impl Profile {
-    // Mirror shader_cache::build admission. The pinned source stamp includes
+    // mirror shader_cache::build admission. the pinned source stamp includes
     // shader_cache.rs itself, so use its read-only persistence probe below.
     fn selected() -> Option<Self> {
         if !key::release_build()
@@ -100,7 +100,7 @@ impl Profile {
         Some(Self { generation, id })
     }
 
-    // Only a covered, unstripped base program can prove an output-key hit.
+    // only a covered, unstripped base program can prove an output-key hit.
     // cached_dxil validates the key binding and complete body digest without
     // publishing, incrementing hits/misses or triggering another canary.
     fn read(&self, container: &[u8]) -> Option<(u64, Vec<u8>)> {
@@ -119,8 +119,8 @@ impl Profile {
     }
 }
 
-// Deliberately bypass persistence for this one lookup. Use the same source
-// translator and strip scope as the ordinary base miss path. Never publish
+// deliberately bypass persistence for this one lookup. use the same source
+// translator and strip scope as the ordinary base miss path. never publish
 // the result or change trust, even when the comparison fails.
 fn verify_source(container: &[u8], digest: u64, dxil: &[u8]) -> bool {
     std::panic::catch_unwind(|| {
@@ -162,7 +162,7 @@ impl Session {
         let Some(profile) = self.profile.get_or_init(Profile::selected) else {
             return (false, false);
         };
-        // A warm manifest can skip the entire creation. Probe a real entry
+        // a warm manifest can skip the entire creation. probe a real entry
         // from the shared startup containers, outside the registry lock.
         let shaders: Vec<_> = super::SHADERS
             .lock()
@@ -189,7 +189,7 @@ impl Session {
             "render phases" => 2,
             _ => return,
         };
-        // The two fences can race. Keep their callbacks ordered and establish
+        // the two fences can race. keep their callbacks ordered and establish
         // the cumulative baseline before doing any work for the second one.
         let mut seen = self.checkpoints.lock().unwrap_or_else(|e| e.into_inner());
         if *seen & bit != 0 {
@@ -279,8 +279,8 @@ mod tests {
     use super::*;
     use std::{env, process::Command};
 
-    // Synthetic 1x1x1 compute program containing just an end instruction.
-    // One compressed FSSM record inside XBCH, XDAT and DXBC headers.
+    // synthetic 1x1x1 compute program containing just an end instruction.
+    // one compressed FSSM record inside XBCH, XDAT and DXBC headers.
     fn compute() -> [u8; 169] {
         key::unhex(concat!(
             "445842430000000000000000000000000000000001000000a900000001000000240000004458494c7d000000",
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn live_callbacks() {
         use crate::{dlss::nr::clean_exit, hostmem};
-        // Isolate the process-wide session, memory accounting and NR shutdown.
+        // isolate the process-wide session, memory accounting and NR shutdown.
         const CHILD: &str = "VODKA_TEST_GPU_EVIDENCE_CHILD";
         if env::var_os(CHILD).is_some() {
             assert!(session().is_none());
@@ -395,7 +395,7 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
     assert telemetry.parse(root,dict(payload=p,artifacts=refs))==events[3:5]
 "#;
         use std::io::Write;
-        // Source-only packages can use the original verifier from a separate checkout.
+        // source-only packages can use the original verifier from a separate checkout.
         let verifier = env::var_os("MORFIN_EVIDENCE_DIR").map(std::path::PathBuf::from)
             .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/evidence"));
         let mut python = Command::new("python")

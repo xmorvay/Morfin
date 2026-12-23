@@ -1,17 +1,17 @@
 //! Diagnostics: the textures behind two picture faults, named where the
-//! other lines only total them. Counts
+//! other lines only total them. counts
 //! only; nothing here changes what is drawn.
 //!
-//! - Texture views stages bind (the table and list entries a stage names,
+//! - texture views stages bind (the table and list entries a stage names,
 //!   `crate::draw` `readable`) whose host texture lacks the bytes of a
 //!   level inside the view's level range: for a texture of
 //!   `crate::texevents`' registry, its levels from the one its last read
 //!   found all there ([`bound`]); for a texture object whose host copy
 //!   the title's events feed, whether pages were missing at its last fill.
-//!   By texture, most bound first. Programs that pick textures by an
+//!   by texture, most bound first. programs that pick textures by an
 //!   index they compute read the heap without a bind: they are not seen
 //!   here.
-//! - Host slots made at once to show a registry texture while a list that
+//! - host slots made at once to show a registry texture while a list that
 //!   may run before its first copy was unfinished (what the hold of
 //!   `crate::texevents::hold` does not cover), by what the slot showed, and
 //!   of them those a list of a submission not finished then had bound
@@ -22,11 +22,11 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-/// How a bound texture view stands. Registry textures: every viewed level's
+/// how a bound texture view stands. registry textures: every viewed level's
 /// bytes there at its last read; its first copy not drained at the bind
 /// (its bytes read at the drain, which runs before the list); no read of
 /// it ever had bytes (its uploads dropped); pages of a viewed level not
-/// there at its last read (zeros shown). Texture objects the title's
+/// there at its last read (zeros shown). texture objects the title's
 /// events feed: fed; fed, with pages not there at its last fill.
 pub(crate) const FULL: usize = 0;
 pub(crate) const NOT_DRAINED: usize = 1;
@@ -37,7 +37,7 @@ pub(crate) const OBJ_MISSING: usize = 5;
 /// (Defined there: `MORFIN_FILLED_LEVELS` reads them in every build.)
 pub(crate) use crate::texevents::{NEVER_READ, NONE_THERE};
 
-/// Not a kind of its own: a registry view whose first level is finer than
+/// not a kind of its own: a registry view whose first level is finer than
 /// the host texture holds (the view is clamped to the levels held, so the
 /// texture is drawn coarser than the title shows it).
 const CLAMPED: usize = 6;
@@ -52,12 +52,12 @@ const KIND_NAMES: [&str; KINDS] = [
     "viewed finer than held",
 ];
 
-/// Whether a bind of this kind names its texture in the line's table.
+/// whether a bind of this kind names its texture in the line's table.
 fn lacking(kind: usize) -> bool {
     matches!(kind, NEVER | MISSING | OBJ_MISSING)
 }
 
-/// A texture as the line names it.
+/// a texture as the line names it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Tex {
     pub(crate) address: u64,
@@ -67,15 +67,15 @@ pub(crate) struct Tex {
     pub(crate) slices: u32,
     pub(crate) mips: u32,
     pub(crate) format: u32,
-    /// A registry texture (else a texture object).
+    /// a registry texture (else a texture object).
     pub(crate) registry: bool,
 }
 
-/// What the binds of one texture found, since the last line.
+/// what the binds of one texture found, since the last line.
 #[derive(Default)]
 struct Row {
     binds: [u64; KINDS],
-    /// The last bind's viewed levels (first, end), the first level the
+    /// the last bind's viewed levels (first, end), the first level the
     /// host texture holds, and the first whose bytes were there (registry;
     /// [`NEVER_READ`], [`NONE_THERE`]).
     viewed: (u32, u32),
@@ -86,7 +86,7 @@ struct Row {
 static BOUND: [AtomicU64; KINDS] = [const { AtomicU64::new(0) }; KINDS];
 static ROWS: Mutex<Option<HashMap<Tex, Row>>> = Mutex::new(None);
 
-/// A stage bound a view of `tex` (made only if it is named) of the title
+/// a stage bound a view of `tex` (made only if it is named) of the title
 /// levels `viewed` (first, end), found as `kind`; `clamped`: the view's
 /// first level is finer than `held`, the first the host texture holds.
 /// `present`: the first level whose bytes were all there at the texture's
@@ -109,7 +109,7 @@ pub(crate) fn bound(kind: usize, clamped: bool, tex: impl FnOnce() -> Tex, viewe
     (row.viewed, row.held, row.present) = (viewed, held, present);
 }
 
-/// What the slot showed when it was made at once from a registry record
+/// what the slot showed when it was made at once from a registry record
 /// while a list that may run before the new texture's copy was unfinished
 /// (as `crate::texevents`' `SHOWED_` classes): the same texture, nothing,
 /// a texture with the record copied into the slot, another texture, the
@@ -124,7 +124,7 @@ const CLASS_NAMES: [&str; CLASSES] = [
     "the same texture at other levels in place",
     "at another address",
 ];
-/// For a slot that showed nothing of the registry: whether the record is
+/// for a slot that showed nothing of the registry: whether the record is
 /// the slot's own (the title's view slot a texture event wrote: a first
 /// appearance, or the slot again after its texture was released) or a
 /// record copied into it.
@@ -133,7 +133,7 @@ pub(crate) const BEFORE_COPIED: u8 = 1;
 const BEFORES: usize = 2;
 const BEFORE_NAMES: [&str; BEFORES] = ["the slot's own record (an event's)", "a record copied into it"];
 
-/// Since the last line: makings at once while exposed, by class, and of
+/// since the last line: makings at once while exposed, by class, and of
 /// them bound by a list in flight ([0], [1]); holds begun while exposed,
 /// and of them bound in flight (the reads the hold kept on the old
 /// texture); of "another texture", those whose view is the slot's old one
@@ -143,23 +143,23 @@ const BEFORE_NAMES: [&str; BEFORES] = ["the slot's own record (an event's)", "a 
 /// of "nothing", by what the slot was made from before.
 static AT_ONCE: [[AtomicU64; 2]; CLASSES] = [const { [const { AtomicU64::new(0) }; 2] }; CLASSES];
 static HELD: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
-/// Of the holds begun so exposed, those of a slot whose old view is the new
+/// of the holds begun so exposed, those of a slot whose old view is the new
 /// one but for its address (a fresh range's swap-in), and of them bound in
 /// flight.
 static HELD_SAME_LEVELS: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static MOVED: [[AtomicU64; 2]; 2] = [const { [const { AtomicU64::new(0) }; 2] }; 2];
 static NOTHING_BEFORE: [[AtomicU64; 2]; BEFORES] = [const { [const { AtomicU64::new(0) }; 2] }; BEFORES];
-/// Since the start: makings at once bound in flight, for the first named.
+/// since the start: makings at once bound in flight, for the first named.
 static NAMED: AtomicU64 = AtomicU64::new(0);
 
-/// A host slot was made at once (`held` false) or held (`held` true) from
+/// a host slot was made at once (`held` false) or held (`held` true) from
 /// a registry record while a list that may run before the new texture's
 /// copy was unfinished. `class`: what it showed; `moved`: the slot's old
 /// view is the new one but for its address, and (the value) its old
 /// texture is still in the registry; `before`: for
 /// "nothing", what it was made from before; `in_flight`: a list of a
 /// submission not finished at the write bound the slot ([`in_flight`]).
-/// The first 16 made at once and bound in flight are named (`name`).
+/// the first 16 made at once and bound in flight are named (`name`).
 pub(crate) fn exposed(class: usize, held: bool, moved: Option<bool>, before: u8, in_flight: bool, name: impl FnOnce() -> String) {
     let i = usize::from(in_flight);
     if held {
@@ -197,14 +197,14 @@ pub(crate) fn exposed(class: usize, held: bool, moved: Option<bool>, before: u8,
     }
 }
 
-/// By title slot (its record's handle): the last two submissions whose
+/// by title slot (its record's handle): the last two submissions whose
 /// lists bound it through a table entry, newest first.
 static STAMPS: Mutex<Option<HashMap<u64, [u64; 2]>>> = Mutex::new(None);
-/// By host list (its address): the title slots of texture views its
+/// by host list (its address): the title slots of texture views its
 /// table entries bound since its reset.
 static BINDS: Mutex<Option<HashMap<usize, Vec<u64>>>> = Mutex::new(None);
 
-/// A draw of the list `list` bound the title slot `handle`, a texture
+/// a draw of the list `list` bound the title slot `handle`, a texture
 /// view, through a table entry: its host slot, which the list reads when it
 /// runs. (A list entry is a slot of the list's own, made at the bind: a
 /// later write to the title's slot does not reach it.)
@@ -216,14 +216,14 @@ pub(crate) fn bind(list: usize, handle: u64) {
     }
 }
 
-/// The list `list` was reset: its binds are forgotten.
+/// the list `list` was reset: its binds are forgotten.
 pub(crate) fn reset(list: usize) {
     if let Some(b) = BINDS.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         b.remove(&list);
     }
 }
 
-/// The list `list` runs in submission `number`: the slots its table entries
+/// the list `list` runs in submission `number`: the slots its table entries
 /// bound are stamped with it.
 pub(crate) fn submitted(list: usize, number: u64) {
     let handles = BINDS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|b| b.get(&list).cloned());
@@ -238,7 +238,7 @@ pub(crate) fn submitted(list: usize, number: u64) {
     }
 }
 
-/// Whether a list of a submission after the last finished and before
+/// whether a list of a submission after the last finished and before
 /// `before` (the first submission whose lists the new texture's copy goes
 /// ahead of) bound the title slot `handle`.
 pub(crate) fn in_flight(handle: u64, before: u64) -> bool {
@@ -247,7 +247,7 @@ pub(crate) fn in_flight(handle: u64, before: u64) -> bool {
     stamps.as_ref().and_then(|s| s.get(&handle)).is_some_and(|s| s.iter().any(|&n| n > finished && n < before))
 }
 
-/// The three lines, per frame.
+/// the three lines, per frame.
 pub(crate) fn report(frames: f64) {
     let per = |n: u64| n as f64 / frames;
     let b = BOUND.each_ref().map(|n| n.swap(0, Relaxed));

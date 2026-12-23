@@ -3,69 +3,69 @@
 //! tick makes, so the frame's input is read as late as it can be and no
 //! frame waits in the queue behind another.
 //!
-//! The driver needs two things from an application: a call in which it may
+//! the driver needs two things from an application: a call in which it may
 //! sleep, just before a frame's simulation reads its input, and markers that
 //! say where a frame's simulation, its submission and its present begin and
-//! end, each with the frame's number. The title has neither (a console has
+//! end, each with the frame's number. the title has neither (a console has
 //! no such driver), so the layer gives both from what it knows of the
 //! title's frame:
 //!
-//! - The sleep and the simulation's markers stand around the title's
+//! - the sleep and the simulation's markers stand around the title's
 //!   in-game tick (`morfin_host_game::hooks::Hooks::ingame_tick`), on its update
 //!   thread: the tick runs the job graph that reads the pads, updates the
 //!   game, then waits for the render thread and builds the frame's draws.
-//! - The submission begins where the title's submit thread begins a frame
+//! - the submission begins where the title's submit thread begins a frame
 //!   (the origin event, [`crate::frame`]) and ends before pacing or, for an
-//!   unpaced frame, at present preparation. Only the title's actual swap
-//!   chain call for this frame gets present markers. Generated pictures and
+//!   unpaced frame, at present preparation. only the title's actual swap
+//!   chain call for this frame gets present markers. generated pictures and
 //!   delayed pictures of a previous frame do not.
 //!
-//! A frame's number is given at its tick and has to stand on its present,
-//! which another thread makes a tick or two later. It goes there with the
+//! a frame's number is given at its tick and has to stand on its present,
+//! which another thread makes a tick or two later. it goes there with the
 //! frame, by the three places where the title hands a frame on:
 //!
-//! - The update thread flips the frame heaps once in the tick, when the
+//! - the update thread flips the frame heaps once in the tick, when the
 //!   render thread has finished the frame before and before it is let into
 //!   this one ([`frame_built`]): the tick's number waits there for the
-//!   render thread. A number still waiting from an earlier flip is of a
+//!   render thread. a number still waiting from an earlier flip is of a
 //!   frame the render thread never began.
-//! - The render thread begins a frame by posting its token item to the
+//! - the render thread begins a frame by posting its token item to the
 //!   submit thread ([`frame_posted`], `Hooks::post_frame_token`): the
 //!   number joins a queue in the items' order, or with no number waiting
 //!   (a frame no tick built: the loading screen) a new one does.
-//! - The submit thread runs that item as the origin event and takes the
+//! - the submit thread runs that item as the origin event and takes the
 //!   queue's oldest number; the present that follows carries it.
 //!
-//! A tick that builds no frame (a change of the game's state) marks a
+//! a tick that builds no frame (a change of the game's state) marks a
 //! simulation whose number no present takes.
 //!
-//! The calls are NVAPI's (`nvapi64.dll`): the driver's own on Windows, and
+//! the calls are NVAPI's (`nvapi64.dll`): the driver's own on Windows, and
 //! under Proton dxvk-nvapi's, which hands them to vkd3d-proton's low latency
 //! device (`VK_NV_low_latency2`). dxvk-nvapi numbers the frames anew in the
 //! order it first sees each; vkd3d-proton takes the number 0 as none,
 //! expects the presents' numbers to rise, and gives each submission the
-//! lowest number of a simulation start above the last present's end. Numbers
+//! lowest number of a simulation start above the last present's end. numbers
 //! from one counter, first marked at their ticks and presented in the ticks'
 //! order, meet all of it; where frames of ticks and frames of none mix (into
 //! and out of the loading screen) a present can come out of order, and
 //! vkd3d-proton then leaves it without a number.
 //!
-//! While the processor limits the frame rate there is no queue in front of
+//! while the processor limits the frame rate there is no queue in front of
 //! the card to keep short, and the driver's sleep only delays the next
 //! frame. [`CpuBound`] tells such stretches by the card's idle time, and
-//! the tick then goes without the sleep. The driver's low latency mode is
+//! the tick then goes without the sleep. the driver's low latency mode is
 //! paused with it ([`Frames::pace`]): left on, the driver makes up for the
-//! missing sleep by blocking inside `Present`. The markers go on, and with
-//! them the reports [`CpuBound`] reads. Only NVAPI allows that. Streamline
+//! missing sleep by blocking inside `Present`. the markers go on, and with
+//! them the reports [`CpuBound`] reads. only NVAPI allows that. Streamline
 //! asks for the sleep and the markers on every frame, so nothing of this
 //! applies to it ([`sl_sleep_now`]).
 //!
-//! The mode is asked for ([`set`]: off, on, or on with boost, which also
+//! the mode is asked for ([`set`]: off, on, or on with boost, which also
 //! holds the card at its highest clock whatever the load) by the layer's
-//! settings, at the start and from its menu while the title runs. What is
+//! settings, at the start and from its menu while the title runs. what is
 //! asked for is given to the driver by the title's thread that next comes
 //! to a tick, an origin event or a present, so these calls are first made
-//! where the host device is sure to be there. Under Proton NVAPI is not
+//! where the host device is sure to be there. under Proton NVAPI is not
 //! loaded at all while the mode stays off; on Windows the driver profile
 //! has loaded it before the device (`crate::nvprofile`).
 
@@ -90,7 +90,7 @@ struct SleepMode {
     version: u32,
     low_latency: u8,
     boost: u8,
-    /// The shortest frame the driver's sleep allows, 0 for no limit.
+    /// the shortest frame the driver's sleep allows, 0 for no limit.
     minimum_interval_us: u32,
     use_markers: u8,
     use_min_queue_time: u8,
@@ -114,7 +114,7 @@ struct Marker {
 struct FrameReport {
     frame: u64,
     input_sample: u64,
-    /// Each pair a start and an end.
+    /// each pair a start and an end.
     simulation: [u64; 2],
     submit: [u64; 2],
     present: [u64; 2],
@@ -122,9 +122,9 @@ struct FrameReport {
     os_queue: [u64; 2],
     gpu_start: u64,
     gpu_end: u64,
-    /// From `gpu_start` to `gpu_end` without the idle stretches between.
+    /// from `gpu_start` to `gpu_end` without the idle stretches between.
     gpu_active_us: u32,
-    /// From the `gpu_end` of the frame before to this one's.
+    /// from the `gpu_end` of the frame before to this one's.
     gpu_frame_us: u32,
     reserved: [u8; 120],
 }
@@ -158,7 +158,7 @@ struct LatencyResults {
 const REPORTS: usize = 64;
 
 const _: () = assert!(size_of::<SleepMode>() == 44 && size_of::<Marker>() == 88);
-// The sizes and places a C++ compiler gives NVIDIA's `nvapi.h`.
+// the sizes and places a C++ compiler gives NVIDIA's `nvapi.h`.
 const _: () = {
     use std::mem::offset_of;
     assert!(size_of::<FrameReport>() == 240);
@@ -178,7 +178,7 @@ const _: () = {
     assert!(version::<LatencyResults>() == 0x1_3C28);
 };
 
-/// A structure's version word: its size, and version 1 above it.
+/// a structure's version word: its size, and version 1 above it.
 pub(crate) const fn version<T>() -> u32 {
     size_of::<T>() as u32 | 1 << 16
 }
@@ -210,41 +210,41 @@ impl SleepMode {
 }
 
 struct Api {
-    /// The host device (it lives as long as the process), as NVAPI takes it.
+    /// the host device (it lives as long as the process), as NVAPI takes it.
     device: usize,
     set_sleep_mode: unsafe extern "C" fn(*mut c_void, *mut SleepMode) -> i32,
     sleep: unsafe extern "C" fn(*mut c_void) -> i32,
     marker: unsafe extern "C" fn(*mut c_void, *mut Marker) -> i32,
-    /// Not there with an old driver: Reflex works without it, and the
+    /// not there with an old driver: Reflex works without it, and the
     /// automatic policy then keeps the sleep.
     latency: Option<unsafe extern "C" fn(*mut c_void, *mut LatencyResults) -> i32>,
 }
 
 impl Api {
-    /// Gives the driver its low latency mode: NVAPI's status.
+    /// gives the driver its low latency mode: NVAPI's status.
     fn give_mode(&self, low_latency: bool, boost: bool) -> i32 {
         let mut mode = SleepMode::new(low_latency, boost);
         // SAFETY: the host device and a structure of the version it names.
-        // The mode is the device's: a swap chain made later takes it.
+        // the mode is the device's: a swap chain made later takes it.
         unsafe { (self.set_sleep_mode)(self.device as *mut c_void, &mut mode) }
     }
 }
 
-/// What the driver's low latency mode is asked to be.
+/// what the driver's low latency mode is asked to be.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum Mode {
     Off = 0,
     On = 1,
-    /// On, and the card held at its highest clock.
+    /// on, and the card held at its highest clock.
     Boost = 2,
 }
 
 /// NVAPI's calls, or why there are none; looked for when the mode is first
 /// asked to be on.
 static API: OnceLock<Result<Api, String>> = OnceLock::new();
-/// The mode asked for, the one last given to the driver (`NONE` before the
-/// first), and whether the driver took it. A pause while the processor limits
+/// the mode asked for, the one last given to the driver (`NONE` before the
+/// first), and whether the driver took it. a pause while the processor limits
 /// the frame rate changes none of them: it is in [`Frames`] alone.
 static WANTED: AtomicU8 = AtomicU8::new(Mode::On as u8);
 static GIVEN: AtomicU8 = AtomicU8::new(NONE);
@@ -252,12 +252,12 @@ static GIVEN_LIMIT: AtomicU32 = AtomicU32::new(u32::MAX);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 const NONE: u8 = u8::MAX;
 
-/// Asks for `mode`, from any thread at any time.
+/// asks for `mode`, from any thread at any time.
 pub fn set(mode: Mode) {
     WANTED.store(mode as u8, Relaxed);
 }
 
-/// For the settings menu: how the mode stands now.
+/// for the settings menu: how the mode stands now.
 pub fn status() -> String {
     let (wanted, paused) = effective_now();
     if paused {
@@ -290,7 +290,7 @@ fn reflex_with_xefg() -> bool {
     *ON.get_or_init(|| std::env::var_os("MORFIN_REFLEX_WITH_XEFG").is_some_and(|v| v == "1"))
 }
 
-/// Where the calls go: Streamline's where it is set up
+/// where the calls go: Streamline's where it is set up
 /// (`crate::streamline`: DLSS frame generation needs Reflex to go through
 /// it), else NVAPI's.
 #[derive(Clone, Copy)]
@@ -299,11 +299,11 @@ enum Backend {
     Streamline,
 }
 
-/// Effective Reflex mode:
-/// - While Intel XeSS FG is active (running its own XeLL pacer on a proxy swap
+/// effective Reflex mode:
+/// - while Intel XeSS FG is active (running its own XeLL pacer on a proxy swap
 ///   chain), pause raw NVAPI Reflex so the two sleepers do not fight over
 ///   mismatched DXGI present counts (#224).
-/// - While NVIDIA DLSS Frame Generation through Streamline is enabled, promote
+/// - while NVIDIA DLSS Frame Generation through Streamline is enabled, promote
 ///   `Off` to `On` because DLSS-G requires Reflex.
 fn effective(wanted: u8, reserved: bool, force: bool, dlss: bool) -> (u8, bool) {
     if reserved && !force {
@@ -378,17 +378,17 @@ fn limit_now(wanted: u8) -> u32 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SlSleep {
-    /// Call `slReflexSleep` normally on native RTX 40/50 DLSS-G (and whenever
+    /// call `slReflexSleep` normally on native RTX 40/50 DLSS-G (and whenever
     /// DLSS-G is off or `MORFIN_SL_REFLEX_LIMIT` is active), and skip
     /// `slReflexSleep` only while a non-native DLSS-G unlocker (MFG Unlocker or
-    /// DLSS INT8 FG proxy) owns presentation. Keeps `slReflexSetOptions` and
+    /// DLSS INT8 FG proxy) owns presentation. keeps `slReflexSetOptions` and
     /// every Reflex frame marker in all cases.
     ///
-    /// The RTX 4090 native 2x ABBA test measured 17-20 stutters per lap
-    /// without sleep and 3.5-4 with sleep. In the RTX 3070 unlocker VIrage
-    /// A/B, skipping sleep improved frame pacing.
+    /// the RTX 4090 native 2x ABBA test measured 17-20 stutters per lap
+    /// without sleep and 3.5-4 with sleep. in the RTX 3070 unlocker VIrage
+    /// a/B, skipping sleep improved frame pacing.
     Auto,
-    /// Keep markers but let the game pace native frames. Re-evaluate on each
+    /// keep markers but let the game pace native frames. re-evaluate on each
     /// tick so toggling frame generation restores its usual policy at once.
     Game,
     Always,
@@ -461,11 +461,11 @@ fn sl_sleep_now() -> bool {
 /// the frame rate, through NVAPI only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CpuSleep {
-    /// None while [`CpuBound`] says so.
+    /// none while [`CpuBound`] says so.
     Auto,
-    /// Before every tick.
+    /// before every tick.
     Always,
-    /// None, whatever the limit.
+    /// none, whatever the limit.
     Never,
 }
 
@@ -486,7 +486,7 @@ fn cpu_sleep_policy() -> CpuSleep {
     *POLICY.get_or_init(|| parse_cpu_sleep(&std::env::var("MORFIN_REFLEX_CPU_SLEEP").unwrap_or_default()))
 }
 
-/// Whether a tick sleeps through NVAPI. `held`: frame generation or a limit
+/// whether a tick sleeps through NVAPI. `held`: frame generation or a limit
 /// paces the frames by this sleep, so it stays in every policy.
 const fn should_sleep(policy: CpuSleep, cpu_bound: bool, held: bool) -> bool {
     held || match policy {
@@ -496,14 +496,14 @@ const fn should_sleep(policy: CpuSleep, cpu_bound: bool, held: bool) -> bool {
     }
 }
 
-/// What needs the sleep for its own pacing.
+/// what needs the sleep for its own pacing.
 #[derive(Clone, Copy, Default)]
 struct Pacing {
-    /// A limit was given to the driver.
+    /// a limit was given to the driver.
     limit: bool,
-    /// Frames are generated now.
+    /// frames are generated now.
     generating: bool,
-    /// The generator is asked for, also before the present that starts it.
+    /// the generator is asked for, also before the present that starts it.
     dlss: bool,
     fsr: bool,
     xess: bool,
@@ -526,67 +526,67 @@ fn sleep_held() -> bool {
     .holds()
 }
 
-/// One presented frame's waits, in microseconds.
+/// one presented frame's waits, in microseconds.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Load {
-    /// The submitting thread stood waiting for the card.
+    /// the submitting thread stood waiting for the card.
     pub(crate) gpu_wait_us: u64,
-    /// Inside the swap chain's `Present`, which blocks on a full queue.
+    /// inside the swap chain's `Present`, which blocks on a full queue.
     pub(crate) present_us: u64,
-    /// The frame cap's waits.
+    /// the frame cap's waits.
     pub(crate) paced_us: u64,
 }
 
-/// The card's busy share by the driver's reports of its last [`WINDOW`]
+/// the card's busy share by the driver's reports of its last [`WINDOW`]
 /// finished frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Reading {
     busy: u64,
-    /// The newest report's frame, and how many numbers it is behind the last
+    /// the newest report's frame, and how many numbers it is behind the last
     /// one presented: counted again at every frame ([`Reading::at`]).
     newest: u64,
     behind: u64,
 }
 
 impl Reading {
-    /// This reading with `presented` as the last frame presented, while it
+    /// this reading with `presented` as the last frame presented, while it
     /// still says something of the card.
     fn at(self, presented: u64) -> Result<Self, Unread> {
-        // A number never presented wraps to a large distance.
+        // a number never presented wraps to a large distance.
         let behind = presented.wrapping_sub(self.newest);
         if behind > STALE { Err(Unread::Stale(behind)) } else { Ok(Self { behind, ..self }) }
     }
 }
 
-/// Why there is no [`Reading`]. The card counts as busy then.
+/// why there is no [`Reading`]. the card counts as busy then.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Unread {
-    /// Not asked yet.
+    /// not asked yet.
     Not,
     NoFunction,
     /// NVAPI's status.
     Refused(i32),
-    /// Too few frames finished since the mode was turned on.
+    /// too few frames finished since the mode was turned on.
     Few,
-    /// The newest report is this many frame numbers behind.
+    /// the newest report is this many frame numbers behind.
     Stale(u64),
-    /// The newest report is still this frame's, as at the reading before.
+    /// the newest report is still this frame's, as at the reading before.
     Frozen(u64),
-    /// Reports out of order, twice for one frame, or of a frame that was not
+    /// reports out of order, twice for one frame, or of a frame that was not
     /// presented yet.
     Disordered,
-    /// A report without the card's times.
+    /// a report without the card's times.
     Untimed,
 }
 
-/// How far the newest report may be behind the last frame presented. The
+/// how far the newest report may be behind the last frame presented. the
 /// driver's header wants some 90 frames for its 64 reports, which leaves
 /// about this many on their way.
 const STALE: u64 = 32;
 
-/// The card's busy share from the driver's reports: how long it ran each
+/// the card's busy share from the driver's reports: how long it ran each
 /// frame's work, without the gaps inside the frame, against the time from
-/// frame to frame. Work sent in many small pieces all through a frame
+/// frame to frame. work sent in many small pieces all through a frame
 /// (`MORFIN_SEND_AS_PREPARED`) keeps something on the queues nearly all the
 /// time, so the queues' fences show a busy card where this does not.
 ///
@@ -597,7 +597,7 @@ fn gpu_busy(reports: &[FrameReport; REPORTS], since: u64, presented: u64) -> Res
     if newest.iter().any(|r| r.frame <= since) {
         return Err(Unread::Few);
     }
-    // Numbers may be left out (a frame that was never presented), not more.
+    // numbers may be left out (a frame that was never presented), not more.
     if newest.windows(2).any(|pair| pair[0].frame >= pair[1].frame) || newest.iter().any(|r| r.frame > presented) {
         return Err(Unread::Disordered);
     }
@@ -611,65 +611,65 @@ fn gpu_busy(reports: &[FrameReport; REPORTS], since: u64, presented: u64) -> Res
     Reading { busy: busy.min(100), newest: newest[WINDOW - 1].frame, behind: 0 }.at(presented)
 }
 
-/// Why the sleep stays, or comes back.
+/// why the sleep stays, or comes back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Keeps {
-    /// Frame generation or a limit needs it ([`Pacing`]).
+    /// frame generation or a limit needs it ([`Pacing`]).
     Pacing = 0,
-    /// Nothing is known of the card ([`Unread`]).
+    /// nothing is known of the card ([`Unread`]).
     Unread = 1,
     GpuBusy = 2,
     GpuWait = 3,
     Present = 4,
-    /// The frame cap holds the frames back, whatever the card does.
+    /// the frame cap holds the frames back, whatever the card does.
     Cap = 5,
 }
 
 impl Keeps {
-    /// Whether the card may be the limit, or is not known not to be.
+    /// whether the card may be the limit, or is not known not to be.
     const fn card(self) -> bool {
         !matches!(self, Self::Pacing | Self::Cap)
     }
 }
 
-/// What a presented frame changed.
+/// what a presented frame changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
-    /// The ticks go without the sleep from here.
+    /// the ticks go without the sleep from here.
     Begins,
     Ends(Keeps),
 }
 
-/// Tells the stretches in which the processor limits the frame rate.
+/// tells the stretches in which the processor limits the frame rate.
 ///
-/// The waits for the card alone cannot: the title waits for its frame fence
+/// the waits for the card alone cannot: the title waits for its frame fence
 /// by reading its memory, and the driver's sleep keeps the queue short, so
-/// the submitting thread seldom waits even with the card at its limit. The
+/// the submitting thread seldom waits even with the card at its limit. the
 /// card's busy share ([`gpu_busy`]) tells the two apart, and the waits only
-/// end a stretch early. Going without the sleep takes [`CpuBound::need`]
+/// end a stretch early. going without the sleep takes [`CpuBound::need`]
 /// frames in a row; the sleep is back at the first frame that waits, or
 /// with the first reading of a busy card.
 struct CpuBound {
     presents: [u64; WINDOW],
     at: usize,
-    /// Frames in a row that let a stretch begin, and how many it takes.
+    /// frames in a row that let a stretch begin, and how many it takes.
     calm: u32,
     need: u32,
-    /// Frames of the stretch under way, `None` while the tick sleeps.
+    /// frames of the stretch under way, `None` while the tick sleeps.
     without: Option<u32>,
-    /// Frames per [`Keeps`] since the last line.
+    /// frames per [`Keeps`] since the last line.
     kept: [u32; 6],
 }
 
 const WINDOW: usize = 4;
 const CALM_FRAMES: u32 = 16;
-/// A stretch the card ends before this many frames doubles what the next
+/// a stretch the card ends before this many frames doubles what the next
 /// one takes, up to [`CALM_MOST`]: a scene at the edge of both limits does
-/// not switch back and forth. The frame cap says nothing of the card, so a
+/// not switch back and forth. the frame cap says nothing of the card, so a
 /// stretch it ends costs the next one nothing.
 const SHORT_STRETCH: u32 = 240;
 const CALM_MOST: u32 = 512;
-/// The card's busy share in percent, and a wait in microseconds: below the
+/// the card's busy share in percent, and a wait in microseconds: below the
 /// first a stretch may begin, from the second on it ends.
 const BUSY_PERCENT: [u64; 2] = [88, 96];
 const WAIT_US: [u64; 2] = [500, 2_000];
@@ -680,12 +680,12 @@ impl CpuBound {
         Self { presents: [0; WINDOW], at: 0, calm: 0, need: CALM_FRAMES, without: None, kept: [0; 6] }
     }
 
-    /// The mean `Present` of the last [`WINDOW`] frames.
+    /// the mean `Present` of the last [`WINDOW`] frames.
     fn present_us(&self) -> u64 {
         self.presents.iter().sum::<u64>() / WINDOW as u64
     }
 
-    /// What speaks for the sleep at this frame. The cap comes last: with a
+    /// what speaks for the sleep at this frame. the cap comes last: with a
     /// busy card too, the card is the reason.
     fn keeps(&self, load: Load, busy: Option<u64>, held: bool) -> Option<Keeps> {
         let level = usize::from(self.without.is_some());
@@ -703,8 +703,8 @@ impl CpuBound {
         .find_map(|(over, why)| over.then_some(why))
     }
 
-    /// A frame was presented, with the card's busy share as last read
-    /// (`None`: not known). Whether a stretch began or ended with it.
+    /// a frame was presented, with the card's busy share as last read
+    /// (`None`: not known). whether a stretch began or ended with it.
     fn frame(&mut self, load: Load, busy: Option<u64>, held: bool) -> Option<Change> {
         self.presents[self.at] = load.present_us;
         self.at = (self.at + 1) % WINDOW;
@@ -737,16 +737,16 @@ impl CpuBound {
     }
 }
 
-/// What the driver's reports are held against, kept with [`Frames`].
+/// what the driver's reports are held against, kept with [`Frames`].
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 struct Stamp {
-    /// Counts each time a mode was given to the driver: on, off, or on with
-    /// another boost. 0 before the first. Nothing read or concluded in one
+    /// counts each time a mode was given to the driver: on, off, or on with
+    /// another boost. 0 before the first. nothing read or concluded in one
     /// generation counts in another.
     generation: u64,
-    /// The last frame number given before this generation.
+    /// the last frame number given before this generation.
     since: u64,
-    /// The highest frame number whose present has begun.
+    /// the highest frame number whose present has begun.
     presented: u64,
 }
 
@@ -755,24 +755,24 @@ struct Stamp {
 struct Watch {
     generation: u64,
     bound: CpuBound,
-    /// As of the last frame: too old a reading is none, also between two
+    /// as of the last frame: too old a reading is none, also between two
     /// calls.
     reading: Result<Reading, Unread>,
-    /// The newest report's frame at the last usable call.
+    /// the newest report's frame at the last usable call.
     seen: u64,
-    /// Frames until the reports are read again: one call returns the last
+    /// frames until the reports are read again: one call returns the last
     /// [`REPORTS`], so every [`WINDOW`] frames is enough.
     next: usize,
-    /// Reports up to this frame number are from before the generation.
+    /// reports up to this frame number are from before the generation.
     since: u64,
-    /// Since the last line: readings, those that gave a busy share, the sum
+    /// since the last line: readings, those that gave a busy share, the sum
     /// of these shares, and the calls' microseconds and the longest.
     readings: u64,
     usable: u64,
     busy_sum: u64,
     read_us: u64,
     read_longest_us: u64,
-    /// Kept here: large for the stack of a title's thread.
+    /// kept here: large for the stack of a title's thread.
     results: LatencyResults,
 }
 
@@ -796,7 +796,7 @@ impl Watch {
         }
     }
 
-    /// Starts anew for `generation` (0: for none, with nothing to follow):
+    /// starts anew for `generation` (0: for none, with nothing to follow):
     /// nothing measured before, and no report up to `since`, counts in it.
     fn reset(&mut self, generation: u64, since: u64) {
         self.generation = generation;
@@ -807,9 +807,9 @@ impl Watch {
         self.since = self.since.max(since);
     }
 
-    /// One presented frame: whether a stretch began or ended with it, in
+    /// one presented frame: whether a stretch began or ended with it, in
     /// [`Watch::generation`]. `stamp` gives [`Frames`]' stamp as it is when
-    /// asked. The mode can change during the driver's call, so it is asked
+    /// asked. the mode can change during the driver's call, so it is asked
     /// again after it, and a reading from across a change is dropped.
     fn frame(&mut self, api: &Api, load: Load, held: bool, stamp: impl Fn() -> Stamp) -> Option<Change> {
         let now = stamp();
@@ -828,20 +828,20 @@ impl Watch {
         self.bound.frame(load, self.reading.ok().map(|r| r.busy), held)
     }
 
-    /// One more frame. Whether the reports are read at it.
+    /// one more frame. whether the reports are read at it.
     fn due(&mut self) -> bool {
         let due = self.next == 0;
         self.next = if due { WINDOW - 1 } else { self.next - 1 };
         due
     }
 
-    /// Reads the reports, with `presented` as the last frame presented.
+    /// reads the reports, with `presented` as the last frame presented.
     fn read(&mut self, api: &Api, presented: u64) {
         let Some(latency) = api.latency else {
             self.reading = Err(Unread::NoFunction);
             return;
         };
-        // Nothing of an earlier call is taken for this one's.
+        // nothing of an earlier call is taken for this one's.
         self.results.reports.fill(FrameReport::ZERO);
         self.results.version = version::<LatencyResults>();
         let before = Instant::now();
@@ -857,7 +857,7 @@ impl Watch {
             Err(Unread::Refused(status))
         };
         let Ok(reading) = self.reading else { return };
-        // A stretch begins only with reports that go on. One under way may
+        // a stretch begins only with reports that go on. one under way may
         // outlast a call without a new report, until the last is too old.
         if reading.newest <= self.seen && self.bound.without.is_none() {
             self.reading = Err(Unread::Frozen(reading.newest));
@@ -869,17 +869,17 @@ impl Watch {
     }
 }
 
-/// The generation ([`Stamp`]) whose ticks go without the driver's sleep
-/// ([`CpuBound`]), 0 for none. It says nothing in any other generation, so a
+/// the generation ([`Stamp`]) whose ticks go without the driver's sleep
+/// ([`CpuBound`]), 0 for none. it says nothing in any other generation, so a
 /// verdict stored late, after the mode changed, has no effect.
 static CPU_BOUND: AtomicU64 = AtomicU64::new(0);
 
-/// Whether `verdict` ([`CPU_BOUND`]) is of `generation`.
+/// whether `verdict` ([`CPU_BOUND`]) is of `generation`.
 const fn cpu_bound_in(verdict: u64, generation: u64) -> bool {
     generation != 0 && verdict == generation
 }
 
-/// Whether [`CpuBound`] has a say in the sleep: with the mode on, through
+/// whether [`CpuBound`] has a say in the sleep: with the mode on, through
 /// NVAPI and in the automatic policy.
 const fn follows_cpu_bound(active: bool, streamline: bool, policy: CpuSleep) -> bool {
     active && !streamline && matches!(policy, CpuSleep::Auto)
@@ -889,7 +889,7 @@ fn follows_cpu_bound_now() -> bool {
     follows_cpu_bound(ACTIVE.load(Relaxed), crate::streamline::active(), cpu_sleep_policy())
 }
 
-/// A frame of the title's was presented.
+/// a frame of the title's was presented.
 pub(crate) fn frame_load(load: Load) {
     if cpu_sleep_policy() != CpuSleep::Auto {
         return;
@@ -901,10 +901,10 @@ pub(crate) fn frame_load(load: Load) {
         watch.reset(0, LAST.load(Relaxed));
         return;
     };
-    // Lock order: [`WATCH`], then [`Frames`].
+    // lock order: [`WATCH`], then [`Frames`].
     let Some(change) = watch.frame(api, load, sleep_held(), || frames().stamp) else { return };
     CPU_BOUND.store(if change == Change::Begins { watch.generation } else { 0 }, Relaxed);
-    // Now, not at the next tick: a busy card has its low latency mode back
+    // now, not at the next tick: a busy card has its low latency mode back
     // for the frames already on their way.
     let (_, sleeps) = pace_now(api);
     let reading = watch.reading;
@@ -936,7 +936,7 @@ pub(crate) fn frame_load(load: Load) {
     }
 }
 
-/// The log's line of what the automatic policy went by since the last.
+/// the log's line of what the automatic policy went by since the last.
 fn auto_line(unslept: u64) {
     if !follows_cpu_bound_now() {
         return;
@@ -958,7 +958,7 @@ fn auto_line(unslept: u64) {
     );
 }
 
-/// The calls while the mode is on. A change of what is asked for is given
+/// the calls while the mode is on. a change of what is asked for is given
 /// to the driver first.
 fn api() -> Option<Backend> {
     let wanted = wanted_now();
@@ -976,7 +976,7 @@ fn api() -> Option<Backend> {
     API.get()?.as_ref().ok().map(Backend::Nvapi)
 }
 
-/// The frame the present being made carries (0: none), for its constants
+/// the frame the present being made carries (0: none), for its constants
 /// (`crate::dlssfg`, with Streamline).
 static PRESENTING: AtomicU64 = AtomicU64::new(0);
 
@@ -984,12 +984,12 @@ pub(crate) fn presenting_frame() -> u64 {
     PRESENTING.load(Relaxed)
 }
 
-/// Gives the mode asked for to the driver: one thread at a time. The call
+/// gives the mode asked for to the driver: one thread at a time. the call
 /// that gives it and the change of activation are made under the
 /// [`Frames`] lock, which every marker is made under: no marker goes to
 /// the driver after it took off, nor before the activation it took on
 /// begins. NVAPI is loaded before that lock is taken, and the driver's sleep
-/// ([`tick_begin`]) never holds it. Lock order: this one, then [`Frames`].
+/// ([`tick_begin`]) never holds it. lock order: this one, then [`Frames`].
 #[cold]
 fn give(wanted: u8, limit: u32) {
     static GIVING: Mutex<()> = Mutex::new(());
@@ -999,7 +999,7 @@ fn give(wanted: u8, limit: u32) {
     }
     let on = wanted != Mode::Off as u8;
     if crate::streamline::active() {
-        // Through Streamline. Off is given to it too, and then nothing: no
+        // through Streamline. off is given to it too, and then nothing: no
         // sleep and no markers. DLSS-G, which needs them, has the mode
         // promoted to on ([`effective`]), so its markers keep going.
         let mut frames = frames();
@@ -1026,7 +1026,7 @@ fn give(wanted: u8, limit: u32) {
         GIVEN.store(wanted, Relaxed);
         return;
     }
-    // Off with NVAPI never loaded: nothing to tell the driver.
+    // off with NVAPI never loaded: nothing to tell the driver.
     let api = if on { Some(API.get_or_init(load)) } else { API.get() };
     let mut frames = frames();
     let active = match api {
@@ -1060,19 +1060,19 @@ fn give(wanted: u8, limit: u32) {
     GIVEN.store(wanted, Relaxed);
 }
 
-/// Whether the mode as given leaves anything to do: the driver's sleep and
-/// the markers only while the mode is on and the backend took it. Off is
+/// whether the mode as given leaves anything to do: the driver's sleep and
+/// the markers only while the mode is on and the backend took it. off is
 /// off through Streamline too: `reflex = off` must not leave
-/// `slReflexSleep` called before every tick. Adapted from
+/// `slReflexSleep` called before every tick. adapted from
 /// recompdev/tequila v0.3.0 (49973e7, GPL-3.0).
 fn active_after(wanted: u8, given: bool) -> bool {
     given && wanted != Mode::Off as u8
 }
 
-/// Records whether the driver has the mode on, under the [`Frames`] lock
+/// records whether the driver has the mode on, under the [`Frames`] lock
 /// [`give`] holds across its call to the driver; a change either way starts
 /// a new activation and forgets every frame on its way ([`Frames::change`]).
-/// Any mode given, also another boost, starts a new generation ([`Stamp`]),
+/// any mode given, also another boost, starts a new generation ([`Stamp`]),
 /// and with it [`WATCH`] and [`CPU_BOUND`] anew. [`ACTIVE`] changes only
 /// under that lock.
 fn set_active(frames: &mut Frames, active: bool) {
@@ -1152,20 +1152,20 @@ fn load() -> Result<Api, String> {
     Ok(Api { device: host.device.as_raw() as usize, set_sleep_mode, sleep, marker, latency })
 }
 
-/// The counter the frames' numbers come from (the first is 1).
+/// the counter the frames' numbers come from (the first is 1).
 static LAST: AtomicU64 = AtomicU64::new(0);
 
 fn number() -> u64 {
     LAST.fetch_add(1, Relaxed) + 1
 }
 
-/// A frame's number, and whether a tick gave it.
+/// a frame's number, and whether a tick gave it.
 type Frame = (u64, bool);
 
-/// A frame on its way from its tick to its present, by the three places
+/// a frame on its way from its tick to its present, by the three places
 /// where the title hands a frame on (the module's notes), for one
 /// activation of the mode: a change of [`ACTIVE`] either way starts a new
-/// activation and forgets all of it ([`Frames::change`]). Every write here
+/// activation and forgets all of it ([`Frames::change`]). every write here
 /// and every marker is made under its lock and only in the activation it
 /// was begun in, so a thread that was overtaken by an off and an on (a
 /// post, a heap flip, a tick's sleep) neither carries a number from the
@@ -1173,37 +1173,37 @@ type Frame = (u64, bool);
 /// driver did not see in the same activation.
 #[derive(Default)]
 struct Frames {
-    /// Whether the driver has the mode on, as [`ACTIVE`] (which is read
+    /// whether the driver has the mode on, as [`ACTIVE`] (which is read
     /// without the lock), and the activation's number.
     active: bool,
     activation: u64,
-    /// For the automatic policy's readings; outlives an activation.
+    /// for the automatic policy's readings; outlives an activation.
     stamp: Stamp,
-    /// The driver's low latency mode is off for now, with the mode still on
+    /// the driver's low latency mode is off for now, with the mode still on
     /// for everything else ([`Frames::pace`]).
     paused: bool,
-    /// The frame of the tick being run (only the update thread ticks), and
+    /// the frame of the tick being run (only the update thread ticks), and
     /// the last one whose heaps flipped.
     tick: Option<u64>,
     flipped: u64,
-    /// The frame the update thread has built and the render thread has not
+    /// the frame the update thread has built and the render thread has not
     /// begun, 0 for none.
     built: u64,
-    /// Frames whose token item the render thread has posted and the submit
+    /// frames whose token item the render thread has posted and the submit
     /// thread has not run, oldest first, and the frame the submit thread is in.
     posted: VecDeque<Frame>,
     current: Option<Frame>,
     submit_thread: Option<std::thread::ThreadId>,
-    /// Submission ended before pacing. Preserve its number until presentation.
+    /// submission ended before pacing. preserve its number until presentation.
     paced: Option<Frame>,
-    /// Frame available for Streamline tags, and the narrower DXGI call.
+    /// frame available for Streamline tags, and the narrower DXGI call.
     presenting: Option<u64>,
     present_marked: Option<u64>,
     present_done: Option<u64>,
 }
 
 impl Frames {
-    /// The mode turned on or off: a new activation, with nothing in it.
+    /// the mode turned on or off: a new activation, with nothing in it.
     fn change(&mut self, active: bool) {
         if self.active != active {
             let activation = self.activation.wrapping_add(1);
@@ -1211,8 +1211,8 @@ impl Frames {
         }
     }
 
-    /// A mode was given to the driver, with `last` the last number given
-    /// to a frame. Frames on their way stay ([`Frames::change`] forgets
+    /// a mode was given to the driver, with `last` the last number given
+    /// to a frame. frames on their way stay ([`Frames::change`] forgets
     /// them), but their reports do not count.
     fn given(&mut self, last: u64) {
         self.stamp.generation += 1;
@@ -1220,14 +1220,14 @@ impl Frames {
         self.paused = false;
     }
 
-    /// Whether ticks sleep through NVAPI now ([`should_sleep`]), with the
+    /// whether ticks sleep through NVAPI now ([`should_sleep`]), with the
     /// driver's low latency mode paused while they do not and back, with
-    /// `boost`, when they do. No mode is given by that: the activation, its
+    /// `boost`, when they do. no mode is given by that: the activation, its
     /// frames and the generation stay, so the readings and the verdict that
     /// led here go on. `verdict` is [`CPU_BOUND`]'s, read under this lock so
     /// that a thread with an older one cannot undo a newer.
     ///
-    /// A call the driver refused is made again at the next tick. Until then
+    /// a call the driver refused is made again at the next tick. until then
     /// the sleep goes by the mode the driver really has.
     fn pace(&mut self, api: &Api, boost: bool, policy: CpuSleep, verdict: u64, held: bool) -> bool {
         let sleeps = should_sleep(policy, cpu_bound_in(verdict, self.stamp.generation), held);
@@ -1241,13 +1241,13 @@ impl Frames {
         !self.paused
     }
 
-    /// The activation a tick about to sleep belongs to, `None` with the
+    /// the activation a tick about to sleep belongs to, `None` with the
     /// mode off.
     fn tick_activation(&self) -> Option<u64> {
         self.active.then_some(self.activation)
     }
 
-    /// A tick of `activation` has slept and begins `frame`: its
+    /// a tick of `activation` has slept and begins `frame`: its
     /// simulation's start, unless the mode changed during the sleep.
     fn tick_begun(&mut self, activation: u64, frame: u64, mark: &mut impl FnMut(u64, Kind)) -> bool {
         if !self.active || self.activation != activation {
@@ -1258,7 +1258,7 @@ impl Frames {
         true
     }
 
-    /// The tick has returned: its simulation's end, if its start was in
+    /// the tick has returned: its simulation's end, if its start was in
     /// this activation.
     fn tick_ended(&mut self, mark: &mut impl FnMut(u64, Kind)) {
         if let Some(frame) = self.tick.take() {
@@ -1266,7 +1266,7 @@ impl Frames {
         }
     }
 
-    /// The update thread flipped the heaps ([`frame_built`]).
+    /// the update thread flipped the heaps ([`frame_built`]).
     fn built(&mut self) {
         if let Some(frame) = self.tick
             && std::mem::replace(&mut self.flipped, frame) != frame
@@ -1276,7 +1276,7 @@ impl Frames {
         }
     }
 
-    /// The render thread posted a frame's token item ([`frame_posted`]).
+    /// the render thread posted a frame's token item ([`frame_posted`]).
     fn posted(&mut self, token: u64, number: impl FnOnce() -> u64) {
         let built = std::mem::take(&mut self.built);
         if token != 0 {
@@ -1294,7 +1294,7 @@ impl Frames {
         }
     }
 
-    /// The submit thread begins a frame ([`submit_begin`]).
+    /// the submit thread begins a frame ([`submit_begin`]).
     fn submit_begun(&mut self, number: impl FnOnce() -> u64, mark: &mut impl FnMut(u64, Kind)) {
         if !self.active {
             return;
@@ -1365,7 +1365,7 @@ impl Frames {
     }
 }
 
-/// The render thread ends a frame only when the submit thread has made the
+/// the render thread ends a frame only when the submit thread has made the
 /// present before last (one present is in flight), so more posted frames
 /// than this are of items that did not come to the origin event.
 const POSTED: usize = 4;
@@ -1375,7 +1375,7 @@ fn frames() -> std::sync::MutexGuard<'static, Frames> {
     FRAMES.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Since the last line: sleeps, their microseconds and the longest; presents
+/// since the last line: sleeps, their microseconds and the longest; presents
 /// that carried a tick's number and those that carried their own; built
 /// frames the render thread did not begin and posted ones the submit thread
 /// did not; calls NVAPI refused.
@@ -1387,7 +1387,7 @@ static OF_THEIR_OWN: AtomicU64 = AtomicU64::new(0);
 static NOT_BEGUN: AtomicU64 = AtomicU64::new(0);
 static NOT_RUN: AtomicU64 = AtomicU64::new(0);
 static REFUSED: AtomicU64 = AtomicU64::new(0);
-/// Ticks since the last line that went without the sleep ([`should_sleep`],
+/// ticks since the last line that went without the sleep ([`should_sleep`],
 /// [`sl_sleep_now`]).
 static UNSLEPT: AtomicU64 = AtomicU64::new(0);
 
@@ -1416,7 +1416,7 @@ fn pace_now(api: &Api) -> (Option<u64>, bool) {
     (frames.tick_activation(), sleeps)
 }
 
-/// The title's update thread is about to run a game tick: the driver's
+/// the title's update thread is about to run a game tick: the driver's
 /// sleep, then the simulation of a new frame begins.
 pub fn tick_begin() {
     let Some(api) = api() else { return };
@@ -1425,7 +1425,7 @@ pub fn tick_begin() {
         Backend::Nvapi(api) => pace_now(api),
     };
     let Some(activation) = activation else { return };
-    // Numbered first: Streamline's sleep is for the frame about to begin.
+    // numbered first: Streamline's sleep is for the frame about to begin.
     let frame = number();
     if !sleeps {
         UNSLEPT.fetch_add(1, Relaxed);
@@ -1449,16 +1449,16 @@ pub fn tick_begin() {
     frames().tick_begun(activation, frame, &mut |frame, kind| mark(api, frame, kind));
 }
 
-/// The game tick [`tick_begin`] opened has returned.
+/// the game tick [`tick_begin`] opened has returned.
 pub fn tick_end() {
-    // A tick begun with the mode on and ended after a change has nothing
+    // a tick begun with the mode on and ended after a change has nothing
     // left: the change forgot it.
     let Some(api) = api() else { return };
     frames().tick_ended(&mut |frame, kind| mark(api, frame, kind));
 }
 
-/// The update thread flips the frame heaps: the tick it is in has a frame
-/// for the render thread. Outside a tick (the title's start and end) and at
+/// the update thread flips the frame heaps: the tick it is in has a frame
+/// for the render thread. outside a tick (the title's start and end) and at
 /// a tick's second flip, nothing.
 pub fn frame_built() {
     if ACTIVE.load(Relaxed) {
@@ -1466,31 +1466,31 @@ pub fn frame_built() {
     }
 }
 
-/// The render thread posts a frame's token item, with the token the frame's
+/// the render thread posts a frame's token item, with the token the frame's
 /// record has: 0 for a new frame, whose item the submit thread runs as the
-/// origin event. A record that has its token is shown again with no origin
+/// origin event. a record that has its token is shown again with no origin
 /// event; its present takes a number of its own.
 pub fn frame_posted(token: u64) {
-    // With the mode off nothing is built or posted (a change forgets both).
+    // with the mode off nothing is built or posted (a change forgets both).
     if ACTIVE.load(Relaxed) {
         frames().posted(token, number);
     }
 }
 
-/// The title's submit thread begins a frame at the origin event: the oldest
+/// the title's submit thread begins a frame at the origin event: the oldest
 /// posted one, or with none posted one of its own.
 pub(crate) fn submit_begin() {
     let Some(api) = api() else { return };
     frames().submit_begun(number, &mut |frame, kind| mark(api, frame, kind));
 }
 
-/// End submission before the first blocking non-origin frame wait.
+/// end submission before the first blocking non-origin frame wait.
 pub(crate) fn submit_end_before_pace() {
     let Some(api) = api() else { return };
     frames().submit_end_before_pace(&mut |frame, kind| mark(api, frame, kind));
 }
 
-/// Publish the frame for Streamline and Frame Warp before preparing the picture.
+/// publish the frame for Streamline and Frame Warp before preparing the picture.
 pub(crate) fn present_prepare() -> u64 {
     let Some(api) = api() else { return 0 };
     let mut frames = frames();
@@ -1511,7 +1511,7 @@ pub(crate) fn present_call_end(frame: u64) {
     }
 }
 
-/// Retire the frame even when preparation returned without a DXGI call.
+/// retire the frame even when preparation returned without a DXGI call.
 pub(crate) fn present_finish(frame: u64) {
     PRESENTING.store(0, Relaxed);
     if frame != 0 && let Some(api) = api() {
@@ -1519,7 +1519,7 @@ pub(crate) fn present_finish(frame: u64) {
     }
 }
 
-/// The log's line of what was counted since the last, while the mode is on.
+/// the log's line of what was counted since the last, while the mode is on.
 pub(crate) fn line() {
     if !ACTIVE.load(Relaxed) {
         return;
@@ -1614,14 +1614,14 @@ mod tests {
 
     #[test]
     fn should_sl_sleep_skips_only_while_unlocked_dlss_fg_runs_in_auto_mode() {
-        // Native DLSS-G (unlocker = false): sleep runs in Auto mode.
+        // native DLSS-G (unlocker = false): sleep runs in Auto mode.
         assert!(should_sl_sleep(SlSleep::Auto, false, false, false));
         assert!(should_sl_sleep(SlSleep::Auto, true, false, false));
-        // Unlocker active + DLSS-G running: sleep skipped unless limit is active.
+        // unlocker active + DLSS-G running: sleep skipped unless limit is active.
         assert!(should_sl_sleep(SlSleep::Auto, false, true, false));
         assert!(!should_sl_sleep(SlSleep::Auto, true, true, false));
         assert!(should_sl_sleep(SlSleep::Auto, true, true, true));
-        // Explicit overrides.
+        // explicit overrides.
         assert!(should_sl_sleep(SlSleep::Always, false, false, false));
         assert!(should_sl_sleep(SlSleep::Always, true, true, false));
         assert!(!should_sl_sleep(SlSleep::Off, false, false, false));
@@ -1671,22 +1671,22 @@ mod tests {
         }
     }
 
-    /// A frame that waits for nothing.
+    /// a frame that waits for nothing.
     const FREE: Load = Load { gpu_wait_us: 0, present_us: 400, paced_us: 0 };
 
-    /// The frames until `state` changes with the card `busy`, at most `most`.
+    /// the frames until `state` changes with the card `busy`, at most `most`.
     fn until(state: &mut CpuBound, load: Load, busy: u64, most: u32) -> Option<(u32, Change)> {
         (1..=most).find_map(|n| state.frame(load, Some(busy), false).map(|to| (n, to)))
     }
 
-    /// A state that went without the sleep just now.
+    /// a state that went without the sleep just now.
     fn begun() -> CpuBound {
         let mut s = CpuBound::new();
         assert_eq!(until(&mut s, FREE, 50, 40), Some((CALM_FRAMES, Change::Begins)));
         s
     }
 
-    /// Full reports up to frame `newest`, each `active` of 25,000 us, as a
+    /// full reports up to frame `newest`, each `active` of 25,000 us, as a
     /// frame sent in pieces: the card's first and last work are far apart.
     fn reports(newest: u64, active: u32) -> [FrameReport; REPORTS] {
         std::array::from_fn(|i| {
@@ -1707,7 +1707,7 @@ mod tests {
     fn latency_results_match_the_header_byte_for_byte() {
         assert_eq!(size_of::<LatencyResults>(), 8 + 64 * 240 + 32);
         assert_eq!(version::<LatencyResults>(), 1 << 16 | 15_400);
-        // The busy fields of the newest report, by their place in memory.
+        // the busy fields of the newest report, by their place in memory.
         let mut results = LatencyResults { version: 0, reports: [FrameReport::ZERO; REPORTS], reserved: [0; 32] };
         results.reports[63].gpu_active_us = 0x1234_5678;
         results.reports[63].gpu_frame_us = 0x0BAD_CAFE;
@@ -1722,9 +1722,9 @@ mod tests {
         // 98 % of the frame lies between the first and the last piece.
         assert_eq!(gpu_busy(&reports(200, 8_750), 0, 203), Ok(Reading { busy: 35, newest: 200, behind: 3 }));
         assert_eq!(gpu_busy(&reports(200, 24_250), 0, 200), Ok(Reading { busy: 97, newest: 200, behind: 0 }));
-        // Overlapping frames never give more than a whole card.
+        // overlapping frames never give more than a whole card.
         assert_eq!(gpu_busy(&reports(200, 40_000), 0, 200).map(|r| r.busy), Ok(100));
-        // Only the newest reports count, each by its length.
+        // only the newest reports count, each by its length.
         let mut mixed = reports(200, 25_000);
         for (r, frame) in mixed[REPORTS - WINDOW..].iter_mut().zip([10_000, 10_000, 10_000, 70_000]) {
             (r.gpu_active_us, r.gpu_frame_us) = (5_000, frame);
@@ -1738,11 +1738,11 @@ mod tests {
         assert_eq!(gpu_busy(&[FrameReport::ZERO; REPORTS], 0, 200), Err(Unread::Few));
         assert!(gpu_busy(&good, 0, 200 + STALE).is_ok());
         assert_eq!(gpu_busy(&good, 0, 201 + STALE), Err(Unread::Stale(STALE + 1)));
-        // Frames from before the mode was turned on again.
+        // frames from before the mode was turned on again.
         assert_eq!(gpu_busy(&good, 197, 201), Err(Unread::Few));
         assert!(gpu_busy(&good, 196, 201).is_ok());
         let spoils: [fn(&mut FrameReport); 5] = [
-            // An end alone is no time on the card.
+            // an end alone is no time on the card.
             |r| r.gpu_start = 0,
             |r| r.gpu_active_us = 0,
             |r| r.gpu_frame_us = 0,
@@ -1787,28 +1787,28 @@ mod tests {
             }
             gpu_busy(&reports, 0, presented)
         };
-        // A frame that was never presented leaves its number out.
+        // a frame that was never presented leaves its number out.
         assert!(window([195, 197, 198, 200], 201).is_ok());
         for frames in [[200, 199, 198, 197], [197, 199, 198, 200], [197, 198, 198, 200], [200; 4], [201, 198, 199, 200]] {
             assert_eq!(window(frames, 201), Err(Unread::Disordered), "{frames:?}");
         }
-        // Reports of frames not presented yet, the newest or all of them.
+        // reports of frames not presented yet, the newest or all of them.
         assert_eq!(window([197, 198, 199, 200], 199), Err(Unread::Disordered));
         assert_eq!(window([197, 198, 199, u64::MAX], 200), Err(Unread::Disordered));
         assert_eq!(gpu_busy(&good, 0, 100), Err(Unread::Disordered));
     }
 
     thread_local! {
-        /// What [`told`] answers: the newest report's frame, and each
+        /// what [`told`] answers: the newest report's frame, and each
         /// frame's active microseconds of 25,000.
         static TELLS: std::cell::Cell<(u64, u32)> = const { std::cell::Cell::new((0, 0)) };
-        /// The modes [`told`] was given, low latency and boost, and the
+        /// the modes [`told`] was given, low latency and boost, and the
         /// status it answers them with.
         static MODES: std::cell::RefCell<Vec<(u8, u8)>> = const { std::cell::RefCell::new(Vec::new()) };
         static MODE_STATUS: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
     }
 
-    /// A driver whose reports are [`TELLS`].
+    /// a driver whose reports are [`TELLS`].
     fn told() -> Api {
         unsafe extern "C" fn mode(_: *mut c_void, mode: *mut SleepMode) -> i32 {
             // SAFETY: the caller's structure.
@@ -1832,14 +1832,14 @@ mod tests {
         Api { device: 0, set_sleep_mode: mode, sleep, marker, latency: Some(latency) }
     }
 
-    /// Presents frame `n` of `stamp`'s generation, with a driver whose
+    /// presents frame `n` of `stamp`'s generation, with a driver whose
     /// newest report is `newest`, at a fifth of the card's time.
     fn present(w: &mut Watch, stamp: Stamp, n: u64, newest: u64) -> Option<Change> {
         TELLS.set((newest, 5_000));
         w.frame(&told(), FREE, false, || Stamp { presented: n, ..stamp })
     }
 
-    /// A watch in a stretch without the sleep, at its frame 216.
+    /// a watch in a stretch without the sleep, at its frame 216.
     fn without_sleep(stamp: Stamp) -> Watch {
         let mut w = Watch::new();
         let begins: Vec<u64> = (201..=216).filter(|&n| present(&mut w, stamp, n, n - 1).is_some()).collect();
@@ -1852,19 +1852,19 @@ mod tests {
 
     #[test]
     fn a_mode_given_again_between_two_presents_starts_the_watch_anew() {
-        // Off and on, or another boost: both only show in the generation.
+        // off and on, or another boost: both only show in the generation.
         let mut w = without_sleep(FIRST);
         let again = Stamp { generation: 3, since: 217, presented: 0 };
-        // The driver's reports still end with a frame from before.
+        // the driver's reports still end with a frame from before.
         assert_eq!(present(&mut w, again, 218, 217), None);
         assert_eq!((w.generation, w.since, w.reading), (3, 217, Err(Unread::Few)));
         assert!(w.bound.without.is_none() && w.bound.calm == 0);
-        // Only a whole window of frames from after counts.
+        // only a whole window of frames from after counts.
         for n in 219..=222 {
             assert_eq!(present(&mut w, again, n, n - 1), None);
         }
         assert_eq!((w.reading, w.bound.calm), (Ok(Reading { busy: 20, newest: 221, behind: 1 }), 1));
-        // A mode given with the same numbers is a generation of its own.
+        // a mode given with the same numbers is a generation of its own.
         assert_eq!(present(&mut w, Stamp { generation: 4, ..again }, 223, 222), None);
         assert_eq!((w.generation, w.bound.calm), (4, 1));
     }
@@ -1873,7 +1873,7 @@ mod tests {
     fn a_reading_under_way_while_the_mode_changes_is_dropped() {
         let mut w = without_sleep(FIRST);
         TELLS.set((216, 5_000));
-        // The first frame at which the reports are read again.
+        // the first frame at which the reports are read again.
         assert_eq!(w.next, 0);
         let asked = std::cell::Cell::new(0);
         let change = w.frame(&told(), FREE, false, || {
@@ -1891,7 +1891,7 @@ mod tests {
 
     #[test]
     fn a_verdict_stored_after_the_mode_changed_has_no_effect() {
-        // Before the first mode is given nothing is CPU-bound.
+        // before the first mode is given nothing is CPU-bound.
         assert!(!cpu_bound_in(0, 0));
         assert!(cpu_bound_in(1, 1) && !cpu_bound_in(0, 1));
         let mut f = Frames::default();
@@ -1899,13 +1899,13 @@ mod tests {
         f.given(0);
         let verdict = f.stamp.generation;
         assert!(cpu_bound_in(verdict, f.stamp.generation));
-        // Another boost: the frames on their way stay, the verdict does not.
+        // another boost: the frames on their way stay, the verdict does not.
         f.posted.push_back((7, true));
         f.change(true);
         f.given(9);
         assert_eq!((f.posted.len(), f.stamp.since), (1, 9));
         assert!(!cpu_bound_in(verdict, f.stamp.generation));
-        // Off and on again: no earlier generation comes back.
+        // off and on again: no earlier generation comes back.
         for (active, last) in [(false, 12), (true, 14)] {
             f.change(active);
             f.given(last);
@@ -1925,7 +1925,7 @@ mod tests {
     }
 
     impl Paced {
-        /// With the mode just given, and nothing presented yet.
+        /// with the mode just given, and nothing presented yet.
         fn on(boost: bool) -> Self {
             MODES.take();
             MODE_STATUS.set(0);
@@ -1935,7 +1935,7 @@ mod tests {
             Self { w: Watch::new(), f, verdict: 0, boost, last: 200 }
         }
 
-        /// In a stretch the processor limits, with a frame on its way.
+        /// in a stretch the processor limits, with a frame on its way.
         fn paused(boost: bool) -> Self {
             let mut s = Self::on(boost);
             s.f.posted.push_back((201, true));
@@ -1948,7 +1948,7 @@ mod tests {
             self.f.pace(&told(), self.boost, policy, self.verdict, held)
         }
 
-        /// Presents the next frame with the one before it reported.
+        /// presents the next frame with the one before it reported.
         fn frame(&mut self, load: Load, active: u32) -> Option<Change> {
             TELLS.set((self.last, active));
             self.last += 1;
@@ -1969,7 +1969,7 @@ mod tests {
         let (activation, stamp) = (s.f.activation, s.f.stamp);
         assert!((0..100).any(|_| s.frame(FREE, 5_000) == Some(Change::Begins)));
         assert!(!s.pace(CpuSleep::Auto, false));
-        // Every frame after still counts in the same watch and is read.
+        // every frame after still counts in the same watch and is read.
         let usable = s.w.usable;
         for n in 1..=SHORT_STRETCH {
             assert_eq!(s.frame(FREE, 5_000), None);
@@ -1977,11 +1977,11 @@ mod tests {
             assert_eq!(s.w.bound.without, Some(n));
         }
         assert!(s.w.usable >= usable + u64::from(SHORT_STRETCH) / WINDOW as u64);
-        // Given once, not at every tick.
+        // given once, not at every tick.
         assert_eq!(MODES.take(), [(0, 0)]);
         assert_eq!((s.f.activation, s.f.stamp.generation, s.f.stamp.since), (activation, stamp.generation, stamp.since));
         assert_eq!((s.w.generation, s.w.since), (stamp.generation, stamp.since));
-        // The frame on its way is still marked through to its present.
+        // the frame on its way is still marked through to its present.
         assert_eq!(s.f.tick_activation(), Some(activation));
         let mut marks = Vec::new();
         let mut mark = |frame, kind| marks.push((frame, kind));
@@ -2009,10 +2009,10 @@ mod tests {
             assert_eq!(ends(Load { gpu_wait_us: 2_000, ..FREE }, 5_000, boost), Some(Change::Ends(Keeps::GpuWait)));
             assert_eq!(ends(Load { present_us: 20_000, ..FREE }, 5_000, boost), Some(Change::Ends(Keeps::Present)));
             assert_eq!(ends(Load { paced_us: 2_000, ..FREE }, 5_000, boost), Some(Change::Ends(Keeps::Cap)));
-            // The driver fills its reports no longer while paused.
+            // the driver fills its reports no longer while paused.
             assert_eq!(ends(FREE, 0, boost), Some(Change::Ends(Keeps::Unread)));
         }
-        // Generation asked for since: the tick does not wait for a present.
+        // generation asked for since: the tick does not wait for a present.
         let mut s = Paced::paused(true);
         assert!(s.pace(CpuSleep::Auto, true));
         assert_eq!(MODES.take(), [(1, 1)]);
@@ -2028,7 +2028,7 @@ mod tests {
         s.verdict = s.f.stamp.generation;
         assert!(s.pace(CpuSleep::Always, false));
         assert!(MODES.take().is_empty());
-        // With the mode off the driver is left alone.
+        // with the mode off the driver is left alone.
         s.f.change(false);
         s.pace(CpuSleep::Never, false);
         assert!(MODES.take().is_empty());
@@ -2066,13 +2066,13 @@ mod tests {
         let (off, on, boost) = (Mode::Off as u8, Mode::On as u8, Mode::Boost as u8);
         for wanted in [on, boost] {
             let mut s = Paced::paused(wanted == boost);
-            // What the line goes by: the mode given and its activation.
+            // what the line goes by: the mode given and its activation.
             assert!(s.f.paused && s.f.active);
             assert_eq!(status_of(wanted, wanted, s.f.active, None), "");
             assert!(s.pace(CpuSleep::Auto, true));
             assert_eq!(status_of(wanted, wanted, s.f.active, None), "");
         }
-        // The lines it does show are as before.
+        // the lines it does show are as before.
         assert_eq!(status_of(boost, on, true, None), "Given to the driver at the title's next frame.");
         assert_eq!(status_of(on, on, false, None), "The driver refused the mode.");
         assert_eq!(status_of(on, on, false, Some("no host device")), "Not there: no host device.");
@@ -2085,7 +2085,7 @@ mod tests {
         assert_eq!(s.f.stamp.presented, 0);
         s.step("present_call_begin");
         assert_eq!(s.f.stamp.presented, 1);
-        // Prepared, but with no call: the frame was not presented.
+        // prepared, but with no call: the frame was not presented.
         for step in ["present_call_end", "present_finish", "submit", "present_prepare", "present_finish"] {
             s.step(step);
         }
@@ -2095,12 +2095,12 @@ mod tests {
     #[test]
     fn a_cached_reading_ages_at_every_frame_between_two_calls() {
         let mut w = without_sleep(FIRST);
-        // The driver answers with the same frame from here on. The stretch
+        // the driver answers with the same frame from here on. the stretch
         // outlasts that only up to the limit, also between two calls.
         let newest = w.seen;
         let ends: Vec<_> = (217..=300).filter_map(|n| present(&mut w, FIRST, n, newest).map(|to| (n, to))).collect();
         assert_eq!(ends, [(newest + STALE + 1, Change::Ends(Keeps::Unread))]);
-        // One call, then frame numbers that run ahead before the next.
+        // one call, then frame numbers that run ahead before the next.
         let mut w = Watch::new();
         present(&mut w, FIRST, 201, 200);
         assert_eq!((w.reading.map(|r| r.behind), w.bound.calm), (Ok(1), 1));
@@ -2115,18 +2115,18 @@ mod tests {
             assert_eq!(present(&mut w, FIRST, n, 200), None, "{n}");
             assert!(w.bound.calm <= WINDOW as u32, "{n}");
         }
-        // Nor do reports that go back.
+        // nor do reports that go back.
         let mut w = Watch::new();
         for n in 201..=300 {
             assert_eq!(present(&mut w, FIRST, n, 400 - n), None, "{n}");
         }
-        // The first call counts, the second finds the same frame.
+        // the first call counts, the second finds the same frame.
         let mut w = Watch::new();
         for n in 201..=205 {
             present(&mut w, FIRST, n, 200);
         }
         assert_eq!((w.reading, w.bound.calm), (Err(Unread::Frozen(200)), 0));
-        // With new reports it begins after the usual count.
+        // with new reports it begins after the usual count.
         let begins: Vec<u64> = (206..=230).filter(|&n| present(&mut w, FIRST, n, n - 1).is_some()).collect();
         assert_eq!(begins, [208 + u64::from(CALM_FRAMES)]);
     }
@@ -2143,7 +2143,7 @@ mod tests {
             0
         }
         unsafe extern "C" fn refuses(_: *mut c_void, results: *mut LatencyResults) -> i32 {
-            // SAFETY: the caller's structure. Filled, and still refused.
+            // SAFETY: the caller's structure. filled, and still refused.
             unsafe { (*results).reports = reports(200, 5_000) };
             -9
         }
@@ -2158,7 +2158,7 @@ mod tests {
         api.latency = Some(refuses);
         w.read(&api, 200);
         assert_eq!(w.reading, Err(Unread::Refused(-9)));
-        // What the refused call left is not taken for the next one's.
+        // what the refused call left is not taken for the next one's.
         api.latency = Some(empty);
         w.read(&api, 200);
         assert_eq!(w.reading, Err(Unread::Few));
@@ -2168,11 +2168,11 @@ mod tests {
     #[test]
     fn cpu_bound_frames_drop_the_sleep_and_a_busy_card_returns_it() {
         let mut s = begun();
-        // Between the two thresholds it stays as it is.
+        // between the two thresholds it stays as it is.
         assert_eq!(until(&mut s, FREE, 92, 1000), None);
         assert_eq!(until(&mut s, FREE, 96, 1000), Some((1, Change::Ends(Keeps::GpuBusy))));
         assert_eq!(until(&mut s, FREE, 92, 1000), None);
-        // A GPU-bound frame under the driver's sleep: nothing waits for it.
+        // a GPU-bound frame under the driver's sleep: nothing waits for it.
         assert_eq!(until(&mut CpuBound::new(), FREE, 97, 2000), None);
     }
 
@@ -2184,7 +2184,7 @@ mod tests {
         ] {
             let mut s = begun();
             assert_eq!(s.frame(waited, Some(50), false), Some(Change::Ends(why)));
-            // A wait every few frames never lets it go again.
+            // a wait every few frames never lets it go again.
             for _ in 0..200 {
                 assert_eq!(until(&mut s, FREE, 50, CALM_FRAMES - 1), None);
                 assert_eq!(s.frame(waited, Some(50), false), None);
@@ -2194,7 +2194,7 @@ mod tests {
 
     #[test]
     fn the_frame_cap_ends_a_stretch_without_a_longer_wait_for_the_next() {
-        // The menu at its cap, as a run logged it.
+        // the menu at its cap, as a run logged it.
         let capped = Load { paced_us: 2_270, ..FREE };
         let mut s = CpuBound::new();
         for _ in 0..20 {
@@ -2202,11 +2202,11 @@ mod tests {
             assert_eq!(s.frame(capped, Some(25), false), Some(Change::Ends(Keeps::Cap)));
             assert_eq!(s.need, CALM_FRAMES);
         }
-        // At the cap with a busy card, the card is the reason.
+        // at the cap with a busy card, the card is the reason.
         let mut s = begun();
         assert_eq!(s.frame(capped, Some(97), false), Some(Change::Ends(Keeps::GpuBusy)));
         assert_eq!(s.need, 2 * CALM_FRAMES);
-        // A wait for the card costs the next stretch too.
+        // a wait for the card costs the next stretch too.
         let mut s = begun();
         assert!(s.frame(Load { gpu_wait_us: 2_000, ..FREE }, Some(25), false).is_some());
         assert_eq!(s.need, 2 * CALM_FRAMES);
@@ -2230,7 +2230,7 @@ mod tests {
 
     #[test]
     fn a_scene_at_the_edge_of_both_limits_switches_ever_less() {
-        // Idle under the sleep, busy without it: the worst case.
+        // idle under the sleep, busy without it: the worst case.
         let mut s = CpuBound::new();
         let mut switches = 0;
         for _ in 0..10_000 {
@@ -2239,7 +2239,7 @@ mod tests {
         }
         assert_eq!(s.need, CALM_MOST);
         assert!(switches < 60, "{switches}");
-        // A long stretch clears it.
+        // a long stretch clears it.
         assert!(until(&mut s, FREE, 50, 2 * CALM_MOST).is_some() || s.without.is_some());
         until(&mut s, FREE, 50, SHORT_STRETCH + 1);
         assert_eq!(s.need, CALM_FRAMES);
@@ -2270,7 +2270,7 @@ mod tests {
         }
     }
 
-    /// Whether the update thread sleeps and the markers go after the mode
+    /// whether the update thread sleeps and the markers go after the mode
     /// is given: what [`give`] records for the backend's answer.
     fn runs(wanted: u8, reserved: bool, force: bool, dlss: bool, given: bool) -> bool {
         active_after(effective(wanted, reserved, force, dlss).0, given)
@@ -2293,9 +2293,9 @@ mod tests {
     #[test]
     fn effective_off_stops_reflex_and_frame_generation_keeps_it() {
         let (off, on, boost) = (Mode::Off as u8, Mode::On as u8, Mode::Boost as u8);
-        // Off from the start, before the first tick: no sleep, no markers.
+        // off from the start, before the first tick: no sleep, no markers.
         assert!(!runs(off, false, false, false, true));
-        // Toggled at run time: on, off, boost, off.
+        // toggled at run time: on, off, boost, off.
         assert!(runs(on, false, false, false, true));
         assert!(!runs(off, false, false, false, true));
         assert!(runs(boost, false, false, false, true));
@@ -2312,13 +2312,13 @@ mod tests {
             assert_eq!(runs(wanted, true, true, false, true), wanted != off);
         }
         assert!(runs(on, false, false, false, true));
-        // Refused by the backend: nothing in any case.
+        // refused by the backend: nothing in any case.
         for (wanted, dlss) in [(off, true), (on, false), (boost, true)] {
             assert!(!runs(wanted, false, false, dlss, false));
         }
     }
 
-    /// The frame handoff of [`Frames`] driven step by step as the title's
+    /// the frame handoff of [`Frames`] driven step by step as the title's
     /// threads drive it, with the markers recorded by activation.
     #[derive(Default)]
     struct Script {
@@ -2383,7 +2383,7 @@ mod tests {
         }
     }
 
-    /// No end without its start in the same activation, no frame marked in
+    /// no end without its start in the same activation, no frame marked in
     /// two activations, no marker twice for a frame.
     fn consistent(marks: &[(u64, u64, Kind)], context: &str) {
         for (i, &(activation, frame, kind)) in marks.iter().enumerate() {
@@ -2401,7 +2401,7 @@ mod tests {
         }
     }
 
-    /// Two frames as the title makes them: the second tick runs while the
+    /// two frames as the title makes them: the second tick runs while the
     /// first frame is submitted.
     const TWO_FRAMES: [&str; 22] = [
         "sleep", "tick", "flip", "end", "post", "sleep", "tick", "submit", "flip", "end",
@@ -2470,7 +2470,7 @@ mod tests {
 
     #[test]
     fn a_post_delayed_across_off_and_on_carries_no_earlier_frame() {
-        // The tick built frame 1; the render thread posts only after an off
+        // the tick built frame 1; the render thread posts only after an off
         // and an on: its frame takes a new number, not 1.
         let mut s = Script::run(&["sleep", "tick", "flip", "end"]);
         s.step("off");
@@ -2500,14 +2500,14 @@ mod tests {
 
     #[test]
     fn a_tick_or_a_submission_across_off_and_on_marks_no_end() {
-        // Slept in the earlier activation, begun after: no start at all.
+        // slept in the earlier activation, begun after: no start at all.
         let mut s = Script::run(&["sleep"]);
         s.step("off");
         s.step("on");
         s.step("tick");
         s.step("end");
         assert!(s.marks.is_empty());
-        // A submission begun before, presented after: the present takes a
+        // a submission begun before, presented after: the present takes a
         // number of its own; the earlier frame's present never ends.
         let mut s = Script::run(&["post", "submit"]);
         s.step("off");
@@ -2517,12 +2517,12 @@ mod tests {
         assert_eq!(s.presenting, 2);
         s.step("present_call_end");
         s.step("present_finish");
-        // Its submission began in no activation of its own: no end for it,
+        // its submission began in no activation of its own: no end for it,
         // nor one for the earlier frame; its present is marked whole.
         assert!(!s.has(1, Kind::SubmitEnd) && !s.has(2, Kind::SubmitEnd));
         assert!(s.has(2, Kind::PresentStart) && s.has(2, Kind::PresentEnd));
         consistent(&s.marks, "mid-submit");
-        // A present with no origin event at all marks its present only.
+        // a present with no origin event at all marks its present only.
         let s = Script::run(&["present_prepare", "present_call_begin", "present_call_end", "present_finish"]);
         assert_eq!(s.marks, [(1, 1, Kind::PresentStart), (1, 1, Kind::PresentEnd)]);
         let mut s = Script::run(&["post", "submit", "present_prepare", "present_call_begin"]);
@@ -2532,7 +2532,7 @@ mod tests {
         s.step("present_finish");
         assert!(!s.has(1, Kind::PresentEnd));
         consistent(&s.marks, "mid-present");
-        // Off alone: nothing more is marked until on.
+        // off alone: nothing more is marked until on.
         let mut s = Script::run(&["sleep", "tick", "flip"]);
         let before = s.marks.len();
         s.step("off");
@@ -2593,7 +2593,7 @@ mod tests {
                 for step in &steps {
                     s.step(step);
                 }
-                // And two whole frames after: re-enabled, they are marked
+                // and two whole frames after: re-enabled, they are marked
                 // from tick to present.
                 let after = s.last;
                 for step in TWO_FRAMES {

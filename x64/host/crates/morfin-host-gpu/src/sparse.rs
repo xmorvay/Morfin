@@ -1,32 +1,32 @@
-//! Buffers whose card memory follows their use: ray tracing's structure memory and positions'
+//! buffers whose card memory follows their use: ray tracing's structure memory and positions'
 //! pool (`crate::rt`) and the buffers of streamed geometry's pieces (`crate::pieces`), named by
 //! addresses that must not change but used in a part of their size.
 //!
-//! A [`Sparse`] is a D3D12 reserved buffer (`CreateReservedResource`): its address range is its
+//! a [`Sparse`] is a D3D12 reserved buffer (`CreateReservedResource`): its address range is its
 //! whole size, and card memory is mapped into it chunk by chunk, a chunk a whole number of
 //! 64 KiB tiles (`ID3D12CommandQueue::UpdateTileMappings`, whose ranges count "in tiles (not
-//! bytes)"; a reserved resource may "have tiles from multiple heaps"). The memory of a chunk is
+//! bytes)"; a reserved resource may "have tiles from multiple heaps"). the memory of a chunk is
 //! a piece of a heap of `crate::heaps` (kind `Card`, [`crate::heaps::Tiles`]), counted in the
 //! memory account (`crate::hostmem`, the pool of the buffer's [`Class`]) while the chunk holds
-//! it and back in the heaps when it does not. A buffer's layout is row-major, reserved or not, so its bytes
+//! it and back in the heaps when it does not. a buffer's layout is row-major, reserved or not, so its bytes
 //! are where a whole buffer's are.
 //!
-//! Reserved resources need tiled resources tier 1 (`D3D12_FEATURE_D3D12_OPTIONS`); below it
-//! they "cannot be used, not even for buffers". There, or where the creation fails,
+//! reserved resources need tiled resources tier 1 (`D3D12_FEATURE_D3D12_OPTIONS`); below it
+//! they "cannot be used, not even for buffers". there, or where the creation fails,
 //! [`Sparse::new`] makes nothing and the caller makes the buffer whole.
 //!
 //! "Mappings start off all NULL when a resource is initially created", and on tier 1 "GPU
 //! reads or writes to NULL mappings are undefined": nothing may touch a chunk that is not
-//! mapped. So what uses bytes of a buffer holds a [`Span`] of them ([`Sparse::span`]): each
+//! mapped. so what uses bytes of a buffer holds a [`Span`] of them ([`Sparse::span`]): each
 //! chunk it touches counts one more user, and a chunk with no memory takes its piece then, at
-//! the call, so that a want of heap memory is known where the work can still be refused. The
-//! span's drop counts the users down. A chunk is unmapped (no memory), taken (its piece, the
-//! mapping not yet on a queue) or mapped. A taken chunk whose users go to none gives its piece
-//! back at once: nothing on a queue maps it. A mapped chunk idle for [`idle_timeout_us`] is
+//! the call, so that a want of heap memory is known where the work can still be refused. the
+//! span's drop counts the users down. a chunk is unmapped (no memory), taken (its piece, the
+//! mapping not yet on a queue) or mapped. a taken chunk whose users go to none gives its piece
+//! back at once: nothing on a queue maps it. a mapped chunk idle for [`idle_timeout_us`] is
 //! unmapped: a structure freed and another built in its place a frame later costs no queue
 //! operation.
 //!
-//! Acceleration structures (the ray-tracing specification, "Acceleration structure memory
+//! acceleration structures (the ray-tracing specification, "Acceleration structure memory
 //! restrictions"): "if a tile is ever mapped into an ASB and a non-ASB simultaneously ... this
 //! is an error", so a piece is in one buffer at a time: it goes back to the heaps only after
 //! its mapping to NULL has run ([`send`]), and a buffer that ends maps its chunks to NULL
@@ -34,34 +34,34 @@
 //! that tile's contents": a chunk is mapped before the first build into it, and unmapped only
 //! with no user, so with no structure that lies in it.
 //!
-//! The queue operations ([`send`], from `Host::submit` beside the layer's other sends, ahead of
+//! the queue operations ([`send`], from `Host::submit` beside the layer's other sends, ahead of
 //! the submission's lists and under the submission lock): every taken chunk is mapped, on the
 //! graphics queue, the send marked so that every compute submission from here on goes behind
 //! it; every chunk to be unmapped is mapped to NULL there, behind every compute flight in the
-//! air, and its piece goes back once the submission has finished (`crate::host::retire`). All
-//! of a buffer's mappings go to the one queue, so they run in the order they were decided. A
+//! air, and its piece goes back once the submission has finished (`crate::host::retire`). all
+//! of a buffer's mappings go to the one queue, so they run in the order they were decided. a
 //! span taken while a list is recorded has its chunks mapped at the start of the next
 //! submission, whichever it is, ahead of that submission's lists; the list is submitted then or
 //! later, behind the mapping in the graphics queue's order or by the compute queue's wait for
 //! the sends.
 //!
-//! The pieces' buffers ([`Class::Geometry`]) are written from the copy queue (a piece's bytes
-//! going up, `Host::pieces_send`), which nothing above orders against the graphics queue. So
+//! the pieces' buffers ([`Class::Geometry`]) are written from the copy queue (a piece's bytes
+//! going up, `Host::pieces_send`), which nothing above orders against the graphics queue. so
 //! every send that maps a chunk of theirs is followed by a signal of a fence of its own on the
 //! graphics queue (`Host::geometry_tiles_sent`), and the copy queue waits for it before the
 //! copies of that submission or any later one (`Host::copies_behind_tiles`): a copy into a
-//! piece runs with the piece's chunks mapped. With resource-wide ordering, also signal for
-//! idle unmaps: a later copy can write another chunk of the same live buffer. Dead buffers
-//! cannot receive new copies. Before unmapping, graphics always waits on copies already
-//! submitted (`Host::tiles_send`). Geometry still needs tier 2 for reads rounded past a
+//! piece runs with the piece's chunks mapped. with resource-wide ordering, also signal for
+//! idle unmaps: a later copy can write another chunk of the same live buffer. dead buffers
+//! cannot receive new copies. before unmapping, graphics always waits on copies already
+//! submitted (`Host::tiles_send`). geometry still needs tier 2 for reads rounded past a
 //! piece's end into an unmapped chunk to give zeros.
 //!
-//! Lock order: [`SPARSE`] is taken under any of `crate::rt`'s locks (a span dropped with a
+//! lock order: [`SPARSE`] is taken under any of `crate::rt`'s locks (a span dropped with a
 //! structure's record, a range of the positions' pool, what a top level holds or what a heap
 //! slot shows, under the lock of what held it) and under `crate::pieces`' state (a piece's
 //! span taken and dropped), never before one; under it only the heaps'
 //! lock is taken (a chunk's piece taken or given back), and under that the list of what was
-//! made (`crate::made`, a new heap). The submission lock is held around
+//! made (`crate::made`, a new heap). the submission lock is held around
 //! [`send`] and never taken under [`SPARSE`]; nothing is retired under it.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -84,8 +84,8 @@ fn idle_timeout_for(level: u32, over_budget: impl FnOnce() -> bool) -> u64 {
 
 fn idle_timeout_us() -> u64 {
     idle_timeout_for(crate::cardmem::pressure_level(), || {
-        // Avoid taking the card figures lock on every calm submission.
-        // Like cardmem's frame sample, expire the hint even if frames stop.
+        // avoid taking the card figures lock on every calm submission.
+        // like cardmem's frame sample, expire the hint even if frames stop.
         thread_local! {
             static CALM: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
         }
@@ -102,7 +102,7 @@ fn idle_timeout_us() -> u64 {
     })
 }
 
-/// Last idle start eligible this submission. Sample pressure only once
+/// last idle start eligible this submission. sample pressure only once
 /// the oldest chunk could expire, before taking the registry lock.
 fn idle_cutoff(now: u64, oldest: u64, timeout: impl FnOnce() -> u64) -> Option<u64> {
     if now.saturating_sub(oldest) < PRESSURE_IDLE_US {
@@ -111,23 +111,23 @@ fn idle_cutoff(now: u64, oldest: u64, timeout: impl FnOnce() -> u64) -> Option<u
     now.checked_sub(timeout()).filter(|&cutoff| oldest <= cutoff)
 }
 
-/// What a buffer is for, for the counts.
+/// what a buffer is for, for the counts.
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(usize)]
 pub(crate) enum Class {
-    /// The positions' pool.
+    /// the positions' pool.
     Positions = 0,
-    /// The title's structure memory.
+    /// the title's structure memory.
     Structures = 1,
-    /// The buffers of streamed geometry's pieces.
+    /// the buffers of streamed geometry's pieces.
     Geometry = 2,
 }
 
-/// How many [`Class`]es there are.
+/// how many [`Class`]es there are.
 const CLASSES: usize = 3;
 
 impl Class {
-    /// The pool of the memory account its chunks' memory is counted in.
+    /// the pool of the memory account its chunks' memory is counted in.
     fn pool(self) -> crate::hostmem::Pool {
         match self {
             Class::Positions | Class::Structures => crate::hostmem::Pool::RayTracing,
@@ -135,7 +135,7 @@ impl Class {
         }
     }
 
-    /// The least tiled resources tier a buffer of it is reserved at: where nothing touches a
+    /// the least tiled resources tier a buffer of it is reserved at: where nothing touches a
     /// chunk that is not mapped, the first; where a read or a late write may (module comment,
     /// the pieces' buffers), the second.
     fn tier(self) -> i32 {
@@ -146,13 +146,13 @@ impl Class {
     }
 }
 
-/// A reserved buffer, mapped where it is used. Its memory is let go when the last holder drops
+/// a reserved buffer, mapped where it is used. its memory is let go when the last holder drops
 /// it: the owner and every [`Span`] of it.
 pub(crate) struct Sparse {
     id: u64,
     resource: ID3D12Resource,
     width: u64,
-    /// A chunk's bytes: whole tiles.
+    /// a chunk's bytes: whole tiles.
     chunk: u64,
     class: Class,
 }
@@ -162,7 +162,7 @@ unsafe impl Send for Sparse {}
 // SAFETY: as above.
 unsafe impl Sync for Sparse {}
 
-/// Chunks `first` to `last` of a [`Sparse`] in use: mapped from the next submission on, and not
+/// chunks `first` to `last` of a [`Sparse`] in use: mapped from the next submission on, and not
 /// unmapped while the span is held.
 pub(crate) struct Span {
     sparse: Arc<Sparse>,
@@ -170,7 +170,7 @@ pub(crate) struct Span {
     last: u32,
 }
 
-/// A chunk with memory: its users, its piece, whether its mapping was sent, and since when it
+/// a chunk with memory: its users, its piece, whether its mapping was sent, and since when it
 /// has had no user (the time its last user went, in [`crate::host::now_us`]'s microseconds).
 struct Chunk {
     users: u32,
@@ -179,7 +179,7 @@ struct Chunk {
     idle_at: Option<u64>,
 }
 
-/// A buffer alive, by its id: its chunks with memory, by index. `dead`: its owner and spans are
+/// a buffer alive, by its id: its chunks with memory, by index. `dead`: its owner and spans are
 /// gone; its mapped chunks are mapped to NULL at the next [`send`], then it goes.
 struct Entry {
     resource: ID3D12Resource,
@@ -190,7 +190,7 @@ struct Entry {
     dead: bool,
 }
 
-/// The buffers alive and the work for the next [`send`]: chunks taken (to be mapped), chunks
+/// the buffers alive and the work for the next [`send`]: chunks taken (to be mapped), chunks
 /// whose last user went (by that time, oldest first; one used again since is passed over), and
 /// buffers ended with chunks mapped.
 struct Registry {
@@ -211,18 +211,18 @@ fn registry() -> std::sync::MutexGuard<'static, Registry> {
     SPARSE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Whether [`send`] has immediate work (`to_map` or `dead` non-empty):
+/// whether [`send`] has immediate work (`to_map` or `dead` non-empty):
 /// set under [`SPARSE`]'s lock, read without it.
 static URGENT: AtomicBool = AtomicBool::new(false);
 
-/// Start of the oldest idle interval (`u64::MAX` when empty). Keeping
+/// start of the oldest idle interval (`u64::MAX` when empty). keeping
 /// the start lets pressure changes advance or postpone an existing wake.
 static NEXT_IDLE_US: AtomicU64 = AtomicU64::new(u64::MAX);
 
-/// The device's tiled resources tier, asked once (-1: not yet).
+/// the device's tiled resources tier, asked once (-1: not yet).
 static TIER: AtomicI32 = AtomicI32::new(-1);
 
-/// Per [`Class`]: reserved buffers alive, their bytes, bytes of chunks with memory, chunks
+/// per [`Class`]: reserved buffers alive, their bytes, bytes of chunks with memory, chunks
 /// mapped; buffers made whole in place of reserved ones and spans refused for want of heap
 /// memory, since the start; chunks mapped and unmapped since the last report.
 static BUFFERS: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
@@ -234,12 +234,12 @@ static REFUSED: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 static MAPS: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 static UNMAPS: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 
-/// Backing bytes, including idle chunks that have not been unmapped yet.
+/// backing bytes, including idle chunks that have not been unmapped yet.
 pub(crate) fn held(class: Class) -> u64 {
     HELD[class as usize].load(Ordering::Relaxed)
 }
 
-/// The device's tiled resources tier (0 where it is not known).
+/// the device's tiled resources tier (0 where it is not known).
 fn tier(device: &ID3D12Device) -> i32 {
     let known = TIER.load(Ordering::Relaxed);
     if known >= 0 {
@@ -252,7 +252,7 @@ fn tier(device: &ID3D12Device) -> i32 {
     };
     let mut tier = if asked.is_ok() { options.TiledResourcesTier.0 } else { 0 };
     // NVIDIA's driver can exhaust GPU address mappings under vkd3d
-    // (PR #204). Leave Radeon and native Windows on their existing path.
+    // (PR #204). leave Radeon and native Windows on their existing path.
     let whole = crate::vendor::policy().whole_buffers;
     if whole && tier >= D3D12_TILED_RESOURCES_TIER_1.0 {
         tracing::info!(tier, "MORFIN_WINE_NO_SPARSE: using whole buffers");
@@ -262,7 +262,7 @@ fn tier(device: &ID3D12Device) -> i32 {
     // `MORFIN_RT_WHOLE`: the buffers are made whole whatever the device has, for a frame
     // capture: a replay builds the structures again in buffers it maps itself, and one of a
     // capture with reserved buffers stopped the card in a structure build (NVIDIA Nsight
-    // Graphics 2026.4 under Proton; whether the mappings are why is not shown).
+    // graphics 2026.4 under Proton; whether the mappings are why is not shown).
     if tier >= D3D12_TILED_RESOURCES_TIER_1.0 && std::env::var_os("MORFIN_RT_WHOLE").is_some() {
         tracing::info!(
             tier,
@@ -290,13 +290,13 @@ fn tier(device: &ID3D12Device) -> i32 {
     tier
 }
 
-/// A buffer of `class` was made whole where a reserved one was asked for (counted).
+/// a buffer of `class` was made whole where a reserved one was asked for (counted).
 pub(crate) fn whole(class: Class) {
     WHOLE[class as usize].fetch_add(1, Ordering::Relaxed);
 }
 
 impl Sparse {
-    /// A reserved buffer of `size` bytes (on `chunk`, whole tiles) starting in `state`, with
+    /// a reserved buffer of `size` bytes (on `chunk`, whole tiles) starting in `state`, with
     /// unordered access, nothing mapped. `None` below the tiled resources tier its class needs
     /// ([`Class::tier`]) or where it cannot be made (said once): the caller makes the buffer
     /// whole.
@@ -345,12 +345,12 @@ impl Sparse {
         Some(Arc::new(Sparse { id, resource, width, chunk, class }))
     }
 
-    /// The buffer (its width the size asked for, on its chunk).
+    /// the buffer (its width the size asked for, on its chunk).
     pub(crate) fn resource(&self) -> &ID3D12Resource {
         &self.resource
     }
 
-    /// A span of the `len` bytes at `at` (from its start): every chunk they touch counts a user
+    /// a span of the `len` bytes at `at` (from its start): every chunk they touch counts a user
     /// more, and one with no memory takes a piece of a heap now. `None` (counted, said once)
     /// where a piece cannot be had: nothing is taken. `None` too for bytes past its end (not
     /// reached: its users' ranges lie in it).
@@ -401,7 +401,7 @@ impl Sparse {
 }
 
 impl Drop for Sparse {
-    /// Its chunks that are not mapped give their pieces back now; those mapped are mapped to
+    /// its chunks that are not mapped give their pieces back now; those mapped are mapped to
     /// NULL at the next [`send`], and the buffer goes then. (No span of it is left: each holds
     /// it.)
     fn drop(&mut self) {
@@ -431,7 +431,7 @@ impl Drop for Sparse {
 }
 
 impl Span {
-    /// Its chunks: the buffer's id, the first and the last.
+    /// its chunks: the buffer's id, the first and the last.
     pub(crate) fn chunks(&self) -> (u64, u32, u32) {
         (self.sparse.id, self.first, self.last)
     }
@@ -443,7 +443,7 @@ impl Drop for Span {
     }
 }
 
-/// Chunks `first` to `last` of buffer `id` count a user less (under [`SPARSE`]'s lock). One
+/// chunks `first` to `last` of buffer `id` count a user less (under [`SPARSE`]'s lock). one
 /// left with none gives its piece back if it is not mapped (nothing on a queue maps it), else
 /// stands idle from now.
 fn release(r: &mut Registry, id: u64, first: u32, last: u32) {
@@ -470,7 +470,7 @@ fn release(r: &mut Registry, id: u64, first: u32, last: u32) {
     }
 }
 
-/// A mapping to send: tiles of `resource` from `tile`, `tiles` of them, to a heap's tiles from
+/// a mapping to send: tiles of `resource` from `tile`, `tiles` of them, to a heap's tiles from
 /// the second of `heap`, or to NULL.
 struct Op {
     resource: ID3D12Resource,
@@ -479,7 +479,7 @@ struct Op {
     heap: Option<(ID3D12Heap, u32)>,
 }
 
-/// The buffers' queue operations, ahead of the lists of the submission being prepared
+/// the buffers' queue operations, ahead of the lists of the submission being prepared
 /// (`Host::submit`, under the submission lock): every taken chunk mapped; every chunk idle for
 /// [`idle_timeout_us`], and every mapped chunk of a buffer that ended, mapped to NULL, its piece going
 /// back once this submission has finished (and an ended buffer with it).
@@ -497,7 +497,7 @@ pub(crate) fn send(host: &crate::host::Host) {
         return;
     }
     let (mut maps, mut unmaps) = (Vec::new(), Vec::new());
-    // Whether a chunk of the pieces' buffers is among those mapped (module comment).
+    // whether a chunk of the pieces' buffers is among those mapped (module comment).
     let mut geometry = false;
     let mut idle_geometry = false;
     let mut back: Vec<crate::heaps::Tiles> = Vec::new();
@@ -568,13 +568,13 @@ pub(crate) fn send(host: &crate::host::Host) {
     if geometry || (idle_geometry && host.tiles_after_copies()) {
         host.geometry_tiles_sent();
     }
-    // The buffers before their pieces: no buffer left maps a piece given back.
+    // the buffers before their pieces: no buffer left maps a piece given back.
     if !back.is_empty() || !ended.is_empty() {
         crate::host::retire((ended, back));
     }
 }
 
-/// A coalesced tile run within one `(resource, heap)` `UpdateTileMappings` batch.
+/// a coalesced tile run within one `(resource, heap)` `UpdateTileMappings` batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct TileRun {
     tile: u32,
@@ -582,7 +582,7 @@ struct TileRun {
     heap_tile: Option<u32>,
 }
 
-/// Coalesces adjacent contiguous tile runs sorted by `tile` within one `(resource, heap)` group.
+/// coalesces adjacent contiguous tile runs sorted by `tile` within one `(resource, heap)` group.
 fn coalesce_runs(sorted: impl IntoIterator<Item = TileRun>) -> Vec<TileRun> {
     let mut out: Vec<TileRun> = Vec::new();
     for run in sorted {
@@ -644,22 +644,22 @@ fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
     }
 }
 
-/// A class's counts for the ray-tracing report.
+/// a class's counts for the ray-tracing report.
 #[cfg(feature = "diagnostics")]
 pub(crate) struct Counts {
-    /// The device's tiled resources tier (0: none, or not asked yet).
+    /// the device's tiled resources tier (0: none, or not asked yet).
     pub(crate) tier: i32,
-    /// Reserved buffers alive, their bytes, bytes with memory (chunks taken or mapped), chunks
+    /// reserved buffers alive, their bytes, bytes with memory (chunks taken or mapped), chunks
     /// mapped.
     pub(crate) buffers: u64,
     pub(crate) reserved: u64,
     pub(crate) held: u64,
     pub(crate) mapped: u64,
-    /// Since the start: buffers made whole in place of reserved ones, spans refused for want
+    /// since the start: buffers made whole in place of reserved ones, spans refused for want
     /// of heap memory.
     pub(crate) whole: u64,
     pub(crate) refused: u64,
-    /// Since the last report: chunks mapped, unmapped.
+    /// since the last report: chunks mapped, unmapped.
     pub(crate) maps: u64,
     pub(crate) unmaps: u64,
 }
@@ -695,7 +695,7 @@ pub(crate) mod idle_test {
         assert!(registry().buffers.is_empty(), "run the hardware test in isolation");
         let buffer = Sparse::new(2 * TILE, TILE, D3D12_RESOURCE_STATE_COMMON, Class::Geometry)
             .expect("reserved geometry needs tiled resources tier 2");
-        // Seed the two pending chunks from a 4 MiB heap instead of opening
+        // seed the two pending chunks from a 4 MiB heap instead of opening
         // a larger buffer heap for this tiny fixture.
         {
             let mut r = registry();
@@ -733,7 +733,7 @@ pub(crate) mod idle_test {
             assert_eq!((id, chunk), (buffer.id, 0));
             assert_eq!(oldest, at);
         }
-        // Inject only the next non-urgent send's clock sample on this thread.
+        // inject only the next non-urgent send's clock sample on this thread.
         NOW.set(Some(oldest + NORMAL_IDLE_US));
         send(host);
         assert_eq!(NOW.take(), None, "missed the idle-only path");
@@ -790,7 +790,7 @@ mod tests {
         let mapped_runs = coalesce_runs([
             TileRun { tile: 0, tiles: 16, heap_tile: Some(100) },
             TileRun { tile: 16, tiles: 16, heap_tile: Some(116) },
-            // Resource contiguous, heap NOT contiguous -> must NOT merge
+            // resource contiguous, heap NOT contiguous -> must NOT merge
             TileRun { tile: 32, tiles: 16, heap_tile: Some(200) },
             TileRun { tile: 48, tiles: 16, heap_tile: Some(216) },
         ]);

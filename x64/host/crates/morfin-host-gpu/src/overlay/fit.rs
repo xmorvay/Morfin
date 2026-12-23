@@ -1,10 +1,10 @@
-//! Positions are in output pixels. Scale and the notice's wrapping width
+//! positions are in output pixels. scale and the notice's wrapping width
 //! go to the same layout that measured the picture.
 
 use super::PanelPosition;
 use morfin_host_overlay::{Notice, Point, Size, settings::SIZE};
 
-// F9 and notices share a type scale. Keep the smallest HUD body text
+// F9 and notices share a type scale. keep the smallest HUD body text
 // at 11 pixels when possible, including at reduced user zoom.
 const HUD_SCALE: f32 = 0.64;
 const MIN_TEXT_SCALE: f32 = 11.0 / 13.5;
@@ -30,7 +30,7 @@ pub(super) fn settings((width, height): (u32, u32), percent: u32) -> Option<Fit>
     if width == 0 || height == 0 {
         return None;
     }
-    // Fit the whole design to a 1600 x 900 reference frame. The same
+    // fit the whole design to a 1600 x 900 reference frame. the same
     // transform drives glyph rasterization and inverse pointer mapping.
     let base = (width as f32 / 1600.0).min(height as f32 / 900.0);
     let margin = (12.0 * base).round() as u32;
@@ -66,7 +66,7 @@ pub(super) fn corner((width, height): (u32, u32), size: Size, percent: u32, posi
     Some(Fit { x, y, scale, most: size.width })
 }
 
-/// Edges of the panels already recorded in this present.
+/// edges of the panels already recorded in this present.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Room {
     pub corner_right: u32,
@@ -99,7 +99,7 @@ pub(super) fn notice((width, height): (u32, u32), room: Room, view: &Notice) -> 
     };
     let under = top.max(room.corner_bottom.saturating_add(pad / 2));
 
-    // Try wrapping beside F9 before going under it. A very narrow sliver
+    // try wrapping beside F9 before going under it. a very narrow sliver
     // cannot hold the warning icon, text and key hints together.
     for (left, right, y) in [(left, end, top), (pad, right, under)] {
         if left >= right || y >= bottom {

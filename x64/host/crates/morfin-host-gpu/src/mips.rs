@@ -1,45 +1,45 @@
-//! Streamed mip levels held on the card only, under handles.
+//! streamed mip levels held on the card only, under handles.
 //!
-//! The title's mip streaming kept the address of a range of its memory in a
+//! the title's mip streaming kept the address of a range of its memory in a
 //! texture's memory field (+0x18) and in a job entry, read the levels' bytes
-//! into that range and made its views at the address. Its functions that did
+//! into that range and made its views at the address. its functions that did
 //! so are replaced whole (`apps/morfin-host` `mips.rs`) and ask this module for a
 //! handle where they asked the pager for a range: the levels' bytes pass
 //! through a buffer of this module's for the time of their read, are detiled
 //! into upload memory and copied into a host texture, and the title's views
 //! of the texture are host views of the handle's texture.
 //!
-//! A mip handle is one range of the title's: a level set the title loads whole
+//! a mip handle is one range of the title's: a level set the title loads whole
 //! into a range of its own ([`Kind::Whole`]: one handle per load), or a
 //! texture's in-place memory from its first in-place residency to its
 //! release ([`Kind::InPlace`]: the handle stays while the level set changes
-//! under it, [`set_levels`]). A piece of a range is named by its offset from
+//! under it, [`set_levels`]). a piece of a range is named by its offset from
 //! the value the title's memory field held for the range; nothing is added
 //! to a handle.
 //!
-//! Every function here may be called on any thread and takes no lock of the
-//! title's; none calls into the title. The title's mip functions call them
+//! every function here may be called on any thread and takes no lock of the
+//! title's; none calls into the title. the title's mip functions call them
 //! on the stream tick's thread under `g_tex_mip_lock`, the view writers on
 //! whatever thread makes or views a texture.
 //!
 //! **Handles.** Bit 62 ([`HANDLE`]), a generation of 16 bits and an index of
 //! 24 bits (bits 24-39 and 0-23); the bits between are 0, as a view's
 //! record carries the 40 below them where a placed view has its address
-//! (`crate::descriptor` `MIP`). An index goes back to the end of a queue at
+//! (`crate::descriptor` `MIP`). an index goes back to the end of a queue at
 //! its handle's release and its generation moves on (never to 0), so a
 //! handle used after its release names no record (counted), and generation
 //! 0 names none ever: a value of another shape is recorded so.
 //!
 //! **Changes.** A handle's level set changes only through a change: the
-//! hand-out's (the levels from `first`), or one [`set_levels`] opens. Each
+//! hand-out's (the levels from `first`), or one [`set_levels`] opens. each
 //! has a host texture of its own (`crate::texevents::Hosted`, made by the
 //! first that needs it) of the levels from its first on, and the new levels
-//! (those the handle did not hold before it: all of a hand-out's). A read
+//! (those the handle did not hold before it: all of a hand-out's). a read
 //! of the change ([`read_into`]) gets a buffer of the read's size; when all
 //! its bytes have landed, the levels of the change whose bytes lie whole in
 //! it (by the class layout's offsets, slice after slice) are detiled into
 //! upload memory and their uploads into the change's texture queued, on the
-//! thread that landed the last bytes. A change is complete when it was
+//! thread that landed the last bytes. a change is complete when it was
 //! [`issued`] and all its buffers are detiled, and the changes of a handle
 //! complete in the order they were opened (the first waits for none; a
 //! later one for the one before): at completion the levels it keeps are
@@ -47,27 +47,27 @@
 //! it), its texture becomes the handle's (the registry's entry at the
 //! handle, `crate::texevents::handle_shows`), and the slots showing the
 //! handle are made again at the next drain, after its copies.
-//! An incomplete change never displaces a complete texture. A volume
+//! an incomplete change never displaces a complete texture. a volume
 //! additionally needs complete coverage even for the first publication.
-//! A whole read can bridge missing retained levels without changing the reads
+//! a whole read can bridge missing retained levels without changing the reads
 //! the title issues or the order in which changes complete.
 //!
-//! A texture per change, where the console mapped pages into one range: a
+//! a texture per change, where the console mapped pages into one range: a
 //! host texture whose levels come and go in place would be a reserved
 //! (tiled) one, which Direct3D 12 guarantees at this layer's floor only for
 //! a single 2D texture (an array or cube with a full chain needs tier 4, a
-//! volume tier 3; vkd3d-proton refuses the same). One path serves every
-//! kind. The bytes are detiled on the CPU: detiling on the card would save
+//! volume tier 3; vkd3d-proton refuses the same). one path serves every
+//! kind. the bytes are detiled on the CPU: detiling on the card would save
 //! the CPU's second pass over them, not the buffer.
 //!
 //! **Completion.** A buffer's bytes land in pieces (a read is cut into
 //! requests that finish on several workers in any order): each request
 //! that names memory in a buffer says so when it ends ([`landed`], with the
 //! bytes of its destination), and the buffer is complete when every byte of
-//! it has landed. A byte two requests bring (requests that overlap, or one
+//! it has landed. a byte two requests bring (requests that overlap, or one
 //! said twice) counts once, and is said: the sizes said adding up to the
 //! buffer's is no completion, as bytes no request has written yet would be
-//! detiled. The storage queue writes a request's status entry after that
+//! detiled. the storage queue writes a request's status entry after that
 //! call, so a change is complete, and its copies queued, before the title's
 //! poll can see its reads done.
 //!
@@ -75,7 +75,7 @@
 //! order they were queued (`Host::texture_send`, ahead of the submission's
 //! lists): a change's uploads come before its completion, which comes after
 //! the completion of the change before it, so a card copy follows its
-//! source's uploads. Until the drain that sends a new texture's copies, a
+//! source's uploads. until the drain that sends a new texture's copies, a
 //! making of a slot showing the handle finds the texture before it
 //! (`crate::texevents::handle_shows`), whose copies are ahead of every list
 //! sent since; a slot made again is held on its old texture until the
@@ -83,7 +83,7 @@
 //! (`crate::texevents::hold`).
 //!
 //! **Locks.** One lock over the handles and their buffers, taken before the
-//! registry's and the upload queue's, never under either. The detiling runs
+//! registry's and the upload queue's, never under either. the detiling runs
 //! with no lock; what it made is queued under the handles' lock, with the
 //! completion that may follow.
 //!
@@ -91,14 +91,14 @@
 //! (`crate::texevents::handle_released`): the slots showing its texture keep
 //! it until their lists have finished (`crate::texevents::linger`), and the
 //! texture is retired when no list, slot or queued copy holds it
-//! (`crate::host::retire`). Buffers of a released handle are kept until
+//! (`crate::host::retire`). buffers of a released handle are kept until
 //! their bytes have landed, and dropped then.
 //!
-//! A buffer's memory is not dropped with the buffer: what holds it is the
+//! a buffer's memory is not dropped with the buffer: what holds it is the
 //! buffer (until every byte has landed) and each storage request that names
 //! memory in it, from the request's enqueue, where its destination is asked
 //! ([`destination`], a [`Hold`]), to its end ([`landed`], or the request
-//! dropped unrun). It is freed with the last of them, so a request still to
+//! dropped unrun). it is freed with the last of them, so a request still to
 //! start or still writing never writes memory that is gone, whatever the
 //! bytes said landed; and while a request holds it no other buffer is made
 //! at its address, so a request's end names its own buffer.
@@ -107,113 +107,113 @@
 //! ([`Name`]): the hash of its mip file's path (the file record's +36), the
 //! texinfo's index in that file, and the first title level it holds; what
 //! names the bytes of a level set for the whole run.
-//! Not the file's index or the texinfo's address (reused
+//! not the file's index or the texinfo's address (reused
 //! after an unregister), not the texture's key alone (two files may hold
-//! it). The name has no kind: a level's texels on the card are the same
+//! it). the name has no kind: a level's texels on the card are the same
 //! whichever read brought them, whole or in place, shifted or not (the
 //! host texture of a description and first level is one shape,
 //! `crate::texevents::handle_shape`; the kind and `shifted` change only
-//! where the read's bytes lie, which the detiling undoes). That is a
+//! where the read's bytes lie, which the detiling undoes). that is a
 //! premise, checked by `MORFIN_KEPT_CHECK` ([`kept_check`]).
 //!
-//! The store ([`Store`], under the handles' lock) indexes every complete
+//! the store ([`Store`], under the handles' lock) indexes every complete
 //! such texture on the card by its name, with its users: the handles that
-//! show it and the open changes that took it. A texture enters it when a
+//! show it and the open changes that took it. a texture enters it when a
 //! change that made it completes with every piece of its levels in it (its
 //! own reads and the card copies of the levels it keeps, from a texture
 //! that was whole too); one of a name whose texture a handle shows already
-//! is shown, not indexed, and retired as before. A texture whose users are
+//! is shown, not indexed, and retired as before. a texture whose users are
 //! gone is kept (the kept side): where it was retired before, at its
 //! handle's release and when a completed change puts another texture in
-//! its place. One the host never made is not kept; one the title's CPU
-//! reads (`cpu_read`) is never named. Loaded handles have no name.
+//! its place. one the host never made is not kept; one the title's CPU
+//! reads (`cpu_read`) is never named. loaded handles have no name.
 //!
-//! Where a change is opened ([`hand_out`], [`set_levels`]) the store is
-//! asked for the name at the change's first level. Found (shown, or kept:
+//! where a change is opened ([`hand_out`], [`set_levels`]) the store is
+//! asked for the name at the change's first level. found (shown, or kept:
 //! the kept one goes back to the shown side), the change takes that
 //! texture as a user: no buffer, no read, no detiling, no upload, no card
 //! copy, and it is complete when it is [`issued`] (in its turn among the
-//! handle's changes, as a drop in place is). The front end asks
+//! handle's changes, as a drop in place is). the front end asks
 //! ([`wants_reads`]) and makes no storage read for such a change; the
-//! job's stamp, lists and the pool's count stay the title's. Not found, the
+//! job's stamp, lists and the pool's count stay the title's. not found, the
 //! change is as before.
 //!
-//! The order that makes a found texture safe to show: a texture is in the
+//! the order that makes a found texture safe to show: a texture is in the
 //! store only once the change that made it completed, and that change
 //! queued every op that writes the texture (its uploads, the card copies
 //! into it) before its own exchange, under the queue's lock; nothing writes
-//! a texture after that. The found change's exchange is queued after them,
+//! a texture after that. the found change's exchange is queued after them,
 //! so the drain sends the texture's copies (if they are still queued: a
 //! texture shown, or kept, before its first drain) ahead of the exchange
 //! and of the slots it makes again; the texture's `sent` is its first
 //! drain's, kept (`crate::texevents::Hosted::set_sent`), so a slot made
 //! to show a texture drained long ago is not held, and one drained in the
 //! same submission is held until that submission's lists are behind it, as
-//! any new texture. A texture shown by two handles is two registry entries
+//! any new texture. a texture shown by two handles is two registry entries
 //! of one `Hosted` (`crate::texevents::handle_shows`): the `Arc` is the
 //! card resource and its drain state, shared; what is per entry (its
 //! slots, their holds and lingers) is the registry's, by handle.
 //!
 //! **The limit.** The kept textures are a cache of the card's budget
-//! (`crate::cardmem`): they may hold what the target leaves. While the
+//! (`crate::cardmem`): they may hold what the target leaves. while the
 //! card's use is far under the target nothing is dropped, and the host
-//! textures' heaps grow as they fill (`crate::texheap`). Near it they stop
+//! textures' heaps grow as they fill (`crate::texheap`). near it they stop
 //! growing, and the kept side is dropped least recently kept first until
 //! the heaps' free space is the budget's reserve and what the use is past
 //! the target less the reserve: `free >= use + reserve - target`, so that
 //! what is in use and not free space fits under the target with the
-//! reserve, which the next textures take. With the use past the target
+//! reserve, which the next textures take. with the use past the target
 //! from other pools that asks for more free space than the reserve, down
 //! to nothing kept: a heap all of whose textures went is given back to the
-//! system by the allocator. The measure is the heaps' free space and not
+//! system by the allocator. the measure is the heaps' free space and not
 //! the system's figure alone, because a dropped texture's piece goes back
 //! to its heap and the heap stays while a texture is in it: the memory in
 //! use does not fall at once, and dropping while it is above a limit
 //! emptied the store (in a driven run with a limit of 15 GB, 3.4 GB of kept
 //! textures went in six seconds with the use unchanged, and nothing was
-//! kept after). Looked
+//! kept after). looked
 //! at once a frame, where a texture is kept or a submission is sent
 //! ([`submission`]); the bytes dropped count as free until their textures
-//! can have gone. Nothing a user holds is dropped. The title's pool count never holds a kept texture: the release
+//! can have gone. nothing a user holds is dropped. the title's pool count never holds a kept texture: the release
 //! counts as before.
 //!
 //! **Loaded handles.** A third kind beside the two above: a loaded
 //! texture's (one whose place constructor is `tex_init_loaded_q`, replaced
-//! whole in the front end), from its place to its release. Its bytes come
+//! whole in the front end), from its place to its release. its bytes come
 //! with its resource's physical chunk, read into the arena before the place,
 //! so the handle is handed out with them ([`hand_out_loaded`]): they are
 //! detiled from a snapshot on a worker or inline on the placing thread.
-//! A view or object made before the worker queues the upload marks the job
-//! [`needed`]. Before taking the copies, the drain shares one [`LAND_WAIT`]
-//! budget across starting jobs inline and waiting for workers. A failed
-//! detile removes the entry. The handle never changes its level set (the
-//! mip handles' calls refuse it, counted). Its texture rests in the shader-read and copy-source states
+//! a view or object made before the worker queues the upload marks the job
+//! [`needed`]. before taking the copies, the drain shares one [`LAND_WAIT`]
+//! budget across starting jobs inline and waiting for workers. a failed
+//! detile removes the entry. the handle never changes its level set (the
+//! mip handles' calls refuse it, counted). its texture rests in the shader-read and copy-source states
 //! (`crate::texevents::Hosted::for_loaded`): a view and a copy out of it
 //! both read it there with no move.
 //!
-//! The handle lives while the texture's memory field or a resource object
+//! the handle lives while the texture's memory field or a resource object
 //! of the layer's names it: the field by the front end's word
 //! ([`field_names`]: once `tex_create_d3d_resource` returned, and at the
 //! replaced `tex_release`), an object from its making at the handle
 //! ([`object_asked`], `crate::resource` `at_handle`: its texture is the
 //! handle's, which a list moves for a use its resting state does not hold
 //! and back before it closes, `HostList::own_use`) to its last Release
-//! ([`object_gone`]). One that nothing names when the field is first said
+//! ([`object_gone`]). one that nothing names when the field is first said
 //! is released there, counted.
 //!
-//! A CPU reader's image of a level ([`level_image`]) is made when it
+//! a CPU reader's image of a level ([`level_image`]) is made when it
 //! asks, since which textures are read is known only then: from the
 //! upload memory while the upload has not gone to the queue, else by a copy
 //! on the card into a read-back buffer that the asking thread waits for.
-//! During compaction the old texture stays readable until the queue has
-//! received the copy to its replacement. A texture with an object is
+//! during compaction the old texture stays readable until the queue has
+//! received the copy to its replacement. a texture with an object is
 //! refused there (said): its state between lists
-//! is the title's lists' to change. The linear CPU row reader instead
+//! is the title's lists' to change. the linear CPU row reader instead
 //! needs the original placed bytes, including padding. [`memory_start`]
 //! uses a bounded prefix saved at placement until a resource object can
 //! change it, then falls back to rebuilding from the level images.
 //!
-//! The arena pages that hold nothing but loaded textures' bytes are given
+//! the arena pages that hold nothing but loaded textures' bytes are given
 //! up at the end of the place ([`placed_pages`], `crate::streamed::placed`):
 //! the ranges handed out on the placing thread are noted until then.
 //!
@@ -248,20 +248,20 @@ use crate::descriptor::View;
 use crate::host::{FastHash, FastMap};
 use crate::texevents::{Hosted, Shape};
 
-/// The bit every handle has set and no address has.
+/// the bit every handle has set and no address has.
 pub const HANDLE: u64 = 1 << 62;
 
-/// Whether `value`, read where the title keeps a texture's memory, is a
+/// whether `value`, read where the title keeps a texture's memory, is a
 /// handle (of this module's making or not: [`view`] and the others count one
 /// they do not know).
 pub const fn is_handle(value: u64) -> bool {
     value & HANDLE != 0
 }
 
-/// Bits of a handle's index, and of its generation above it.
+/// bits of a handle's index, and of its generation above it.
 const INDEX_BITS: u32 = 24;
 const GENERATION_BITS: u32 = 16;
-/// The bits of a handle a view's record carries (`crate::descriptor`).
+/// the bits of a handle a view's record carries (`crate::descriptor`).
 pub(crate) const RECORD_BITS: u32 = INDEX_BITS + GENERATION_BITS;
 const RECORD_MASK: u64 = (1 << RECORD_BITS) - 1;
 
@@ -269,7 +269,7 @@ fn handle_of(index: u32, generation: u16) -> u64 {
     HANDLE | u64::from(generation) << INDEX_BITS | u64::from(index)
 }
 
-/// The index and generation of `value`, if it has a handle's shape.
+/// the index and generation of `value`, if it has a handle's shape.
 fn parts(value: u64) -> Option<(u32, u16)> {
     if !is_handle(value) || value & !(HANDLE | RECORD_MASK) != 0 {
         return None;
@@ -277,7 +277,7 @@ fn parts(value: u64) -> Option<(u32, u16)> {
     Some(((value & ((1 << INDEX_BITS) - 1)) as u32, (value >> INDEX_BITS) as u16))
 }
 
-/// The bits a view's record carries for `value` (a handle where a view's
+/// the bits a view's record carries for `value` (a handle where a view's
 /// address was): a value of another shape is recorded with generation 0,
 /// which no handle has.
 pub(crate) fn to_record(value: u64) -> u64 {
@@ -287,54 +287,54 @@ pub(crate) fn to_record(value: u64) -> u64 {
     }
 }
 
-/// The handle a view's record names by [`to_record`]'s bits.
+/// the handle a view's record names by [`to_record`]'s bits.
 pub(crate) fn from_record(bits: u64) -> u64 {
     HANDLE | bits & RECORD_MASK
 }
 
-/// What a handle stands for.
+/// what a handle stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A level set read whole into a range of its own (the title's fresh
+    /// a level set read whole into a range of its own (the title's fresh
     /// range): the levels from `first` on, laid out from offset 0.
     Whole,
-    /// A texture's in-place memory: every level at its place in the full
+    /// a texture's in-place memory: every level at its place in the full
     /// layout, per slice, of which the levels from `first` on are resident.
     InPlace,
 }
 
-/// A range the title asks for.
+/// a range the title asks for.
 #[derive(Clone, Copy, Debug)]
 pub struct Range {
     pub kind: Kind,
-    /// The title's texinfo (its address: a name for the diagnostics).
+    /// the title's texinfo (its address: a name for the diagnostics).
     pub texinfo: usize,
-    /// The class's key (the class table entry's first qword).
+    /// the class's key (the class table entry's first qword).
     pub class: u64,
-    /// The console description of the class's full texture, as the title's
+    /// the console description of the class's full texture, as the title's
     /// `tex_desc_to_d3d_desc_thunk(class + 8, bind 8, allow_swizzle 1)`
     /// writes it and as the title's views of the texture carry it.
     pub desc: [u32; 14],
-    /// The first title level (of `desc`'s levels) the range will hold when
+    /// the first title level (of `desc`'s levels) the range will hold when
     /// its reads have landed.
     pub first: u32,
-    /// The bytes the title asked its allocator for.
+    /// the bytes the title asked its allocator for.
     pub size: u64,
-    /// The title's CPU reads this texture's finest level
+    /// the title's CPU reads this texture's finest level
     /// ([`cpu_image`]): a plain image of level 0 is kept when it is detiled.
     pub cpu_read: bool,
-    /// A whole range whose bytes are the image of the description shifted
+    /// a whole range whose bytes are the image of the description shifted
     /// to start at `first` (width and height halved `first` times, `first`
     /// levels fewer), not a prefix of the full description's image: the
     /// title's cube view of a whole range (`desc_rewrite_texture_srv_mip_range`
     /// 0x144ECC6C6), whose faces lie one such image apart.
     pub shifted: bool,
-    /// What names its content but the first level ([`Name`]); none where
+    /// what names its content but the first level ([`Name`]); none where
     /// the front end found no file record for the texinfo.
     pub content: Option<Content>,
 }
 
-/// A mip texture's content but its first level: the hash of its mip file's
+/// a mip texture's content but its first level: the hash of its mip file's
 /// path (the file record's +36) and the texinfo's index in that file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Content {
@@ -342,7 +342,7 @@ pub struct Content {
     pub index: u32,
 }
 
-/// What names a mip handle's texture: its content and the first title level
+/// what names a mip handle's texture: its content and the first title level
 /// it holds (module comment, "Kept textures").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Name {
@@ -351,115 +351,115 @@ struct Name {
     first: u32,
 }
 
-/// With [`kept_check`]: a hash of the detiled bytes of each (level, slice)
+/// with [`kept_check`]: a hash of the detiled bytes of each (level, slice)
 /// piece of a texture, with the kind and `shifted` of the handle whose read
 /// brought it.
 type Hashes = BTreeMap<(u32, u32), (u64, Kind, bool)>;
 
-/// A change of a handle's level set ([`hand_out`], [`set_levels`]).
+/// a change of a handle's level set ([`hand_out`], [`set_levels`]).
 struct Change {
-    /// Its number in the handle's changes.
+    /// its number in the handle's changes.
     id: u64,
-    /// The first title level the handle holds once it is complete.
+    /// the first title level the handle holds once it is complete.
     first: u32,
-    /// The title levels it brings, `[from, to)`: those the handle did not
+    /// the title levels it brings, `[from, to)`: those the handle did not
     /// hold before it (none for a drop), or the full requested suffix for
     /// a volume recovering from a missing or uncertain source.
     new: (u32, u32),
-    /// The texture of its levels; none where the layout library does not
+    /// the texture of its levels; none where the layout library does not
     /// know the description, or the host makes no such texture.
     shape: Option<Arc<Shape>>,
     hosted: Option<Arc<Hosted>>,
-    /// Buffers not yet landed and detiled. After the last one, a pending
+    /// buffers not yet landed and detiled. after the last one, a pending
     /// allocation can retain one outstanding unit until publication.
     open: u32,
     issued: bool,
-    /// One mask per slice, with a bit set for each detiled mip level.
+    /// one mask per slice, with a bit set for each detiled mip level.
     done: PieceMasks,
-    /// The name of its texture, if the handle's content has one.
+    /// the name of its texture, if the handle's content has one.
     name: Option<Name>,
-    /// Its texture was found in the store ([`Store::find`]): the change is
+    /// its texture was found in the store ([`Store::find`]): the change is
     /// one of its users and reads nothing (but with [`kept_check`]); with
     /// the texture's hashes.
     found: bool,
     found_hashes: Option<Arc<Hashes>>,
-    /// With [`kept_check`]: the hashes of the pieces its reads brought.
+    /// with [`kept_check`]: the hashes of the pieces its reads brought.
     hashes: Hashes,
 }
 
-/// A handle's record.
+/// a handle's record.
 struct Record {
     range: Range,
     /// `range.desc` as the views' descriptions are compared
     /// (`crate::resource::placed_desc_key`).
     key: [u32; 14],
-    /// The texture the handle shows (the registry's entry at the handle):
-    /// its first title level, shape and texture. None before the first
+    /// the texture the handle shows (the registry's entry at the handle):
+    /// its first title level, shape and texture. none before the first
     /// change is complete.
     shown: Option<(u32, Arc<Shape>, Arc<Hosted>)>,
-    /// The name under which the store has the texture shown, if it is the
+    /// the name under which the store has the texture shown, if it is the
     /// store's (the handle is one of its users); whether it holds every
     /// piece of its levels; with [`kept_check`], its pieces' hashes.
     shown_name: Option<Name>,
     shown_whole: bool,
     shown_hashes: Option<Arc<Hashes>>,
-    /// The first level of the last change opened.
+    /// the first level of the last change opened.
     target: u32,
-    /// Changes not complete, oldest first.
+    /// changes not complete, oldest first.
     changes: VecDeque<Change>,
     next_change: u64,
-    /// With `range.cpu_read`: level 0's slices detiled so far, and the
+    /// with `range.cpu_read`: level 0's slices detiled so far, and the
     /// image once they all are.
     cpu_slices: BTreeMap<u32, Vec<u8>>,
     cpu_image: Option<CpuImage>,
-    /// A loaded handle's own ([`hand_out_loaded`]); none for a mip handle.
-    /// A loaded handle's `range` is its texture as one load: the texture
+    /// a loaded handle's own ([`hand_out_loaded`]); none for a mip handle.
+    /// a loaded handle's `range` is its texture as one load: the texture
     /// object for the texinfo, no class, kind [`Kind::Whole`] from level 0,
     /// its bytes' size; it has no changes, and shows its one texture from
     /// its hand-out on.
     loaded: Option<Box<Loading>>,
 }
 
-/// A transient buffer: the destination of one read of a handle.
+/// a transient buffer: the destination of one read of a handle.
 struct Buffer {
     handle: u64,
-    /// The change it was asked for; none: its bytes are dropped (a handle
+    /// the change it was asked for; none: its bytes are dropped (a handle
     /// not known, or with no change open).
     change: Option<u64>,
-    /// Its place in the range's image (from the value of the memory field).
+    /// its place in the range's image (from the value of the memory field).
     offset: u64,
-    /// Its bytes: the map's reference, given up when every byte has landed
+    /// its bytes: the map's reference, given up when every byte has landed
     /// (module comment, "Release").
     memory: Arc<Memory>,
-    /// The pieces said landed ([`landed`]): disjoint ranges from its start,
+    /// the pieces said landed ([`landed`]): disjoint ranges from its start,
     /// start to end, those that meet or touch joined; the bytes they cover;
     /// whether a request into it failed.
     landed: BTreeMap<usize, usize>,
     covered: usize,
     failed: bool,
-    /// With [`kept_check`], a read of a change answered from the store:
+    /// with [`kept_check`], a read of a change answered from the store:
     /// what its bytes are compared with.
     check: Option<Box<Check>>,
 }
 
-/// A transient buffer's bytes, freed with the last reference to them: the
+/// a transient buffer's bytes, freed with the last reference to them: the
 /// map's, and one per storage request that names memory in them, from the
 /// request's enqueue to its end ([`Hold`]).
 ///
-/// With the pool ([`read_pool`], `MORFIN_MIPS_READ_POOL`, default on) the bytes
+/// with the pool ([`read_pool`], `MORFIN_MIPS_READ_POOL`, default on) the bytes
 /// are a block of a power-of-two size class, taken from the blocks earlier
 /// buffers gave back where there is one, and given back to them at the end
 /// (up to [`POOL_BYTES`]); reused blocks need no clearing: the storage queue writes
 /// every byte of a request's destination, those its decode does not reach
 /// as zeros (`morfin_host_hle` dstorage `into_destination`), and a buffer is read
 /// only once every byte of it has landed from requests that did not fail.
-/// The read's thread then neither zeroes nor faults pages in (14 ms in one
+/// the read's thread then neither zeroes nor faults pages in (14 ms in one
 /// frame of a trace, under the handles' lock). Off: zeroed bytes of their
 /// own, freed at the end, as before.
 struct Memory {
     at: *mut u8,
     len: usize,
-    /// The block's size: a class's ([`class_of`]) for a pooled one, else
+    /// the block's size: a class's ([`class_of`]) for a pooled one, else
     /// `len`.
     cap: usize,
     pooled: bool,
@@ -471,16 +471,16 @@ struct Memory {
 unsafe impl Send for Memory {}
 unsafe impl Sync for Memory {}
 
-/// The alignment of a buffer's bytes.
+/// the alignment of a buffer's bytes.
 const MEMORY_ALIGN: usize = 64;
-/// The smallest size class of the pool: 4 KiB.
+/// the smallest size class of the pool: 4 KiB.
 const POOL_MIN_SHIFT: u32 = 12;
-/// The classes, 4 KiB to 2 GiB; a larger buffer is not pooled.
+/// the classes, 4 KiB to 2 GiB; a larger buffer is not pooled.
 const POOL_CLASSES: usize = 20;
-/// The most bytes the pool keeps for later buffers.
+/// the most bytes the pool keeps for later buffers.
 const POOL_BYTES: usize = 128 << 20;
 
-/// The class of a buffer of `len` bytes and its block's size; None past
+/// the class of a buffer of `len` bytes and its block's size; None past
 /// the largest.
 fn class_of(len: usize) -> Option<(usize, usize)> {
     let cap = len.max(1).checked_next_power_of_two()?.max(1 << POOL_MIN_SHIFT);
@@ -488,7 +488,7 @@ fn class_of(len: usize) -> Option<(usize, usize)> {
     (class < POOL_CLASSES).then_some((class, cap))
 }
 
-/// Blocks given back, by class (their addresses), and their bytes.
+/// blocks given back, by class (their addresses), and their bytes.
 struct Pool {
     free: [Vec<usize>; POOL_CLASSES],
     bytes: usize,
@@ -499,14 +499,14 @@ impl Pool {
         Pool { free: [const { Vec::new() }; POOL_CLASSES], bytes: 0 }
     }
 
-    /// A block of `class` given back before.
+    /// a block of `class` given back before.
     fn take(&mut self, class: usize, cap: usize) -> Option<usize> {
         let at = self.free.get_mut(class)?.pop()?;
         self.bytes -= cap;
         Some(at)
     }
 
-    /// Keeps the block at `at` of `class` for a later buffer; false (the
+    /// keeps the block at `at` of `class` for a later buffer; false (the
     /// caller frees it) when the pool holds [`POOL_BYTES`] already.
     fn give(&mut self, class: usize, cap: usize, at: usize) -> bool {
         if self.bytes + cap > POOL_BYTES {
@@ -520,12 +520,12 @@ impl Pool {
 }
 
 static POOL: Mutex<Pool> = Mutex::new(Pool::new());
-/// Buffers given a block from the pool, and given one of their own
+/// buffers given a block from the pool, and given one of their own
 /// (diagnostics).
 static POOL_HITS: AtomicU64 = AtomicU64::new(0);
 static POOL_MISSES: AtomicU64 = AtomicU64::new(0);
 
-/// Whether read buffers come from the pool ([`Memory`]).
+/// whether read buffers come from the pool ([`Memory`]).
 fn read_pool() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::perf_flags::env_bool(&ON, "MORFIN_MIPS_READ_POOL", "pooled mip read buffers")
@@ -533,7 +533,7 @@ fn read_pool() -> bool {
 
 impl Memory {
     /// `len` bytes (not 0) for a read: a pooled block ([`read_pool`]) or
-    /// zeroed bytes of their own. Call with no lock of this module's held.
+    /// zeroed bytes of their own. call with no lock of this module's held.
     fn for_read(len: usize) -> Arc<Memory> {
         if read_pool()
             && let Some((class, cap)) = class_of(len)
@@ -579,20 +579,20 @@ impl Memory {
         Arc::new(Memory { at, len, cap: len.max(1), pooled: false })
     }
 
-    /// The bytes, to read.
+    /// the bytes, to read.
     ///
     /// # Safety
-    /// Every byte has landed: no request writes them but one that brings
+    /// every byte has landed: no request writes them but one that brings
     /// bytes already landed again (said, [`OUTSIDE`]).
     unsafe fn bytes(&self) -> &[u8] {
-        // SAFETY: the allocation lives as long as self. The caller guarantees completion.
+        // SAFETY: the allocation lives as long as self. the caller guarantees completion.
         unsafe { std::slice::from_raw_parts(self.at, self.len) }
     }
 }
 
 impl Drop for Memory {
     fn drop(&mut self) {
-        // No request holds the bytes any more (this was the last reference):
+        // no request holds the bytes any more (this was the last reference):
         // a pooled block goes back for a later buffer.
         if self.pooled
             && let Some((class, cap)) = class_of(self.len)
@@ -607,7 +607,7 @@ impl Drop for Memory {
     }
 }
 
-/// What a storage request whose destination lies in a transient buffer
+/// what a storage request whose destination lies in a transient buffer
 /// holds, from its enqueue ([`destination`]) to its end ([`landed`], or the
 /// request dropped unrun): the buffer's memory, and the bytes of it the
 /// request writes, `[from, from + len)` from its start.
@@ -617,7 +617,7 @@ pub struct Hold {
     len: usize,
 }
 
-/// A read made only for [`kept_check`]: the found texture and what filled
+/// a read made only for [`kept_check`]: the found texture and what filled
 /// it, and what the read brings had the change not been found.
 struct Check {
     name: Name,
@@ -631,7 +631,7 @@ struct Check {
     expected: Option<Arc<Hashes>>,
 }
 
-/// An index of handles: its next handle's generation and its record.
+/// an index of handles: its next handle's generation and its record.
 struct Slot {
     generation: u16,
     record: Option<Record>,
@@ -641,13 +641,13 @@ struct Slot {
 pub(crate) struct Mips {
     slots: Vec<Slot>,
     free: VecDeque<u32>,
-    /// By the address of their bytes.
+    /// by the address of their bytes.
     buffers: BTreeMap<usize, Buffer>,
     store: Store,
 }
 
 static MIPS: RwLock<Option<Mips>> = RwLock::new(None);
-/// Lock-free mirror of `MIPS.store.kept_bytes` for frame-thread and worker checks.
+/// lock-free mirror of `MIPS.store.kept_bytes` for frame-thread and worker checks.
 static KEPT_BYTES: AtomicU64 = AtomicU64::new(0);
 
 fn sync_kept_bytes(m: &Mips) {
@@ -668,19 +668,19 @@ fn with_mips_read<R>(f: impl FnOnce(Option<&Mips>) -> R) -> R {
     f(g.as_ref())
 }
 
-/// Buffers registered and not landed: with none, a request's destination
+/// buffers registered and not landed: with none, a request's destination
 /// is title memory, with no look at the map ([`destination`]).
 static BUFFERS: AtomicU64 = AtomicU64::new(0);
 
-/// What a drain puts on the queue for the handles (`Host::texture_send`),
+/// what a drain puts on the queue for the handles (`Host::texture_send`),
 /// in the order queued.
 pub(crate) enum Op {
-    /// Detiled levels into a change's texture: per subresource, the
+    /// detiled levels into a change's texture: per subresource, the
     /// footprint of its bytes in `buffer`.
     Upload { into: Arc<Hosted>, buffer: crate::texevents::UploadBuffer, copies: Vec<(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)> },
-    /// Raw tiled bytes detiled by compute into a copy-ready footprint.
+    /// raw tiled bytes detiled by compute into a copy-ready footprint.
     GpuUpload { into: Arc<Hosted>, subresource: u32, prepared: crate::detile_gpu::Prepared },
-    /// Levels a change keeps, from the texture the handle showed into the
+    /// levels a change keeps, from the texture the handle showed into the
     /// change's: (source subresource, destination subresource).
     Copy { from: Arc<Hosted>, into: Arc<Hosted>, subresources: Vec<(u32, u32)> },
     /// `hosted` is the handle's texture from now on: the copies before
@@ -693,11 +693,11 @@ unsafe impl Send for Op {}
 
 struct Operations {
     ops: Vec<Op>,
-    // Parallel to just the loaded Shows, in the same critical section.
-    // The host passes only handles back to sent(). Never reconstruct the
+    // parallel to just the loaded Shows, in the same critical section.
+    // the host passes only handles back to sent(). never reconstruct the
     // submitted destination from a possibly newer Record::shown.
-    // One outstanding destination per live loaded handle: maintenance
-    // requires readback.on_card(shown) before another move. Free cancels
+    // one outstanding destination per live loaded handle: maintenance
+    // requires readback.on_card(shown) before another move. free cancels
     // an unsent destination, so slot reuse cannot grow this queue.
     loaded: VecDeque<(u64, u64, Arc<Hosted>)>,
     queued: u64,
@@ -720,8 +720,8 @@ static OPS: Mutex<Operations> = Mutex::new(Operations {
 });
 
 // Host::submit serializes take through either direct execution or
-// PreludeSends::finish. These are cumulative loaded exchange counts, not
-// GPU fences. An upload queued after take belongs to a later prefix.
+// PreludeSends::finish. these are cumulative loaded exchange counts, not
+// GPU fences. an upload queued after take belongs to a later prefix.
 static TAKEN: AtomicU64 = AtomicU64::new(0);
 static SENT: AtomicU64 = AtomicU64::new(0);
 static APPLIED: AtomicU64 = AtomicU64::new(0);
@@ -730,14 +730,14 @@ fn queue(ops: impl IntoIterator<Item = Op>) {
     OPS.lock().unwrap_or_else(|e| e.into_inner()).ops.extend(ops);
 }
 
-/// What waits for the submission about to start, in order.
+/// what waits for the submission about to start, in order.
 pub(crate) fn take() -> Vec<Op> {
     let mut q = OPS.lock().unwrap_or_else(|e| e.into_inner());
     TAKEN.store(q.queued, Relaxed);
     std::mem::take(&mut q.ops)
 }
 
-/// The record of `handle`, or the premise its use breaks: not of a
+/// the record of `handle`, or the premise its use breaks: not of a
 /// handle's shape or never handed out ([`UNKNOWN`]), released ([`STALE`]).
 fn record(m: &mut Mips, handle: u64) -> Result<&mut Record, usize> {
     record_in(&mut m.slots, handle)
@@ -772,7 +772,7 @@ fn record_in(slots: &mut [Slot], handle: u64) -> Result<&mut Record, usize> {
     slot.record.as_mut().ok_or(STALE)
 }
 
-/// Opens a change of `r` to the levels from `first` on, bringing `new`:
+/// opens a change of `r` to the levels from `first` on, bringing `new`:
 /// with the store's texture of its name if it has one (no read), else a
 /// texture of its own.
 fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
@@ -786,10 +786,10 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
         Some((hosted, hashes)) => (Some(hosted), true, hashes),
         None => {
             let h = shape.as_deref().and_then(Hosted::for_handle);
-            // Pre-create the D3D12 host texture on `morfin-mips-textures` immediately
+            // pre-create the D3D12 host texture on `morfin-mips-textures` immediately
             // while dstorage reads + detiles (5-20 ms head start) so Host::mips_send
             // does not stall on D3D12MA::CreateResource (larpcity #3092).
-            // A drop has no reads to overlap. Queue only its mandatory
+            // a drop has no reads to overlap. queue only its mandatory
             // confirmation at issue time so it never needs two queue slots.
             if new.0 < new.1 && let Some(ref hosted) = h {
                 made_ahead(hosted);
@@ -825,13 +825,13 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
     });
 }
 
-/// The levels of `r`'s description.
+/// the levels of `r`'s description.
 fn levels_of(r: &Record) -> u32 {
     crate::texevents::handle_shape(&r.key, 0).map_or(0, |s| s.layout().desc.mips)
 }
 
-/// A handle for `range`, with a host texture of its levels being filled: the
-/// change is open until [`issued`]. Never 0.
+/// a handle for `range`, with a host texture of its levels being filled: the
+/// change is open until [`issued`]. never 0.
 pub fn hand_out(range: &Range) -> u64 {
     add(if range.kind == Kind::Whole { HANDED_WHOLE } else { HANDED_IN_PLACE }, 1);
     let key = crate::resource::placed_desc_key(&range.desc);
@@ -880,14 +880,14 @@ fn insert(m: &mut Mips, record: Record) -> u64 {
     handle_of(index, slot.generation)
 }
 
-/// The record of a mip handle, or the premise its use breaks ([`record`]'s,
+/// the record of a mip handle, or the premise its use breaks ([`record`]'s,
 /// or [`OTHER_KIND`] for a loaded handle).
 fn mip_record(m: &mut Mips, handle: u64) -> Result<&mut Record, usize> {
     record(m, handle).and_then(|r| if r.loaded.is_some() { Err(OTHER_KIND) } else { Ok(r) })
 }
 
 /// `handle`'s record goes and its index is free: a handle used from now on
-/// names no record. Its registry entry leaves with it
+/// names no record. its registry entry leaves with it
 /// (`crate::texevents::handle_released`, under the handles' lock: a change
 /// that completes on a worker finds the record gone, and shows nothing at
 /// the handle again).
@@ -899,8 +899,8 @@ fn free(m: &mut Mips, handle: u64) {
         && let Some((_, _, shown)) = &r.shown
         && l.landing.is_none() && !l.readback.on_card(shown)
     {
-        // Only a release ahead of its upload or relocation needs a search.
-        // Leave a hole in the serials, never renumber an in-flight prefix.
+        // only a release ahead of its upload or relocation needs a search.
+        // leave a hole in the serials, never renumber an in-flight prefix.
         let mut q = OPS.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(i) = q.loaded.iter().position(|&(_, h, _)| h == handle) {
             q.loaded.remove(i);
@@ -910,8 +910,8 @@ fn free(m: &mut Mips, handle: u64) {
         && let Some(landing) = r.loaded.as_ref().and_then(|l| l.landing.as_ref())
         && let Some((_, _, hosted)) = &r.shown
     {
-        // Wake CPU readers and a drain even if the worker has yet to run.
-        // A worker already detiling will fail the landing check at publish.
+        // wake CPU readers and a drain even if the worker has yet to run.
+        // a worker already detiling will fail the landing check at publish.
         if let Some(job) = remove_pending(hosted, landing) {
             drop(job.claim());
         }
@@ -923,11 +923,11 @@ fn free(m: &mut Mips, handle: u64) {
     crate::texevents::handle_released(handle);
 }
 
-/// A volume growth normally copies the levels from the previous target.
-/// A refused change leaves the shown texture coarser (or absent), and any
-/// earlier queued change could still be the last one to succeed. If that
+/// a volume growth normally copies the levels from the previous target.
+/// a refused change leaves the shown texture coarser (or absent), and any
+/// earlier queued change could still be the last one to succeed. if that
 /// leaves a gap, use the whole requested suffix from the growth's own read.
-/// Detiling a partial volume is still refused. Drops bring no bytes.
+/// detiling a partial volume is still refused. drops bring no bytes.
 fn level_delta(r: &Record, first: u32) -> (u32, u32) {
     let before = r.target;
     if first < before
@@ -941,10 +941,10 @@ fn level_delta(r: &Record, first: u32) -> (u32, u32) {
     (first, before.max(first))
 }
 
-// A failed growth can leave the shown texture coarser than the target.
-// A partial first upload can lack pieces even at the expected base.
-// Only a complete, unshifted 2D read can supply extra levels here.
-// A queued predecessor can still fail while we detile. Keep the normal
+// a failed growth can leave the shown texture coarser than the target.
+// a partial first upload can lack pieces even at the expected base.
+// only a complete, unshifted 2D read can supply extra levels here.
+// a queued predecessor can still fail while we detile. keep the normal
 // delta until every replacement piece is accounted for at publication.
 fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -> (u32, u32) {
     let layout = shape.layout();
@@ -960,8 +960,8 @@ fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -
     c.new
 }
 
-// Layouts have at most 16 mip levels. Keep a mask of completed title
-// levels per slice, with up to four slices inline. A volume uses slice 0.
+// layouts have at most 16 mip levels. keep a mask of completed title
+// levels per slice, with up to four slices inline. a volume uses slice 0.
 type PieceMasks = smallvec::SmallVec<[u16; 4]>;
 
 fn mark_pieces(done: &mut PieceMasks, pieces: impl IntoIterator<Item = (u32, u32)>) {
@@ -977,7 +977,7 @@ fn mark_pieces(done: &mut PieceMasks, pieces: impl IntoIterator<Item = (u32, u32
     }
 }
 
-// The title can request a range extending past the layout. In particular,
+// the title can request a range extending past the layout. in particular,
 // an exclusive end of 16 must include the top bit without wrapping to 0.
 fn level_mask((start, end): (u32, u32)) -> u16 {
     let from = |level| u16::MAX.checked_shl(level).unwrap_or(0);
@@ -996,7 +996,7 @@ fn missing_in_range(done: &[u16], levels: (u32, u32), slices: u32) -> usize {
 }
 
 fn record_pieces(c: &mut Change, new: (u32, u32), slices: u32, pieces: Vec<(u32, u32)>) {
-    // Only a slice belonging to this layout can grow the masks or
+    // only a slice belonging to this layout can grow the masks or
     // satisfy the requested-level test at publication.
     mark_pieces(&mut c.done, pieces.into_iter().filter(|&(_, slice)| slice < slices));
     if new.1 > c.new.1 && missing_in_range(&c.done, new, slices) == 0 {
@@ -1004,10 +1004,10 @@ fn record_pieces(c: &mut Change, new: (u32, u32), slices: u32, pieces: Vec<(u32,
     }
 }
 
-/// The in-place handle's level set becomes the levels from `first` on
+/// the in-place handle's level set becomes the levels from `first` on
 /// (fewer than it holds: a growth, whose new levels' reads follow; more: a
-/// drop, with no read). The change is open until [`issued`]; the handle
-/// shows its levels as before until the change is complete. A change may be
+/// drop, with no read). the change is open until [`issued`]; the handle
+/// shows its levels as before until the change is complete. a change may be
 /// opened while an earlier one of the handle still waits for its reads: they
 /// complete in the order they were opened.
 pub fn set_levels(handle: u64, first: u32) {
@@ -1022,9 +1022,9 @@ pub fn set_levels(handle: u64, first: u32) {
     });
 }
 
-/// Whether the front end makes the storage reads of the handle's open
+/// whether the front end makes the storage reads of the handle's open
 /// change: not for one whose texture was found in the store (but with
-/// [`kept_check`], which reads it to compare). A handle not known reads, as
+/// [`kept_check`], which reads it to compare). a handle not known reads, as
 /// before ([`read_into`] counts it).
 pub fn wants_reads(handle: u64) -> bool {
     with_mips_read(|m| match m.map(|m| mip_record_ref(m, handle)) {
@@ -1033,17 +1033,17 @@ pub fn wants_reads(handle: u64) -> bool {
     })
 }
 
-/// The front end made no read of `len` bytes for a change answered from
+/// the front end made no read of `len` bytes for a change answered from
 /// the store (counted).
 pub fn not_read(len: u64) {
     add(READS_SAVED, 1);
     add(READ_BYTES_SAVED, len);
 }
 
-/// The destination of one read of the handle's open change: real memory of
+/// the destination of one read of the handle's open change: real memory of
 /// `len` bytes, for the bytes the title's memory held from `offset` (from
-/// the value of the memory field) on. The title's read is issued with this
-/// address; the bytes that land in it are this module's. Never null: for a
+/// the value of the memory field) on. the title's read is issued with this
+/// address; the bytes that land in it are this module's. never null: for a
 /// handle not known, or with no open change, the bytes are dropped when they
 /// have landed (counted, said once).
 pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
@@ -1052,7 +1052,7 @@ pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
     }
     add(READS, 1);
     add(READ_BYTES, len);
-    // Made before the handles' lock is taken: other threads wait for that.
+    // made before the handles' lock is taken: other threads wait for that.
     let memory = Memory::for_read(len as usize);
     with_mips(|m| {
         let mut check = None;
@@ -1070,7 +1070,7 @@ pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
                 }
                 let (key, kind, shifted) = (r.key, r.range.kind, r.range.shifted);
                 match r.changes.back_mut().filter(|c| !c.issued) {
-                    // A change answered from the store: read only for the
+                    // a change answered from the store: read only for the
                     // check, which the change does not wait for.
                     Some(c) if c.found => {
                         if let (true, Some(name), Some(shape), Some(hosted)) =
@@ -1115,8 +1115,8 @@ pub fn read_into(handle: u64, offset: u64, len: u64) -> *mut u8 {
     })
 }
 
-/// Every read of the handle's open change has been asked for
-/// ([`read_into`]). Publication also waits for a usable host texture. A
+/// every read of the handle's open change has been asked for
+/// ([`read_into`]). publication also waits for a usable host texture. a
 /// read-free drop may finish on the creation worker after this returns.
 pub fn issued(handle: u64) {
     let mut pending = None;
@@ -1132,20 +1132,20 @@ pub fn issued(handle: u64) {
         pending = advance_ready(&mut m.store, handle, r);
     });
     if let Some(job) = pending {
-        // An in-place drop is issued immediately, without a storage read
-        // to hide resource creation. Keep that work off the title thread.
+        // an in-place drop is issued immediately, without a storage read
+        // to hide resource creation. keep that work off the title thread.
         if job.drop_only && texture_maker().is_some_and(|maker| {
             maker.give(TextureJob::Confirm(job.clone())) == Given::Queued
         }) {
             return;
         }
-        // The bounded worker may be full or unavailable. A confirmation
+        // the bounded worker may be full or unavailable. a confirmation
         // is mandatory, unlike speculative creation.
         confirm_allocations(Some(job));
     }
 }
 
-/// Whether a read or its allocation confirmation is pending (the title's question
+/// whether a read or its allocation confirmation is pending (the title's question
 /// before it releases or drops: `tex_mip_release_ready_q`,
 /// `tex_mip_drop_ready_q` are true when this is false).
 pub fn reads_pending(handle: u64) -> bool {
@@ -1158,7 +1158,7 @@ pub fn reads_pending(handle: u64) -> bool {
     })
 }
 
-/// The handle is the title's no longer. Its texture is freed when no
+/// the handle is the title's no longer. its texture is freed when no
 /// submission in flight can read it and no slot shows it.
 pub fn release(handle: u64) {
     with_mips(|m| {
@@ -1177,7 +1177,7 @@ pub fn release(handle: u64) {
     });
 }
 
-/// The store's textures `r` uses (its found changes', the one it shows) are
+/// the store's textures `r` uses (its found changes', the one it shows) are
 /// let go: those no other user holds are kept ([`Store::release`]).
 fn let_go(store: &mut Store, r: &Record) {
     for c in r.changes.iter().filter(|c| c.found) {
@@ -1190,10 +1190,10 @@ fn let_go(store: &mut Store, r: &Record) {
     }
 }
 
-/// The title's view write for a texture whose memory field is a handle: the
+/// the title's view write for a texture whose memory field is a handle: the
 /// arguments of the console's device method 0x230 as the title's view writer
 /// built them (`resource` the texture's description, `desc` the view's, with
-/// the handle where the address was: words 10 and 11), and the slot. The
+/// the handle where the address was: words 10 and 11), and the slot. the
 /// slot is made at the next submission after the texture's copies; a handle
 /// with no texture yet, or not known, gets a null slot.
 ///
@@ -1230,7 +1230,7 @@ pub(crate) fn view_of(resource: &[u32; 14], desc: &[u32; 16], slot: u64, via_dev
                     )
                 });
             }
-            // Levels below those shown that a change still on its way
+            // levels below those shown that a change still on its way
             // brings: the title swapped them in before their reads landed.
             if let Some((shown, ..)) = r.shown
                 && first < shown
@@ -1248,19 +1248,19 @@ pub(crate) fn view_of(resource: &[u32; 14], desc: &[u32; 16], slot: u64, via_dev
 }
 
 
-/// Where a storage request's destination `[at, at + len)` lies.
+/// where a storage request's destination `[at, at + len)` lies.
 pub enum Destination {
-    /// In title memory (none of this module's).
+    /// in title memory (none of this module's).
     Title,
-    /// Inside a transient buffer ([`read_into`]): written there, in the
+    /// inside a transient buffer ([`read_into`]): written there, in the
     /// memory the hold keeps until the request has ended ([`landed`]).
     Buffer(Hold),
-    /// At a handle, or partly inside a buffer: no memory to write (counted,
+    /// at a handle, or partly inside a buffer: no memory to write (counted,
     /// said once).
     Refused,
 }
 
-/// Where the storage queue writes a request's bytes, asked when the request
+/// where the storage queue writes a request's bytes, asked when the request
 /// is enqueued and kept with it to its end (`morfin_host_hle` dstorage
 /// `enqueue_request`, `into_destination`, [`landed`]): from then on the
 /// request names the memory, so a buffer's memory is held from then on.
@@ -1282,8 +1282,8 @@ pub fn destination(at: usize, len: usize) -> Destination {
     })
 }
 
-// Live allocations are disjoint. The last one starting within or before
-// the request either contains it, crosses it, or ends before it. A zero
+// live allocations are disjoint. the last one starting within or before
+// the request either contains it, crosses it, or ends before it. a zero
 // length request still asks which allocation holds its starting address.
 fn destination_in(buffers: &BTreeMap<usize, Buffer>, at: usize, len: usize) -> Option<Destination> {
     let end = at.saturating_add(len);
@@ -1321,7 +1321,7 @@ fn destination_checks_both_edges_and_holds_only_the_containing_allocation() {
     }
 }
 
-/// An entire read completes the buffer immediately. It needs no range
+/// an entire read completes the buffer immediately. it needs no range
 /// node, even if an earlier partial read must be reported as an overlap.
 fn cover_read(landed: &mut BTreeMap<usize, usize>, covered: usize, size: usize, from: usize, to: usize) -> (usize, bool) {
     if from == 0 && to == size {
@@ -1342,11 +1342,11 @@ fn read_coverage_counts_whole_sequential_and_overlapping_requests_once() {
     assert_eq!(cover_read(&mut ranges, 96, 256, 0, 256), (160, true));
 }
 
-/// Adds `[from, to)` to `landed` (a buffer's pieces landed: disjoint ranges,
+/// adds `[from, to)` to `landed` (a buffer's pieces landed: disjoint ranges,
 /// start to end), joined with those it meets or touches: the bytes it adds
 /// to those covered, and whether it meets bytes already landed.
 fn cover(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize) -> (usize, bool) {
-    // Sequential requests usually extend the last run in place.
+    // sequential requests usually extend the last run in place.
     if let Some(mut last) = landed.last_entry()
         && *last.get() == from
     {
@@ -1367,18 +1367,18 @@ fn cover(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize) -> (usize,
     (end - start - before, twice)
 }
 
-/// A storage request into `into` ended, `ok` or failed (`morfin_host_hle`
+/// a storage request into `into` ended, `ok` or failed (`morfin_host_hle`
 /// dstorage, on the worker, before the status entry after it is written).
-/// If that lies in a transient buffer, the bytes it names are landed; the
+/// if that lies in a transient buffer, the bytes it names are landed; the
 /// buffer whose every byte has then landed is detiled here and its uploads
-/// queued, and the changes this completes are completed here. The request's
+/// queued, and the changes this completes are completed here. the request's
 /// hold on the buffer's memory goes at the end.
 pub fn landed(into: Destination, ok: bool) {
     let Destination::Buffer(hold) = into else { return };
     if hold.len == 0 {
         return;
     }
-    // The buffer, once all its bytes have landed, with what its change
+    // the buffer, once all its bytes have landed, with what its change
     // needs for the detiling (or, a read for the check, the found texture).
     enum Work {
         Change { id: u64, shape: Arc<Shape>, hosted: Arc<Hosted>, new: (u32, u32), cpu: bool, image: Image, origin: (Kind, bool) },
@@ -1387,7 +1387,7 @@ pub fn landed(into: Destination, ok: bool) {
     type Image = Option<(Option<morfin_host_formats::texture::Layout>, u32)>;
     let mut pending = None;
     let complete = with_mips(|m| {
-        // The hold keeps the memory, so no other buffer starts at its
+        // the hold keeps the memory, so no other buffer starts at its
         // address: the entry there, if any, is the hold's buffer. None: every
         // byte of it had landed before, all this request's among them.
         let start = hold.memory.at as usize;
@@ -1430,7 +1430,7 @@ pub fn landed(into: Destination, ok: bool) {
         if b.failed {
             premise(UNLANDED, || format!("a read into handle {handle:#x}'s buffer failed: its levels are not uploaded"));
         }
-        // A read for the check alone: compared whether the handle lives or
+        // a read for the check alone: compared whether the handle lives or
         // not, with no change to wait for it.
         if let Some(check) = b.check.take() {
             if b.failed {
@@ -1508,14 +1508,14 @@ pub fn landed(into: Destination, ok: bool) {
             )
         });
     }
-    // The buffer goes here, its bytes in upload memory: the map's reference
+    // the buffer goes here, its bytes in upload memory: the map's reference
     // to its memory with it, which the memory outlives while a request still
     // holds it.
     drop(b);
     let mut pending = None;
     with_mips(|m| {
         let Ok(r) = record_in(&mut m.slots, handle) else { return };
-        // Queued under the handles' lock, before a completion it allows.
+        // queued under the handles' lock, before a completion it allows.
         if let Some(upload) = d.upload {
             queue([upload]);
         }
@@ -1535,11 +1535,11 @@ pub fn landed(into: Destination, ok: bool) {
     confirm_allocations(pending);
 }
 
-/// Help the drain resolve large bursts without waiting for a single
-/// worker to create every texture. The drain visits ops front to back,
+/// help the drain resolve large bursts without waiting for a single
+/// worker to create every texture. the drain visits ops front to back,
 /// so the helpers work from the back. Hosted::texture uses a OnceLock.
-/// The drain still resolves every reference and owns the command order.
-/// Adapted from larpcity/larp#5698, including VODKA's GPU detile ops.
+/// the drain still resolves every reference and owns the command order.
+/// adapted from larpcity/larp#5698, including VODKA's GPU detile ops.
 pub(crate) fn prepare_burst(ops: &[Op]) {
     const MIN_BATCH: usize = 64;
     if ops.len() < MIN_BATCH {
@@ -1566,7 +1566,7 @@ pub(crate) fn prepare_burst(ops: &[Op]) {
         return;
     }
 
-    // One bounded queue per helper. On a small CPU, a full queue or a
+    // one bounded queue per helper. on a small CPU, a full queue or a
     // failed thread start, normal inline resolution covers the remainder.
     static HELPERS: OnceLock<Vec<Ahead<Vec<Arc<Hosted>>>>> = OnceLock::new();
     let helpers = HELPERS.get_or_init(|| {
@@ -1606,7 +1606,7 @@ enum TextureJob {
     Hold(mpsc::Receiver<()>),
 }
 
-// The hardware fixture pauses creation before issuing a drop. A single
+// the hardware fixture pauses creation before issuing a drop. a single
 // blocking job would now leave the other consumers free to confirm it.
 #[cfg(test)]
 static CREATION_HOLD: Mutex<Option<mpsc::Receiver<()>>> = Mutex::new(None);
@@ -1638,7 +1638,7 @@ fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
                 TextureJob::Hold(_) => unreachable!("hold installed by give"),
                 TextureJob::Early(hosted) => make_early(hosted),
                 TextureJob::Confirm(job) => {
-                    // Check the handle generation, change and Hosted identity
+                    // check the handle generation, change and Hosted identity
                     // before allocation. resume checks again under the write lock.
                     if with_mips_read(|m| m.is_some_and(|m| record_ref(m, job.handle).is_ok_and(|r| job.reserved(r)))) {
                         confirm_allocations(Some(job));
@@ -1649,7 +1649,7 @@ fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
     }).as_ref().map(|workers| workers.queue.as_ref())
 }
 
-/// Has `hosted`'s host texture made ahead of the drain that records its
+/// has `hosted`'s host texture made ahead of the drain that records its
 /// upload (`Host::mips_send`), on the creation pool.
 fn made_ahead(hosted: &Arc<Hosted>) {
     if hosted.made().is_some() || hosted.unmade() || !hosted.give_early() {
@@ -1669,8 +1669,8 @@ fn make_early(hosted: Arc<Hosted>) {
         hosted.early_dealt_with();
         return;
     }
-    // Reserve before sampling the undrained count. Otherwise every worker
-    // could see the same last free slot. Release only after make_early has
+    // reserve before sampling the undrained count. otherwise every worker
+    // could see the same last free slot. release only after make_early has
     // published the count, including on refusal or unwind.
     static MAKING: AtomicU64 = AtomicU64::new(0);
     struct Making;
@@ -1707,7 +1707,7 @@ enum Given {
     Stopped,
 }
 
-/// Keep the three streaming stages to two workers each on <=8C/16T hosts so
+/// keep the three streaming stages to two workers each on <=8C/16T hosts so
 /// texture/detile/event pools do not oversubscribe 8 physical cores.
 pub(crate) fn pool_workers(logical: usize) -> usize {
     if logical <= 16 { 2 } else { (logical / 6).clamp(3, 4) }
@@ -1733,7 +1733,7 @@ impl<T> WorkQueue<T> {
         }
     }
 
-    // Producers may hold the handle lock. Never wait for capacity: return
+    // producers may hold the handle lock. never wait for capacity: return
     // the job so mandatory work can run inline after that lock is released.
     fn try_push(&self, job: T) -> Result<(), (Given, T)> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1762,7 +1762,7 @@ impl<T> WorkQueue<T> {
     }
 }
 
-/// Only producers own this handle. Dropping it lets all consumers finish
+/// only producers own this handle. dropping it lets all consumers finish
 /// already accepted work and exit, even when parked on an empty queue.
 struct Workers<T> {
     queue: Arc<WorkQueue<T>>,
@@ -1955,25 +1955,25 @@ impl<T: Send + 'static> Ahead<T> {
 /// `D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT`.
 const PLACEMENT: u64 = 512;
 
-/// What a buffer's detiling made.
+/// what a buffer's detiling made.
 struct Detiled {
     upload: Option<Op>,
     gpu: Vec<Op>,
-    /// The upload memory's mapping, from the start of its buffer (the
+    /// the upload memory's mapping, from the start of its buffer (the
     /// footprints' offsets are from there): null with no upload.
     base: *const u8,
-    /// The pieces detiled, (level, slice).
+    /// the pieces detiled, (level, slice).
     done: Vec<(u32, u32)>,
-    /// A level the change brings lies partly in the buffer, or none whole.
+    /// a level the change brings lies partly in the buffer, or none whole.
     misplaced: bool,
-    /// Level 0's slices as plain images, for [`cpu_image`].
+    /// level 0's slices as plain images, for [`cpu_image`].
     cpu: Vec<(u32, Vec<u8>)>,
-    /// Asked for ([`kept_check`]): a hash of each piece detiled, (level,
+    /// asked for ([`kept_check`]): a hash of each piece detiled, (level,
     /// slice).
     hashes: Vec<((u32, u32), u64)>,
 }
 
-/// A hash of a piece detiled into upload memory at `data` (its footprint's
+/// a hash of a piece detiled into upload memory at `data` (its footprint's
 /// offset from there): the bytes of its rows, not the rows' padding.
 ///
 /// # Safety
@@ -1989,7 +1989,7 @@ unsafe fn piece_hash(data: *const u8, f: &D3D12_PLACED_SUBRESOURCE_FOOTPRINT, ro
     u64::from_le_bytes(bytes.as_bytes()[..8].try_into().expect("eight bytes"))
 }
 
-/// The console layout of the description `key` shifted to start at level
+/// the console layout of the description `key` shifted to start at level
 /// `first`, as the title shifts it (`desc_rewrite_texture_srv_mip_range`
 /// 0x144ECC6C6: the width and the height shifted right by `first`, `first`
 /// levels fewer).
@@ -2004,7 +2004,7 @@ fn shifted_layout(key: &[u32; 14], first: u32) -> Option<morfin_host_formats::te
     crate::resource::placed_layout(&k)
 }
 
-/// Where the layout puts level `level` of slice `slice` in the range's
+/// where the layout puts level `level` of slice `slice` in the range's
 /// image: `[start, end)`.
 fn place(layout: &morfin_host_formats::texture::Layout, level: u32, slice: u32) -> (u64, u64) {
     let m = &layout.mips[level as usize];
@@ -2016,14 +2016,14 @@ fn place(layout: &morfin_host_formats::texture::Layout, level: u32, slice: u32) 
     (start, start + extent)
 }
 
-/// A volume's depth slices share one subresource per mip.
+/// a volume's depth slices share one subresource per mip.
 fn subresource_grid(d: &D3D12_RESOURCE_DESC) -> (u32, u32) {
     let mips = u32::from(d.MipLevels).max(1);
     let slices = if d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D { 1 } else { u32::from(d.DepthOrArraySize).max(1) };
     (mips, slices)
 }
 
-/// The subresource of `hosted` (of `shape`) that holds title level `level`
+/// the subresource of `hosted` (of `shape`) that holds title level `level`
 /// of slice `slice`, if it holds it.
 fn subresource(shape: &Shape, hosted: &Hosted, level: u32, slice: u32) -> Option<u32> {
     let (base, held) = shape.levels();
@@ -2034,7 +2034,7 @@ fn subresource(shape: &Shape, hosted: &Hosted, level: u32, slice: u32) -> Option
     (level - base < mips && slice < slices).then_some(slice * mips + level - base)
 }
 
-/// The footprint of subresource `sub` of a texture of description `d`, its
+/// the footprint of subresource `sub` of a texture of description `d`, its
 /// rows, the bytes of a row with no padding, and its bytes.
 fn footprint(d: &D3D12_RESOURCE_DESC, sub: u32) -> Option<(D3D12_PLACED_SUBRESOURCE_FOOTPRINT, u32, u64, u64)> {
     let host = crate::host::host()?;
@@ -2059,7 +2059,7 @@ fn footprint(d: &D3D12_RESOURCE_DESC, sub: u32) -> Option<(D3D12_PLACED_SUBRESOU
 /// `layout` with the levels `pieces` names of slice `slice` placed where they
 /// lie in a buffer that holds the range's image from `offset`, `len` bytes:
 /// one slice of the buffer's size, those levels at their offsets in it (the
-/// others at 0, never detiled from it). Its detiling of a level reads the
+/// others at 0, never detiled from it). its detiling of a level reads the
 /// level's bytes where the full layout's would read them in the image.
 fn relocated(
     layout: &morfin_host_formats::texture::Layout,
@@ -2079,9 +2079,9 @@ fn relocated(
     r
 }
 
-// A CPU reader needs tight element rows (block rows for BC). Detile once
+// a CPU reader needs tight element rows (block rows for BC). detile once
 // into cached memory, then stream the same rows to the upload footprint.
-// The existing CPU image represents one plane only. Leave volumes and
+// the existing CPU image represents one plane only. leave volumes and
 // incompatible footprints to the regular detile path.
 fn cpu_mip0(
     layout: &morfin_host_formats::texture::Layout,
@@ -2120,17 +2120,17 @@ fn cpu_mip0(
 #[cfg(test)]
 mod cpu_mip_tests;
 
-/// Detiles the levels of `new` whose bytes lie whole in a buffer holding the
+/// detiles the levels of `new` whose bytes lie whole in a buffer holding the
 /// range's image from `offset` (`bytes`) into upload memory, as uploads into
-/// `hosted`, of `shape`. A buffer that holds the whole image is detiled by
+/// `hosted`, of `shape`. a buffer that holds the whole image is detiled by
 /// the layout as it is, whatever its kind (a volume's one level set, read
-/// whole). A buffer that holds a part of it is cut by the levels' places,
+/// whole). a buffer that holds a part of it is cut by the levels' places,
 /// for which the layout's slices must be the title's: one after the other,
 /// every level of a slice in it (not 3D, thick or several samples).
 ///
 /// `image`: the layout the range's bytes are in and the title level its
 /// level 0 is, where that is not the texture's own ([`Range::shifted`]).
-/// The bytes detiled are counted in `count`. With `hashes`, each piece
+/// the bytes detiled are counted in `count`. with `hashes`, each piece
 /// detiled is hashed ([`Detiled::hashes`]).
 #[allow(clippy::too_many_arguments)]
 fn detile(
@@ -2187,7 +2187,7 @@ fn detile(
         d.misplaced = true;
         return d;
     }
-    // Each piece's footprint in the upload memory, from its start.
+    // each piece's footprint in the upload memory, from its start.
     let mut parts = Vec::with_capacity(pieces.len());
     let mut total = 0u64;
     for &(level, slice) in &pieces {
@@ -2207,9 +2207,9 @@ fn detile(
     if parts.is_empty() {
         return d;
     }
-    // Loaded textures retain CPU pointers into their upload buffer. Streamed
+    // loaded textures retain CPU pointers into their upload buffer. streamed
     // changes need those pointers only for CPU reads or kept-texture hashes.
-    // Every other eligible piece is detiled by compute instead; a piece whose
+    // every other eligible piece is detiled by compute instead; a piece whose
     // GPU preparation declines (kill-switch, no pass, no scratch) stays here
     // and is detiled by the CPU as before.
     let mut cpu_parts = Vec::new();
@@ -2263,7 +2263,7 @@ fn detile(
             let part = crate::texture::Part { mip: level - shift, slice: in_layout, footprint, rows };
             if cpu && level == 0 && shift == 0 {
                 // SAFETY: the allocation above reserves n bytes at this
-                // part's offset. No other part overlaps this footprint.
+                // part's offset. no other part overlaps this footprint.
                 let upload = unsafe {
                     std::slice::from_raw_parts_mut(data.add(footprint.Offset as usize).cast(), n as usize)
                 };
@@ -2290,7 +2290,7 @@ fn detile(
             f.Offset += at;
             copies.push((sub, f));
         }
-        // Publish only after all the other levels in this slice succeeded.
+        // publish only after all the other levels in this slice succeeded.
         if let Some(image) = cpu_image {
             d.cpu.push((slice, image));
         } else if cpu && these.iter().any(|p| p.0 == 0) {
@@ -2310,7 +2310,7 @@ fn detile(
     d
 }
 
-/// The plain image of level 0 of `r` (of `shape`'s layout), once each of its
+/// the plain image of level 0 of `r` (of `shape`'s layout), once each of its
 /// slices was detiled.
 fn cpu_image_of(r: &mut Record, shape: &Shape) -> Option<CpuImage> {
     let layout = shape.layout();
@@ -2330,9 +2330,9 @@ fn cpu_image_of(r: &mut Record, shape: &Shape) -> Option<CpuImage> {
     })
 }
 
-// The drain can resolve an upload before or after its Shows operation is
-// queued. Confirm the actual resource before giving up the old store hold.
-// The normal case (already made ahead) stays inside the original lock.
+// the drain can resolve an upload before or after its Shows operation is
+// queued. confirm the actual resource before giving up the old store hold.
+// the normal case (already made ahead) stays inside the original lock.
 #[derive(Clone)]
 struct Allocation {
     handle: u64,
@@ -2360,9 +2360,9 @@ impl Allocation {
 
 fn confirm_allocations(mut pending: Option<Allocation>) {
     while let Some(job) = pending {
-        // A concurrent drain or the creation worker may already be making
-        // this texture. Never allocate or wait for it under the handle lock.
-        // Workers catch panics and continue. Release this reservation even
+        // a concurrent drain or the creation worker may already be making
+        // this texture. never allocate or wait for it under the handle lock.
+        // workers catch panics and continue. release this reservation even
         // if creation panics, or all subsequent changes would remain queued.
         let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _ = job.hosted.texture(crate::texevents::Maker::Thread);
@@ -2389,7 +2389,7 @@ fn advance_ready(store: &mut Store, handle: u64, r: &mut Record) -> Option<Alloc
     advance_until(store, handle, r, exchange, true)
 }
 
-// Device-free fixtures supply inert Hosted identities for successful copies.
+// device-free fixtures supply inert Hosted identities for successful copies.
 #[cfg(test)]
 fn advance(store: &mut Store, handle: u64, r: &mut Record) {
     advance_with(store, handle, r, exchange);
@@ -2416,11 +2416,11 @@ fn advance_until(
         let drop_only = c.new.0 == c.new.1;
         if !c.found {
             let shown = r.shown.as_ref().map(|(base, ..)| *base);
-            // A failed growth can leave the actual source coarser than the
-            // target. A delta relying on missing levels cannot replace it.
+            // a failed growth can leave the actual source coarser than the
+            // target. a delta relying on missing levels cannot replace it.
             let gap = c.shape.as_ref().is_some_and(|shape| c.new.1 < shape.layout().desc.mips)
                 && shown.is_none_or(|base| base > c.new.1);
-            // A widened recovery read can supply extra retained pieces
+            // a widened recovery read can supply extra retained pieces
             // while failing to detile any of the requested new levels.
             let requested = level_mask(c.new);
             let no_new = !drop_only && !c.done.iter().any(|bits| bits & requested != 0);
@@ -2432,7 +2432,7 @@ fn advance_until(
         if confirm && let Some(hosted) = &c.hosted
             && hosted.made().is_none() && !hosted.unmade()
         {
-            // A failed slice has already ruled this change out. Do not
+            // a failed slice has already ruled this change out. do not
             // wait for or initiate allocation on the storage thread.
             if !c.found && let Some(shape) = &c.shape {
                 let layout = shape.layout();
@@ -2445,8 +2445,8 @@ fn advance_until(
                     continue;
                 }
             }
-            // Keep reads_pending true and this FIFO head exclusively ours
-            // while the lock is released. Later changes cannot pass it.
+            // keep reads_pending true and this FIFO head exclusively ours
+            // while the lock is released. later changes cannot pass it.
             c.open = 1;
             return Some(Allocation { handle, id: c.id, hosted: hosted.clone(), drop_only });
         }
@@ -2467,12 +2467,12 @@ fn retained_levels(first: u32, end: u32, new: (u32, u32)) -> std::iter::Peekable
     (first..end).filter(move |level| !(new.0..new.1).contains(level)).peekable()
 }
 
-/// The change `c` of `handle` is complete: the levels it keeps are copied on
+/// the change `c` of `handle` is complete: the levels it keeps are copied on
 /// the card from the texture the handle shows into its own, which the
 /// handle shows from now on, and the drain makes the slots showing the
-/// handle again after those copies. Its texture enters the store if it
+/// handle again after those copies. its texture enters the store if it
 /// holds every piece of its levels; the texture shown before is let go
-/// ([`Store::release`]). A change found in the store shows its texture with
+/// ([`Store::release`]). a change found in the store shows its texture with
 /// no copy (module comment, "Kept textures": the order).
 fn complete(
     store: &mut Store,
@@ -2490,7 +2490,7 @@ fn complete(
     }
     if c.found {
         let Some(name) = c.name else { return };
-        // The texture it shows already: the change's hold is let go.
+        // the texture it shows already: the change's hold is let go.
         if r.shown.as_ref().is_some_and(|(_, _, h)| Arc::ptr_eq(h, &hosted)) {
             store.release(name, &hosted);
             return;
@@ -2516,7 +2516,7 @@ fn complete(
             )
         });
     }
-    // Whether it will hold every piece of its levels, and their hashes.
+    // whether it will hold every piece of its levels, and their hashes.
     let mut whole = missing == 0;
     let mut hashes = c.hashes;
     let mut copy = None;
@@ -2557,16 +2557,16 @@ fn complete(
             }
         }
     }
-    // The view exposes every array slice. A failed read of one slice
+    // the view exposes every array slice. a failed read of one slice
     // must not displace the complete source for later retained copies.
-    // Preserve the initial 2D fallback when only some pieces are present.
+    // preserve the initial 2D fallback when only some pieces are present.
     if (three_d || r.shown_whole) && (!whole || c.first >= layout.desc.mips) {
         return;
     }
     let mut ops = Vec::new();
     if let Some((old, subresources)) = copy {
         add(CARD_COPIES, subresources.len() as u64);
-        // Only the byte counter needs a driver query for each retained piece.
+        // only the byte counter needs a driver query for each retained piece.
         #[cfg(feature = "diagnostics")]
         {
             let bytes = subresources.iter().map(|&(_, to)| footprint(hosted.desc(), to).map_or(0, |f| f.3)).sum();
@@ -2590,7 +2590,7 @@ fn complete(
 /// `hosted` (of `shape`, from title level `first`) is `handle`'s texture
 /// from now on, after `ops`: the registry's entry and the ops under the
 /// queue's lock, so a drain takes both or neither (its making of the
-/// handle's slots finds the new entry). A texture no drain has sent waits
+/// handle's slots finds the new entry). a texture no drain has sent waits
 /// behind the handle's entry until the drain that takes these ops has
 /// sent them (`crate::texevents::handle_shows`, `handles_sent`): that drain
 /// finds it waiting, as the registry has it before the ops are queued.
@@ -2602,23 +2602,23 @@ fn exchange(handle: u64, r: &Record, first: u32, shape: Arc<Shape>, hosted: Arc<
     queued.show(handle, hosted, r.loaded.is_some());
 }
 
-/// A plain image of a texture's level ([`cpu_image`]: level 0;
+/// a plain image of a texture's level ([`cpu_image`]: level 0;
 /// [`level_image`]: the level asked for): tight rows (of blocks for a
 /// block-compressed format), slices in order.
 #[derive(Clone, Debug)]
 pub struct CpuImage {
     pub bytes: std::sync::Arc<[u8]>,
-    /// The level's width and height in texels, and its depth (a volume's)
+    /// the level's width and height in texels, and its depth (a volume's)
     /// or slices.
     pub width: u32,
     pub height: u32,
     pub depth: u32,
-    /// The bytes of one row (of blocks) in `bytes`, and the rows of a slice.
+    /// the bytes of one row (of blocks) in `bytes`, and the rows of a slice.
     pub row_bytes: u32,
     pub rows: u32,
 }
 
-/// The plain image of level 0 kept for a handle handed out with
+/// the plain image of level 0 kept for a handle handed out with
 /// [`Range::cpu_read`]; none while level 0 has not been detiled for it.
 pub fn cpu_image(handle: u64) -> Option<CpuImage> {
     with_mips_read(|m| match m.map_or(Err(UNKNOWN), |m| mip_record_ref(m, handle)) {
@@ -2631,43 +2631,43 @@ pub fn cpu_image(handle: u64) -> Option<CpuImage> {
 }
 
 // ---------------------------------------------------------------------------
-// Kept textures (module comment).
+// kept textures (module comment).
 
-/// Frames after a drop when its bytes are taken to be free space of the
+/// frames after a drop when its bytes are taken to be free space of the
 /// heaps by the allocator's own count: the slots that showed the texture keep it for up to
 /// `crate::texevents`' two frames of linger, and its memory goes when the
 /// submissions running at the drop have finished (`crate::host::retire`).
 const GOING_FRAMES: u64 = 3;
 
-/// A texture of the store.
+/// a texture of the store.
 struct Stored {
     hosted: Arc<Hosted>,
-    /// The description it is of: a name found with another is not taken.
+    /// the description it is of: a name found with another is not taken.
     key: [u32; 14],
-    /// The handles that show it and the open changes that took it; none:
+    /// the handles that show it and the open changes that took it; none:
     /// kept, at `since` in [`Store::kept`], of `bytes`.
     users: u32,
     since: u64,
     bytes: u64,
-    /// With [`kept_check`]: its pieces' hashes.
+    /// with [`kept_check`]: its pieces' hashes.
     hashes: Option<Arc<Hashes>>,
 }
 
-/// Every complete mip texture on the card by its name (module comment,
-/// "Kept textures"). Under the handles' lock.
+/// every complete mip texture on the card by its name (module comment,
+/// "Kept textures"). under the handles' lock.
 #[derive(Default)]
 struct Store {
     by_name: HashMap<Name, Stored>,
-    /// The kept side, least recently kept first: by when, the name.
+    /// the kept side, least recently kept first: by when, the name.
     kept: BTreeMap<u64, Name>,
     tick: u64,
     kept_bytes: u64,
-    /// Bytes dropped that the system may count still: submissions started
+    /// bytes dropped that the system may count still: submissions started
     /// and the frame at the drop, the bytes.
     going: VecDeque<(u64, u64, u64)>,
-    /// The frame of the last look at the card's memory ([`Store::trim`]).
+    /// the frame of the last look at the card's memory ([`Store::trim`]).
     looked: Option<u64>,
-    /// The kept-side ceiling at that look (zero without a budget).
+    /// the kept-side ceiling at that look (zero without a budget).
     limit: u64,
 }
 
@@ -2701,7 +2701,7 @@ impl Store {
         self.going.push_back((started, frame, bytes));
     }
 
-    /// The texture of `name` for a change of a handle of description `key`
+    /// the texture of `name` for a change of a handle of description `key`
     /// (texinfo `texinfo`, for the premise), now one of its users, with its
     /// hashes; none: not on the card (counted).
     fn find(&mut self, name: Name, key: &[u32; 14], texinfo: usize) -> Option<(Arc<Hosted>, Option<Arc<Hashes>>)> {
@@ -2735,7 +2735,7 @@ impl Store {
     /// `hosted`, a complete texture of `name` that a handle shows from now
     /// on, made by a change that was not found: the store's, with that
     /// handle its user, unless a texture of the name has users already (it
-    /// was read again while another was on its way: shown, not indexed). A
+    /// was read again while another was on its way: shown, not indexed). a
     /// kept one of the name is dropped for it.
     fn enter(&mut self, name: Name, key: [u32; 14], hosted: &Arc<Hosted>, hashes: Option<Arc<Hashes>>) -> bool {
         if let Some(s) = self.by_name.get(&name) {
@@ -2751,8 +2751,8 @@ impl Store {
         true
     }
 
-    /// One user of `name`'s texture `hosted` lets it go (a handle released,
-    /// another texture shown in its place, a found change discarded). With
+    /// one user of `name`'s texture `hosted` lets it go (a handle released,
+    /// another texture shown in its place, a found change discarded). with
     /// none left it is kept, if the host made it; else it leaves the store.
     fn release(&mut self, name: Name, hosted: &Arc<Hosted>) {
         let Some(s) = self.by_name.get_mut(&name).filter(|s| Arc::ptr_eq(&s.hosted, hosted)) else { return };
@@ -2772,11 +2772,11 @@ impl Store {
         self.trim();
     }
 
-    /// Drops kept textures, least recently kept first, until the host
+    /// drops kept textures, least recently kept first, until the host
     /// textures' heaps have the free space the card's budget asks for
     /// (module comment, "The limit"; the bytes dropped whose textures may
-    /// not have gone yet count as free). With no budget reported, nothing
-    /// is kept. The card is queried once a frame. The ceiling is enforced
+    /// not have gone yet count as free). with no budget reported, nothing
+    /// is kept. the card is queried once a frame. the ceiling is enforced
     /// at every keep because a frame can release tens of textures.
     fn trim(&mut self) {
         if self.kept.is_empty() {
@@ -2819,9 +2819,9 @@ impl Store {
         }
     }
 
-    /// The least recently kept texture leaves the store (counted): its
+    /// the least recently kept texture leaves the store (counted): its
     /// bytes, none with nothing kept.
-    /// The kept textures `which` picks leave the store (counted, as
+    /// the kept textures `which` picks leave the store (counted, as
     /// [`Store::drop_oldest`]'s): how many.
     /// (LarpCity PR #5691: heap compaction.)
     fn drop_where(&mut self, frame: u64, which: impl Fn(&Stored) -> bool) -> u64 {
@@ -2846,7 +2846,7 @@ impl Store {
         self.drop_named(frame, name)
     }
 
-    /// Kept texture `name`, out of [`Store::kept`] already, leaves the store
+    /// kept texture `name`, out of [`Store::kept`] already, leaves the store
     /// (counted): its bytes.
     /// (LarpCity PR #5691: heap compaction.)
     fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
@@ -2861,7 +2861,7 @@ impl Store {
     }
 }
 
-/// An explicit launch limit takes precedence over the target-based ceiling.
+/// an explicit launch limit takes precedence over the target-based ceiling.
 fn kept_limit(target: u64, cap: Option<u64>) -> u64 {
     cap.unwrap_or_else(|| (target / 24).clamp(128 << 20, 512 << 20))
 }
@@ -2877,22 +2877,22 @@ fn kept_cap() -> Option<u64> {
     })
 }
 
-/// The bytes of the kept textures (`crate::hostmem`'s line), read lock-free.
+/// the bytes of the kept textures (`crate::hostmem`'s line), read lock-free.
 pub(crate) fn kept_bytes() -> u64 {
     KEPT_BYTES.load(Relaxed)
 }
 
-/// The store's look at the card's memory once per frame (`Host::mips_send`,
+/// the store's look at the card's memory once per frame (`Host::mips_send`,
 /// larpcity #3035): avoids acquiring the global `MIPS` mutex on every split
-/// submission within the same frame. Check the pools at most once a frame,
+/// submission within the same frame. check the pools at most once a frame,
 /// and only walk their heaps under memory pressure (LarpCity PR #5691).
 ///
 /// NOTE: Do NOT call `ID3D12Device1::SetResidencyPriority` on `Hosted::made()`
-/// resources. They are placed resources (`CreatePlacedResource` inside D3D12MA
+/// resources. they are placed resources (`CreatePlacedResource` inside D3D12MA
 /// heaps), and the D3D12 spec forbids `SetResidencyPriority` on placed resources
 /// (triggers `DXGI_ERROR_INVALID_CALL` 0x887A0001 when VRAM crosses threshold).
 pub(crate) fn submission() {
-    // Also service a pending prefix before maintenance if a background
+    // also service a pending prefix before maintenance if a background
     // worker could not be started, even on a submission without uploads.
     if SENT.load(Acquire) != APPLIED.load(Relaxed) {
         try_drain_sent();
@@ -2902,8 +2902,8 @@ pub(crate) fn submission() {
 
 mod maintenance;
 
-/// Never queue the submission behind a storage worker just to trim the
-/// cache (the contention described in MrHumanRebel's VODKA #947). A split
+/// never queue the submission behind a storage worker just to trim the
+/// cache (the contention described in MrHumanRebel's VODKA #947). a split
 /// submission can retry this frame. Store::release still enforces the cap
 /// on every insertion, and taking the required upload ops is independent.
 fn try_trim(mips: &RwLock<Option<Mips>>, last: &AtomicU64, frame: u64) -> bool {
@@ -2928,13 +2928,13 @@ fn try_trim(mips: &RwLock<Option<Mips>>, last: &AtomicU64, frame: u64) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Compaction. (LarpCity PR #5691.)
+// compaction. (LarpCity PR #5691.)
 //
-// A heap of the host textures' pools goes back to the system only when it is
+// a heap of the host textures' pools goes back to the system only when it is
 // empty (`crate::texheap`), and the title's streamed textures come and go a
 // few megabytes at a time: after a while of streaming most heaps hold a few
 // textures each, and the free space between them is the card's memory held
-// for nothing. So while the pools' free space is past their slack
+// for nothing. so while the pools' free space is past their slack
 // (`crate::texheap::compaction_wanted`), the textures of the heaps that hold
 // least (at most half their size, `crate::texheap::sparse`) are moved into
 // the free space of fuller heaps, a few each frame: kept ones
@@ -2942,40 +2942,40 @@ fn try_trim(mips: &RwLock<Option<Mips>>, last: &AtomicU64, frame: u64) -> bool {
 // placed there (`crate::texheap::relocate`, never a new heap) which the
 // handles showing them show from then on, as a change's texture is (the
 // copy and the exchange are one with a change's: [`exchange`],
-// `Host::mips_send`). The texture left is retired as any texture a handle
+// `Host::mips_send`). the texture left is retired as any texture a handle
 // stops showing: the slots showing it keep it until their lists have
-// finished. A heap whose textures are all gone is the allocator's to give
+// finished. a heap whose textures are all gone is the allocator's to give
 // back.
 //
-// What is moved: a handle's shown texture once its first drain's copy is
+// what is moved: a handle's shown texture once its first drain's copy is
 // behind every list (`Hosted::settled`), with no change of the handle open (a
 // change copies from the texture shown at its completion), and every user of
 // it a handle that shows it (the store's count): an open change of another
-// handle that took it from the store would show it later. A loaded handle's
+// handle that took it from the store would show it later. a loaded handle's
 // texture is moved only while no resource object of the layer's holds it
 // (`object_asked`: the object has the texture itself) and its upload has
-// gone. Textures of several planes are left where they are.
+// gone. textures of several planes are left where they are.
 //
-// By default, submit places textures under pressure, outside the handles
+// by default, submit places textures under pressure, outside the handles
 // lock. MORFIN_COMPACT_TEXTURES=worker tests background placement under the
-// same pressure policy. Both publish on submit. 0 disables compaction,
+// same pressure policy. both publish on submit. 0 disables compaction,
 // and always forces fragmentation checks even without pressure.
 
-/// The most bytes and textures moved at one look under VRAM pressure.
+/// the most bytes and textures moved at one look under VRAM pressure.
 const COMPACT_MOST_BYTES: u64 = 32 << 20;
 const COMPACT_MOST_TEXTURES: usize = 48;
-/// Smaller preventive work slices when VRAM is healthy (under target, level 0),
+/// smaller preventive work slices when VRAM is healthy (under target, level 0),
 /// keeping per-frame copy & descriptor-remake bursts off the frame-time tail.
 const COMPACT_CALM_BYTES: u64 = 8 << 20;
 const COMPACT_CALM_TEXTURES: usize = 12;
-/// Sparse heaps per allocator page, and what a heap holds at most to be one
+/// sparse heaps per allocator page, and what a heap holds at most to be one
 /// (thousandths of its size).
 const COMPACT_HEAPS: usize = 64;
 const SPARSE_MILLI: u64 = 500;
-/// Relocations refused in a look before it ends (no room in fuller heaps).
+/// relocations refused in a look before it ends (no room in fuller heaps).
 const COMPACT_MOST_REFUSED: u32 = 4;
 
-/// Since the start: textures moved and their bytes, kept ones dropped from
+/// since the start: textures moved and their bytes, kept ones dropped from
 /// sparse heaps, moves refused.
 static COMPACTED: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
@@ -2999,7 +2999,7 @@ fn compaction_mode(value: Option<&str>) -> CompactionMode {
     }
 }
 
-/// The subresources of a texture of `desc` with one plane; none for a format
+/// the subresources of a texture of `desc` with one plane; none for a format
 /// of several planes (depth with stencil, video).
 fn single_plane_subresources(desc: &D3D12_RESOURCE_DESC) -> Option<u32> {
     use windows::Win32::Graphics::Dxgi::Common::*;
@@ -3030,8 +3030,8 @@ fn current_compaction_mode() -> CompactionMode {
     *MODE.get_or_init(|| compaction_mode(std::env::var("MORFIN_COMPACT_TEXTURES").ok().as_deref()))
 }
 
-// Same-thread supplements to texheap::sparse and texheap::relocate.
-// Read immediately after the respective synchronous call. The shim
+// same-thread supplements to texheap::sparse and texheap::relocate.
+// read immediately after the respective synchronous call. the shim
 // returns owned values only, never pointers into its heap table.
 unsafe extern "C" {
     fn morfin_d3d12ma_sparse_stats(pooled: *mut u64, taken: *mut u64, page: *mut u64, revisions: *mut u64, count: u64) -> i32;
@@ -3050,7 +3050,7 @@ struct Pressure {
 struct SparseHeaps {
     ids: Vec<u64>,
     page: usize,
-    // Indexed by candidate rank. Changes whenever a piece in that
+    // indexed by candidate rank. changes whenever a piece in that
     // candidate's pool is allocated, moved or actually returned.
     revisions: [u64; COMPACT_HEAPS],
     pressure: Pressure,
@@ -3060,7 +3060,7 @@ fn movable_pools(pooled: u64, taken: u64, block: u64, destination_free: u64, ove
     destination_free != 0 && crate::texheap::compaction_wanted(pooled, taken, block, over)
 }
 
-/// Heap statistics take allocator locks. Check pressure first and sample
+/// heap statistics take allocator locks. check pressure first and sample
 /// fragmentation without holding up streaming workers on the handles lock.
 fn sparse_heaps() -> Option<SparseHeaps> {
     let always = match current_compaction_mode() {
@@ -3076,7 +3076,7 @@ fn sparse_heaps() -> Option<SparseHeaps> {
     }
     let (mut pooled, mut taken, mut page) = (0, 0, 0);
     let mut revisions = [0; COMPACT_HEAPS];
-    // SAFETY: sparse returns at most COMPACT_HEAPS ids. The shim checks
+    // SAFETY: sparse returns at most COMPACT_HEAPS ids. the shim checks
     // its own capacity before copying one revision per returned id.
     let ok = unsafe { morfin_d3d12ma_sparse_stats(&mut pooled, &mut taken, &mut page, revisions.as_mut_ptr(), ids.len() as u64) };
     if ok == 0 || !movable_pools(pooled, taken, crate::texheap::block(), free, card_over) {
@@ -3090,7 +3090,7 @@ fn sparse_heaps() -> Option<SparseHeaps> {
     Some(SparseHeaps { ids, page: page as usize, revisions, pressure })
 }
 
-/// Arkenoz's VODKA #1008 moves the scan earlier. Only crossing the actual
+/// arkenoz's VODKA #1008 moves the scan earlier. only crossing the actual
 /// target relaxes the allocator's fragmentation requirement.
 fn compaction_pressure(figures: Option<(crate::cardmem::Figures, u64)>, always: bool) -> Option<bool> {
     match figures {
@@ -3100,18 +3100,18 @@ fn compaction_pressure(figures: Option<(crate::cardmem::Figures, u64)>, always: 
     }
 }
 
-/// The compaction since the start (the budget's line, `crate::cardmem`):
+/// the compaction since the start (the budget's line, `crate::cardmem`):
 /// textures moved, their bytes, kept textures dropped from sparse heaps,
 /// moves refused for room.
 pub(crate) fn compacted() -> [u64; 4] {
     std::array::from_fn(|i| COMPACTED[i].load(Relaxed))
 }
 
-/// Diagnostics builds with `MORFIN_KEPT_CHECK=1` (read once): a change
+/// diagnostics builds with `MORFIN_KEPT_CHECK=1` (read once): a change
 /// answered from the store is still read and detiled as before, and the
 /// hash of each piece it detiles is compared with the hash of what filled
 /// the found texture there ([`Stored::hashes`], made at its fill and
-/// carried through the card copies of the levels a change keeps). The
+/// carried through the card copies of the levels a change keeps). the
 /// found texture is the one shown all the same.
 fn kept_check() -> bool {
     #[cfg(feature = "diagnostics")]
@@ -3123,11 +3123,11 @@ fn kept_check() -> bool {
     false
 }
 
-/// How many differences [`compare`] says, each with its piece.
+/// how many differences [`compare`] says, each with its piece.
 const DIFFERENCES_SAID: u64 = 8;
 static DIFFERENCES: AtomicU64 = AtomicU64::new(0);
 
-/// The pieces a read for the check detiled (`hashes`) against what filled
+/// the pieces a read for the check detiled (`hashes`) against what filled
 /// the found texture: counted compared and different, the first few said.
 fn compare(check: &Check, handle: u64, hashes: &[((u32, u32), u64)]) {
     for &((level, slice), hash) in hashes {
@@ -3155,47 +3155,47 @@ fn compare(check: &Check, handle: u64, hashes: &[((u32, u32), u64)]) {
 }
 
 // ---------------------------------------------------------------------------
-// Loaded handles.
+// loaded handles.
 
-/// A loaded texture at its place (`tex_init_loaded_q`, replaced whole in
+/// a loaded texture at its place (`tex_init_loaded_q`, replaced whole in
 /// the front end): what [`hand_out_loaded`] takes.
 #[derive(Clone, Copy, Debug)]
 pub struct Loaded {
-    /// The title's texture object (its address: a name for the
+    /// the title's texture object (its address: a name for the
     /// diagnostics).
     pub texture: usize,
-    /// The console description as it stands when the title creates the
+    /// the console description as it stands when the title creates the
     /// texture's resource (the level count cut to what its bytes hold).
     pub desc: [u32; 14],
-    /// The texture's bytes in title memory, whole there (a resource's
+    /// the texture's bytes in title memory, whole there (a resource's
     /// chunks are read before its place), and their size.
     pub memory: usize,
     pub size: u64,
-    /// Maximum prefix the title's CPU row reader can address for this width.
+    /// maximum prefix the title's CPU row reader can address for this width.
     pub row_prefix_len: usize,
 }
 
-/// A loaded handle's own part of its record.
+/// a loaded handle's own part of its record.
 struct Loading {
-    /// The texture's memory field names the handle ([`field_names`]), and
+    /// the texture's memory field names the handle ([`field_names`]), and
     /// whether the front end has said so once (before that the handle lives
     /// whatever names it: the title is creating its resource).
     field: bool,
     told: bool,
-    /// The layer's resource objects at the handle that live
+    /// the layer's resource objects at the handle that live
     /// (`crate::resource` `at_handle`).
     objects: u32,
-    /// Original placed bytes (including padding), or a later reconstruction.
+    /// original placed bytes (including padding), or a later reconstruction.
     row_prefix: Option<Arc<[u8]>>,
-    /// Detect an object published and released during a readback.
+    /// detect an object published and released during a readback.
     row_epoch: u64,
-    /// The source visible to [`level_image`], advanced only by [`sent`].
+    /// the source visible to [`level_image`], advanced only by [`sent`].
     readback: Readback<Hosted, Unsent>,
-    /// A loaded level reader waits here until the worker publishes its upload.
+    /// a loaded level reader waits here until the worker publishes its upload.
     landing: Option<Arc<Landing>>,
 }
 
-/// Compaction changes `Record::shown` when it queues the copy. A CPU reader
+/// compaction changes `Record::shown` when it queues the copy. a CPU reader
 /// can submit its own list before that copy reaches ExecuteCommandLists, so
 /// it must hold the last submitted texture until the drain publishes the new one.
 enum Readback<T, U> {
@@ -3205,10 +3205,10 @@ enum Readback<T, U> {
 }
 
 impl<T, U> Readback<T, U> {
-    /// Detile visits each (level, slice) once. Only successful pieces reach
+    /// detile visits each (level, slice) once. only successful pieces reach
     /// `copies`, each with a distinct ID from the same grid that `plan` uses.
-    /// Keep just those IDs after submission for a short placement or a failed
-    /// slice. A complete upload needs no extra allocation or scan.
+    /// keep just those IDs after submission for a short placement or a failed
+    /// slice. a complete upload needs no extra allocation or scan.
     fn from_upload(upload: U, copies: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)], desc: &D3D12_RESOURCE_DESC) -> Self {
         if copies.is_empty() {
             return Self::Unavailable;
@@ -3219,7 +3219,7 @@ impl<T, U> Readback<T, U> {
         Self::Upload(upload, partial)
     }
 
-    /// A CPU image needs every slice of the requested level, whether its
+    /// a CPU image needs every slice of the requested level, whether its
     /// source is upload memory, the original texture or a compacted copy.
     fn for_parts(&self, parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)]) -> Result<&Self, u32> {
         if let Self::Upload(_, Some(ids)) | Self::Card(_, Some(ids)) = self
@@ -3250,7 +3250,7 @@ impl Loading {
     }
 }
 
-/// Completion of a queued detile. Readers wait without the handles' lock.
+/// completion of a queued detile. readers wait without the handles' lock.
 #[derive(Default)]
 struct Landing {
     done: Mutex<bool>,
@@ -3283,11 +3283,11 @@ impl Landing {
     }
 }
 
-/// A loaded handle's upload memory, kept until its upload is on the queue.
+/// a loaded handle's upload memory, kept until its upload is on the queue.
 struct Unsent {
-    /// Keeps the memory mapped.
+    /// keeps the memory mapped.
     _buffer: crate::texevents::UploadBuffer,
-    /// The mapping's start: the footprints' offsets are from there.
+    /// the mapping's start: the footprints' offsets are from there.
     base: *const u8,
     copies: Vec<(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)>,
 }
@@ -3298,7 +3298,7 @@ unsafe impl Send for Unsent {}
 unsafe impl Sync for Unsent {}
 
 thread_local! {
-    /// The loaded textures handed out on this thread since its last place
+    /// the loaded textures handed out on this thread since its last place
     /// ended ([`placed_pages`]): handle, memory, bytes.
     static NOTES: std::cell::RefCell<Vec<(u64, usize, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -3307,11 +3307,11 @@ fn inline_loaded_detile(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim().eq_ignore_ascii_case("inline"))
 }
 
-/// Gives a loaded texture a handle at its place. Its full level set shows at
+/// gives a loaded texture a handle at its place. its full level set shows at
 /// once; a worker detiles a snapshot and queues the upload for a later drain.
-/// At the end of the place the title's source pages may be given up, so the
-/// worker owns the snapshot. If it cannot be staged, detiling runs inline.
-/// The texture rests in shader-read and copy-source states. Never returns 0.
+/// at the end of the place the title's source pages may be given up, so the
+/// worker owns the snapshot. if it cannot be staged, detiling runs inline.
+/// the texture rests in shader-read and copy-source states. never returns 0.
 pub fn hand_out_loaded(l: &Loaded) -> u64 {
     let _zone = morfin_host_tracy::zone!("mips: a loaded texture handed out");
     add(LOADED_HANDED, 1);
@@ -3425,7 +3425,7 @@ fn insert_loaded(m: &mut Mips, r: Record, detile: Option<LoadedDetile>, upload: 
         crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone());
         return (handle, Some(job));
     } else if let Some(upload) = upload {
-        // The entry and the inline detile's ops publish together.
+        // the entry and the inline detile's ops publish together.
         let mut queued = OPS.lock().unwrap_or_else(|e| e.into_inner());
         crate::texevents::handle_shows(handle, r.key, 0, shape.clone(), hosted.clone());
         queued.ops.push(upload);
@@ -3436,7 +3436,7 @@ fn insert_loaded(m: &mut Mips, r: Record, detile: Option<LoadedDetile>, upload: 
     (handle, None)
 }
 
-/// Staged snapshots may use at most an eighth of the measured free RAM
+/// staged snapshots may use at most an eighth of the measured free RAM
 /// or commit headroom, whichever is lower, up to 256 MiB.
 const STAGED_MAX: u64 = 256 << 20;
 static STAGED: AtomicUsize = AtomicUsize::new(0);
@@ -3500,7 +3500,7 @@ pub(crate) static VIEWS_BEFORE_COPY: AtomicU64 = AtomicU64::new(0);
 pub(crate) static UNLANDED_VIEWS: AtomicU64 = AtomicU64::new(0);
 
 impl LoadedJob {
-    // Under MIPS, before the registry can expose this texture. The detile
+    // under MIPS, before the registry can expose this texture. the detile
     // owns the Arc (even while claimed), so its address cannot be reused.
     fn register(handle: u64, detile: LoadedDetile) -> Arc<Self> {
         let hosted = detile.hosted.clone();
@@ -3524,7 +3524,7 @@ impl LoadedJob {
 fn remove_pending(hosted: &Arc<Hosted>, landing: &Arc<Landing>) -> Option<Arc<LoadedJob>> {
     let mut pending = PENDING_LOADED.lock().unwrap_or_else(|e| e.into_inner());
     let key = Arc::as_ptr(hosted) as usize;
-    // A late worker must not clear a replacement job's flag or entry.
+    // a late worker must not clear a replacement job's flag or entry.
     if !Arc::ptr_eq(&pending.get(&key)?.landing, landing) {
         return None;
     }
@@ -3532,8 +3532,8 @@ fn remove_pending(hosted: &Arc<Hosted>, landing: &Arc<Landing>) -> Option<Arc<Lo
     pending.remove(&key)
 }
 
-/// A view or object can now read this texture. Deduplicate repeated views
-/// until the next drain. Publication removes the entry only after queuing.
+/// a view or object can now read this texture. deduplicate repeated views
+/// until the next drain. publication removes the entry only after queuing.
 pub(crate) fn needed(hosted: &Arc<Hosted>) {
     let job = PENDING_LOADED.lock().unwrap_or_else(|e| e.into_inner()).get(&(Arc::as_ptr(hosted) as usize)).cloned();
     let Some(job) = job else { return };
@@ -3544,7 +3544,7 @@ pub(crate) fn needed(hosted: &Arc<Hosted>) {
     }
 }
 
-/// Called just before taking OPS. Never hold a queue or cell lock while
+/// called just before taking OPS. never hold a queue or cell lock while
 /// detiling or waiting: publication needs MIPS and the upload arena may
 /// wait for another thread to finish creating it.
 pub(crate) fn land_needed() {
@@ -3554,7 +3554,7 @@ pub(crate) fn land_needed() {
     let deadline = Instant::now() + LAND_WAIT;
     let jobs = {
         let mut jobs = NEEDED.lock().unwrap_or_else(|e| e.into_inner());
-        // Views made during this drain belong to the next one, even if
+        // views made during this drain belong to the next one, even if
         // this drain times out before a worker can publish.
         for job in jobs.iter() {
             job.landing.needed.store(false, Relaxed);
@@ -3563,7 +3563,7 @@ pub(crate) fn land_needed() {
         std::mem::take(&mut *jobs)
     };
     for job in jobs {
-        // Leave unclaimed jobs on the worker queue once the budget is spent.
+        // leave unclaimed jobs on the worker queue once the budget is spent.
         if Instant::now() < deadline && let Some(detile) = job.claim() {
             run_loaded_detile(job.handle, detile);
         } else if !job.landing.wait_timeout(deadline.saturating_duration_since(Instant::now())) {
@@ -3573,7 +3573,7 @@ pub(crate) fn land_needed() {
 }
 
 fn send_loaded_detile(job: Arc<LoadedJob>) -> Result<(), Arc<LoadedJob>> {
-    // Bound small jobs as well as snapshot bytes (STAGED). A full queue
+    // bound small jobs as well as snapshot bytes (STAGED). a full queue
     // returns the original snapshot and Landing for immediate inline work.
     static WORKERS: OnceLock<Option<Workers<Arc<LoadedJob>>>> = OnceLock::new();
     let workers = WORKERS.get_or_init(|| {
@@ -3585,7 +3585,7 @@ fn send_loaded_detile(job: Arc<LoadedJob>) -> Result<(), Arc<LoadedJob>> {
     }
 }
 
-// Publication can unwind even while handling a failed detile. Always retire
+// publication can unwind even while handling a failed detile. always retire
 // this job and wake waiting readers after the last publication attempt.
 struct FinishLoaded<'a>(&'a LoadedDetile);
 
@@ -3618,7 +3618,7 @@ fn publish_loaded_detile(handle: u64, job: &LoadedDetile, upload: Option<Op>, re
     with_mips(|m| {
         if let Ok(r) = record(m, handle)
             && let Some(loading) = r.loaded.as_mut()
-            // Only the job that owns this landing may publish, even if a
+            // only the job that owns this landing may publish, even if a
             // released handle's generation has wrapped while it was queued.
             && loading.landing.as_ref().is_some_and(|landing| Arc::ptr_eq(landing, &job.landing))
         {
@@ -3636,7 +3636,7 @@ fn publish_loaded_detile(handle: u64, job: &LoadedDetile, upload: Option<Op>, re
 }
 
 fn failed_loaded(handle: u64, r: &mut Record) {
-    // No copy can initialize this allocation. Neither registry lookups nor
+    // no copy can initialize this allocation. neither registry lookups nor
     // subsequent object requests may expose the old contents of its heap.
     r.shown = None;
     crate::texevents::handle_released(handle);
@@ -3667,17 +3667,17 @@ fn loaded_detile(texture: usize, shape: &Arc<Shape>, hosted: &Arc<Hosted>, bytes
     (d.upload, readback)
 }
 
-/// Whether `handle` is a loaded handle that lives.
+/// whether `handle` is a loaded handle that lives.
 pub fn is_loaded(handle: u64) -> bool {
     with_mips_read(|m| m.is_some_and(|m| record_ref(m, handle).is_ok_and(|r| r.loaded.is_some())))
 }
 
-/// Whether the texture's memory field names loaded handle `handle`: true
+/// whether the texture's memory field names loaded handle `handle`: true
 /// when `tex_create_d3d_resource` has returned and kept it there, false
 /// when it has not (it kept 0, or took a committed way) and from the
-/// replaced `tex_release`. The handle is released when neither the field
+/// replaced `tex_release`. the handle is released when neither the field
 /// nor an object of the layer's names it any more; one that nothing names
-/// when the front end first says is counted. Idempotent; a handle of the
+/// when the front end first says is counted. idempotent; a handle of the
 /// other kind, or one not known, is left alone.
 pub fn field_names(handle: u64, names: bool) {
     with_mips(|m| {
@@ -3697,20 +3697,20 @@ pub fn field_names(handle: u64, names: bool) {
     });
 }
 
-/// The answer to an object asked for at a handle (`crate::resource`
+/// the answer to an object asked for at a handle (`crate::resource`
 /// `create_at_address`, device method 0x428).
 pub(crate) enum AtHandle {
-    /// A mip handle, or one not known: success with no object, as before.
+    /// a mip handle, or one not known: success with no object, as before.
     Mip,
-    /// A loaded handle: an object whose texture is this one, in this
+    /// a loaded handle: an object whose texture is this one, in this
     /// resting state (a host resource state).
     Loaded(ID3D12Resource, u32),
-    /// Refused (said).
+    /// refused (said).
     Refused,
 }
 
-/// An object of description `words` in initial layout `layout` (the title's
-/// barrier layout) asked for at `handle`. At a loaded handle the object
+/// an object of description `words` in initial layout `layout` (the title's
+/// barrier layout) asked for at `handle`. at a loaded handle the object
 /// names the handle from here until [`object_gone`] (also when its texture
 /// cannot be made: then it is gone here).
 pub(crate) fn object_asked(handle: u64, words: &[u32; 14], layout: u32) -> AtHandle {
@@ -3728,8 +3728,8 @@ pub(crate) fn object_asked(handle: u64, words: &[u32; 14], layout: u32) -> AtHan
             return Err(AtHandle::Mip);
         }
         let texinfo = r.range.texinfo;
-        // The description's layout word (11) names how the memory at the
-        // address is tiled. The title leaves it 0 where the place named
+        // the description's layout word (11) names how the memory at the
+        // address is tiled. the title leaves it 0 where the place named
         // one, in the place's own tracked path (`tex_create_d3d_resource`,
         // its description made with no swizzle allowed, 0x14193E066) and in
         // the promotion of a placed texture
@@ -3750,7 +3750,7 @@ pub(crate) fn object_asked(handle: u64, words: &[u32; 14], layout: u32) -> AtHan
             });
             return Err(AtHandle::Refused);
         }
-        // The layouts that write: render target, unordered access, depth
+        // the layouts that write: render target, unordered access, depth
         // write, copy and resolve destination, and the queue-specific
         // unordered access and copy destination ones.
         const WRITES: [u32; 9] = [2, 3, 4, 8, 10, 20, 23, 26, 29];
@@ -3775,11 +3775,11 @@ pub(crate) fn object_asked(handle: u64, words: &[u32; 14], layout: u32) -> AtHan
         Ok(hosted) => hosted,
         Err(answer) => return answer,
     };
-    // Made outside the handles' lock (the object names the handle already,
+    // made outside the handles' lock (the object names the handle already,
     // so it lives meanwhile).
     match hosted.texture(crate::texevents::Maker::Slot) {
         Some(texture) => {
-            // The reference acquired above pins the record. Invalidate before
+            // the reference acquired above pins the record. invalidate before
             // publishing the object, even if it starts in a read-only layout.
             with_mips(|m| {
                 if let Ok(r) = record(m, handle)
@@ -3803,8 +3803,8 @@ pub(crate) fn object_asked(handle: u64, words: &[u32; 14], layout: u32) -> AtHan
     }
 }
 
-/// The layer's object at loaded handle `handle` is gone (the title's last
-/// Release landed, or the object was refused): it names the handle no
+/// the layer's object at loaded handle `handle` is gone (the title's last
+/// release landed, or the object was refused): it names the handle no
 /// more.
 pub(crate) fn object_gone(handle: u64) {
     with_mips(|m| {
@@ -3819,19 +3819,19 @@ pub(crate) fn object_gone(handle: u64) {
     });
 }
 
-/// The title mapped the layer's object at loaded handle `handle`: it is
+/// the title mapped the layer's object at loaded handle `handle`: it is
 /// given the handle, which faults where it is used as an address.
 pub(crate) fn object_mapped(handle: u64) {
     premise(MAPPED, || format!("the resource object at loaded handle {handle:#x} was mapped: given the handle"));
 }
 
-/// A texture view (`view`) or object of the title's, of description `desc`,
-/// at `address` in the streaming arena. A resource's texture there is a
+/// a texture view (`view`) or object of the title's, of description `desc`,
+/// at `address` in the streaming arena. a resource's texture there is a
 /// loaded texture, at its handle; the title's kind-3 external allocations
 /// are in the arena too and hold textures of their own at their address
 /// (the video planes, the composed sets, the render targets made in them),
 /// which no place
-/// covers. So the premise is broken by a texture in a resource's physical
+/// covers. so the premise is broken by a texture in a resource's physical
 /// chunk: one already placed (a streamed final range,
 /// `crate::streamed::placed`), or one this thread's place is making, which
 /// is known only at its end ([`placed_arena_textures`]): the texture is
@@ -3850,7 +3850,7 @@ pub(crate) fn arena_texture(address: u64, view: bool, desc: &[u32; 14]) {
     });
 }
 
-/// At the end of a place on this thread (`crate::streamed::placed`, with
+/// at the end of a place on this thread (`crate::streamed::placed`, with
 /// the place's physical chunks): the arena textures noted on this thread
 /// since its last place that lie in one of them break the premise; the
 /// notes go, whatever they were.
@@ -3864,8 +3864,8 @@ pub(crate) fn placed_arena_textures(chunks: &[(usize, usize)]) {
     }
 }
 
-/// A texture of the title's in a resource's chunk ([`arena_texture`]).
-/// Beside the premise's count, each kind and description is said the first
+/// a texture of the title's in a resource's chunk ([`arena_texture`]).
+/// beside the premise's count, each kind and description is said the first
 /// time it is seen, so a run names what the title makes there (the first
 /// [`ARENA_SAID`] of them).
 fn in_chunk(address: u64, view: bool, desc: &[u32; 14]) {
@@ -3881,24 +3881,24 @@ fn in_chunk(address: u64, view: bool, desc: &[u32; 14]) {
     }
 }
 
-/// How many distinct textures in a resource's chunk [`in_chunk`] says.
+/// how many distinct textures in a resource's chunk [`in_chunk`] says.
 const ARENA_SAID: usize = 64;
 static ARENA_SEEN: Mutex<BTreeSet<(bool, [u32; 14])>> = Mutex::new(BTreeSet::new());
 
-/// The arena textures a thread notes at most until its next place ends:
+/// the arena textures a thread notes at most until its next place ends:
 /// the oldest go first (a thread that never places, a view writer, holds
 /// no more).
 const ARENA_NOTED: usize = 256;
 
 thread_local! {
-    /// The arena textures not in a placed chunk made on this thread since
+    /// the arena textures not in a placed chunk made on this thread since
     /// its last place ended ([`arena_texture`]): address, view, description.
     static ARENA_NOTES: std::cell::RefCell<VecDeque<(u64, bool, [u32; 14])>> =
         const { std::cell::RefCell::new(VecDeque::new()) };
 }
 
-/// Only under MIPS.write(), including before any CPU read of a loaded
-/// level. Detach the submitted prefix before dropping any D3D resources.
+/// only under MIPS.write(), including before any CPU read of a loaded
+/// level. detach the submitted prefix before dropping any D3D resources.
 fn drain_sent(m: &mut Mips) {
     let end = SENT.load(Acquire);
     let start = APPLIED.load(Relaxed);
@@ -3930,7 +3930,7 @@ fn try_drain_sent() -> bool {
     true
 }
 
-/// Publish only after ExecuteCommandLists. There is no per-submit backlog:
+/// publish only after ExecuteCommandLists. there is no per-submit backlog:
 /// the atomic prefix covers all earlier batches, and the worker needs at
 /// most one outstanding wake, including behind a raw maintenance lock.
 pub(crate) fn sent(handles: &[u64]) {
@@ -3945,7 +3945,7 @@ pub(crate) fn sent(handles: &[u64]) {
     if try_drain_sent() {
         return;
     }
-    // Publish before try_write. Clear the wake bit before draining: a
+    // publish before try_write. clear the wake bit before draining: a
     // racing publisher either joins this wake (the swap acquires its
     // prefix), or schedules another, even if the worker is still busy.
     static DRAIN: OnceLock<Option<Ahead<()>>> = OnceLock::new();
@@ -3961,21 +3961,21 @@ pub(crate) fn sent(handles: &[u64]) {
     }
 }
 
-/// A reader's plain image of title level `level` of loaded handle
-/// `handle`'s texture: tight rows (of blocks), slices in order. From its
+/// a reader's plain image of title level `level` of loaded handle
+/// `handle`'s texture: tight rows (of blocks), slices in order. from its
 /// upload memory after any deferred detile finishes and while the drain
 /// has not sent its upload; else copied into a read-back buffer by the
 /// layer's own list on the graphics queue, behind the upload, which this
-/// thread waits for (`Host::read_now`). The texture is in its resting
+/// thread waits for (`Host::read_now`). the texture is in its resting
 /// state, which a copy reads, as no list moves a texture with no object.
-/// None, with the premise said: not a live loaded handle, a texture with a
+/// none, with the premise said: not a live loaded handle, a texture with a
 /// resource object (its state is the title's lists'), a level not held.
 pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
     read_level(handle, level, false).ok()
 }
 
-/// Row reconstruction needs the failure reason for its per-handle warning.
-/// Other CPU readers only need the existing per-kind diagnostic.
+/// row reconstruction needs the failure reason for its per-handle warning.
+/// other CPU readers only need the existing per-kind diagnostic.
 fn read_level(handle: u64, level: u32, detail: bool) -> Result<CpuImage, String> {
     let _zone = morfin_host_tracy::zone!("mips: a loaded level's image");
     enum Got {
@@ -4008,7 +4008,7 @@ fn read_level(handle: u64, level: u32, detail: bool) -> Result<CpuImage, String>
         });
         match l.readback.for_parts(&plan.parts).map_err(missing)? {
             Readback::Upload(u, _) => {
-                // Each piece where the detiling put it.
+                // each piece where the detiling put it.
                 let mut at = Vec::with_capacity(plan.parts.len());
                 for &(sub, _) in &plan.parts {
                     let Some(&(_, f)) = u.copies.iter().find(|c| c.0 == sub) else {
@@ -4022,7 +4022,7 @@ fn read_level(handle: u64, level: u32, detail: bool) -> Result<CpuImage, String>
                 add(IMAGES_UPLOAD, 1);
                 Ok(Got::Image(plan.image(bytes)))
             }
-            // The replacement has identical footprints. The source is the
+            // the replacement has identical footprints. the source is the
             // one whose copy is already on the graphics queue.
             Readback::Card(source, _) => Ok(Got::Card(source.clone(), plan)),
             Readback::Unavailable => Err(unread(NOT_READ, detail, || {
@@ -4066,10 +4066,10 @@ fn read_level(handle: u64, level: u32, detail: bool) -> Result<CpuImage, String>
     Ok(plan.image(bytes))
 }
 
-/// The start of a loaded texture's memory for the linear CPU row reader.
-/// A short placement can still contain a complete row terminated early.
-/// Otherwise, if the prefix is unavailable, rebuild the requested levels
-/// with their original layout. Only successful reads are cached.
+/// the start of a loaded texture's memory for the linear CPU row reader.
+/// a short placement can still contain a complete row terminated early.
+/// otherwise, if the prefix is unavailable, rebuild the requested levels
+/// with their original layout. only successful reads are cached.
 pub fn memory_start(handle: u64, len: usize) -> Result<Arc<[u8]>, String> {
     enum Source {
         Saved(Arc<[u8]>),
@@ -4124,7 +4124,7 @@ pub fn memory_start(handle: u64, len: usize) -> Result<Arc<[u8]>, String> {
         }
     }
     let bytes: Arc<[u8]> = Arc::from(&tiled[..len]);
-    // Readback ran without the handles' lock. Never repopulate the cache
+    // readback ran without the handles' lock. never repopulate the cache
     // if an object could have changed the texture in the meantime.
     with_mips(|m| {
         let r = record(m, handle).map_err(|kind| unread(kind, true, || format!("finishing row read of handle {handle:#x}")))?;
@@ -4141,7 +4141,7 @@ pub fn memory_start(handle: u64, len: usize) -> Result<Arc<[u8]>, String> {
     })
 }
 
-/// A level's subresources, one per slice, and their footprints packed in a
+/// a level's subresources, one per slice, and their footprints packed in a
 /// read-back buffer of `total` bytes; the rows of each depth slice of a
 /// subresource and the bytes of a row with no padding; the level's size.
 struct Plan {
@@ -4167,7 +4167,7 @@ impl Plan {
     }
 }
 
-/// The [`Plan`] of title level `level` of `hosted` (of `shape`).
+/// the [`Plan`] of title level `level` of `hosted` (of `shape`).
 fn plan(shape: &Shape, hosted: &Hosted, level: u32) -> Option<Plan> {
     let host = crate::host::host()?;
     let d = hosted.desc();
@@ -4204,7 +4204,7 @@ fn plan(shape: &Shape, hosted: &Hosted, level: u32) -> Option<Plan> {
     })
 }
 
-/// The pieces `parts` (footprints from `base`) as one plain image: per
+/// the pieces `parts` (footprints from `base`) as one plain image: per
 /// piece, per depth slice, `rows` rows of `row_bytes`.
 ///
 /// # Safety
@@ -4223,11 +4223,11 @@ unsafe fn tight(base: *const u8, parts: &[(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRI
     out
 }
 
-/// At the end of a place on this thread (`crate::streamed::placed`, with
+/// at the end of a place on this thread (`crate::streamed::placed`, with
 /// the place's chunks, title addresses and bytes): the 4 KiB pages of the
 /// streaming arena that lie wholly inside the ranges of the loaded
 /// textures handed out on this thread since its last place, ranges that
-/// touch taken as one, sorted and apart. A range is taken only while its
+/// touch taken as one, sorted and apart. a range is taken only while its
 /// handle lives and when it lies inside one of the chunks and the arena;
 /// the thread's notes go here whatever they were.
 pub(crate) fn placed_pages(chunks: &[(usize, usize)]) -> Vec<(usize, usize)> {
@@ -4276,11 +4276,11 @@ pub(crate) fn placed_pages(chunks: &[(usize, usize)]) -> Vec<(usize, usize)> {
     pages
 }
 
-/// Bytes of loaded textures' pages given up since the start ([`given_up`]),
+/// bytes of loaded textures' pages given up since the start ([`given_up`]),
 /// in every build.
 static GIVEN_UP: AtomicU64 = AtomicU64::new(0);
 
-/// The pages [`placed_pages`] gave were given up to the system: `discarded`
+/// the pages [`placed_pages`] gave were given up to the system: `discarded`
 /// bytes by `DiscardVirtualMemory`, `reset` by `MEM_RESET`, `refused` by
 /// neither (said once).
 pub(crate) fn given_up(discarded: u64, reset: u64, refused: u64) {
@@ -4297,7 +4297,7 @@ pub(crate) fn given_up_bytes() -> u64 {
     GIVEN_UP.load(Relaxed)
 }
 
-/// The premises ([`premise`]): a handle not known (not of a handle's
+/// the premises ([`premise`]): a handle not known (not of a handle's
 /// shape, or never handed out); used after its release; a view or object
 /// of another description than the handle's; bytes landing past a
 /// buffer, at a handle, or twice in a buffer (requests that overlap); a
@@ -4352,10 +4352,10 @@ const PREMISE_NAMES: [&str; PREMISES] = [
     "a piece of a found texture detiled again differs from what filled it (MORFIN_KEPT_CHECK; expected 0)",
     "no budget reported for the card's memory (nothing is kept)",
 ];
-/// Since the start, in every build.
+/// since the start, in every build.
 static WRONG: [AtomicU64; PREMISES] = [const { AtomicU64::new(0) }; PREMISES];
 
-/// A premise of the design found wrong: counted, said once per kind (with
+/// a premise of the design found wrong: counted, said once per kind (with
 /// `what`), in every build.
 fn premise(kind: usize, what: impl FnOnce() -> String) {
     if WRONG[kind].fetch_add(1, Relaxed) == 0 {
@@ -4367,7 +4367,7 @@ fn premise(kind: usize, what: impl FnOnce() -> String) {
     }
 }
 
-/// Always count and report the premise. Format repeated failures only
+/// always count and report the premise. format repeated failures only
 /// when the caller needs the reason for a specific handle.
 fn unread(kind: usize, detail: bool, what: impl FnOnce() -> String) -> String {
     if !detail {
@@ -4380,7 +4380,7 @@ fn unread(kind: usize, detail: bool, what: impl FnOnce() -> String) -> String {
     whole
 }
 
-// Per-frame counts (diagnostics builds).
+// per-frame counts (diagnostics builds).
 const HANDED_WHOLE: usize = 0;
 const HANDED_IN_PLACE: usize = 1;
 const GROWN: usize = 2;
@@ -4449,12 +4449,12 @@ fn add(i: usize, n: u64) {
     let _ = (i, n, &FRAME);
 }
 
-/// The drain made `n` slots showing a handle again (`Host::texture_send`).
+/// the drain made `n` slots showing a handle again (`Host::texture_send`).
 pub(crate) fn remade(n: u64) {
     add(SLOTS_REMADE, n);
 }
 
-/// The periodic line, beside the allocator's (`crate::host`): in a
+/// the periodic line, beside the allocator's (`crate::host`): in a
 /// diagnostics build the handles' counts per frame; in every build, views
 /// before a copy, unlanded views and worker timeouts since the last line, and the
 /// premises found wrong since the start, when one of the counts moved since
@@ -4581,7 +4581,7 @@ pub(crate) fn line(frames: f64) {
     }
     #[cfg(not(feature = "diagnostics"))]
     let _ = frames;
-    // Said when a count moved since the line last said them: the counts
+    // said when a count moved since the line last said them: the counts
     // only rise, so their sum tells.
     static SAID: AtomicU64 = AtomicU64::new(0);
     let wrong: [u64; PREMISES] = std::array::from_fn(|i| WRONG[i].load(Relaxed));
@@ -4614,11 +4614,11 @@ mod volume_tests;
 mod loaded_tests {
     use super::*;
 
-    // These tests exercise the actual drain and its shared OPS queue.
+    // these tests exercise the actual drain and its shared OPS queue.
     static SERIAL: Mutex<()> = Mutex::new(());
     const KEY: [u32; 14] = [3, 0, 0, 0, 64, 0, 64, 0x10001, 28, 1, 0, 1, 0, 0];
 
-    // An inert, immortal COM buffer. Only AddRef and Release are used: no
+    // an inert, immortal COM buffer. only AddRef and Release are used: no
     // device, driver, allocator or GPU is involved in testing Op::Upload.
     fn buffer() -> crate::texevents::UploadBuffer {
         crate::texevents::UploadBuffer::Dedicated(test_resource())
@@ -4661,7 +4661,7 @@ mod loaded_tests {
             GetHeapProperties: unused!(HRESULT, *mut D3D12_HEAP_PROPERTIES, *mut D3D12_HEAP_FLAGS),
         };
         // SAFETY: BUFFER is a static interface pointer with the full resource
-        // vtable. Its reference methods never mutate or deallocate it.
+        // vtable. its reference methods never mutate or deallocate it.
         unsafe { ID3D12Resource::from_raw((&raw const BUFFER).cast_mut().cast()) }
     }
 
@@ -4685,7 +4685,7 @@ mod loaded_tests {
         View::Placed(false, KEY, desc)
     }
 
-    // Hold the worker's queue reference here until the test lets it run.
+    // hold the worker's queue reference here until the test lets it run.
     fn pending(detile: fn(&LoadedDetile) -> Option<Op>) -> (Arc<LoadedJob>, Arc<Hosted>) {
         let (mut r, shape, hosted) = fixture();
         let landing = Arc::new(Landing::default());
@@ -4737,7 +4737,7 @@ mod loaded_tests {
         let mut guard = MIPS.write().unwrap();
         let m = guard.as_mut().unwrap();
         let before = APPLIED.load(Relaxed);
-        // Queue the next exchange before the first prelude finishes. Even
+        // queue the next exchange before the first prelude finishes. even
         // a changed shown must not publish any part of the next prefix.
         record(m, handle).unwrap().shown.as_mut().unwrap().2 = next.clone();
         OPS.lock().unwrap().show(handle, next.clone(), true);
@@ -4746,7 +4746,7 @@ mod loaded_tests {
             sent(&[handle]);
             done.send(()).unwrap();
         });
-        // The timeout is a deadlock guard. Success requires completion
+        // the timeout is a deadlock guard. success requires completion
         // while this thread still owns the lock, independent of scheduling.
         let result = returned.recv_timeout(std::time::Duration::from_secs(5));
         if result.is_err() {
@@ -4827,7 +4827,7 @@ mod loaded_tests {
                     returned.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
                     drop(guard);
                 }
-                // No further submit or with_mips call to rescue a lost wake.
+                // no further submit or with_mips call to rescue a lost wake.
                 let deadline = Instant::now() + std::time::Duration::from_secs(5);
                 while APPLIED.load(Relaxed) != target && Instant::now() < deadline {
                     std::thread::yield_now();
@@ -4905,7 +4905,7 @@ mod loaded_tests {
         }
         let before = LAND_TIMEOUTS.load(Relaxed);
         land_needed();
-        // Inspect actual waits instead of imposing a wall-clock upper bound
+        // inspect actual waits instead of imposing a wall-clock upper bound
         // on the test thread, which may itself have been descheduled.
         assert!(first.landing.waited.load(Relaxed));
         assert!(!second.landing.waited.load(Relaxed));
@@ -5020,7 +5020,7 @@ mod row_tests {
             samples: 1,
             swizzle: Swizzle::LINEAR,
         }).unwrap();
-        // Linear levels are placed smallest first. End exactly before mip 0.
+        // linear levels are placed smallest first. end exactly before mip 0.
         let placed = place(&layout, 0, 0).0;
         assert_eq!(place(&layout, 1, 0), (0, placed));
         let desc = D3D12_RESOURCE_DESC {
@@ -5070,7 +5070,7 @@ mod row_tests {
         let mut readback = Readback::from_upload((), &[piece(0)], &D3D12_RESOURCE_DESC::default());
         assert!(!readback.on_card(&old));
         readback.submitted(&old);
-        // The handle now shows the replacement but the coalesced list is pending.
+        // the handle now shows the replacement but the coalesced list is pending.
         assert!(!readback.on_card(&replacement));
         let Readback::Card(source, None) = &readback else { panic!("lost the original texture") };
         let reader = source.clone();
@@ -5100,7 +5100,7 @@ mod row_tests {
         });
         field_names(handle, true);
         let held = memory_start(handle, bytes.len()).unwrap();
-        // Simulate publication without requiring a D3D device.
+        // simulate publication without requiring a D3D device.
         with_mips(|m| {
             let l = record(m, handle).unwrap().loaded.as_mut().unwrap();
             l.objects += 1;
@@ -5232,13 +5232,13 @@ mod read_pool_tests {
         assert!(pool.give(3, 32 << 10, 0x1000));
         assert!(pool.give(3, 32 << 10, 0x2000));
         assert_eq!(pool.bytes, 64 << 10);
-        // Another class has none.
+        // another class has none.
         assert_eq!(pool.take(4, 64 << 10), None);
         assert_eq!(pool.take(3, 32 << 10), Some(0x2000));
         assert_eq!(pool.take(3, 32 << 10), Some(0x1000));
         assert_eq!(pool.take(3, 32 << 10), None);
         assert_eq!(pool.bytes, 0);
-        // Past the cap, the caller frees the block.
+        // past the cap, the caller frees the block.
         let big = POOL_BYTES / 2;
         assert!(pool.give(15, big, 0x10_0000));
         assert!(pool.give(15, big, 0x20_0000));
@@ -5246,7 +5246,7 @@ mod read_pool_tests {
         assert_eq!(pool.bytes, POOL_BYTES);
     }
 
-    /// A buffer's bytes outlive the map's reference while a request holds
+    /// a buffer's bytes outlive the map's reference while a request holds
     /// them, and go back to the pool only with the last.
     #[test]
     fn a_pooled_block_goes_back_with_its_last_reference() {
@@ -5257,7 +5257,7 @@ mod read_pool_tests {
         // SAFETY: the held reference keeps the block; it is ours to write.
         unsafe { std::ptr::write_bytes(held.at, 0x5A, held.len) };
         drop(held);
-        // A second buffer of the class works whether it reuses the block or not.
+        // a second buffer of the class works whether it reuses the block or not.
         let next = super::Memory::for_read(9_000);
         // SAFETY: as above.
         unsafe { std::ptr::write_bytes(next.at, 0, next.len) };

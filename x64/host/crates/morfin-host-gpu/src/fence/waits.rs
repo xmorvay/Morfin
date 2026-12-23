@@ -1,18 +1,18 @@
-//! CPU elapsed time of completed waits. Threads can overlap and a wait can
-//! span several presents. Only the present following completion collects it.
+//! CPU elapsed time of completed waits. threads can overlap and a wait can
+//! span several presents. only the present following completion collects it.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-/// Called during hook setup so waiters only read the cached switch.
+/// called during hook setup so waiters only read the cached switch.
 pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var("MORFIN_LOG_FENCE_WAITS").as_deref() == Ok("1"))
 }
 
-// Keep count and elapsed microseconds in one swap so a racing present
-// cannot split a sample. Saturate each half independently.
+// keep count and elapsed microseconds in one swap so a racing present
+// cannot split a sample. saturate each half independently.
 #[derive(Default)]
 struct Total(AtomicU64);
 
@@ -34,7 +34,7 @@ impl Total {
 static TITLE: Total = Total(AtomicU64::new(0));
 static NULL_EVENT: Total = Total(AtomicU64::new(0));
 
-/// Start after the last spin. Finish before logging or calling the original.
+/// start after the last spin. finish before logging or calling the original.
 pub fn start_title() -> impl FnOnce() {
     let start = enabled().then(Instant::now);
     move || {
@@ -57,7 +57,7 @@ impl NullEvent {
         }
     }
 
-    // Settlement may already have satisfied the predicate. Start only on
+    // settlement may already have satisfied the predicate. start only on
     // the first real wait, retaining the timestamp across spurious wakes.
     pub(super) fn observe(&mut self, pending: bool) {
         if pending && self.enabled {
