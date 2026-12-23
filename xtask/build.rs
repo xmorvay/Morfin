@@ -7,7 +7,7 @@ fn main() {
     }
     println!("cargo:rerun-if-env-changed=MORFIN_BUNDLE_ZIP");
     let Some(file) = env::var_os("MORFIN_BUNDLE_ZIP") else {
-        // unit tests can use small in-memory archives on a clean checkout.
+        // unit tests can use small in-memory archives on a clean checkout
         return;
     };
     let zip = fs::canonicalize(file).expect("Windows release ZIP");
