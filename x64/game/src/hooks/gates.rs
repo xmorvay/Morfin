@@ -8,7 +8,7 @@ pub struct GateStore {
     /// the address. it leaves the address in rax and the value in rcx, and a
     /// detour runs the original first and tells what it left. the two
     /// displacements, at 3 and 15, aim at `pointer` and `counter`.
-    /// `0x44b6b0`: leaves the cell address in rax and the value in rcx; displacements at 3 and 15.
+    /// `0x44b6b0`: leaves the cell address in rax and the value in rcx; displacements at 3 and 15
     pub store: Function,
     /// the init's run from `0x2479321`: it loads the counter at `counter`,
     /// zeroes r8 and esi, and stores the value through rax (`mov [rax], rcx`
@@ -20,7 +20,7 @@ pub struct GateStore {
     /// and the instruction after it, so the patch point follows from the
     /// bytes compared. no branch in the enclosing function lands in
     /// `0x2479330..0x2479337`.
-    /// patch point `0x2479330` (`lea rcx, [rip + ..]`, 7 bytes, displacement at 3) after the store at `0x247932d`.
+    /// patch point `0x2479330` (`lea rcx, [rip + ..]`, 7 bytes, displacement at 3) after the store at `0x247932d`
     pub init: Function,
     pub pointer: usize,
     pub counter: usize,
