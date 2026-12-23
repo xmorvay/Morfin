@@ -7126,7 +7126,7 @@ impl State {
     /// False if the draw or dispatch must not run: a root SRV it reads
     /// could not be given a view.
     pub(crate) fn bind(&mut self, list: &HostList, p: &HostPipeline, compute: bool) -> bool {
-        let _zone = larp_tracy::zone_fine!("draw: bind (pipeline, roots, tables)");
+        let _zone = morfin_host_tracy::zone_fine!("draw: bind (pipeline, roots, tables)");
         // The pass that gave a depth plane what shaders wrote to its twin
         // (`HostList::twin_out`) left the list with state of its own.
         if list.pass_state_left() {
@@ -8153,7 +8153,7 @@ impl State {
     /// copy. A list refreshes them where it first runs such a shader;
     /// title writes recorded later in the same list are not seen.
     fn heap_buffers(&mut self, list: &HostList) -> Option<u64> {
-        let _zone = larp_tracy::zone_fine!("draw: heap buffer views pass");
+        let _zone = morfin_host_tracy::zone_fine!("draw: heap buffer views pass");
         let heap = self
             .heaps
             .iter()

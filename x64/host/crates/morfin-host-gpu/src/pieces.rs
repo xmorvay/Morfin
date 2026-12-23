@@ -911,7 +911,7 @@ pub fn make(object: usize, vtable: usize, system: usize, len: usize, bind: u16) 
         }
         return None;
     }
-    let _zone = larp_tracy::zone!("pieces: made");
+    let _zone = morfin_host_tracy::zone!("pieces: made");
     #[cfg(feature = "diagnostics")]
     let began = std::time::Instant::now();
     let kind = kind_of(vtable);

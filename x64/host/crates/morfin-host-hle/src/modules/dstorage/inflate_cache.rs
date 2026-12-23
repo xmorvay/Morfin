@@ -109,7 +109,7 @@ fn allocate_output(
 }
 
 fn inflate_uninit(source: &[u8], data: &mut Vec<u8>, size: usize) -> Result<(), HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: inflate");
+    let _zone = morfin_host_tracy::zone!("dstorage: inflate");
     super::stats::timed(super::Phase::Inflate, || {
         debug_assert!(data.is_empty());
         if super::use_libdeflate()

@@ -240,14 +240,14 @@ pub(super) fn label_now() -> String {
 }
 
 /// A creation of this thread, listed in [`CALLS`] until dropped.
-struct Call(u32, u64, #[allow(dead_code)] larp_tracy::Zone);
+struct Call(u32, u64, #[allow(dead_code)] morfin_host_tracy::Zone);
 
 fn call(what: &'static str, name: &str) -> Call {
     let (thread, since) = (crate::host::thread_id(), crate::host::now_us());
     let label = LABEL.with(|l| l.borrow().clone());
-    let zone = larp_tracy::Zone::at(match what {
-        "load" => larp_tracy::location!("pipeline: load"),
-        _ => larp_tracy::location!("pipeline: create"),
+    let zone = morfin_host_tracy::Zone::at(match what {
+        "load" => morfin_host_tracy::location!("pipeline: load"),
+        _ => morfin_host_tracy::location!("pipeline: create"),
     });
     zone.text(format_args!("{label}"));
     CALLS
@@ -559,7 +559,7 @@ fn read(name: &str) -> Found {
         return Found::Blob(blob.clone(), BlobSource::Queued);
     }
     let Some(dir) = entries() else { return Found::Absent };
-    let _zone = larp_tracy::zone!("pipeline blob: read");
+    let _zone = morfin_host_tracy::zone!("pipeline blob: read");
     let began = Instant::now();
     let bytes = std::fs::read(path_of(dir, name));
     let found = match bytes {
@@ -821,7 +821,7 @@ pub(super) fn pipeline(
         return Ok(pso);
     }
     let asked = Instant::now();
-    let getting = larp_tracy::zone!("pipeline blob: get from the host");
+    let getting = morfin_host_tracy::zone!("pipeline blob: get from the host");
     // SAFETY: a live pipeline; the blob is copied out before it is let go.
     let blob = unsafe { pso.GetCachedBlob() }.map(|blob| {
         // SAFETY: the blob's own bytes, alive until it is released.
@@ -1120,7 +1120,7 @@ fn send(job: Job) -> bool {
 
 /// Writes to a unique temporary path beside the entry, then renames it when whole.
 fn write(dir: &Path, index: &DiskIndex, name: &str, blob: &[u8], replace: bool) {
-    let _zone = larp_tracy::zone!("pipeline blob: write");
+    let _zone = morfin_host_tracy::zone!("pipeline blob: write");
     let path = path_of(dir, name);
     let key = parse_hex(name);
     if !replace && std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() > HEADER as u64) {

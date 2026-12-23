@@ -162,9 +162,9 @@ pub use titleviews::title_memory_view;
 /// timed with our own memory-map calls in diagnostics builds.
 pub fn mapping_call<T>(unmap: bool, f: impl FnOnce() -> T) -> T {
     let _zone = if unmap {
-        larp_tracy::zone!("title memory: unmap a view")
+        morfin_host_tracy::zone!("title memory: unmap a view")
     } else {
-        larp_tracy::zone!("title memory: map a view")
+        morfin_host_tracy::zone!("title memory: map a view")
     };
     vmcalls::timed(f, |_| if unmap { vmcalls::Vm::Unmap } else { vmcalls::Vm::Map })
 }
@@ -181,7 +181,7 @@ pub enum MappingCall {
 /// whether it did what it was asked (a split that failed is counted apart).
 pub fn mapping_call_of<T>(kind: MappingCall, f: impl FnOnce() -> T, ok: impl FnOnce(&T) -> bool) -> T {
     let _zone = match kind {
-        MappingCall::Split => larp_tracy::zone!("title memory: split a placeholder"),
+        MappingCall::Split => morfin_host_tracy::zone!("title memory: split a placeholder"),
     };
     vmcalls::timed(f, |r| match kind {
         MappingCall::Split if ok(r) => vmcalls::Vm::Split,

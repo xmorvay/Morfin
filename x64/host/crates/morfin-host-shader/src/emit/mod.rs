@@ -640,7 +640,7 @@ pub fn translate(container: &[u8]) -> Result<HostShader, ShaderError> {
 /// [`translate`] with the forms of the host's wave size (or those [`lower::with_forced_wave32`]
 /// asks for).
 fn translate_for_host(container: &[u8]) -> Result<HostShader, ShaderError> {
-    let _zone = larp_tracy::zone!("shader: translate");
+    let _zone = morfin_host_tracy::zone!("shader: translate");
     let c = Container::parse(container)?;
     let mut native = translated_program(&c)?;
     // The PostFX effects [`with_postfx_strips`] leaves out, in the console code before anything
@@ -1137,7 +1137,7 @@ pub fn emit(
     io: &io::Io,
     res: &resource::Resources,
 ) -> Result<HostShader, ShaderError> {
-    let _zone = larp_tracy::zone!("shader: emit");
+    let _zone = morfin_host_tracy::zone!("shader: emit");
     // `LARP_INTERP_HIGH_HALF` (report or 1): the program's f16 interpolations counted once.
     if interphigh::interp_high_half() != interphigh::InterpHigh::Off {
         interphigh::scan(by_hash::hash(c), native.stage, p);

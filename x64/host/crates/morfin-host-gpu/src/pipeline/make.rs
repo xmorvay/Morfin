@@ -1173,7 +1173,7 @@ static SHORT: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 /// workers. (The budgeted waits leave compute to the workers: a compile
 /// can take many seconds, and those waits can end.)
 fn wait_for(p: &Arc<Pending>, frame: u64) {
-    let _zone = larp_tracy::zone!("pipeline: wait until made");
+    let _zone = morfin_host_tracy::zone!("pipeline: wait until made");
     feeder();
     if IN_WAIT.fetch_add(1, Ordering::Relaxed) == 0 {
         let mut episode = EPISODE.lock().unwrap_or_else(|e| e.into_inner());
@@ -1566,7 +1566,7 @@ const LASTING_FRAME: Duration = Duration::from_secs(4);
 /// pipeline is waited for, not made here: one can take a driver many
 /// seconds, and a wait can end.
 fn wait_lasting(p: &Arc<Pending>, frame: u64) {
-    let _zone = larp_tracy::zone!("pipeline: wait past the frame's budget");
+    let _zone = morfin_host_tracy::zone!("pipeline: wait past the frame's budget");
     /// The frame `frame_spent` is of; what was taken of it; what is
     /// banked ([`LASTING_BANK`]) and when that was last counted.
     struct Spent {
@@ -2600,7 +2600,7 @@ static CREATED: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 /// waiting in every frame in which pipelines were being made (several runs:
 /// "2504 ms waiting for pipelines" in each such frame).
 fn wait(p: &Pending, frame: u64) {
-    let _zone = larp_tracy::zone!("pipeline: wait in the frame's budget");
+    let _zone = morfin_host_tracy::zone!("pipeline: wait in the frame's budget");
     // The frame the budget belongs to, and what was waited of it (or is
     // taken by a thread waiting now).
     static SPENT: Mutex<(u64, Duration)> = Mutex::new((u64::MAX, Duration::ZERO));

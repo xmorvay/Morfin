@@ -782,7 +782,7 @@ fn guide_transitions(
 /// dispatch stands, and its camera is read.
 pub(crate) fn dispatched(list: &HostList, title_list: This, d: &Dispatched) {
     let Some(epoch) = capture_epoch() else { return };
-    let _zone = larp_tracy::zone!("frame generation: copy the frame's inputs");
+    let _zone = morfin_host_tracy::zone!("frame generation: copy the frame's inputs");
     let (Some(depth), Some(vectors)) = (crate::resource::host_copy(d.depth), crate::resource::host_copy(d.vectors)) else {
         missed_upscale_for(epoch, Some(title_list));
         return;
@@ -1616,7 +1616,7 @@ impl Presenting {
         if let Some(panel) = panel {
             self.retire(Box::new(panel.submitted()));
         }
-        let _zone = larp_tracy::zone!("frame generation: swap chain Present");
+        let _zone = morfin_host_tracy::zone!("frame generation: swap chain Present");
         let (sync_interval, flags) = crate::host::present_params();
         let reflex_frame = reflex_present_frame(mark_reflex, crate::reflex::presenting_frame());
         crate::reflex::present_call_begin(reflex_frame);
@@ -1746,7 +1746,7 @@ impl Presenting {
 
 /// Makes FSR's context for `made`.
 fn make_feature(made: Made) -> Option<Feature> {
-    let _zone = larp_tracy::zone!("frame generation: make the feature");
+    let _zone = morfin_host_tracy::zone!("frame generation: make the feature");
     let (picture, render) = (made.picture, made.render);
     // (What the context takes of the card is in no pool of the account:
     // the system's figures around its making say it.)
@@ -1997,7 +1997,7 @@ pub(crate) fn present(
     }
     let mut presenting = held(&PRESENTING);
     tracing::trace!(?arrival, acquired = ?Instant::now(), "FSR title presenter lock");
-    let _zone = larp_tracy::zone!("frame generation: present");
+    let _zone = morfin_host_tracy::zone!("frame generation: present");
     let each = switch(&mut presenting, host, swap_chain, (window, format), target);
     if each == 0 {
         return false;
@@ -2392,7 +2392,7 @@ fn streamline_frame(
     plain: bool,
     count: u32,
 ) -> bool {
-    let _zone = larp_tracy::zone!("frame generation: Streamline's inputs");
+    let _zone = morfin_host_tracy::zone!("frame generation: Streamline's inputs");
     if running() != Some(Generator::Dlss) {
         invalidate_inputs(true);
     }
@@ -2853,7 +2853,7 @@ fn pacer(host: &'static Host) {
                     if let Some(p) = presenting.as_mut()
                         && p.waiting.is_some()
                     {
-                        let _zone = larp_tracy::zone!("frame generation: show a waiting picture");
+                        let _zone = morfin_host_tracy::zone!("frame generation: show a waiting picture");
                         p.reap();
                         p.waiting = None;
                         tracing::trace!(due = ?at, late_us = (now - at).as_micros() as u64, "FSR worker kept picture");

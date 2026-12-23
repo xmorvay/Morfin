@@ -1108,7 +1108,7 @@ impl State {
     /// Only called for uncommitted pages, including the tail of a growing block.
     fn commit(&self, page: u32, pages: u32) -> bool {
         use windows_sys::Win32::System::Memory::{MEM_COMMIT, PAGE_READWRITE, VirtualAlloc};
-        let _zone = larp_tracy::zone_fine!("streamed: arena pages committed");
+        let _zone = morfin_host_tracy::zone_fine!("streamed: arena pages committed");
         let started = std::time::Instant::now();
         let (at, len) = (self.address(page), pages as usize * PAGE);
         // SAFETY: inside the arena's reservation, which is ours.
@@ -1134,7 +1134,7 @@ impl State {
         if tests::FAIL_DECOMMIT.swap(false, Relaxed) {
             return false;
         }
-        let _zone = larp_tracy::zone_fine!("streamed: arena pages decommitted");
+        let _zone = morfin_host_tracy::zone_fine!("streamed: arena pages decommitted");
         let started = std::time::Instant::now();
         let (at, len) = (base + page as usize * PAGE, pages as usize * PAGE);
         // SAFETY: pages of the arena's reservation that nothing is handed

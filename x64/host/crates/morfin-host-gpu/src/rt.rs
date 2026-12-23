@@ -267,7 +267,7 @@ fn options5_failure_is_distinct_from_an_insufficient_tier() {
 }
 
 fn make_ready() -> Option<Ready> {
-    let _zone = larp_tracy::zone!("ray tracing: set-up");
+    let _zone = morfin_host_tracy::zone!("ray tracing: set-up");
     let host = host()?;
     let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS5::default();
     // SAFETY: a plain query into a struct of its size.
@@ -5643,7 +5643,7 @@ fn publish_builds(accepted: &mut Vec<AcceptedBuild<'_>>, into: &mut PublishedInt
 fn record_jobs(
     ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool, inputs: &[&ID3D12Resource],
 ) -> bool {
-    let _zone = larp_tracy::zone!("ray tracing: host structure builds recorded");
+    let _zone = morfin_host_tracy::zone!("ray tracing: host structure builds recorded");
     let Ok(l4) = l.list.cast::<ID3D12GraphicsCommandList4>() else { return false };
     if ready.rt_host.compact_prebuilt_rt && !rehydrate && jobs.iter().any(|j| j.top) {
         compact_prebuilt(l, &l4);

@@ -556,7 +556,7 @@ pub(crate) fn ask_ahead(ranges: &[(usize, usize)]) {
     if kept() {
         return;
     }
-    let _zone = larp_tracy::zone!("write watch: ask ahead");
+    let _zone = morfin_host_tracy::zone!("write watch: ask ahead");
     let covered = ask_ahead_ranges(ranges, false);
     if covered.is_empty() {
         return;
@@ -700,7 +700,7 @@ pub(crate) fn ask_ahead_done() {
 /// writes into title memory while preparing are told to the journal
 /// ([`wrote`]) or end the asking ([`ask_once_end`]).
 pub(crate) fn ask_once(ranges: &[(usize, usize)]) {
-    let _zone = larp_tracy::zone!("write watch: one asking");
+    let _zone = morfin_host_tracy::zone!("write watch: one asking");
     ask_once_end();
     let covered = ask_ahead_ranges(ranges, true);
     let final_now = ASKED.fetch_add(1, Ordering::AcqRel) + 1;
@@ -853,7 +853,7 @@ fn query_write_watch_locked(
 /// them in the journal. Returns false if the range is not write-watched
 /// memory of one reservation.
 fn ask_kernel(first: usize, last: usize) -> bool {
-    let _zone = larp_tracy::zone!("write watch: GetWriteWatch over the asked run");
+    let _zone = morfin_host_tracy::zone!("write watch: GetWriteWatch over the asked run");
     let ww = lock_write_watch(first * PAGE, last * PAGE);
     let Some(pages) = query_write_watch_locked(first, last, 0) else {
         return false;
@@ -967,7 +967,7 @@ pub(crate) fn writes_marked_into(
     marks: Option<&mut Vec<(usize, u64)>>,
     out: &mut Vec<(usize, u64)>,
 ) -> Option<u64> {
-    let _zone = larp_tracy::zone_fine!("write watch: writes in a range");
+    let _zone = morfin_host_tracy::zone_fine!("write watch: writes in a range");
     out.clear();
     if start >= end {
         return Some(ASKED.load(Ordering::Acquire));
@@ -1894,7 +1894,7 @@ pub(crate) fn locks_state() -> (bool, bool, String) {
 /// before the caller copies them, plus an in-flight journal note guard.
 /// `None` if the memory is not a view.
 fn guard(start: usize, end: usize) -> Option<(Vec<usize>, Option<PendingNote>)> {
-    let _zone = larp_tracy::zone_fine!("guards: guard a range");
+    let _zone = morfin_host_tracy::zone_fine!("guards: guard a range");
     let first = start / BLOCK;
     {
         let g = guards_read();
@@ -1926,7 +1926,7 @@ fn guard(start: usize, end: usize) -> Option<(Vec<usize>, Option<PendingNote>)> 
 
 /// [`guard`] for memory known to be a view.
 fn guard_view(start: usize, end: usize) -> (Vec<usize>, Option<PendingNote>) {
-    let _zone = larp_tracy::zone_fine!("guards: guard a view");
+    let _zone = morfin_host_tracy::zone_fine!("guards: guard a view");
     install();
     let (first, last) = (start / BLOCK, end.div_ceil(BLOCK));
     // Shared read-lock fast path: covered spans with no dirty/absent blocks
@@ -2244,7 +2244,7 @@ fn is_view(start: usize, end: usize) -> bool {
 /// block by block if they span views, leaving out any that fail, and
 /// noting those not committed (unmapped) absent.
 fn protect(g: &mut Guards, from: usize, to: usize) {
-    let _zone = larp_tracy::zone!("guards: protect blocks");
+    let _zone = morfin_host_tracy::zone!("guards: protect blocks");
     wait_off_lock_open_range(from, to);
     use windows_sys::Win32::System::Memory::{PAGE_READONLY, VirtualProtect};
     let set = |from: usize, to: usize| {
@@ -2595,7 +2595,7 @@ fn open_into(g: &mut Guards, start: usize, end: usize, to_open: &mut Vec<usize>)
 /// Gives write access back to `to_open` (blocks [`open_into`] took off the
 /// guards), one protection change per run of adjoining blocks.
 fn open_blocks(mut to_open: Vec<usize>) {
-    let _zone = larp_tracy::zone!("guards: open blocks");
+    let _zone = morfin_host_tracy::zone!("guards: open blocks");
     use windows_sys::Win32::System::Memory::PAGE_READWRITE;
     if !to_open.is_empty() {
         to_open.sort_unstable();

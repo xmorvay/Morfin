@@ -3055,7 +3055,7 @@ fn drop_unreachable(blocks: &mut Vec<Block>) {
 /// `p`, the program in `c`, with its sites substituted when it is listed and every check
 /// passes; the outcome is logged by program.
 pub fn substituted(c: &crate::Container, native: &crate::NativeProgram, p: &Program) -> Option<Program> {
-    let _zone = larp_tracy::zone!("shader: ray-query sites");
+    let _zone = morfin_host_tracy::zone!("shader: ray-query sites");
     let hash = super::by_hash::hash(c);
     match plan(hash, native, p)? {
         Err(why) => {

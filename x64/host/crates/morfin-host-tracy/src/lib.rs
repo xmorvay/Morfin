@@ -29,7 +29,7 @@
 pub use tracy_client as __client;
 
 /// Whether this build is a Tracy client: code that gathers figures only for
-/// a plot is put under `if larp_tracy::ON`.
+/// a plot is put under `if morfin_host_tracy::ON`.
 pub const ON: bool = cfg!(feature = "tracy");
 
 /// Whether a profiler is connected now (always false without the feature).

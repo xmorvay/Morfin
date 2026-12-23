@@ -12,7 +12,7 @@ morfin-host-core.workspace = true
 anyhow.workspace = true
 blake3.workspace = true
 tracing.workspace = true
-larp-tracy.workspace = true
+morfin-host-tracy.workspace = true
 
 [lints]
 workspace = true

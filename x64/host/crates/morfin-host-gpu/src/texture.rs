@@ -599,7 +599,7 @@ pub(crate) struct Part {
 /// reach) into upload memory at `data`. False if one could not be detiled
 /// (said once).
 pub(crate) fn detile_into(layout: &morfin_host_formats::texture::Layout, tiled: &[u8], data: *mut u8, parts: &[Part]) -> bool {
-    let _zone = larp_tracy::zone!("texture: detile");
+    let _zone = morfin_host_tracy::zone!("texture: detile");
     for p in parts {
         let f = p.footprint.Footprint;
         let pitch = f.RowPitch as usize;

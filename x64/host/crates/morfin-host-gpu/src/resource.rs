@@ -2603,7 +2603,7 @@ fn host_texture(
     // heap that stays (`crate::texheap`), not a committed texture of its
     // own, which the title's streaming would make by the thousand a second.
     let Some(title) = title else {
-        let _zone = larp_tracy::zone!("host texture: placed in a heap");
+        let _zone = morfin_host_tracy::zone!("host texture: placed in a heap");
         let state = D3D12_RESOURCE_STATES(crate::host::legal_for(d.flags, crate::host::texture_state(state)) as i32);
         let (texture, bytes) = crate::texheap::texture(host, (&raw const d).cast(), state)?;
         name(&texture, false);
@@ -2657,7 +2657,7 @@ fn host_texture(
             };
             let made = match place {
                 crate::poolheap::Where::Placed(pool_heap, offset) => {
-                    let _zone = larp_tracy::zone!("host texture: CreatePlacedResource2");
+                    let _zone = morfin_host_tracy::zone!("host texture: CreatePlacedResource2");
                     // SAFETY: as the committed creation below, in a live heap at
                     // an offset of its layout's.
                     unsafe {
@@ -2673,7 +2673,7 @@ fn host_texture(
                     }
                 }
                 crate::poolheap::Where::Tiled(..) => {
-                    let _zone = larp_tracy::zone!("host texture: CreateReservedResource2");
+                    let _zone = morfin_host_tracy::zone!("host texture: CreateReservedResource2");
                     let reserved = crate::poolheap::reserved_desc(&plain);
                     // SAFETY: as the committed creation below, a texture
                     // in 64 KiB tiles; its tiles are mapped before any list
@@ -2714,7 +2714,7 @@ fn host_texture(
                 }
             }
         }
-        let _zone = larp_tracy::zone!("host texture: CreateCommittedResource3");
+        let _zone = morfin_host_tracy::zone!("host texture: CreateCommittedResource3");
         // SAFETY: a description of the host's layout, a clear value of the
         // same (format, then color or depth and stencil), the formats as
         // many as given; the out pointer is ours.

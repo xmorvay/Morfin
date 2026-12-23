@@ -1690,7 +1690,7 @@ impl HostHeap {
     /// Acquire one contiguous range. A failed speculative batch isn't a dropped
     /// draw. Retry the exact request under the same allocator lock.
     pub(crate) fn dynamic_batch(&self, n: u32, preferred: u32) -> Option<(u32, u32)> {
-        let _zone = larp_tracy::zone_fine!("tables: take dynamic slots");
+        let _zone = morfin_host_tracy::zone_fine!("tables: take dynamic slots");
         if self.sampler || n == 0 || n > self.dynamic {
             return None;
         }
@@ -2820,7 +2820,7 @@ impl HostHeap {
         &self, index: u32, handle: u64, by: By, again: bool,
         batch: Option<&mut RemakeBatch>, copied: Option<[u32; 3]>,
     ) -> (Mirrored, Option<u32>, bool) {
-        let _zone = larp_tracy::zone_fine!("views: mirror a title slot");
+        let _zone = morfin_host_tracy::zone_fine!("views: mirror a title slot");
         let for_draw = matches!(by, By::Draw | By::HeapPass);
         // Diagnostics: the title slots device calls write (they must lie
         // below the host's own regions).

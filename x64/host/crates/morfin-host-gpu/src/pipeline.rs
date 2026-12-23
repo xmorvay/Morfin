@@ -373,7 +373,7 @@ impl Shader {
             &self.translated,
             || {
                 let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
-                let zone = larp_tracy::zone!("shader translation", "{} {}", self.stage, self.hash);
+                let zone = morfin_host_tracy::zone!("shader translation", "{} {}", self.stage, self.hash);
                 let unpromoted = crate::shader_cache::replacement_abi(&self.container, &self.hash, Some(self.stage));
                 let mut done = translate(&self.container, false, unpromoted, spill_cell);
                 drop(zone);
@@ -502,7 +502,7 @@ impl Shader {
                 return None;
             }
             let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
-            let zone = larp_tracy::zone!("shader translation (unreplaced fallback)", "{} {}", self.stage, self.hash);
+            let zone = morfin_host_tracy::zone!("shader translation (unreplaced fallback)", "{} {}", self.stage, self.hash);
             let done = translate(&self.container, false, false, spill_cell);
             drop(zone);
             match done {
@@ -552,7 +552,7 @@ impl Shader {
     ) -> Option<&'static Translated> {
         timed(slot, || {
             let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
-            let zone = larp_tracy::zone!(
+            let zone = morfin_host_tracy::zone!(
                 "shader translation (unpromoted fallback)",
                 "{} {}",
                 self.stage,
@@ -609,7 +609,7 @@ impl Shader {
                     }
                     return None;
                 }
-                let zone = larp_tracy::zone!("shader translation (quad mask variant)", "{}", self.hash);
+                let zone = morfin_host_tracy::zone!("shader translation (quad mask variant)", "{}", self.hash);
                 let done = translate(&self.container, true, false, None);
                 drop(zone);
                 match done {

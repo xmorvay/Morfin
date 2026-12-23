@@ -424,7 +424,7 @@ impl Front {
         let Some(recording) = &self.recording else { return };
         // RESET can emit a timestamp even before the first title command.
         // Decide before appending CLOSE, which could itself fill the chunk.
-        if !self.has_work && !self.handed_any && !larp_tracy::ON && !crate::cardzones::times() {
+        if !self.has_work && !self.handed_any && !morfin_host_tracy::ON && !crate::cardzones::times() {
             recording.mark_empty_done();
             give_back_to([std::mem::take(&mut self.words)], &WORDS);
             self.clear_refs();
@@ -3106,32 +3106,32 @@ fn translate_run<'a>(
         let n = w.first().map_or(0, |&n| n as usize);
         match op {
             plain_op::SET_PIPELINE => {
-                let _zone = larp_tracy::zone_fine!("list: set pipeline");
+                let _zone = morfin_host_tracy::zone_fine!("list: set pipeline");
                 let pipeline = word(w, 0) as This;
                 crate::pipeline::bound(pipeline);
                 super::with_back_state(back, |_, s| s.set_pipeline(pipeline));
             }
             TABLE => {
-                let _zone = larp_tracy::zone_fine!("list: table");
+                let _zone = morfin_host_tracy::zone_fine!("list: table");
                 let (compute, noted, slot) = (w[0] & 1 != 0, w[0] & 2 != 0, (w[0] >> 32) as u32);
                 let (handle, layout) = (w[1], noted.then_some(w[2]));
                 super::with_back_state(back, |_, s| s.set_table_noted(compute, slot, handle, layout));
             }
             ROOT_VIEW => {
-                let _zone = larp_tracy::zone_fine!("list: root view");
+                let _zone = morfin_host_tracy::zone_fine!("list: root view");
                 let (compute, slot) = (w[0] & 1 != 0, (w[0] >> 32) as u32);
                 let (address, size) = (w[1], w[2]);
                 super::with_back_state(back, |_, s| s.set_view(compute, slot, address, size));
             }
             plain_op::GRAPHICS_VIEW => {
-                let _zone = larp_tracy::zone_fine!("list: root view");
+                let _zone = morfin_host_tracy::zone_fine!("list: root view");
                 let (slot, address) = (word(w, 0) as u32, word(w, 1));
                 #[cfg(feature = "diagnostics")]
                 crate::writers::view(false, slot, address, false);
                 super::with_back_state(back, |_, s| s.set_view(false, slot, address, 0));
             }
             plain_op::COMPUTE_VIEW => {
-                let _zone = larp_tracy::zone_fine!("list: root view");
+                let _zone = morfin_host_tracy::zone_fine!("list: root view");
                 let (slot, address) = (word(w, 0) as u32, word(w, 1));
                 #[cfg(feature = "diagnostics")]
                 crate::writers::view(true, slot, address, false);
@@ -3146,19 +3146,19 @@ fn translate_run<'a>(
                 super::with_back_state(back, |_, s| s.set_constants(true, slot, &[value], offset));
             }
             GRAPHICS_CONSTANTS => {
-                let _zone = larp_tracy::zone_fine!("list: constants");
+                let _zone = morfin_host_tracy::zone_fine!("list: constants");
                 let (slot, offset, count) = (w[0] as u32, (w[0] >> 32) as u32, w[1] as usize);
                 let values = at_slice::<u32>(w, 2, count);
                 super::with_back_state(back, |_, s| s.set_constants(false, slot, values, offset));
             }
             COMPUTE_CONSTANTS => {
-                let _zone = larp_tracy::zone_fine!("list: constants");
+                let _zone = morfin_host_tracy::zone_fine!("list: constants");
                 let (slot, offset, count) = (w[0] as u32, (w[0] >> 32) as u32, w[1] as usize);
                 let values = at_slice::<u32>(w, 2, count);
                 super::with_back_state(back, |_, s| s.set_constants(true, slot, values, offset));
             }
             plain_op::DRAW_INDEXED => {
-                let _zone = larp_tracy::zone_fine!("list: draw");
+                let _zone = morfin_host_tracy::zone_fine!("list: draw");
                 counts.draws += 1;
                 let (indices, instances, first, base, first_instance) = (
                     word(w, 0) as u32,
@@ -3172,7 +3172,7 @@ fn translate_run<'a>(
                 });
             }
             plain_op::DRAW => {
-                let _zone = larp_tracy::zone_fine!("list: draw");
+                let _zone = morfin_host_tracy::zone_fine!("list: draw");
                 counts.draws += 1;
                 let (vertices, instances, first, first_instance) = (
                     word(w, 0) as u32,
@@ -3185,13 +3185,13 @@ fn translate_run<'a>(
                 });
             }
             plain_op::DISPATCH => {
-                let _zone = larp_tracy::zone_fine!("list: dispatch");
+                let _zone = morfin_host_tracy::zone_fine!("list: dispatch");
                 counts.dispatches += 1;
                 let (x, y, z) = (word(w, 0) as u32, word(w, 1) as u32, word(w, 2) as u32);
                 super::with_back_state(back, |host, s| s.dispatch(host, x, y, z, false));
             }
             plain_op::DISPATCH_X => {
-                let _zone = larp_tracy::zone_fine!("list: dispatch");
+                let _zone = morfin_host_tracy::zone_fine!("list: dispatch");
                 counts.dispatches += 1;
                 let (x, y, z, flags) = (
                     word(w, 0) as u32,
@@ -3205,7 +3205,7 @@ fn translate_run<'a>(
                 super::with_back_state(back, |host, s| s.dispatch(host, x, y, z, threads));
             }
             plain_op::DISPATCH_MESH => {
-                let _zone = larp_tracy::zone_fine!("list: mesh dispatch");
+                let _zone = morfin_host_tracy::zone_fine!("list: mesh dispatch");
                 counts.draws += 1;
                 let (x, y, z) = (word(w, 0) as u32, word(w, 1) as u32, word(w, 2) as u32);
                 if y * z != 1 {
@@ -3217,7 +3217,7 @@ fn translate_run<'a>(
                 super::mesh_member(back, x, &mut mesh_run);
             }
             plain_op::DISPATCH_MESH_X => {
-                let _zone = larp_tracy::zone_fine!("list: mesh dispatch");
+                let _zone = morfin_host_tracy::zone_fine!("list: mesh dispatch");
                 counts.draws += 1;
                 let (x, indirect) = (word(w, 0) as u32, word(w, 2));
                 if indirect != 0 {
@@ -3247,7 +3247,7 @@ fn translate_run<'a>(
                 );
             }
             VERTEX_BUFFERS => {
-                let _zone = larp_tracy::zone_fine!("list: vertex buffers");
+                let _zone = morfin_host_tracy::zone_fine!("list: vertex buffers");
                 let (start, count) = (w[0] as u32, (w[0] >> 32) as u32);
                 if w[1] == 0 {
                     super::with_back_state(back, |_, s| s.clear_vertex_buffers(start, count));
@@ -3257,7 +3257,7 @@ fn translate_run<'a>(
                 }
             }
             INDEX_BUFFER => {
-                let _zone = larp_tracy::zone_fine!("list: index buffer");
+                let _zone = morfin_host_tracy::zone_fine!("list: index buffer");
                 let view = at_slice::<IndexView>(w, 1, n).first();
                 super::with_back_state(back, |_, s| s.set_index_buffer(view));
             }
@@ -3294,7 +3294,7 @@ fn translate_run<'a>(
                 super::with_back_state(back, |_, s| s.set_heaps(items));
             }
             TARGETS => {
-                let _zone = larp_tracy::zone_fine!("list: targets");
+                let _zone = morfin_host_tracy::zone_fine!("list: targets");
                 let count = n.min(8);
                 let mut handles = [0u64; 8];
                 let place = |k: usize| w[3 + k * RECORD..].as_ptr() as u64;
@@ -4665,7 +4665,7 @@ mod elision_tests {
             front.retain(&b.object);
         }
         let recording = front.recording.clone().unwrap();
-        if larp_tracy::ON || crate::cardzones::times() {
+        if morfin_host_tracy::ON || crate::cardzones::times() {
             // Reserve the job only when timestamps preclude elision.
             held(&recording.inner).scheduled = true;
         }
@@ -4703,7 +4703,7 @@ mod elision_tests {
         assert_eq!(locked_front(this).words.len(), chunk() - 1);
         let before = empty_lists_elided();
         assert_eq!(list_close(this), S_OK);
-        if larp_tracy::ON || crate::cardzones::times() {
+        if morfin_host_tracy::ON || crate::cardzones::times() {
             rec.wait(true);
             assert_eq!(rec.handed.load(Acquire), 1);
             return;
@@ -4823,7 +4823,7 @@ mod elision_tests {
         let next = locked_front(this).recording.clone().unwrap();
         assert!(!locked_front(this).has_work);
         let lists = submitted(&[this]); // implicit close
-        if !larp_tracy::ON && !crate::cardzones::times() {
+        if !morfin_host_tracy::ON && !crate::cardzones::times() {
             assert!(lists.is_empty() && next.done());
         }
         assert_eq!(list_close(this), S_OK);

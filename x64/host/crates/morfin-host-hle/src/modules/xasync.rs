@@ -312,7 +312,7 @@ impl Port {
             // using the port is closed) and nothing is left to run.
             let worker = port.clone();
             std::thread::spawn(move || {
-                larp_tracy::thread_name("xasync: serialized port");
+                morfin_host_tracy::thread_name("xasync: serialized port");
                 super::placement::title_thread();
                 loop {
                     match worker.take(1000, || false) {
@@ -410,7 +410,7 @@ impl Pool {
             // Refuse before enqueueing on launch failure. A completion can
             // still use complete_call's inline fallback.
             let worker = std::thread::Builder::new().spawn(move || {
-                larp_tracy::thread_name("xasync: worker");
+                morfin_host_tracy::thread_name("xasync: worker");
                 super::placement::title_thread();
                 self.work()
             });
@@ -1484,7 +1484,7 @@ fn spawn_pending_with(
     };
     let worker_call = Arc::clone(&call);
     let launched = spawn(Box::new(move || {
-        larp_tracy::thread_name("xasync: asynchronous work");
+        morfin_host_tracy::thread_name("xasync: asynchronous work");
         // Its completion can run the title's callback on this thread.
         super::placement::title_thread();
         let (hr, len) = match work() {

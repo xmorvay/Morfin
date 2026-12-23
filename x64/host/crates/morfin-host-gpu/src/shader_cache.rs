@@ -750,7 +750,7 @@ fn cache_key(
     rules: &[u8; 32],
     container: &[u8],
 ) -> CacheKey {
-    let _zone = larp_tracy::zone!("cache: look up");
+    let _zone = morfin_host_tracy::zone!("cache: look up");
     let input = [
         &build[..],
         &[u8::from(wave32)],
@@ -839,7 +839,7 @@ impl Trust {
 }
 
 fn read_shader(path: &Path, lookup: &Lookup) -> Option<HostShader> {
-    let _zone = larp_tracy::zone!("shader cache: read");
+    let _zone = morfin_host_tracy::zone!("shader cache: read");
     let bytes = std::fs::read(path).ok()?;
     let shader = decode(&lookup.key, &bytes)?;
     if let KeyBasis::Output { digest, .. } = lookup.basis

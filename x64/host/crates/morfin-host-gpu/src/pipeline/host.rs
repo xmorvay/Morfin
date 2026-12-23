@@ -1156,7 +1156,7 @@ impl HostPipeline {
         fallback: bool,
         lean: LeanStages,
     ) -> Option<HostPipeline> {
-        let _zone = larp_tracy::zone!("host pipeline", "{shaders:?}");
+        let _zone = morfin_host_tracy::zone!("host pipeline", "{shaders:?}");
         // For the report when the host device is removed: what this thread
         // has on disk from here on.
         super::blobs::label(format!("{shaders:?}"));

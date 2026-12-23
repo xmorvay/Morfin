@@ -153,19 +153,19 @@ fn slot() -> Option<&'static Slot> {
 /// What [`doing`] returns: puts the slot back as it was when dropped.
 pub(crate) struct Noted {
     before: Option<(u32, u64, u64)>,
-    /// The profiler's zone of it (`larp_tracy`).
+    /// The profiler's zone of it (`morfin_host_tracy`).
     #[allow(dead_code)]
-    zone: larp_tracy::Zone,
+    zone: morfin_host_tracy::Zone,
 }
 
 /// The profiler's zone of `what`.
-fn zone(what: Doing) -> larp_tracy::Zone {
-    use larp_tracy::location as at;
-    if !larp_tracy::connected() {
-        return larp_tracy::Zone::off();
+fn zone(what: Doing) -> morfin_host_tracy::Zone {
+    use morfin_host_tracy::location as at;
+    if !morfin_host_tracy::connected() {
+        return morfin_host_tracy::Zone::off();
     }
-    larp_tracy::Zone::at(match what {
-        Doing::Nothing => return larp_tracy::Zone::off(),
+    morfin_host_tracy::Zone::at(match what {
+        Doing::Nothing => return morfin_host_tracy::Zone::off(),
         Doing::Idle => at!("idle"),
         Doing::GuardsLock => at!("wait: the guards' lock"),
         Doing::JournalLock => at!("wait: the write-watch journal's lock"),

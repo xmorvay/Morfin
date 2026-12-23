@@ -1,5 +1,5 @@
 //! Where the card's time goes: as zones in the profiler (builds that are
-//! its client, `larp_tracy::ON`), and in any build with
+//! its client, `morfin_host_tracy::ON`), and in any build with
 //! `LARP_CARD_TIMES` set as sums by what ran, printed with the frame
 //! line ([`report`]). Nothing otherwise.
 //!
@@ -130,7 +130,7 @@ fn times_init(state: &AtomicU8, on: &OnceLock<bool>) -> bool {
 /// Whether lists take timestamps at all in this run.
 #[inline(always)]
 fn on() -> bool {
-    larp_tracy::ON || times()
+    morfin_host_tracy::ON || times()
 }
 
 /// Whether a draw is marked by its pipeline and not by its targets.
@@ -279,7 +279,7 @@ fn stamps(count: u32) -> Option<Stamps> {
 #[inline(always)]
 pub(crate) fn mark(list: &HostList, what: u64, name: impl FnOnce() -> Cow<'static, str>) {
     let timed = times();
-    if !larp_tracy::ON && !timed {
+    if !morfin_host_tracy::ON && !timed {
         return;
     }
     let scope = SCOPE.get();
@@ -309,7 +309,7 @@ fn marked(
     zones.key.store(key, Ordering::Relaxed);
     let mut m = zones.marks();
     if m.marks.is_empty() {
-        m.on = timed || larp_tracy::connected();
+        m.on = timed || morfin_host_tracy::connected();
         if m.on && m.stamps.is_none() {
             m.stamps = stamps(limit as u32 + 2);
             m.on = m.stamps.is_some();
@@ -418,7 +418,7 @@ static SPARE: Mutex<Vec<Layer>> = Mutex::new(Vec::new());
 /// else it runs among them. [`layer_close`] takes its last.
 pub(crate) fn layer(list: &ID3D12GraphicsCommandList, ahead: bool, name: &'static str) {
     let timed = times();
-    if !timed && !(larp_tracy::ON && larp_tracy::connected()) {
+    if !timed && !(morfin_host_tracy::ON && morfin_host_tracy::connected()) {
         return;
     }
     let spare = SPARE.lock().unwrap_or_else(|e| e.into_inner()).pop();
@@ -634,20 +634,20 @@ pub(crate) fn layers_landed(layers: &mut Vec<Layer>, run: usize, sent: Sending) 
 /// A host queue's row in the profiler, and when the profiler was last told
 /// what the queue's clock reads.
 struct Row {
-    row: larp_tracy::CardRow,
+    row: morfin_host_tracy::CardRow,
     synced: Mutex<std::time::Instant>,
 }
 
 /// Host queue `queue`'s row, made at its first use; the profiler is told
 /// the clock's reading again every second.
-fn row(queue: usize) -> Option<&'static larp_tracy::CardRow> {
+fn row(queue: usize) -> Option<&'static morfin_host_tracy::CardRow> {
     static ROWS: [OnceLock<Option<Row>>; 2] = [const { OnceLock::new() }; 2];
     let host = crate::host::host()?;
     let row = ROWS[queue]
         .get_or_init(|| {
             let made = host.queue_clock(queue).and_then(|(now, hz)| {
                 let name = ["card: graphics queue", "card: compute queue"][queue];
-                larp_tracy::CardRow::new(name, now as i64, (1e9 / hz.max(1) as f64) as f32)
+                morfin_host_tracy::CardRow::new(name, now as i64, (1e9 / hz.max(1) as f64) as f32)
             });
             if made.is_none() {
                 tracing::warn!(queue, "card time zones: none for this queue; its clock could not be read against ours");
@@ -701,7 +701,7 @@ fn landed_on(queue: usize, zones: &OnList, sent: Sending) {
             last: m.marks[m.marks.len() - 1].name.clone(),
         });
     }
-    if !larp_tracy::ON || !larp_tracy::connected() {
+    if !morfin_host_tracy::ON || !morfin_host_tracy::connected() {
         return;
     }
     let Some(row) = row(queue) else {

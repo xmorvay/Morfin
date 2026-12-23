@@ -534,7 +534,7 @@ pub(crate) fn dispatch(
     state: &mut crate::draw::State,
     d: &Dispatch,
 ) -> Result<Recorded, ()> {
-    let _zone = larp_tracy::zone!("upscaler: XeSS execute");
+    let _zone = morfin_host_tracy::zone!("upscaler: XeSS execute");
     let (Some(api), Some(runtime)) = (API.get(), ctx.runtime.as_ref()) else {
         ctx.skipped();
         return Err(());

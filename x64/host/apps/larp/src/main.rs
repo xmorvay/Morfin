@@ -355,8 +355,8 @@ fn main() -> Result<()> {
         build = std::hint::black_box(BUILD_ID),
         "Morfin build"
     );
-    larp_tracy::thread_name("larp-main");
-    larp_tracy::wait_for_profiler();
+    morfin_host_tracy::thread_name("larp-main");
+    morfin_host_tracy::wait_for_profiler();
     let cli = Cli::try_parse().unwrap_or_else(|error| {
         morfin_host_core::logging::flush();
         error.exit()

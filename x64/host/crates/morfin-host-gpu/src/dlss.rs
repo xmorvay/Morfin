@@ -845,7 +845,7 @@ fn rr_runtime_present(model: Option<&str>) -> bool {
 /// there and checks the parameter maps' layout. Ok: the line to print;
 /// Err: why DLSS is not used.
 pub fn prepare() -> Result<String, String> {
-    let _zone = larp_tracy::zone!("upscaler: prepare");
+    let _zone = morfin_host_tracy::zone!("upscaler: prepare");
     let host = crate::host::host().ok_or("no host D3D12 device")?;
     if crate::vendor::policy().vendor != crate::vendor::Vendor::Nvidia {
         return Err("DLSS requires an NVIDIA adapter".to_owned());
@@ -1169,7 +1169,7 @@ fn read<T: Copy>(desc: *const u8, offset: usize) -> T {
 /// A context is written whatever the runtime answered: the title does not
 /// test the result (`gctx_ffx_fsr_create_context_q`).
 pub extern "system" fn create_context(context: *mut *mut c_void, desc: *const u8, _alloc: *const c_void) -> u32 {
-    let _zone = larp_tracy::zone!("upscaler: create context");
+    let _zone = morfin_host_tracy::zone!("upscaler: create context");
     if context.is_null() || desc.is_null() {
         return FFX_PARAMETER;
     }
@@ -1367,7 +1367,7 @@ fn make_feature(
 ) -> Option<Feature> {
     let FeatureRequest { render, output, quality, auto_exposure, packed } = request;
     let started = Instant::now();
-    let _zone = larp_tracy::zone!("upscaler: make the feature");
+    let _zone = morfin_host_tracy::zone!("upscaler: make the feature");
     let mut params = std::ptr::null_mut();
     // SAFETY: the export; it writes the map's pointer.
     let result = unsafe { (ngx.allocate)(&mut params) };
@@ -1888,7 +1888,7 @@ fn reactive_input<T, F: Fn(u32, u32)>(
 /// dispatch ([`crate::fsr::dispatch`]), else DLSS evaluated where the
 /// title's list stands.
 pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u32 {
-    let _zone = larp_tracy::zone!("upscaler: evaluate");
+    let _zone = morfin_host_tracy::zone!("upscaler: evaluate");
     if context.is_null() || desc.is_null() {
         return FFX_PARAMETER;
     }

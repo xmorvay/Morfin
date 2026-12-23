@@ -29,7 +29,7 @@ blake3.workspace = true
 memchr.workspace = true
 clap.workspace = true
 walkdir.workspace = true
-larp-tracy.workspace = true
+morfin-host-tracy.workspace = true
 larp-ultrawide.workspace = true
 tracing.workspace = true
 
@@ -44,10 +44,10 @@ diagnostics = [
     "morfin-host-loader/diagnostics",
     "morfin-host-shader/diagnostics",
 ]
-# A Tracy profiler client (`larp-tracy`): zones, frame marks, plots and
+# A Tracy profiler client (`morfin-host-tracy`): zones, frame marks, plots and
 # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
 # release and diag builds.
-tracy = ["larp-tracy/tracy"]
+tracy = ["morfin-host-tracy/tracy"]
 # NVIDIA's Aftermath on Windows (`morfin-host-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
 aftermath = ["morfin-host-hle/aftermath"]

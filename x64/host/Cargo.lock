@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-tracy",
  "larp-ultrawide",
  "memchr",
  "mimalloc",
@@ -458,18 +457,10 @@ dependencies = [
  "morfin-host-loader",
  "morfin-host-pe",
  "morfin-host-shader",
+ "morfin-host-tracy",
  "morfin-text",
  "tracing",
  "walkdir",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-tracy"
-version = "0.1.0"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
  "windows-sys",
 ]
 
@@ -654,11 +645,11 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
- "larp-tracy",
  "morfin-host-formats",
  "morfin-host-overlay",
  "morfin-host-pipeline",
  "morfin-host-shader",
+ "morfin-host-tracy",
  "morfin-vk",
  "serde",
  "serde_json",
@@ -674,7 +665,6 @@ name = "morfin-host-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-tracy",
  "morfin-host-core",
  "morfin-host-deflate",
  "morfin-host-formats",
@@ -684,6 +674,7 @@ dependencies = [
  "morfin-host-opus",
  "morfin-host-overlay",
  "morfin-host-pe",
+ "morfin-host-tracy",
  "opus-pure",
  "tracing",
  "windows",
@@ -698,9 +689,9 @@ dependencies = [
  "anyhow",
  "blake3",
  "iced-x86",
- "larp-tracy",
  "morfin-host-core",
  "morfin-host-pe",
+ "morfin-host-tracy",
  "morfin-loader",
  "thiserror",
  "tracing",
@@ -737,8 +728,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
- "larp-tracy",
  "morfin-host-core",
+ "morfin-host-tracy",
  "tracing",
 ]
 
@@ -747,11 +738,20 @@ name = "morfin-host-shader"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-tracy",
+ "morfin-host-tracy",
  "thiserror",
  "windows",
  "windows-sys",
  "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-tracy"
+version = "0.1.0"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys",
 ]
 
 [[package]]

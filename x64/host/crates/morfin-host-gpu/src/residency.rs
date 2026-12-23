@@ -235,7 +235,7 @@ pub(crate) fn settle(resource: &ID3D12Resource) {
     };
     if let Some((fence, value)) = wait {
         ASYNC_COUNTS[2].fetch_add(1, Ordering::Relaxed);
-        let _zone = larp_tracy::zone!("residency: a view waits for its texture");
+        let _zone = morfin_host_tracy::zone!("residency: a view waits for its texture");
         wait_for(&fence, value);
     }
 }

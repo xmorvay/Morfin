@@ -240,7 +240,7 @@ fn title_version(desc: *const u8) -> Option<u32> {
 /// none). Returns the context and the runtime's result; a refused context
 /// has no runtime, and its dispatches record nothing.
 pub(crate) fn create(desc: *const u8) -> (Context, u32) {
-    let _zone = larp_tracy::zone!("upscaler: FSR context");
+    let _zone = morfin_host_tracy::zone!("upscaler: FSR context");
     // SAFETY: the title's description of this type.
     let title = unsafe { desc.cast::<CreateUpscale>().read_unaligned() };
     let refused = |why: &str, result: u32| {
@@ -380,7 +380,7 @@ fn fsr_sharpening<T>(mode: crate::sharpen::Mode, strength: f32, prepare: impl Fn
 /// the host texture is, the runtime's views being made of it), and the
 /// layer's sharpening ([`crate::sharpen`]; the title asks none).
 pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_list: This) -> u32 {
-    let _zone = larp_tracy::zone!("upscaler: FSR dispatch");
+    let _zone = morfin_host_tracy::zone!("upscaler: FSR dispatch");
     // SAFETY: the title's description of this type.
     let title = unsafe { desc.cast::<DispatchUpscale>().read_unaligned() };
     let mut code = ffx::ERROR;

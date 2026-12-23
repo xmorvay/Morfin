@@ -56,7 +56,7 @@ impl Cache {
 
     /// Returns the cached output for `input`, converting it first if needed.
     pub fn get_or_convert(&self, converter: &dyn Converter, input: &[u8]) -> Result<PathBuf> {
-        let looking = larp_tracy::zone!("cache: look up");
+        let looking = morfin_host_tracy::zone!("cache: look up");
         let key = CacheKey::new(converter, input);
         let path = self.path_for(&key);
         let found = path.is_file();
@@ -77,7 +77,7 @@ impl Cache {
     /// GPL-3.0-or-later.
     pub fn store(&self, key: &CacheKey, output: &[u8]) -> Result<()> {
         let path = self.path_for(key);
-        let _zone = larp_tracy::zone!("cache: write");
+        let _zone = morfin_host_tracy::zone!("cache: write");
         let dir = path.parent().expect("hashed path has a parent");
         std::fs::create_dir_all(dir)?;
         // Write-then-rename so readers never see partial output.

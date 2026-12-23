@@ -258,7 +258,7 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     // Not on the calling thread: titles hand the suspend to their window
     // thread and wait for it inside the routine.
     std::thread::spawn(move || {
-        larp_tracy::thread_name("larp: title suspend routines");
+        morfin_host_tracy::thread_name("larp: title suspend routines");
         super::placement::title_thread();
         for (_, routine, context) in suspend {
             routine(1, context as *mut c_void);

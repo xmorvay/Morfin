@@ -850,7 +850,7 @@ impl Hosted {
     }
 
     fn make_texture(&self, by: Maker) -> Option<(ID3D12Resource, u64)> {
-        let _zone = larp_tracy::zone!("texture events: a host texture for the placement");
+        let _zone = morfin_host_tracy::zone!("texture events: a host texture for the placement");
         let (texture, bytes) = crate::resource::placed_host_texture(&self.title)?;
         // SAFETY: a live resource. Its allocation size was already returned by the allocator.
         let made = unsafe { texture.GetDesc() };
@@ -1676,7 +1676,7 @@ fn read_late(late: &Late, by_drain: bool) {
 }
 
 fn read_bytes(late: &Late, by_drain: bool) -> Bytes {
-    let _zone = larp_tracy::zone!("texture events: detile");
+    let _zone = morfin_host_tracy::zone!("texture events: detile");
     #[cfg(feature = "diagnostics")]
     let began = std::time::Instant::now();
     // The host texture, if no slot needed it yet: here, on the texture
@@ -1805,7 +1805,7 @@ impl Shard {
 /// the optional E-core affinity. A failed placement must not strand work.
 pub(crate) fn start_texture_worker(name: &str) {
     if std::panic::catch_unwind(|| {
-        larp_tracy::thread_name(name);
+        morfin_host_tracy::thread_name(name);
         crate::host::background_thread(true);
     }).is_err() {
         tracing::warn!("{name}: background worker setup panicked, continuing");
@@ -2703,7 +2703,7 @@ pub(crate) fn placed(view: &View) {
     let View::Placed(false, resource, desc) = view else { return };
     // (Thousands a second while the title streams: the profile's long
     // frames are runs of these.)
-    let _zone = larp_tracy::zone!("texture events: a view placed");
+    let _zone = morfin_host_tracy::zone!("texture events: a view placed");
     let _one = EVENT.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(feature = "diagnostics")]
     let began = std::time::Instant::now();
@@ -2830,7 +2830,7 @@ pub(crate) fn placed(view: &View) {
         }
         // Under the registry's lock: the queue's order is the registry's.
         let late = Late::new(hosted, shape, address, ReadBy::Either);
-        let _zone = larp_tracy::zone!("texture events: the placement handed to the reader");
+        let _zone = morfin_host_tracy::zone!("texture events: the placement handed to the reader");
         let shards = texture_shards();
         with_queue(|q| q.enqueue(late, frame, shards));
     });
@@ -5042,7 +5042,7 @@ fn stated(address: u64, fill: Fill, from: u32) {
 /// views of its memory show); the copies go ahead of the next submission's
 /// lists ([`take_objects`]). No event is skipped as a repeat.
 pub fn video_written(windows: crate::streamed::Windows, player: usize, set: u32, planes: &[(u32, usize)]) {
-    let _zone = larp_tracy::zone!("texture events: video planes written back");
+    let _zone = morfin_host_tracy::zone!("texture events: video planes written back");
     #[cfg(feature = "diagnostics")]
     let began = std::time::Instant::now();
     add(VIDEO_WRITEBACKS, 1);
@@ -5294,7 +5294,7 @@ fn distinct_drain_requests(mirrors: &mut Vec<u64>, remakes: &mut Vec<u64>) {
 /// the uploads in event order, those that waited without bytes read and
 /// detiled now. None if nothing waits.
 pub(crate) fn take() -> Option<Drained> {
-    let _zone = larp_tracy::zone!("texture events: take for a submission");
+    let _zone = morfin_host_tracy::zone!("texture events: take for a submission");
     #[cfg(feature = "diagnostics")]
     {
         static FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
@@ -5407,7 +5407,7 @@ const fn check_on() -> bool {
 /// supersedes); one with none is a class with no event.
 #[cfg(feature = "diagnostics")]
 fn check(frame: u64) {
-    let _zone = larp_tracy::zone!("texture events: check");
+    let _zone = morfin_host_tracy::zone!("texture events: check");
     const CHECK_BYTES_A_FRAME: usize = 64 << 20;
     if !check_on() {
         return;
@@ -5572,7 +5572,7 @@ fn described(r: &Registry, address: u64, frame: u64) -> String {
 /// first that stood for [`WAIT`] frames.
 #[cfg(feature = "diagnostics")]
 fn settle(frame: u64) {
-    let _zone = larp_tracy::zone!("texture events: settle");
+    let _zone = morfin_host_tracy::zone!("texture events: settle");
     const SAID_BOUND: u64 = 32;
     static SAID: [AtomicU64; DOUBTS] = [const { AtomicU64::new(0) }; DOUBTS];
     let open = {

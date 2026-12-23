@@ -1869,7 +1869,7 @@ impl Hub {
         let mut reports = Vec::new();
         hub.poll(&mut auto, &mut reports);
         std::thread::spawn(move || {
-            larp_tracy::thread_name("gameinput: poll");
+            morfin_host_tracy::thread_name("gameinput: poll");
             super::placement::title_thread();
             loop {
                 std::thread::sleep(POLL);
@@ -1877,7 +1877,7 @@ impl Hub {
             }
         });
         std::thread::spawn(move || {
-            larp_tracy::thread_name("gameinput: rumble");
+            morfin_host_tracy::thread_name("gameinput: rumble");
             let mut last = Feedback::default();
             let mut previous = Vec::new();
             loop {
@@ -2882,7 +2882,7 @@ mod host {
             EMPTY.call_once(|| {
                 empty_slots();
                 std::thread::spawn(|| {
-                    larp_tracy::thread_name("gameinput: empty slots");
+                    morfin_host_tracy::thread_name("gameinput: empty slots");
                     loop {
                         std::thread::sleep(EMPTY_SLOT_RECHECK);
                         empty_slots();

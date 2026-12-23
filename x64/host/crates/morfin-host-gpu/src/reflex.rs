@@ -1430,7 +1430,7 @@ pub fn tick_begin() {
     if !sleeps {
         UNSLEPT.fetch_add(1, Relaxed);
     } else {
-        let _zone = larp_tracy::zone!("Reflex: the driver's sleep before the game tick");
+        let _zone = morfin_host_tracy::zone!("Reflex: the driver's sleep before the game tick");
         let before = Instant::now();
         let slept_ok = match api {
             Backend::Streamline => crate::streamline::reflex_sleep(frame),

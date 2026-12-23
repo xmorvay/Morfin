@@ -1032,7 +1032,7 @@ pub(crate) fn lower(parts: &Parts) -> Result<Lowered, ShaderError> {
 }
 
 fn lower_with_limits(parts: &Parts, limit: u32, report: bool) -> Result<Lowered, ShaderError> {
-    let _zone = larp_tracy::zone!("shader: lower");
+    let _zone = morfin_host_tracy::zone!("shader: lower");
     let shared = Shared::of(parts);
     let mut bad = HashMap::new();
     let (mut ask, mut together, mut wavewise) = (HashSet::new(), HashSet::new(), HashSet::new());
@@ -5203,7 +5203,7 @@ impl<'a> Lower<'a> {
         let cmp_samplers = self.s.cmp_samplers;
         let wave_size = self.s.wave_size;
         let dxil = {
-            let _zone = larp_tracy::zone!("shader: write DXIL");
+            let _zone = morfin_host_tracy::zone!("shader: write DXIL");
             if LINK_PIXEL.get() && self.s.pixel {
                 let mut next = 0;
                 let map: Vec<_> = self.s.inputs.iter_mut().map(|input| {

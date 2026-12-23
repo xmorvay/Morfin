@@ -1213,7 +1213,7 @@ pub unsafe extern "system" fn view(resource: *const [u32; 14], desc: *const [u32
 /// [`view`], also for device method 0x230 called with a handle
 /// (`via_device`: a view writer the front end does not replace; counted).
 pub(crate) fn view_of(resource: &[u32; 14], desc: &[u32; 16], slot: u64, via_device: bool) {
-    let _zone = larp_tracy::zone_fine!("mips: a view of a handle");
+    let _zone = morfin_host_tracy::zone_fine!("mips: a view of a handle");
     let handle = u64::from(desc[10]) | u64::from(desc[11]) << 32;
     add(if via_device { VIEWS_DEVICE } else { VIEWS }, 1);
     let first = crate::resource::first_mip(desc);
@@ -1916,7 +1916,7 @@ impl<T: Send + 'static> Ahead<T> {
     fn start(name: &'static str, most: usize, work: impl Fn(T) + Send + 'static) -> Option<Ahead<T>> {
         let (to, from) = mpsc::sync_channel::<T>(most);
         let run = move || {
-            larp_tracy::thread_name(name);
+            morfin_host_tracy::thread_name(name);
             let mut panics = 0u64;
             while let Ok(thing) = from.recv() {
                 if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(thing))).is_err() {
@@ -2145,7 +2145,7 @@ fn detile(
     hashes: bool,
     gpu: bool,
 ) -> Detiled {
-    let _zone = larp_tracy::zone!("mips: detile a read");
+    let _zone = morfin_host_tracy::zone!("mips: detile a read");
     let mut d = Detiled {
         upload: None,
         gpu: Vec::new(),
@@ -3313,7 +3313,7 @@ fn inline_loaded_detile(value: Option<&str>) -> bool {
 /// worker owns the snapshot. If it cannot be staged, detiling runs inline.
 /// The texture rests in shader-read and copy-source states. Never returns 0.
 pub fn hand_out_loaded(l: &Loaded) -> u64 {
-    let _zone = larp_tracy::zone!("mips: a loaded texture handed out");
+    let _zone = morfin_host_tracy::zone!("mips: a loaded texture handed out");
     add(LOADED_HANDED, 1);
     let key = crate::resource::placed_desc_key(&l.desc);
     let shape = crate::texevents::handle_shape(&key, 0);
@@ -3977,7 +3977,7 @@ pub fn level_image(handle: u64, level: u32) -> Option<CpuImage> {
 /// Row reconstruction needs the failure reason for its per-handle warning.
 /// Other CPU readers only need the existing per-kind diagnostic.
 fn read_level(handle: u64, level: u32, detail: bool) -> Result<CpuImage, String> {
-    let _zone = larp_tracy::zone!("mips: a loaded level's image");
+    let _zone = morfin_host_tracy::zone!("mips: a loaded level's image");
     enum Got {
         Image(CpuImage),
         Card(Arc<Hosted>, Plan),
@@ -4097,7 +4097,7 @@ pub fn memory_start(handle: u64, len: usize) -> Result<Arc<[u8]>, String> {
         Source::Saved(bytes) => return Ok(bytes),
         Source::Rebuild(shape, epoch) => (shape, epoch),
     };
-    let _zone = larp_tracy::zone!("mips: a loaded texture's memory rebuilt");
+    let _zone = morfin_host_tracy::zone!("mips: a loaded texture's memory rebuilt");
     let layout = shape.layout();
     let len = len.min(layout.size as usize);
     let three_d = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;

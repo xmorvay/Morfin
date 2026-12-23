@@ -148,7 +148,7 @@ impl AtClose {
         if self.fills.is_empty() {
             return;
         }
-        let _zone = larp_tracy::zone!("list: fills of table constant views at the close");
+        let _zone = morfin_host_tracy::zone!("list: fills of table constant views at the close");
         #[cfg(feature = "diagnostics")]
         let started = std::time::Instant::now();
         #[cfg(feature = "diagnostics")]

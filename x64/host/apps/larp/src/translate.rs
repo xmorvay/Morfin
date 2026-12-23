@@ -263,9 +263,9 @@ pub fn run(
             let next = AtomicUsize::new(0);
             let named = AtomicUsize::new(0);
             pool(threads.min(jobs.len()), device.as_ref(), |device| {
-                if larp_tracy::ON {
+                if morfin_host_tracy::ON {
                     let n = named.fetch_add(1, Ordering::Relaxed);
-                    larp_tracy::thread_name(&format!("larp-translate-{n}"));
+                    morfin_host_tracy::thread_name(&format!("larp-translate-{n}"));
                 }
                 let mut t = Tally {
                     list,
@@ -379,7 +379,7 @@ fn translate(
     // The hash a run's log names the shader by (`hash=` in "first bind",
     // "shader does not translate", "host pipeline refused").
     let hash = blake3::hash(&bytes).to_hex()[..16].to_owned();
-    let _zone = larp_tracy::zone!("translate (offline)", "{hash}");
+    let _zone = morfin_host_tracy::zone!("translate (offline)", "{hash}");
     let example = || format!("{}{} #{hash}", path.display(), source.label());
     t.containers += 1;
     let Ok(container) = Container::parse(&bytes) else {
@@ -456,7 +456,7 @@ fn translate_program(
     t: &mut Tally,
     checks: &mut Checks,
 ) -> bool {
-    let _zone = larp_tracy::zone!("translate program", "{:?}", p.stage);
+    let _zone = morfin_host_tracy::zone!("translate program", "{:?}", p.stage);
     t.programs += 1;
     let mut emitted = false;
     match morfin_host_shader::spill::build(p) {

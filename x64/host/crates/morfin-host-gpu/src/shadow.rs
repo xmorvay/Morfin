@@ -1436,7 +1436,7 @@ impl<T: Send + 'static, F: Fn(T) + Send + Sync + 'static> WideTask for WideBatch
             for slot in &self.items[start..end] {
                 // SAFETY: The atomic cursor reserves this chunk for this thread.
                 let item = unsafe { (*slot.get()).take() }.expect("unclaimed item");
-                let _zone = larp_tracy::zone!("refresh job");
+                let _zone = morfin_host_tracy::zone!("refresh job");
                 if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.work)(item))) {
                     self.record_panic(panic);
                 }
@@ -1530,7 +1530,7 @@ pub(crate) fn wide_for_each<T: Send + 'static, F: Fn(T) + Send + Sync + 'static>
     items: Vec<T>,
     work: F,
 ) {
-    let _zone = larp_tracy::zone!("refreshes spread over threads");
+    let _zone = morfin_host_tracy::zone!("refreshes spread over threads");
     if items.len() < 2 {
         for item in items {
             work(item);
@@ -1598,7 +1598,7 @@ static SNAPS: Mutex<Vec<(usize, usize, usize)>> = Mutex::new(Vec::new());
 /// When a submission's refreshes are done and before its lists go to the
 /// card: takes the snapshots [`Shadow::writing`] noted.
 pub(crate) fn take_snapshots() {
-    let _zone = larp_tracy::zone!("snapshots of ranges shaders may write");
+    let _zone = morfin_host_tracy::zone!("snapshots of ranges shaders may write");
     let snaps = std::mem::take(&mut *SNAPS.lock().unwrap_or_else(|e| e.into_inner()));
     if snaps.is_empty() {
         return;
@@ -1706,7 +1706,7 @@ fn copy_groups(copies: Vec<(usize, usize, usize)>) -> Vec<Vec<(usize, usize, usi
 /// not yet done), the 64 KiB pieces that differ from the snapshot, as
 /// [`Shadow::copy_back_with`] takes them; found on several threads.
 pub(crate) fn find_all(work: &[(Arc<Shadow>, usize, usize)]) -> Vec<Vec<(usize, usize)>> {
-    let _zone = larp_tracy::zone!("what shaders wrote: find changed pieces");
+    let _zone = morfin_host_tracy::zone!("what shaders wrote: find changed pieces");
     let scans = work
         .iter()
         .map(|(shadow, address, end)| {
@@ -2445,7 +2445,7 @@ impl Shadow {
     /// and keeps the copy alive until the list is reset. `ask`: who asks,
     /// and what the title declared (diagnostics, `crate::askwhy`).
     pub(crate) fn refresh(self: &Arc<Self>, list: &HostList, address: u64, len: u64, ask: crate::askwhy::Ask) {
-        let _zone = larp_tracy::zone_fine!("mirror: refresh asked");
+        let _zone = morfin_host_tracy::zone_fine!("mirror: refresh asked");
         self.place.asked(ask.who());
         // The layer's card buffer: only held.
         if self.owned {
@@ -2533,7 +2533,7 @@ impl Shadow {
     /// by the engine's size (`crate::rootsize`). Keeps the copy alive until
     /// the list is reset.
     pub(crate) fn refresh_exact(self: &Arc<Self>, list: &HostList, address: u64, len: u64, ask: crate::askwhy::Ask) {
-        let _zone = larp_tracy::zone_fine!("mirror: exact refresh asked");
+        let _zone = morfin_host_tracy::zone_fine!("mirror: exact refresh asked");
         self.place.asked(ask.who());
         if self.owned {
             self.owned_use(list, address, len, ask);
@@ -2957,7 +2957,7 @@ impl Shadow {
     /// a GPU-side dirty mask would save that if big ranges make it slow.
     #[track_caller]
     pub(crate) fn gpu_writes(self: &Arc<Self>, list: &HostList, address: u64, len: u64) {
-        let _zone = larp_tracy::zone_fine!("mirror: shader writes declared");
+        let _zone = morfin_host_tracy::zone_fine!("mirror: shader writes declared");
         self.place.wrote();
         // The fed heap: what shaders write stays in its card buffer, and
         // nothing comes back (the title's CPU reads none of it). The list
@@ -3147,7 +3147,7 @@ impl Shadow {
     /// [`Shadow::copy_back_done`]. `found` is the pieces of the range that
     /// differ from the snapshot, found beforehand ([`find_all`]).
     pub(crate) fn copy_back_with(&self, address: usize, len: usize, found: Vec<(usize, usize)>) -> usize {
-        let _zone = larp_tracy::zone!("what shaders wrote: copy back");
+        let _zone = morfin_host_tracy::zone!("what shaders wrote: copy back");
         // (Memory the GPU owns has no declared ranges to put back.)
         if self.owned {
             return 0;
@@ -3532,7 +3532,7 @@ impl Shadow {
     /// since it was last copied (all of it if the memory is not
     /// write-watched). Returns the bytes copied.
     pub(crate) fn update(&self, address: usize, len: usize) -> usize {
-        let _zone = larp_tracy::zone_fine!("mirror: bring a range up to date");
+        let _zone = morfin_host_tracy::zone_fine!("mirror: bring a range up to date");
         // Memory the GPU owns: the copy holds its bytes.
         if self.owned {
             return 0;

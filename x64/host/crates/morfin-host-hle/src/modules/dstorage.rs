@@ -1614,7 +1614,7 @@ impl Scheduler {
 }
 
 extern "system" fn submit(this: QueueRef) {
-    let _zone = larp_tracy::zone!("dstorage: the title submits");
+    let _zone = morfin_host_tracy::zone!("dstorage: the title submits");
     // SAFETY: as above.
     let id = unsafe { &*this }.state.id;
     let Some(scheduler) = scheduler() else {
@@ -1691,7 +1691,7 @@ fn fail_with_read(request: &Request, hr: HRESULT, why: &str, read: Option<usize>
 /// Reads, inflates and/or unpacks, and writes one request; how it was
 /// served.
 fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: request", "{} B", request.destination_size);
+    let _zone = morfin_host_tracy::zone!("dstorage: request", "{} B", request.destination_size);
     let options = request.options;
     let fail = |hr: HRESULT, why: &str| fail(request, hr, why);
     if options & PAGE_DESTINATION != 0 {
@@ -1907,7 +1907,7 @@ fn unpack(request: &Request, bc: u8, tables: Option<&Tables>, source: &[u8], out
 /// that ends short of `out` passes: the title's chunks fill it exactly, and
 /// nothing says that is required.
 fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: inflate");
+    let _zone = morfin_host_tracy::zone!("dstorage: inflate");
     stats::timed(Phase::Inflate, || inflate_into(source, out))
 }
 
@@ -2071,7 +2071,7 @@ fn read_file_bytes(request: &Request) -> Result<Scratch, HRESULT> {
 /// A compressed request's source: borrowed from memory, or read from the
 /// file.
 fn read_source(request: &Request) -> Result<SourceBytes<'_>, HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: read the source");
+    let _zone = morfin_host_tracy::zone!("dstorage: read the source");
     let size = request.source_size as usize;
     if request.options & MEMORY_SOURCE != 0 {
         // SAFETY: the title's source holds `size` bytes until completion.
@@ -2083,7 +2083,7 @@ fn read_source(request: &Request) -> Result<SourceBytes<'_>, HRESULT> {
 
 /// Fills `out` (the source size) from the request's file or memory.
 fn read_into(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: read");
+    let _zone = morfin_host_tracy::zone!("dstorage: read");
     stats::timed(Phase::Read, || read_from(request, out))
 }
 
@@ -2151,7 +2151,7 @@ fn into_destination(
     len: usize,
     fill: impl FnOnce(&mut [u8]) -> Result<usize, HRESULT>,
 ) -> Result<(), HRESULT> {
-    let _zone = larp_tracy::zone!("dstorage: into the destination");
+    let _zone = morfin_host_tracy::zone!("dstorage: into the destination");
     match into {
         Some(Destination::Title) => {}
         Some(Destination::Buffer(_)) => {
