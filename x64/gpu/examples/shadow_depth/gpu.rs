@@ -235,7 +235,7 @@ impl Lab<'_> {
 
 /// a rebased title's memory: one arena, title address `a` at byte `a` of it, and the uniform with the arena's
 /// device address that the translated shaders read at set 0. holds what `new` has made so far, so that dropping it
-/// after a failed step frees exactly that.
+/// after a failed step frees exactly that
 struct Arena {
     ctx: &'static VkContext,
     arena: Option<VkBufferAlloc>,
@@ -344,7 +344,7 @@ impl Arena {
 impl Drop for Arena {
     fn drop(&mut self) {
         let ctx = self.ctx;
-        // Vulkan ignores a null pool or layout, what a failed `new` leaves; the pool frees its set.
+        // Vulkan ignores a null pool or layout, what a failed `new` leaves; the pool frees its set
         unsafe {
             (ctx.dev.destroy_descriptor_pool)(ctx.device, self.pool, std::ptr::null());
             (ctx.dev.destroy_descriptor_set_layout)(ctx.device, self.layout, std::ptr::null());
@@ -390,7 +390,7 @@ pub fn run(
     let bytes = data.len();
     let mut errors = Vec::new();
     if rebased {
-        // the prefixes follow the scene in the arena, at title addresses like everything the shader reads.
+        // the prefixes follow the scene in the arena, at title addresses like everything the shader reads
         let pointers = u64::from(base) + bytes as u64;
         let cases = Cases::build(base, stage, pointers);
         let arena = Arena::new(ctx, &[(u64::from(base), &data), (pointers, &cases.prefixes)])?;
@@ -440,7 +440,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 
 /// alternate two pipelines over the same draws in `ROUNDS` rounds of `ITERS` timed passes each, and report the
 /// median pass of each and the median of the per-round ratios `second / first`. with the same pipeline in both arms
-/// it is the control: its ratio shows the noise of the method.
+/// it is the control: its ratio shows the noise of the method
 fn time(
     r: &Runner,
     canvas: &Canvas,
@@ -492,7 +492,7 @@ fn draw_format(
     };
     let mut pipes = Vec::new();
     let result = (|| -> Result<()> {
-        // the translator's direct and rows modules, then the candidates' direct and rows.
+        // the translator's direct and rows modules, then the candidates' direct and rows
         pipes.push(Some(compile(&translator.0, &lab.single)?));
         pipes.push(translator.1.as_deref().map(|rows| compile(rows, &lab.single)).transpose()?);
         for code in candidates {
@@ -526,12 +526,12 @@ fn draw_format(
             return Ok(());
         }
         // timing follows parity, so every timed sample has passed its coverage mask. singles and packed rows are
-        // timed apart: a rows module draws a batch in one call.
+        // timed apart: a rows module draws a batch in one call
         let singles = |samples: &[Sample]| -> Vec<_> {
             samples.iter().flat_map(|s| &s.singles).map(|d| (d.push, d.groups)).collect()
         };
         let direct = singles(direct_cases);
-        // raise the clocks before the first timed pass: untimed passes until about a second of GPU work.
+        // raise the clocks before the first timed pass: untimed passes until about a second of GPU work
         r.time_title_draws(translator, &lab.single, &direct, WARM, 1)?;
         time(r, &lab.single, format, "direct singles control", &direct, [("translator", translator), ("translator", translator)])?;
         let by_size = |label: &str, draws: Vec<TimedDraw>, arms: [(&str, &Drawn); 2]| -> Result<()> {
