@@ -435,7 +435,7 @@ pub extern "system" fn AcpHalReleaseShapeContexts() -> HRESULT {
 // When waiting for both locks, take `voice` first. A read command holding
 // `ring` may only try to take `voice`.
 
-use larp_formats::xma;
+use morfin_host_formats::xma;
 
 const ENABLE_XMA: u32 = 5;
 const ENABLE_XMAS: u32 = 6;

@@ -1,6 +1,6 @@
 //! GPU detiling of addressable, non-XOR streamed block-compressed mips.
 
-use larp_formats::texture::{Dimension, Layout, Swizzle};
+use morfin_host_formats::texture::{Dimension, Layout, Swizzle};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
@@ -678,7 +678,7 @@ pub(crate) fn supports(layout: &Layout, mip: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use larp_formats::texture::Desc;
+    use morfin_host_formats::texture::Desc;
 
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Op {

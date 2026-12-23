@@ -17,7 +17,7 @@ tracing.workspace = true
 larp-tracy.workspace = true
 anyhow.workspace = true
 smallvec = "1.16"
-larp-formats.workspace = true
+morfin-host-formats.workspace = true
 # Not in the workspace's Cargo.toml: that file is part of the shader cache's identity.
 larp-overlay = { path = "../larp-overlay" }
 larp-pipeline.workspace = true

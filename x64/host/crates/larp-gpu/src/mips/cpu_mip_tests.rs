@@ -1,5 +1,5 @@
 use super::*;
-use larp_formats::texture::{Desc, Dimension, Layout, Swizzle};
+use morfin_host_formats::texture::{Desc, Dimension, Layout, Swizzle};
 use std::mem::MaybeUninit;
 
 fn layout(block: u32, element_bytes: u32, dimension: Dimension) -> Layout {

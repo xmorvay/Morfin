@@ -133,7 +133,7 @@ pub(crate) fn takes(view: &View) -> bool {
 /// go from title memory to the host.
 pub(crate) struct Shape {
     /// The console layout of the full description, plane 0.
-    layout: larp_formats::texture::Layout,
+    layout: morfin_host_formats::texture::Layout,
     /// The title level that is the host texture's level 0.
     base: u32,
     /// The first title level uploaded: the view's first level, or 0 where
@@ -165,7 +165,7 @@ struct Footprints {
 
 impl Shape {
     /// The console layout of the full description.
-    pub(crate) fn layout(&self) -> &larp_formats::texture::Layout {
+    pub(crate) fn layout(&self) -> &morfin_host_formats::texture::Layout {
         &self.layout
     }
 
@@ -250,7 +250,7 @@ fn footprints(d: &D3D12_RESOURCE_DESC, first: u32, base: u32) -> Option<Footprin
 /// `first` a prefix of it: `tex_mip_commit_levels_q` 0x1443C4850 reads and
 /// maps them so per slice). `None` where the layout's slices are not the
 /// title's (3D, thick blocks, several samples) and `first` is not 0.
-fn runs(layout: &larp_formats::texture::Layout, first: u32) -> Option<Vec<(u64, u64)>> {
+fn runs(layout: &morfin_host_formats::texture::Layout, first: u32) -> Option<Vec<(u64, u64)>> {
     let d = &layout.desc;
     if first == 0 || first >= d.mips {
         return Some(vec![(0, layout.size)]);
@@ -258,7 +258,7 @@ fn runs(layout: &larp_formats::texture::Layout, first: u32) -> Option<Vec<(u64, 
     if layout.slices == 1 {
         return Some(vec![(0, layout.bytes_from(first))]);
     }
-    if layout.thick || d.dimension == larp_formats::texture::Dimension::Tex3d || d.samples != 1 {
+    if layout.thick || d.dimension == morfin_host_formats::texture::Dimension::Tex3d || d.samples != 1 {
         return None;
     }
     let end = layout.mips[first as usize..]
@@ -4375,7 +4375,7 @@ struct Filled {
 /// was worked out for.
 struct Fed {
     host: std::sync::Weak<crate::resource::HostTexture>,
-    layout: Arc<larp_formats::texture::Layout>,
+    layout: Arc<morfin_host_formats::texture::Layout>,
     /// By the first level uploaded (0: all).
     footprints: Vec<(u32, Arc<Footprints>)>,
 }

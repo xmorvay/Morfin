@@ -19,8 +19,8 @@ use morfin_host_core::pad::{
     PadControl, VK_BACK, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
     fallback_key,
 };
-use larp_formats::abc::{Abc, Body, Code, SPRITE_ASSET_ANCESTRY};
-use larp_formats::gfx::{
+use morfin_host_formats::abc::{Abc, Body, Code, SPRITE_ASSET_ANCESTRY};
+use morfin_host_formats::gfx::{
     self, Change, Contour, Depth, Edge, Movie, Placement, Point, ShapeBody, Sprite,
 };
 
@@ -1505,7 +1505,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use morfin_host_core::pad::{PadControl, VK_BACK, VK_RETURN, fallback_key};
-    use larp_formats::gfx::{Contour, Edge, Point};
+    use morfin_host_formats::gfx::{Contour, Edge, Point};
 
     use super::fixtures::{
         DEFINE_SHAPE_3, PLACE_OBJECT_3, SHOW_FRAME, icon_movie, known_icons, mask, parts, picture,
@@ -2140,7 +2140,7 @@ mod tests {
         use super::{
             KeyCapLayout, LITERAL_A_SLOT, Style, cap_number, cap_probe, draw_key_caps, labels_for,
         };
-        use larp_formats::gfx::Movie;
+        use morfin_host_formats::gfx::Movie;
 
         let own = super::playstation::tests::title_like();
         let normal = [
@@ -2240,7 +2240,7 @@ mod tests {
 
     #[test]
     fn the_served_icon_movie_exports_every_look_under_its_own_classes() {
-        use larp_formats::gfx::{Change, Movie};
+        use morfin_host_formats::gfx::{Change, Movie};
 
         use super::playstation::tests::title_like;
         use super::{ICON_CLASS, Style, alternate_platform, with_alternates};

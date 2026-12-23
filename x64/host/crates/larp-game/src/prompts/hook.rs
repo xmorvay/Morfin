@@ -19,7 +19,7 @@ use std::mem::offset_of;
 use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
-use larp_formats::gfx;
+use morfin_host_formats::gfx;
 use larp_loader::{LoadedImage, SlotError};
 
 use super::{

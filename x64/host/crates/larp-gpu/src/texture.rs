@@ -598,7 +598,7 @@ pub(crate) struct Part {
 /// `tiled` (its memory from the start, at least as far as the levels named
 /// reach) into upload memory at `data`. False if one could not be detiled
 /// (said once).
-pub(crate) fn detile_into(layout: &larp_formats::texture::Layout, tiled: &[u8], data: *mut u8, parts: &[Part]) -> bool {
+pub(crate) fn detile_into(layout: &morfin_host_formats::texture::Layout, tiled: &[u8], data: *mut u8, parts: &[Part]) -> bool {
     let _zone = larp_tracy::zone!("texture: detile");
     for p in parts {
         let f = p.footprint.Footprint;

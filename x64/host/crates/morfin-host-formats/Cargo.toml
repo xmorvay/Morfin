@@ -1,5 +1,5 @@
 [package]
-name = "larp-formats"
+name = "morfin-host-formats"
 description = "Platform-level data formats: texture layouts, compressed textures, audio codecs."
 version.workspace = true
 edition.workspace = true

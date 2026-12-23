@@ -100,7 +100,7 @@ __pycache__/
 *.bat
 *.cmd
 desktop.ini
-!/x64/host/crates/larp-formats/src/bcpack/bcpack-tables.bin
+!/x64/host/crates/morfin-host-formats/src/bcpack/bcpack-tables.bin
 !/x64/gpu/src/rt_shadow_composite/resolve.spv
 !/x64/gpu/src/rt_shadow_composite/scan.spv
 

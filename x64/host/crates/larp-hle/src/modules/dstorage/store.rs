@@ -330,12 +330,12 @@ pub(crate) fn open(dir: PathBuf) {
 fn identity() -> [u8; 32] {
     let mut hash = blake3::Hasher::new();
     hash.update(&FORMAT.to_le_bytes());
-    for part in larp_formats::bcpack::IDENTITY {
+    for part in morfin_host_formats::bcpack::IDENTITY {
         hash.update(&(part.len() as u64).to_le_bytes());
         hash.update(part);
     }
     // the A/B switch changes what the decoder writes for BC7
-    hash.update(&[u8::from(larp_formats::bcpack::old_bc7_reading())]);
+    hash.update(&[u8::from(morfin_host_formats::bcpack::old_bc7_reading())]);
     *hash.finalize().as_bytes()
 }
 
@@ -1752,11 +1752,11 @@ mod tests {
         assert_eq!(FORMAT, 1);
         let mut hash = blake3::Hasher::new();
         hash.update(&1u32.to_le_bytes());
-        for part in larp_formats::bcpack::IDENTITY {
+        for part in morfin_host_formats::bcpack::IDENTITY {
             hash.update(&(part.len() as u64).to_le_bytes());
             hash.update(part);
         }
-        hash.update(&[larp_formats::bcpack::old_bc7_reading() as u8]);
+        hash.update(&[morfin_host_formats::bcpack::old_bc7_reading() as u8]);
         let decoder = hash.finalize();
         assert_eq!(&identity(), decoder.as_bytes());
 

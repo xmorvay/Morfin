@@ -11,7 +11,7 @@ use windows_sys::Win32::Graphics::Gdi::{
     GetGlyphOutlineW, GetTextFaceW, HDC, HFONT, MAT2, SelectObject, TT_PRIM_LINE, TT_PRIM_QSPLINE,
 };
 
-use larp_formats::gfx::{Contour, Edge};
+use morfin_host_formats::gfx::{Contour, Edge};
 
 use super::{EmPoint, Glyph};
 
@@ -271,7 +271,7 @@ mod tests {
     use morfin_host_core::pad::fallback_key;
 
     use super::super::{ICONS, key_label};
-    use larp_formats::gfx::{Contour, Edge};
+    use morfin_host_formats::gfx::{Contour, Edge};
 
     use super::{EM_PIXELS, Fonts, contours};
 

@@ -465,20 +465,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-formats"
-version = "0.1.0"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
 name = "larp-game"
 version = "0.1.0"
 dependencies = [
- "larp-formats",
  "larp-loader",
  "memchr",
  "morfin-host-core",
+ "morfin-host-formats",
  "thiserror",
  "tracing",
  "windows-sys",
@@ -492,11 +485,11 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
- "larp-formats",
  "larp-overlay",
  "larp-pipeline",
  "larp-shader",
  "larp-tracy",
+ "morfin-host-formats",
  "morfin-vk",
  "serde",
  "serde_json",
@@ -512,7 +505,6 @@ name = "larp-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-formats",
  "larp-game",
  "larp-gpu",
  "larp-loader",
@@ -522,6 +514,7 @@ dependencies = [
  "larp-tracy",
  "morfin-host-core",
  "morfin-host-deflate",
+ "morfin-host-formats",
  "opus-pure",
  "tracing",
  "windows",
@@ -752,6 +745,13 @@ name = "morfin-host-deflate"
 version = "0.1.0"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "morfin-host-formats"
+version = "0.1.0"
+dependencies = [
+ "fast-bcpack",
 ]
 
 [[package]]

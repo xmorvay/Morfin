@@ -950,7 +950,7 @@ fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -
     let layout = shape.layout();
     if offset == 0 && len as u64 >= layout.size && r.range.kind == Kind::InPlace
         && !r.range.shifted && !c.found && c.new.0 < c.new.1 && c.new.1 < layout.desc.mips
-        && layout.desc.dimension == larp_formats::texture::Dimension::Tex2d
+        && layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex2d
         && (!r.shown_whole
             || r.shown.as_ref().is_none_or(|(base, ..)| *base > c.new.1)
             || r.changes.front().is_some_and(|front| front.id != c.id))
@@ -1384,7 +1384,7 @@ pub fn landed(into: Destination, ok: bool) {
         Change { id: u64, shape: Arc<Shape>, hosted: Arc<Hosted>, new: (u32, u32), cpu: bool, image: Image, origin: (Kind, bool) },
         Check(Box<Check>, Image),
     }
-    type Image = Option<(Option<larp_formats::texture::Layout>, u32)>;
+    type Image = Option<(Option<morfin_host_formats::texture::Layout>, u32)>;
     let mut pending = None;
     let complete = with_mips(|m| {
         // The hold keeps the memory, so no other buffer starts at its
@@ -1993,7 +1993,7 @@ unsafe fn piece_hash(data: *const u8, f: &D3D12_PLACED_SUBRESOURCE_FOOTPRINT, ro
 /// `first`, as the title shifts it (`desc_rewrite_texture_srv_mip_range`
 /// 0x144ECC6C6: the width and the height shifted right by `first`, `first`
 /// levels fewer).
-fn shifted_layout(key: &[u32; 14], first: u32) -> Option<larp_formats::texture::Layout> {
+fn shifted_layout(key: &[u32; 14], first: u32) -> Option<morfin_host_formats::texture::Layout> {
     let mut k = *key;
     let width = ((u64::from(k[5]) << 32) | u64::from(k[4])) >> (first & 0x3F);
     k[4] = width as u32;
@@ -2006,7 +2006,7 @@ fn shifted_layout(key: &[u32; 14], first: u32) -> Option<larp_formats::texture::
 
 /// Where the layout puts level `level` of slice `slice` in the range's
 /// image: `[start, end)`.
-fn place(layout: &larp_formats::texture::Layout, level: u32, slice: u32) -> (u64, u64) {
+fn place(layout: &morfin_host_formats::texture::Layout, level: u32, slice: u32) -> (u64, u64) {
     let m = &layout.mips[level as usize];
     let start = u64::from(slice) * layout.slice_size + m.offset;
     let extent = match m.tail {
@@ -2062,13 +2062,13 @@ fn footprint(d: &D3D12_RESOURCE_DESC, sub: u32) -> Option<(D3D12_PLACED_SUBRESOU
 /// others at 0, never detiled from it). Its detiling of a level reads the
 /// level's bytes where the full layout's would read them in the image.
 fn relocated(
-    layout: &larp_formats::texture::Layout,
+    layout: &morfin_host_formats::texture::Layout,
     slice: u32,
     offset: u64,
     len: u64,
     pieces: &[(u32, u32)],
     shift: u32,
-) -> larp_formats::texture::Layout {
+) -> morfin_host_formats::texture::Layout {
     let mut r = layout.clone();
     r.slices = 1;
     r.slice_size = len;
@@ -2084,7 +2084,7 @@ fn relocated(
 // The existing CPU image represents one plane only. Leave volumes and
 // incompatible footprints to the regular detile path.
 fn cpu_mip0(
-    layout: &larp_formats::texture::Layout,
+    layout: &morfin_host_formats::texture::Layout,
     tiled: &[u8],
     part: &crate::texture::Part,
     row_bytes: u64,
@@ -2094,7 +2094,7 @@ fn cpu_mip0(
     let f = part.footprint.Footprint;
     let pitch = f.RowPitch as usize;
     let row = m.width as usize * layout.desc.element_bytes as usize;
-    if layout.desc.dimension == larp_formats::texture::Dimension::Tex3d
+    if layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d
         || layout.desc.samples != 1 || f.Depth != 1 || part.rows != m.height
         || row_bytes != row as u64 || pitch < row
     {
@@ -2140,7 +2140,7 @@ fn detile(
     offset: u64,
     bytes: &[u8],
     cpu: bool,
-    image: Option<&(larp_formats::texture::Layout, u32)>,
+    image: Option<&(morfin_host_formats::texture::Layout, u32)>,
     count: usize,
     hashes: bool,
     gpu: bool,
@@ -2159,7 +2159,7 @@ fn detile(
         Some((layout, shift)) => (layout, *shift),
         None => (shape.layout(), 0),
     };
-    let three_d = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+    let three_d = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;
     let len = bytes.len() as u64;
     let end = offset + len;
     let whole = offset == 0 && len >= layout.size;
@@ -2436,7 +2436,7 @@ fn advance_until(
             // wait for or initiate allocation on the storage thread.
             if !c.found && let Some(shape) = &c.shape {
                 let layout = shape.layout();
-                let volume = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+                let volume = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;
                 if (volume || r.shown_whole)
                     && (c.first >= layout.desc.mips
                         || missing_pieces(shape, c.new, &c.done) != 0)
@@ -2458,7 +2458,7 @@ fn advance_until(
 
 fn missing_pieces(shape: &Shape, new: (u32, u32), done: &[u16]) -> usize {
     let layout = shape.layout();
-    let volume = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+    let volume = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;
     let slices = if volume { 1 } else { layout.slices };
     missing_in_range(done, (new.0, new.1.min(layout.desc.mips)), slices)
 }
@@ -2504,7 +2504,7 @@ fn complete(
         return;
     }
     let layout = shape.layout();
-    let three_d = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+    let three_d = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;
     let slices = if three_d { 1 } else { layout.slices };
     let missing = missing_pieces(&shape, c.new, &c.done);
     if missing > 0 {
@@ -3646,7 +3646,7 @@ fn loaded_detile(texture: usize, shape: &Arc<Shape>, hosted: &Arc<Hosted>, bytes
     let layout = shape.layout();
     let mips = layout.desc.mips;
     let d = detile(shape, hosted, (0, mips), 0, bytes, false, None, LOADED_BYTES, false, false);
-    let slices = if layout.desc.dimension == larp_formats::texture::Dimension::Tex3d { 1 } else { layout.slices };
+    let slices = if layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d { 1 } else { layout.slices };
     let missing = ((mips * slices) as usize).saturating_sub(d.done.len());
     if d.misplaced || missing > 0 {
         premise(PLACE, || {
@@ -4100,7 +4100,7 @@ pub fn memory_start(handle: u64, len: usize) -> Result<Arc<[u8]>, String> {
     let _zone = larp_tracy::zone!("mips: a loaded texture's memory rebuilt");
     let layout = shape.layout();
     let len = len.min(layout.size as usize);
-    let three_d = layout.desc.dimension == larp_formats::texture::Dimension::Tex3d;
+    let three_d = layout.desc.dimension == morfin_host_formats::texture::Dimension::Tex3d;
     let slices = if three_d { 1 } else { layout.slices };
     let mut tiled = vec![0u8; layout.size as usize];
     for level in 0..layout.desc.mips.min(layout.mips.len() as u32) {
@@ -5008,7 +5008,7 @@ mod row_tests {
 
     #[test]
     fn a_short_placement_keeps_only_the_detiled_level_readable_after_submission_and_compaction() {
-        use larp_formats::texture::{Desc, Dimension, Layout, Swizzle};
+        use morfin_host_formats::texture::{Desc, Dimension, Layout, Swizzle};
         let layout = Layout::new(&Desc {
             dimension: Dimension::Tex2d,
             width: 64,
