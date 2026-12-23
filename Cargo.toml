@@ -22,7 +22,7 @@ default-members = ["apps/morfin", "xtask"]
 exclude = ["x64/host"]
 
 [workspace.package]
-version = "0.10.0"
+version = "0.10.1"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"

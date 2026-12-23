@@ -441,7 +441,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "larp"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -727,14 +727,14 @@ dependencies = [
 
 [[package]]
 name = "morfin-formats"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "fast-bcpack",
 ]
 
 [[package]]
 name = "morfin-game"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "morfin-pe",
  "rico",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-heart"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-linux"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "gimli",
  "libc",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-loader"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "anyhow",
  "blake3",
@@ -791,11 +791,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-mod"
-version = "0.10.0"
+version = "0.10.1"
 
 [[package]]
 name = "morfin-pe"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "object",
  "thiserror",
@@ -803,11 +803,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-probe"
-version = "0.10.0"
+version = "0.10.1"
 
 [[package]]
 name = "morfin-shader"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "proc-macro2",
  "sha2",
@@ -818,11 +818,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-text"
-version = "0.10.0"
+version = "0.10.1"
 
 [[package]]
 name = "morfin-vk"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "ab_glyph",
  "blake3",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-win32"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "ab_glyph",
  "image",
@@ -997,7 +997,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rico"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "morfin-heart",
  "morfin-linux",
