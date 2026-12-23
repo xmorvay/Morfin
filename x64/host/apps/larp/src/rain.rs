@@ -12,7 +12,7 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use larp_game::hooks::{Weather, WeatherGlobals};
+use morfin_host_game::hooks::{Weather, WeatherGlobals};
 
 /// Executable BLAKE3 for the verified 1.0.2.1 layout.
 const IMAGE: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
@@ -563,7 +563,7 @@ fn supported(hash: &str) -> Option<Weather> {
     if hash != IMAGE {
         return None;
     }
-    larp_game::hooks::hooks(hash)?.weather
+    morfin_host_game::hooks::hooks(hash)?.weather
 }
 
 fn valid_image(base: usize, size: usize, w: &Weather) -> bool {

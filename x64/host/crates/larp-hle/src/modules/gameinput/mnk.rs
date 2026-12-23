@@ -31,7 +31,7 @@ use super::{
 };
 use crate::native_actions::{PadLayout, StickContext, TriggerContext};
 use crate::vehicle::{AutoCenterMode, Seat};
-use larp_game::prompts::Flight;
+use morfin_host_game::prompts::Flight;
 
 /// The settings menu (F10) takes the input: the mouse rests and the cursor
 /// is left free. Set by the poll (`menu_input`).
@@ -1045,7 +1045,7 @@ struct FlightControls {
     gear: u8,
     consumed: Vec<u8>,
     fire_fallback: u8,
-    caps: larp_game::prompts::KeyCapLayout,
+    caps: morfin_host_game::prompts::KeyCapLayout,
 }
 
 impl FlightControls {
@@ -1131,7 +1131,7 @@ impl FlightControls {
                 && flight.remaining(0x20) != 0
                 && flight.remaining(b.aircraft_yaw_left) != 0
             {
-                flight.caps = larp_game::prompts::KeyCapLayout::foot(|source| match source {
+                flight.caps = morfin_host_game::prompts::KeyCapLayout::foot(|source| match source {
                     7 => 11,
                     11 => 7,
                     other => other,
@@ -2250,13 +2250,13 @@ pub(crate) fn set_prompt_mode(mode: PromptMode) -> Result<PathBuf, String> {
 }
 
 /// Maps `bindings.ini` bindings to `PadControl` (first choice first) for
-/// `larp_game::prompts::use_bound_keys`. Right-stick directions are omitted
+/// `morfin_host_game::prompts::use_bound_keys`. Right-stick directions are omitted
 /// so camera-look prompts keep the stick/mouse picture.
 pub fn bound_keys() -> Vec<(morfin_host_core::pad::PadControl, Vec<u8>)> {
     let Some(b) = load_bindings() else {
         return Vec::new();
     };
-    larp_game::prompts::use_driving_keys(driving_keys_of(&b));
+    morfin_host_game::prompts::use_driving_keys(driving_keys_of(&b));
     bound_keys_of(&b)
 }
 
@@ -2271,15 +2271,15 @@ fn on_foot_layout(b: &Bindings, layout: PadLayout) -> PadLayout {
 }
 
 // Invert the snapshot selected for this poll, including any held-key deferral.
-fn foot_caps(layout: PadLayout) -> larp_game::prompts::KeyCapLayout {
-    use larp_game::prompts::KeyCapLayout;
+fn foot_caps(layout: PadLayout) -> morfin_host_game::prompts::KeyCapLayout {
+    use morfin_host_game::prompts::KeyCapLayout;
     if layout == PadLayout::default() {
         return KeyCapLayout::default();
     }
     KeyCapLayout::foot(|source| layout.source(source))
 }
 
-fn driving_caps(b: &Bindings, seat: Seat, layout: PadLayout) -> larp_game::prompts::KeyCapLayout {
+fn driving_caps(b: &Bindings, seat: Seat, layout: PadLayout) -> morfin_host_game::prompts::KeyCapLayout {
     // Boats free the handbrake binding. If it becomes the first usable fire
     // key, reuse its prebuilt cap at the actual fire destination.
     let boat_fire = seat == Seat::BoatDriver
@@ -2291,7 +2291,7 @@ fn driving_caps(b: &Bindings, seat: Seat, layout: PadLayout) -> larp_game::promp
     } else {
         &b.boat_literals
     };
-    larp_game::prompts::KeyCapLayout::driving_with_literals(
+    morfin_host_game::prompts::KeyCapLayout::driving_with_literals(
         |source| match source {
             6 if boat_fire => Some(layout.source(11)),
             11 if boat_fire => None,
@@ -2358,7 +2358,7 @@ fn driving_keys_of(b: &Bindings) -> Vec<(morfin_host_core::pad::PadControl, Vec<
     vec![
         (C::LeftStick, horn),
         (C::A, key(b.handbrake)),
-        (larp_game::prompts::LITERAL_A_SLOT, literal(A)),
+        (morfin_host_game::prompts::LITERAL_A_SLOT, literal(A)),
         (C::X, literal(X)),
         (C::B, literal(B)),
         (C::LeftTrigger, b.axes[4].clone()),
@@ -4064,7 +4064,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     if b.trq {
         return sample_trq(keys, &b, taps);
     }
-    larp_game::prompts::set_prompt_context(
+    morfin_host_game::prompts::set_prompt_context(
         false,
         false,
         false,
@@ -4315,7 +4315,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     // Select pre-rendered keyboard labels for these routes. Menus, the
     // quick-nav overlay, aircraft, F5 and physical pads retain their own icons.
     let layout = gameplay_controls.layout;
-    use larp_game::prompts::KeyCapLayout;
+    use morfin_host_game::prompts::KeyCapLayout;
     let caps = if on_foot {
         foot_caps(layout)
     } else if in_world && driving && !radial_wheel && !quick_nav && !any_cinematic {
@@ -4436,7 +4436,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
         HAND_UNTIL.store(0, Relaxed);
         DANCE_UNTIL.store(0, Relaxed);
         ACTION_UNTIL.store(0, Relaxed);
-        larp_game::prompts::set_prompt_context(
+        morfin_host_game::prompts::set_prompt_context(
             false,
             false,
             false,
@@ -4852,7 +4852,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
         0
     };
     m.routing.dropping = route == Route::Item && held(b'R');
-    larp_game::prompts::set_prompt_context(
+    morfin_host_game::prompts::set_prompt_context(
         equipment
             || station_ready
             || b.trq && confirm_available(route, actions, held(2), true_cinematic),
@@ -8109,7 +8109,7 @@ mod tests {
                 assert_eq!(caps.foot_label(10), Some(6));
                 assert_eq!(caps.foot_label(6), Some(7));
             } else {
-                assert_eq!(caps, larp_game::prompts::KeyCapLayout::default());
+                assert_eq!(caps, morfin_host_game::prompts::KeyCapLayout::default());
             }
         }
     }
@@ -8122,7 +8122,7 @@ mod tests {
         assert_eq!(layout, PadLayout::default());
         assert_eq!(
             foot_caps(layout),
-            larp_game::prompts::KeyCapLayout::default()
+            morfin_host_game::prompts::KeyCapLayout::default()
         );
         assert_eq!(route_bits(layout, X), X);
     }
@@ -8209,7 +8209,7 @@ mod tests {
             layout,
             ..Default::default()
         };
-        let caps = larp_game::prompts::KeyCapLayout::foot(|source| layout.source(source));
+        let caps = morfin_host_game::prompts::KeyCapLayout::foot(|source| layout.source(source));
         assert_eq!(controls.route(0, 0.0, 1.0), (RIGHT_SHOULDER, 0.0, 0.0));
         assert_eq!(caps.foot_label(11), Some(12));
         assert_eq!(controls.route(RIGHT_SHOULDER, 0.0, 0.0), (0, 0.0, 1.0));
@@ -8266,7 +8266,7 @@ mod tests {
             let caps = if seat == Seat::Driver {
                 driving_caps(&b, seat, PadLayout::default())
             } else {
-                larp_game::prompts::KeyCapLayout::default()
+                morfin_host_game::prompts::KeyCapLayout::default()
             };
             let prompt = |source, control| {
                 let keys = if caps.driving_label(source) == Some(source) {
@@ -8437,7 +8437,7 @@ mod tests {
     #[test]
     fn moving_the_handbrake_frees_a_for_its_literal_key() {
         use morfin_host_core::pad::{PadControl as C, VK_RETURN};
-        use larp_game::prompts::LITERAL_A_SLOT;
+        use morfin_host_game::prompts::LITERAL_A_SLOT;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let layout = PadLayout::with_routes(&[(6, 7)]);
         let drive = |b: &Bindings, seat, ui, vk| {
@@ -8467,7 +8467,7 @@ mod tests {
         assert_eq!(caps.driving_label(6), Some(6));
         assert_eq!(
             caps,
-            larp_game::prompts::KeyCapLayout::driving_with_literals(
+            morfin_host_game::prompts::KeyCapLayout::driving_with_literals(
                 |from| Some(layout.source(from)),
                 &[6],
             )
@@ -8541,7 +8541,7 @@ mod tests {
             let keys = driving_keys_of(&b);
             let shown = keys
                 .iter()
-                .find(|(c, _)| *c == larp_game::prompts::LITERAL_A_SLOT)
+                .find(|(c, _)| *c == morfin_host_game::prompts::LITERAL_A_SLOT)
                 .unwrap()
                 .1[0];
             assert_eq!(shown, VK_RETURN);
@@ -9303,7 +9303,7 @@ mod tests {
             let custom = parse(text).unwrap();
             assert_eq!(
                 custom.flight.caps,
-                larp_game::prompts::KeyCapLayout::default()
+                morfin_host_game::prompts::KeyCapLayout::default()
             );
         }
     }

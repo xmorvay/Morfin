@@ -1,7 +1,7 @@
 //! The rows in F10. The game definitions own the values and how they apply.
 use std::borrow::Cow;
 
-use larp_game::settings::Setting;
+use morfin_host_game::settings::Setting;
 use crate::settings::definitions;
 
 use crate::modules::gameinput::mnk;

@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
-use larp_game::settings::Stick;
+use morfin_host_game::settings::Stick;
 
 use super::PadState;
 
@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn every_response_keeps_direction_order_and_range() {
         for quadratic in [false, true] {
-            let offered = larp_game::settings::SETTINGS.iter().find(|d| d.key == "left_stick_sensitivity").unwrap();
+            let offered = morfin_host_game::settings::SETTINGS.iter().find(|d| d.key == "left_stick_sensitivity").unwrap();
             for sensitivity in offered.choices.iter().map(|c| c.value as f32) {
                 let r = Response { sensitivity, quadratic };
                 for degrees in (0..360).step_by(15) {
@@ -185,7 +185,7 @@ mod tests {
     fn every_offered_sensitivity_is_kept_to_the_percent() {
         // The other tests read the live settings: this one keeps its own.
         let s = Setting::new();
-        let offered = larp_game::settings::SETTINGS.iter().find(|d| d.key == "right_stick_sensitivity").unwrap();
+        let offered = morfin_host_game::settings::SETTINGS.iter().find(|d| d.key == "right_stick_sensitivity").unwrap();
         for choice in offered.choices {
             s.set_sensitivity(choice.value);
             assert_eq!(format!("{}%", s.percent.load(Relaxed)), choice.text);

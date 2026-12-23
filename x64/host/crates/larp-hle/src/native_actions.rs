@@ -2414,7 +2414,7 @@ mod tests {
     fn standard_interaction_keeps_reload_and_crouch_distinct_when_reload_is_absent() {
         let layout = standard_without_reload().resolve(Some(Seat::None));
         assert_eq!([7, 5, 10, 6].map(|from| layout.source(from)), [6, 7, 5, 10]);
-        let caps = larp_game::prompts::KeyCapLayout::foot(|from| layout.source(from));
+        let caps = morfin_host_game::prompts::KeyCapLayout::foot(|from| layout.source(from));
         assert_eq!(caps.foot_label(7), Some(5), "X shows the reload key");
         assert_eq!(caps.foot_label(5), Some(10), "B shows the crouch key");
         assert_eq!(caps.foot_label(6), Some(7), "A shows the jump key");

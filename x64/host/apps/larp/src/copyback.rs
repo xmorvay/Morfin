@@ -41,7 +41,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use larp_game::hooks::{CallSite, CopyBack, Function};
+use morfin_host_game::hooks::{CallSite, CopyBack, Function};
 use larp_hle::copyback::buffers::{self, Case};
 
 /// The table of the build and where the image is.
@@ -599,7 +599,7 @@ extern "system" fn set_a_sampled(entry: u64, xy: u64, a: u64, b: u64) -> u64 {
 /// the run. In diagnostics builds the check's read points are detoured. Call before the title runs, after
 /// [`crate::mips::install`].
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
-    let Some(c) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.copy_back) else {
+    let Some(c) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.copy_back) else {
         return Err("no table of the copies back's functions for this build (copies back): the textures the card \
                     writes and the CPU reads by address are served only through their readback buffers"
             .into());

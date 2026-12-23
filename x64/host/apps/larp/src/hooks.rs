@@ -1,5 +1,5 @@
 //! Hooks in the title's own code, placed before it runs: the table for
-//! the build is `larp_game::hooks`, the detours are the loader's, and
+//! the build is `morfin_host_game::hooks`, the detours are the loader's, and
 //! what a hook learns goes to the graphics side.
 
 use std::ffi::c_void;
@@ -32,7 +32,7 @@ pub fn fence_wait(blake3_hex: &str, base: usize) {
     if !opt_fence_wait_enabled() {
         return;
     }
-    let Some(hook) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.fence_wait) else {
+    let Some(hook) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.fence_wait) else {
         tracing::debug!("hook: fence wait is unavailable for this build");
         return;
     };
@@ -187,11 +187,11 @@ mod watchdog_lock {
 }
 
 /// Detours the title's spatial audio endpoint initializer
-/// (`larp_game::hooks::SpatialAudioInit`) to diagnose COM failures on the
+/// (`morfin_host_game::hooks::SpatialAudioInit`) to diagnose COM failures on the
 /// default endpoint and fall back to a working spatial render endpoint.
 /// Call before the title runs. Ported from larpcity/larp v1.3.0 (#3179).
 pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
-    let Some(spec) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.spatial_audio_init.as_ref()) else {
+    let Some(spec) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.spatial_audio_init.as_ref()) else {
         tracing::debug!("hook: none for this build (spatial audio fallback)");
         return;
     };
@@ -215,7 +215,7 @@ pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
 /// # Safety
 /// `base` must map the image identified by `blake3_hex` before the title runs.
 pub unsafe fn audio_mix_unlock(blake3_hex: &str, base: usize) {
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.audio_mix_unlock) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.audio_mix_unlock) else {
         tracing::debug!("hook: none for this build (audio mix unlock)");
         return;
     };
@@ -329,14 +329,14 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
 
 /// Patches the title's constant buffer uploads in the image at `base` to
 /// allocate on 256 bytes of the transient pool, if it is a build we have
-/// them for (`larp_game::hooks::Hooks::constant_alignments`): a table's
+/// them for (`morfin_host_game::hooks::Hooks::constant_alignments`): a table's
 /// constant view in the fed graphics heap is then on 256 bytes of its card
 /// buffer, and bound where it is with no copy where no heap view reads it
 /// (`larp_gpu`'s `draw::table_constants`). Without them such a view is
 /// copied into the list's scratch memory there, as any view off 256 bytes
 /// is. Call before the title runs.
 pub fn constant_uploads(blake3_hex: &str, base: usize) {
-    let Some(hooks) = larp_game::hooks::hooks(blake3_hex).filter(|h| !h.constant_alignments.is_empty()) else {
+    let Some(hooks) = morfin_host_game::hooks::hooks(blake3_hex).filter(|h| !h.constant_alignments.is_empty()) else {
         tracing::warn!("hook: none for this build (constant buffer uploads): tables' constant views are copied");
         return;
     };
@@ -397,7 +397,7 @@ extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
 }
 
 /// Gives the title's write-combined heap and its alias pool room past the
-/// console's (`larp_game::hooks::Capacities`), in the image at `base`,
+/// console's (`morfin_host_game::hooks::Capacities`), in the image at `base`,
 /// if it is a build we have them for. Both are sized for the console's
 /// memory, by the model the title sees, and the title stops at a break
 /// when its render targets do not fit: at the render sizes and quality
@@ -413,7 +413,7 @@ extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
 /// four instructions that address it are aimed there; without that the
 /// pool keeps the console's size. Call before the title runs.
 pub fn capacities(blake3_hex: &str, base: usize) {
-    let Some(c) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.capacities.as_ref()) else {
+    let Some(c) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.capacities.as_ref()) else {
         tracing::warn!("hook: none for this build (capacities): the write-combined heap and the alias pool are the console's");
         return;
     };
@@ -431,7 +431,7 @@ pub fn capacities(blake3_hex: &str, base: usize) {
     backbuffer_budget(c, base, enlarged, target.filter(|t| t.hosted));
 }
 
-fn install_wc_demand(c: &larp_game::hooks::Capacities, base: usize) {
+fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
     // The heap committed as it is used: both entries hooked, or the heap
     // stays the title's own commit (at the size patched below).
     let entries = [
@@ -467,7 +467,7 @@ fn install_wc_demand(c: &larp_game::hooks::Capacities, base: usize) {
 
 /// Only a complete set of checked patches qualifies for Series S DLAA.
 /// Back buffers still need their own budget if any of these steps fail.
-fn enlarge_render_pools(c: &larp_game::hooks::Capacities, base: usize) -> bool {
+fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) -> bool {
     // SAFETY (every patch below): the table is for this exact image (its
     // hash), mapped at `base`; each patch replaces bytes it compares
     // first with as many, and no title code runs yet.
@@ -572,7 +572,7 @@ fn enlarge_render_pools(c: &larp_game::hooks::Capacities, base: usize) -> bool {
 /// uses a 4K UI plane below 4K and none at 4K. With VI-Ultrawide applied
 /// the UI can have its own scale, and the leftover check is disabled.
 fn backbuffer_budget(
-    c: &larp_game::hooks::Capacities,
+    c: &morfin_host_game::hooks::Capacities,
     base: usize,
     enlarged: bool,
     target: Option<crate::mods::UltrawideTarget>,
@@ -597,7 +597,7 @@ fn backbuffer_budget(
 
 /// Even a listed mode can be superseded by the Ultrawide toggle.
 fn budget_now(output: Option<(u32, u32)>, pending: bool) -> Option<(u32, u32)> {
-    output.filter(|&(w, h)| !pending && larp_game::settings::title_lists(w, h))
+    output.filter(|&(w, h)| !pending && morfin_host_game::settings::title_lists(w, h))
 }
 
 fn backbuffer_target(
@@ -619,7 +619,7 @@ fn backbuffer_budget_for(w: u32, h: u32, ui: Option<(u32, u32)>) -> Option<u32> 
     let ui_plane = if ui.is_none() && (w, h) == (3840, 2160) {
         0
     } else {
-        let (ui_w, ui_h) = ui.unwrap_or_else(|| larp_game::settings::ui_plane(w, h));
+        let (ui_w, ui_h) = ui.unwrap_or_else(|| morfin_host_game::settings::ui_plane(w, h));
         2 * surface(ui_w, ui_h)
     };
     u32::try_from((ui_plane + 2 * surface(w, h)).next_multiple_of(0x20_0000)).ok()
@@ -727,7 +727,7 @@ unsafe extern "system" fn slot_ensure_locked(this: usize, size: u32, slot: usize
 /// `base` must map the image identified by `blake3_hex` for the lifetime
 /// of the title. Install before any thread can execute the patched code.
 pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
-    let Some(r) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.range_allocator) else {
+    let Some(r) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.range_allocator) else {
         tracing::debug!("hook: range allocator unavailable for this build");
         return;
     };
@@ -925,7 +925,7 @@ extern "system" fn vertex_copy_filled_2(owner: u64, b: u64, c: u64, d: u64) -> u
 /// physical chunks final for the host copies (`larp_gpu::streamed`).
 /// Call before the title runs.
 pub fn streamed_final(blake3_hex: &str, base: usize) {
-    let Some(chunks) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.streamed) else {
+    let Some(chunks) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.streamed) else {
         tracing::warn!("hook: none for this build (streamed chunks): no streamed chunk is final");
         return;
     };
@@ -1003,7 +1003,7 @@ struct PagerGlobals {
     window_b: usize,
     prereserved: usize,
     prereserved_size: usize,
-    readback: larp_game::hooks::ReadbackCalls,
+    readback: morfin_host_game::hooks::ReadbackCalls,
     base: usize,
 }
 
@@ -1199,7 +1199,7 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
 /// `budget`: the category-scaling target the launch asked for, in bytes
 /// (`larp_gpu::pager`). The native total pool is preserved for required loads.
 pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Result<(), String> {
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_pager) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_pager) else {
         return Err("no table of the streaming pager's entry points for this build (stream pager): the layer serves \
                     streamed memory only through its allocator in the pager's place"
             .into());
@@ -1292,7 +1292,7 @@ pub fn render_phases(blake3_hex: &str, base: usize) {
     if !larp_tracy::ON && !priority {
         return;
     }
-    let Some(phases) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.render_phases) else {
+    let Some(phases) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.render_phases) else {
         tracing::warn!(priority, "hook: no render phase hook for this build");
         return;
     };
@@ -1309,7 +1309,7 @@ pub fn render_phases(blake3_hex: &str, base: usize) {
 }
 
 /// Group profiler zones by the title's render phase.
-fn name_phases(phases: larp_game::hooks::RenderPhases) {
+fn name_phases(phases: morfin_host_game::hooks::RenderPhases) {
     PHASE_ID.store(phases.id, Ordering::Relaxed);
     let _ = PHASE_NAMES.set(
         (0..256u32)
@@ -1348,7 +1348,7 @@ extern "system" fn phases_created() -> u64 {
 /// are made. Call before the title runs.
 pub fn render_phases_create(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "a first run's world starts while its pipelines are still being made";
-    let Some(f) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.render_phases_create) else {
+    let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.render_phases_create) else {
         tracing::warn!("hook: none for this build (frame_render_phases_create): {WITHOUT}");
         return;
     };
@@ -1409,7 +1409,7 @@ extern "system" fn frame_token_posting(token: u64) -> u64 {
 /// (the third place, the frame heaps' flip, is a heap event's hook). Call
 /// before the title runs.
 pub fn reflex(blake3_hex: &str, base: usize) {
-    let hooks = larp_game::hooks::hooks(blake3_hex);
+    let hooks = morfin_host_game::hooks::hooks(blake3_hex);
     const NO_TICK: &str = "Reflex's markers have no simulation and its sleep is not called";
     const NO_POST: &str = "no present carries its tick's frame number, and a change of upscaler waits for the next start";
     let places = [
@@ -1636,7 +1636,7 @@ extern "system" fn global_table_bound_compute(context: u64, block: u64) -> u64 {
 /// from it meanwhile. Call before the title runs.
 pub fn global_tables(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "threads that record may rewrite a shared table of views while another reads it";
-    let Some(tables) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.global_tables) else {
+    let Some(tables) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.global_tables) else {
         tracing::warn!("hook: none for this build (global tables): {WITHOUT}");
         return;
     };
@@ -1696,7 +1696,7 @@ extern "system" fn table_filled_compute(block: u64, layout: u64, table: u64) -> 
 /// other way to a table's contents. Call before the title runs.
 pub fn descriptor_tables(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "every draw or dispatch that reads a transient descriptor table is dropped";
-    let Some(tables) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.descriptor_tables) else {
+    let Some(tables) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.descriptor_tables) else {
         tracing::error!("hook: none for this build (descriptor table fills): {WITHOUT}");
         return;
     };
@@ -1740,7 +1740,7 @@ static OBJECT_RINGS: [AtomicUsize; 1] = [const { AtomicUsize::new(0) }; 1];
 static WATCHED_RINGS: [(AtomicUsize, AtomicUsize); 2] = [const { (AtomicUsize::new(0), AtomicUsize::new(0)) }; 2];
 
 /// A title buffer's fields the write-combined heap's events need, as
-/// `larp_game::hooks::WcHeapWrites` lays them out, and its bind flags
+/// `morfin_host_game::hooks::WcHeapWrites` lays them out, and its bind flags
 /// (+0xE, two bytes) for the diagnostics.
 ///
 /// # Safety
@@ -1923,7 +1923,7 @@ extern "system" fn buffer_parts_released(parts: *const u8) -> u64 {
 /// say makes buffers there final for the host copies
 /// (`larp_gpu::wcheap`). Call before the title runs.
 pub fn wcheap_final(blake3_hex: &str, base: usize) {
-    let Some(writes) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.wcheap) else {
+    let Some(writes) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.wcheap) else {
         tracing::warn!("hook: none for this build (write-combined heap): nothing in the write-combined heap is final");
         return;
     };
@@ -2072,7 +2072,7 @@ extern "system" fn upscaler_mode_picked() -> u32 {
 }
 
 /// The title's viewport records, as addresses ([`camera_source`]).
-static VIEWPORTS: std::sync::OnceLock<(larp_game::hooks::Viewports, usize, u32)> = std::sync::OnceLock::new();
+static VIEWPORTS: std::sync::OnceLock<(morfin_host_game::hooks::Viewports, usize, u32)> = std::sync::OnceLock::new();
 
 /// The calling thread's block of the title's static thread-local data.
 /// The title's code reads it as slot 0 of the thread's TLS array (it was
@@ -2128,7 +2128,7 @@ fn camera() -> Option<larp_hle::dlssfg::Camera> {
 /// Gives frame generation the title's camera, if this build's viewport
 /// records are known; false if not. Call before the title runs.
 pub fn camera_source(blake3_hex: &str, base: usize) -> bool {
-    let Some(viewports) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.viewports) else {
+    let Some(viewports) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.viewports) else {
         return false;
     };
     let Some(tls_index) = larp_loader::title_tls_index() else {
@@ -2209,7 +2209,7 @@ fn taau_keeps_the_original_render_size_and_return_value() {
 /// FidelityFX path is taken (`LARP_UPSCALER`), and that path's render size;
 /// false if not placed, which leaves the pick as it was. Call before the
 /// title runs.
-pub fn upscaler_mode(base: usize, mode: &larp_game::hooks::UpscalerMode) -> bool {
+pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) -> bool {
     UPSCALER_CAPS.store(base + mode.caps, Ordering::Relaxed);
     // The render size first: the path is not taken without it.
     let f = &mode.render_size;
@@ -2270,7 +2270,7 @@ pub fn upscaler_mode(base: usize, mode: &larp_game::hooks::UpscalerMode) -> bool
 /// Detours `frame_upscaler_pick_mode` alone when neither DLSS nor FSR is
 /// active, so Series S (`FFX_FSR4`) falls back cleanly to the title's native
 /// TAAU (6).
-pub fn upscaler_fallback(base: usize, mode: &larp_game::hooks::UpscalerMode) {
+pub fn upscaler_fallback(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) {
     UPSCALER_CAPS.store(base + mode.caps, Ordering::Relaxed);
     let f = &mode.pick;
     let entry = upscaler_mode_picked as *const () as usize;
@@ -2325,7 +2325,7 @@ extern "system" fn bvh_freed(memory: u64) -> u64 {
 /// is the layer's buffers exactly when the layer builds the title's structures. Until the
 /// imports are hooked the detours run the functions as they were. Call before the title runs.
 pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
-    let hooks = larp_game::hooks::hooks(blake3_hex);
+    let hooks = morfin_host_game::hooks::hooks(blake3_hex);
     let (Some(alloc), Some(free), Some(arena)) =
         (hooks.and_then(|h| h.bvh_alloc), hooks.and_then(|h| h.bvh_free), hooks.and_then(|h| h.bvh_arena))
     else {
@@ -2385,7 +2385,7 @@ extern "system" fn view_pool_freed(slot: u64) -> u64 {
 /// no device call does. Call before the title runs.
 pub fn view_pool_free(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "a freed view slot is found by the sweep of the buffer views picked by index";
-    let Some(f) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.view_pool_free) else {
+    let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.view_pool_free) else {
         tracing::warn!("hook: none for this build (desc_view_pool_free): {WITHOUT}");
         return;
     };
@@ -2401,7 +2401,7 @@ pub fn view_pool_free(blake3_hex: &str, base: usize) {
 }
 
 /// In place of `tex_stream_band_from_thresholds(d2, thresholds, n, scale)`:
-/// the title's band (`larp_game::hooks` `Hooks::stream_band` has its
+/// the title's band (`morfin_host_game::hooks` `Hooks::stream_band` has its
 /// rule), less the levels the texture detail or the streaming pressure asks
 /// for (`larp_hle::cardmem::band_drop`), at least 0.
 ///
@@ -2438,7 +2438,7 @@ extern "system" fn stream_band(d2: f32, thresholds: *const f32, n: u32, scale: f
 /// detail of the menu then takes effect. Call before the title runs.
 pub fn stream_band_choice(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "the texture detail option does nothing";
-    let Some(f) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_band) else {
+    let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_band) else {
         tracing::warn!("hook: none for this build (tex_stream_band_from_thresholds): {WITHOUT}");
         return;
     };
@@ -2512,7 +2512,7 @@ pub fn install_instance_list_guard(hash: &str, base: usize, size_of_image: usize
 
 mod instance_list {
     use super::{AtomicU64, AtomicUsize, Ordering};
-    use larp_game::hooks::InstanceList;
+    use morfin_host_game::hooks::InstanceList;
     use std::sync::OnceLock;
     use std::time::Instant;
 
@@ -2643,7 +2643,7 @@ mod instance_list {
     }
 
     pub(super) fn install(hash: &str, base: usize, size: usize) {
-        let Some(list) = larp_game::hooks::hooks(hash).and_then(|h| h.instance_list) else {
+        let Some(list) = morfin_host_game::hooks::hooks(hash).and_then(|h| h.instance_list) else {
             tracing::warn!("instance list: no guard for this build");
             return;
         };
@@ -2676,7 +2676,7 @@ mod instance_list {
         const SIZE: usize = 0x957_f178;
 
         fn list() -> InstanceList {
-            larp_game::hooks::hooks(HASH).unwrap().instance_list.unwrap()
+            morfin_host_game::hooks::hooks(HASH).unwrap().instance_list.unwrap()
         }
 
         #[test]
@@ -2803,7 +2803,7 @@ extern "system" fn rain_height_range_read() -> usize {
 /// Call before the title runs.
 pub fn rain_height_range(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "the height map's build reads the range as the tick leaves it (heights off for a frame when it changes)";
-    let Some(r) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.rain_height_range.as_ref()) else {
+    let Some(r) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.rain_height_range.as_ref()) else {
         tracing::warn!("hook: none for this build (rain height range): {WITHOUT}");
         return;
     };
@@ -2848,7 +2848,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
 /// at its own points. Call before the title runs, after the settings are
 /// loaded.
 pub fn settings(blake3_hex: &str, base: usize) {
-    let Some(m) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.settings.as_ref()) else {
+    let Some(m) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.settings.as_ref()) else {
         tracing::warn!("hook: none for this build (frame_settings_mgr_apply): the title's settings are not changed");
         return;
     };
@@ -2893,18 +2893,18 @@ pub fn settings(blake3_hex: &str, base: usize) {
 }
 
 /// Leaves out the darker vignette when aiming or moving fast in the image at `base` when the
-/// `aim_vignette` option asks (`larp_game::hooks::AimVignette`), if it is a build we have it
+/// `aim_vignette` option asks (`morfin_host_game::hooks::AimVignette`), if it is a build we have it
 /// for: the `jne rel8` ahead of each of the exposure spot meter's two blocks becomes a
 /// `jmp rel8`. Both guards are compared before either is written. Call before the title runs.
 ///
 /// From Darner's vi_patch (crates/darner-loader/src/vi_patch.rs, GPL-3.0, TrustNo1,
 /// git.gtahub.st/trustno1/Darner, release v2026.12.04.01), one of ZiZc3's VI-Patch effects.
 pub fn aim_vignette(blake3_hex: &str, base: usize) {
-    use larp_game::settings::ScreenEffect;
+    use morfin_host_game::settings::ScreenEffect;
     if larp_hle::settings::screen_effect_kept(ScreenEffect::AimVignette) {
         return;
     }
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.aim_vignette.as_ref()) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.aim_vignette.as_ref()) else {
         tracing::warn!("hook: none for this build (aim and speed vignette): the aim_vignette option does nothing");
         return;
     };
@@ -2943,7 +2943,7 @@ pub fn aim_vignette(blake3_hex: &str, base: usize) {
 
 /// The title's camera selector as it was, the accessor of the object that
 /// holds the view mode, and the mode's offset in it
-/// (`larp_game::hooks::FirstPerson`).
+/// (`morfin_host_game::hooks::FirstPerson`).
 static FIRST_PERSON_SELECT: AtomicUsize = AtomicUsize::new(0);
 static FIRST_PERSON_STATE: AtomicUsize = AtomicUsize::new(0);
 static FIRST_PERSON_MODE_AT: AtomicUsize = AtomicUsize::new(0);
@@ -3010,7 +3010,7 @@ extern "C" fn first_person_select() {
 /// menu's row, F7) then switches the title's first-person view. Call
 /// before the title runs.
 pub fn first_person(blake3_hex: &str, base: usize) {
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.first_person.as_ref()) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.first_person.as_ref()) else {
         tracing::warn!("hook: none for this build (camera selector): the first-person option does nothing");
         return;
     };
@@ -3036,7 +3036,7 @@ pub fn first_person(blake3_hex: &str, base: usize) {
 /// made the motion vectors of fast turns far too short (`LARP_TURN_LIMIT=1`
 /// leaves the clamp in place). Call before the title runs.
 pub fn turn_limit(blake3_hex: &str, base: usize) {
-    let Some(l) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.turn_limit) else {
+    let Some(l) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.turn_limit) else {
         tracing::warn!("hook: none for this build (turn limit): the motion vectors of fast turns stay short");
         return;
     };
@@ -3216,7 +3216,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
     if !adaptive && !cfg!(feature = "diagnostics") {
         return;
     }
-    let Some(m) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.mip_counts) else {
+    let Some(m) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.mip_counts) else {
         tracing::warn!("hook: no mip eligibility hook for this build, keeping native limits");
         return;
     };
@@ -3267,7 +3267,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
 }
 
 /// `tex_bink_writeback_frame_planes` as it was, and where its player's
-/// fields are (`larp_game::hooks::VideoPlanes`).
+/// fields are (`morfin_host_game::hooks::VideoPlanes`).
 static WRITEBACK: AtomicUsize = AtomicUsize::new(0);
 static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 
@@ -3331,7 +3331,7 @@ extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u
 /// (`larp_gpu::texevents`). Call after `streamed_final`, before the
 /// title runs.
 pub fn video_planes(blake3_hex: &str, base: usize) {
-    let Some(v) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.video_planes) else {
+    let Some(v) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.video_planes) else {
         tracing::warn!("hook: none for this build (video planes): video planes get no statement of their write-back (texture events)");
         return;
     };
@@ -3474,11 +3474,11 @@ extern "system" fn speech_prepare_with_dsp(owner: usize, slot: usize, a3: usize)
 /// Call before the title runs.
 #[cfg(feature = "diagnostics")]
 pub fn speech(blake3_hex: &str, base: usize) {
-    let Some(s) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.speech) else {
+    let Some(s) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.speech) else {
         tracing::warn!("hook: none for this build (speech): no speech lines are logged");
         return;
     };
-    let hooks: [(&str, larp_game::hooks::Function, usize, &AtomicUsize); 3] = [
+    let hooks: [(&str, morfin_host_game::hooks::Function, usize, &AtomicUsize); 3] = [
         ("aud_speech_line_play_q", s.line_play, speech_line_play as *const () as usize, &LINE_PLAY),
         ("aud_speech_prepare_sound_q", s.prepare_sound, speech_prepare_sound as *const () as usize, &PREPARE_SOUND),
         ("aud_speech_prepare_with_dsp_q", s.prepare_with_dsp, speech_prepare_with_dsp as *const () as usize, &PREPARE_WITH_DSP),
@@ -3529,8 +3529,8 @@ pop_density_hook!(vehicle_density_hook, ORIG_VEHICLE_DENSITY, HOOK_TRAFFIC);
 pop_density_hook!(vehicle_parked_density_hook, ORIG_VEHICLE_PARKED_DENSITY, HOOK_TRAFFIC);
 
 fn install_population_group(
-    specs: &[(&str, &larp_game::hooks::Function, usize, &AtomicUsize)],
-    mut place: impl FnMut(&str, &larp_game::hooks::Function, usize, &AtomicUsize) -> bool,
+    specs: &[(&str, &morfin_host_game::hooks::Function, usize, &AtomicUsize)],
+    mut place: impl FnMut(&str, &morfin_host_game::hooks::Function, usize, &AtomicUsize) -> bool,
 ) -> usize {
     specs
         .iter()
@@ -3541,12 +3541,12 @@ fn install_population_group(
 /// Detours the title's population density getters in the image at `base` so
 /// the crowd and traffic density sliders adjust ambient spawns live (larpcity #2563).
 pub fn population(blake3_hex: &str, base: usize) {
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
         tracing::warn!("hook: none for this build (population): crowd/traffic sliders do nothing");
         larp_hle::population::mark_hooked(false, false);
         return;
     };
-    let mut place = |name: &str, f: &larp_game::hooks::Function, hook: usize, slot: &AtomicUsize| -> bool {
+    let mut place = |name: &str, f: &morfin_host_game::hooks::Function, hook: usize, slot: &AtomicUsize| -> bool {
         // SAFETY: exact verified prologues in mapped image `base` before title execution starts.
         match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, slot) } {
             Ok(()) => {
@@ -3694,7 +3694,7 @@ mod backbuffer_budget_tests {
             (2560, 1600, 0x0680_0000),
         ] {
             let ui = larp_ultrawide::ui_size((w, h));
-            assert_eq!(ui, larp_game::settings::ui_plane(w, h));
+            assert_eq!(ui, morfin_host_game::settings::ui_plane(w, h));
             assert_eq!(backbuffer_budget_for(w, h, Some(ui)), Some(expected), "{w}x{h}");
         }
         assert_eq!(backbuffer_budget_for(3440, 1440, Some((6450, 2700))), Some(0x0B60_0000));
@@ -3703,15 +3703,15 @@ mod backbuffer_budget_tests {
 
     #[test]
     fn the_ui_plane_is_the_size_larp_ultrawide_lays_the_ui_out_at() {
-        let def = larp_game::settings::SETTINGS
+        let def = morfin_host_game::settings::SETTINGS
             .iter()
             .find(|s| s.key == "resolution")
             .unwrap();
         for c in def.choices {
-            let (w, h) = larp_game::settings::size_of(c.value);
-            if !larp_game::settings::title_lists(w, h) {
+            let (w, h) = morfin_host_game::settings::size_of(c.value);
+            if !morfin_host_game::settings::title_lists(w, h) {
                 assert_eq!(
-                    larp_game::settings::ui_plane(w, h),
+                    morfin_host_game::settings::ui_plane(w, h),
                     larp_ultrawide::ui_size((w, h)),
                     "{}",
                     c.text

@@ -20,7 +20,7 @@ larp-pe.workspace = true
 larp-loader.workspace = true
 larp-hle.workspace = true
 larp-shader = { workspace = true, features = ["host"] }
-larp-game.workspace = true
+morfin-host-game.workspace = true
 # Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
 larp-gpu.workspace = true
 mimalloc.workspace = true

@@ -20,7 +20,7 @@
 //!   (no window move), and passed on with its size
 //!   (`larp_gpu::rootsize`).
 //! - The thirteen loads of +0x18 that feed the two setters read +0x38
-//!   (`larp_game::hooks::Load`): each is followed by a compare with the
+//!   (`morfin_host_game::hooks::Load`): each is followed by a compare with the
 //!   context's stored address through the same register, and the size the
 //!   site passes is the buffer's count x stride.
 //! - `xmem_bvh_title_geometry_from_drawable_q`: the vertex buffer, index
@@ -39,7 +39,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use larp_game::hooks::{Function, Pieces};
+use morfin_host_game::hooks::{Function, Pieces};
 
 /// The table of the build and where the image is.
 struct At {
@@ -489,7 +489,7 @@ unsafe fn lock_resource(lock: usize) -> bool {
 /// stops the run. Reserves nothing (the range is reserved with the arena,
 /// `crate::hooks` `pager_init`). Call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
-    let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.pieces) else {
+    let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.pieces) else {
         return Err("no table of the pieces' functions for this build (pieces): streamed buffers cannot be bound".into());
     };
     let replacements: [(&str, &Function, usize); 6] = [

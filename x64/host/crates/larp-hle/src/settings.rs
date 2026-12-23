@@ -1,4 +1,4 @@
-//! The layer's settings for the title (`larp_game::settings`): the
+//! The layer's settings for the title (`morfin_host_game::settings`): the
 //! settings file beside the saves, the values it gives put into the
 //! title's settings blocks at the title's own points, and the menu over
 //! the game that changes them (F10, [`input`]).
@@ -16,7 +16,7 @@
 //! field of the title's restart list, as restart-pending with a frame
 //! reset asked for, which the render thread commits at its next frame
 //! boundary before it makes the renderer's resources again
-//! (`larp_game::settings::When::Reset`).
+//! (`morfin_host_game::settings::When::Reset`).
 //!
 //! The same way, once the world draws, the HDR black level is given one
 //! step off for a frame and then back, so the title's HDR picture takes its
@@ -24,7 +24,7 @@
 //!
 //! An option the title takes only at its start (the output size) is given
 //! at the launch by its environment variable and is in neither the file nor
-//! the menu (`larp_game::settings::Setting::at_launch`).
+//! the menu (`morfin_host_game::settings::Setting::at_launch`).
 
 mod file;
 mod menu;
@@ -34,8 +34,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 
-use larp_game::hooks::SettingsManager;
-use larp_game::settings::{self as catalog, BLOCK_SIZE, Kind, SETTINGS, ScreenEffect, Setting, Target, When, size, size_of};
+use morfin_host_game::hooks::SettingsManager;
+use morfin_host_game::settings::{self as catalog, BLOCK_SIZE, Kind, SETTINGS, ScreenEffect, Setting, Target, When, size, size_of};
 
 #[cfg(test)]
 pub(crate) use menu::first_binding_row;
@@ -748,7 +748,7 @@ mod count {
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-    use larp_game::hooks::SettingsManager;
+    use morfin_host_game::hooks::SettingsManager;
 
     /// The manager's offsets, read at every entry without the state's lock.
     pub(super) static TABLE: OnceLock<&'static SettingsManager> = OnceLock::new();
@@ -1151,7 +1151,7 @@ unsafe fn settle_output(
                 read(block, height_at, Kind::U32) as u32,
             );
             let (w, h) = run.size;
-            if w != 0 && h != 0 && !larp_game::settings::title_lists(w, h) && !patched() {
+            if w != 0 && h != 0 && !morfin_host_game::settings::title_lists(w, h) && !patched() {
                 let (lw, lh) = listed_within(w, h);
                 println!(
                     "ui layout      output {w}x{h} is not one of the title's sizes and no any-resolution patches are in (see the uw: lines): {lw}x{lh}"
@@ -1201,7 +1201,7 @@ fn any_size() -> bool {
 /// The largest of the title's own sizes inside `w` x `h` (the smallest of
 /// them when none fits).
 fn listed_within(w: u32, h: u32) -> (u32, u32) {
-    larp_game::settings::TITLE_SIZES
+    morfin_host_game::settings::TITLE_SIZES
         .iter()
         .copied()
         .filter(|&(lw, lh)| lw <= w && lh <= h)
@@ -1392,7 +1392,7 @@ fn picture_trial_only_uses_live_fields_with_valid_choices() {
 /// for and before this one's update can be queued, so the set races with
 /// no update, and its answer then has the pending flag the set raised:
 /// the update commits the change in the same frame. A change of the
-/// restart list needs no update (`larp_game::settings::When::Reset`).
+/// restart list needs no update (`morfin_host_game::settings::When::Reset`).
 ///
 /// # Safety
 /// `manager` must be the title's settings manager, at the entry of its
@@ -1895,7 +1895,7 @@ mod tests {
     fn frame_warp_and_its_reach_are_live_picture_options() {
         let picture: Vec<_> = SETTINGS
             .iter()
-            .filter(|s| s.page == larp_game::settings::Page::Picture && !s.at_launch() && !s.ini_only())
+            .filter(|s| s.page == morfin_host_game::settings::Page::Picture && !s.at_launch() && !s.ini_only())
             .map(|s| s.key)
             .collect();
         assert!(picture.contains(&"frame_warp") && picture.contains(&"frame_warp_reach"));
@@ -2206,7 +2206,7 @@ mod tests {
 
     #[test]
     fn bom_is_not_part_of_a_section_or_the_first_key() {
-        use larp_game::settings::Page;
+        use morfin_host_game::settings::Page;
         let mut file = file::File::parse("\u{feff}hdr = on\n[picture]\nb = 1\n");
         let first = file.entries().next().unwrap();
         assert_eq!((first.line, first.key, first.value), (1, "hdr", "on"));

@@ -1,4 +1,4 @@
-//! Live crowd/traffic population scaling (`larp_game::hooks::Population`) for
+//! Live crowd/traffic population scaling (`morfin_host_game::hooks::Population`) for
 //! reducing dense-scene CPU and draw overhead.
 //!
 //! Population density getters in the title return a `f32` multiplier in `xmm0`.

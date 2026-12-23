@@ -24,7 +24,7 @@
 //!    a count the build's table does not give). The first elements stay as
 //!    they are laid out, so the title's code for its own five is unchanged.
 //! 2. An added thread gets an index byte the build never used
-//!    (`larp_game::subrender`, `added`), so its elements lie in that
+//!    (`morfin_host_game::subrender`, `added`), so its elements lie in that
 //!    room, and the title's indexed code serves it as written.
 //! 3. The setters that change "all six" are detoured to a thunk that runs
 //!    each again for every added element (`larp_loader`, `replay`), from
@@ -58,7 +58,7 @@ use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::sync::{Condvar, Mutex, OnceLock, RwLock};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 
-use larp_game::subrender::{Act, By, Fill, Subrender, Table};
+use morfin_host_game::subrender::{Act, By, Fill, Subrender, Table};
 
 /// The build's recording threads, and the elements it has by slot.
 const BUILT: usize = 5;
@@ -1741,7 +1741,7 @@ extern "system" fn run_phases(list: usize, b: usize, c: usize, d: usize) -> u64 
 // (GPL-3.0-or-later), strictly gated and byte-verified against retail 1.0.2.1.
 // ============================================================================
 
-/// Retail `1.0.2.1` executable BLAKE3 digest (`larp_game::hooks`).
+/// Retail `1.0.2.1` executable BLAKE3 digest (`morfin_host_game::hooks`).
 const RETAIL_1_0_2_1_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 const RETAIL_RUN_PHASES_RVA: usize = 0x43C_38A0;
 
@@ -5232,7 +5232,7 @@ fn asked(most: usize) -> Option<usize> {
 /// instructions would keep an address this aims elsewhere) and before the
 /// title runs.
 pub fn recording_threads(blake3_hex: &str, base: usize) {
-    let Some(s) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.subrender) else {
+    let Some(s) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.subrender) else {
         tracing::warn!("hook: none for this build (recording threads); the title keeps its {BUILT}");
         return;
     };
@@ -5306,7 +5306,7 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         let (start, end) = ends(&[rva])?[0];
         unsafe { larp_loader::detour_found(start, end, hook, original) }.map_err(|e| format!("{what} at title+{rva:#x} not placed: {e}"))
     };
-    let with_last = |site: &larp_game::subrender::Site, last: &[u8]| -> Vec<u8> {
+    let with_last = |site: &morfin_host_game::subrender::Site, last: &[u8]| -> Vec<u8> {
         let mut new = site.old.to_vec();
         let at = new.len() - last.len();
         new[at..].copy_from_slice(last);

@@ -10,7 +10,7 @@ use std::{
 
 #[rustfmt::skip]
 #[allow(dead_code)]
-#[path = "../../../x64/host/crates/larp-game/src/settings.rs"]
+#[path = "../../../x64/host/crates/morfin-host-game/src/settings.rs"]
 mod catalog;
 #[rustfmt::skip]
 #[allow(dead_code)]

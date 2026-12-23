@@ -19,7 +19,7 @@ larp-gpu = { path = "crates/larp-gpu" }
 larp-shader = { path = "crates/larp-shader" }
 morfin-host-formats = { path = "crates/morfin-host-formats" }
 larp-pipeline = { path = "crates/larp-pipeline" }
-larp-game = { path = "crates/larp-game" }
+morfin-host-game = { path = "crates/morfin-host-game" }
 larp-tracy = { path = "crates/larp-tracy" }
 larp-ultrawide = { path = "crates/larp-ultrawide" }
 morfin-host-deflate = { path = "crates/morfin-host-deflate" }

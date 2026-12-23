@@ -1,7 +1,7 @@
 //! Freeze launch options before title code or live menu edits can change them.
 use super::{Device, quote};
 use anyhow::{Context, Result, bail, ensure};
-use larp_game::settings::{self, SETTINGS, Setting, Target};
+use morfin_host_game::settings::{self, SETTINGS, Setting, Target};
 use larp_gpu::{console::Console, dlss};
 use std::collections::BTreeMap;
 

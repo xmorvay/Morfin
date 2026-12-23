@@ -350,7 +350,7 @@ pub(crate) fn now() -> Account {
 static TITLE_WC_HEAP: AtomicU64 = AtomicU64::new(0);
 
 /// Names the title's write-combined heap's allocator (the object's address;
-/// `larp_game::hooks::Capacities::wc_heap_allocator`), for the line's
+/// `morfin_host_game::hooks::Capacities::wc_heap_allocator`), for the line's
 /// reading of how full that heap is: the title stops at a break when an
 /// allocation finds no room in it.
 pub fn title_wc_heap(allocator: usize) {

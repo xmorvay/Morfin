@@ -1,5 +1,5 @@
 [package]
-name = "larp-game"
+name = "morfin-host-game"
 description = "Everything specific to the title: its containers, build identities, patches."
 version.workspace = true
 edition.workspace = true

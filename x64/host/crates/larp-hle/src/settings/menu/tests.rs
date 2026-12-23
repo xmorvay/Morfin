@@ -3,7 +3,7 @@ use crate::modules::gameinput::mnk;
 use crate::settings::{QUEUED, file, state};
 use change::change;
 use input::{poll, poll_with_pad_ids};
-use larp_game::settings::{Target as OptionTarget, When};
+use morfin_host_game::settings::{Target as OptionTarget, When};
 use larp_overlay::{Point, settings::{Control, Row}};
 use pointer::Pointer;
 

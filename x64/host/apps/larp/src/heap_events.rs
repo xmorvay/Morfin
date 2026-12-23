@@ -2,7 +2,7 @@
 //! heard for the heap as a card buffer (`larp_gpu::heapfeed`):
 //! each detour turns its function's
 //! arguments into byte ranges of title memory and tells the feed. The table
-//! for the build is `larp_game::hooks::HeapEvents`. What the feed does
+//! for the build is `morfin_host_game::hooks::HeapEvents`. What the feed does
 //! with a range is its own.
 
 use std::cell::{Cell, RefCell};
@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering, fence};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 
-use larp_game::hooks::{Function, HeapEvents, ViewItems};
+use morfin_host_game::hooks::{Function, HeapEvents, ViewItems};
 use larp_hle::heapfeed::{self, Event};
 
 /// The build's table and the image's base, set before the first detour is
@@ -1528,7 +1528,7 @@ extern "system" fn view_finished(vis: usize) -> u64 {
 /// without all of them the heap is not fed (its buffers have host copies
 /// of their own). Call before the title runs.
 pub fn heap_events(blake3_hex: &str, base: usize) {
-    let Some(events) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.heap_events) else {
+    let Some(events) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.heap_events) else {
         tracing::warn!("hook: none for this build (heap events); the graphics heap is not fed");
         return;
     };

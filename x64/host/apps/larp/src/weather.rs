@@ -1,5 +1,5 @@
 //! Dynamic weather progression and seasonal schedule fixes, installed before
-//! the title runs (`larp_game::hooks::Weather`).
+//! the title runs (`morfin_host_game::hooks::Weather`).
 //!
 //! Ported from the community fix by sov87
 //! (<https://github.com/sov87/larp-weather-fix>, commit 4a675df,
@@ -11,14 +11,14 @@
 //! `DayPattern` tables — no title data tables or asset strings are embedded.
 //!
 //! Opt-in: the fixes are installed only when `LARP_WEATHER_FIX=1` and this
-//! build has a weather hook table (`larp_game::hooks::Hooks::weather`). They
+//! build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`). They
 //! are not installed, and no state of theirs is armed, otherwise.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_game::hooks::{Function, Weather};
+use morfin_host_game::hooks::{Function, Weather};
 
 const MAX_WEATHER_TYPES: usize = 256;
 const MAX_SUBSEASONS: usize = 8;
@@ -1158,14 +1158,14 @@ unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
 }
 
 /// Installs the dynamic weather and season fixes in the mapped image at `base`
-/// if this build has a weather hook table (`larp_game::hooks::Hooks::weather`).
+/// if this build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`).
 /// Call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) {
     if !env_enabled() {
         tracing::debug!("weather: not installed (LARP_WEATHER_FIX=1 installs the fixes)");
         return;
     }
-    let Some(w) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.weather) else {
+    let Some(w) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.weather) else {
         tracing::debug!("weather: no hook table for this build");
         return;
     };
@@ -1308,7 +1308,7 @@ mod tests {
     /// left unset.
     #[test]
     fn partial_detour_failure_rolls_back_all_sites_and_leaves_at_unset() {
-        let w = larp_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
+        let w = morfin_host_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
             .and_then(|h| h.weather)
             .expect("weather hook table");
         let origs: [AtomicUsize; 10] = std::array::from_fn(|_| AtomicUsize::new(0));

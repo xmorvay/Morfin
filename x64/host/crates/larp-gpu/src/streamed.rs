@@ -20,7 +20,7 @@
 //! pool, whose tiny chunks come from the same slab).
 //!
 //! **What is done with it.** The front end detours the three functions
-//! (`larp_game::hooks`, per build) and tells this module of each placed
+//! (`morfin_host_game::hooks`, per build) and tells this module of each placed
 //! physical chunk ([`placed`]) and each released one ([`released`]). A
 //! placed chunk's range is final with a new generation; a placement over a
 //! final range replaces it (the tiny slab handing a range to another

@@ -2,7 +2,7 @@
 //! out-of-block routing. The key selects the individual panel property.
 
 use super::{Setting, Target, When, layer_default};
-use larp_game::settings::{Choice, Page};
+use morfin_host_game::settings::{Choice, Page};
 use larp_gpu::overlay::{self, PanelPosition};
 
 macro_rules! percentages {

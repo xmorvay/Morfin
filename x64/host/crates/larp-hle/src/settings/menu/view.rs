@@ -3,7 +3,7 @@
 use super::*;
 use catalog::Kind;
 use change::{Steps, default_value, effective};
-use larp_game::settings::{Target as OptionTarget, When};
+use morfin_host_game::settings::{Target as OptionTarget, When};
 use larp_overlay::{KeyHint, settings::{Control, Info, Row, Setting, Tag}};
 
 pub(super) fn refresh(s: &mut State, now: Instant, mut dirty: bool) {

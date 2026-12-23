@@ -17,7 +17,7 @@
 //! it.
 //!
 //! **What is done with it.** The front end detours those functions
-//! (`larp_game::hooks`, per build). A write lock opened over the heap
+//! (`morfin_host_game::hooks`, per build). A write lock opened over the heap
 //! ends what is final there and is noted open ([`locked`]); its unlock
 //! ([`unlocking`]) makes the locked part of the buffer final with a new
 //! generation, if the lock was seen open, it was a write lock (mode 2)

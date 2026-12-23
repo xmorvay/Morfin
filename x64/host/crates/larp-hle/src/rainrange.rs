@@ -17,12 +17,12 @@
 //! So the pair is copied where the view is, right after the prepare
 //! ([`prepared`]), and the build's two reads are pointed at the copy
 //! ([`read`]). The hooks: `apps/larp` `hooks.rs` `rain_height_range`;
-//! their table: `larp_game::hooks::RainHeightRange`.
+//! their table: `morfin_host_game::hooks::RainHeightRange`.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-use larp_game::hooks::RainHeightRange;
+use morfin_host_game::hooks::RainHeightRange;
 
 static TABLE: OnceLock<&'static RainHeightRange> = OnceLock::new();
 /// The top and the bottom as the phase had them at its last prepare (the

@@ -55,7 +55,7 @@ pub fn run(
     }
     println!("Morfin diagnostics={} frame_log={}",cfg!(feature="diagnostics"),std::env::var("MORFIN_FRAME_TIMES").as_deref()==Ok("1"));
     let hash = prepared.original_hash.to_hex();
-    match larp_game::identify(&hash) {
+    match morfin_host_game::identify(&hash) {
         Some(build) => println!("build          {} ({hash})", build.label),
         None => println!("build          unknown ({hash})"),
     }
@@ -200,7 +200,7 @@ pub fn run(
     //   LARP_PROMPTS env var overrides; otherwise `Prompts` in `bindings.ini`
     //   (`auto` selects PC keyboard key caps whenever `bindings.ini` is active).
     {
-        use larp_game::prompts::Style;
+        use morfin_host_game::prompts::Style;
         use larp_hle::modules::gameinput::mnk::{self, PromptMode};
         enum SelectedPrompts {
             Auto,
@@ -214,9 +214,9 @@ pub fn run(
             PromptMode::Xbox => SelectedPrompts::Off,
         };
         if mnk::enabled() {
-            larp_game::prompts::use_bound_keys(mnk::bound_keys());
+            morfin_host_game::prompts::use_bound_keys(mnk::bound_keys());
         }
-        if let Some(b) = larp_game::identify(&hash) {
+        if let Some(b) = morfin_host_game::identify(&hash) {
             match selected {
                 SelectedPrompts::Auto => {
                     let at_start = if larp_hle::modules::gameinput::playstation::connected() {
@@ -228,7 +228,7 @@ pub fn run(
                     } else {
                         None
                     };
-                    let pick: larp_game::prompts::hook::Pick = Box::new(move || {
+                    let pick: morfin_host_game::prompts::hook::Pick = Box::new(move || {
                         use larp_hle::modules::gameinput::LastInput;
                         match larp_hle::modules::gameinput::last_input() {
                             None => at_start,
@@ -239,7 +239,7 @@ pub fn run(
                     });
                     // SAFETY: image is mapped and no title threads run yet.
                     match unsafe {
-                        larp_game::prompts::hook::install(
+                        morfin_host_game::prompts::hook::install(
                             &image,
                             b.key_prompts,
                             vec![Style::KeyCaps, Style::PlayStation],
@@ -255,10 +255,10 @@ pub fn run(
                         Style::PlayStation => "PlayStation symbols",
                         Style::KeyCaps => "Keyboard key caps",
                     };
-                    let pick: larp_game::prompts::hook::Pick = Box::new(move || Some(style));
+                    let pick: morfin_host_game::prompts::hook::Pick = Box::new(move || Some(style));
                     // SAFETY: image is mapped and no title threads run yet.
                     match unsafe {
-                        larp_game::prompts::hook::install(&image, b.key_prompts, vec![style], pick)
+                        morfin_host_game::prompts::hook::install(&image, b.key_prompts, vec![style], pick)
                     } {
                         Ok(()) => println!("prompts        {label}: hook placed"),
                         Err(refused) => println!("prompts        {label}: {refused}"),
@@ -441,7 +441,7 @@ fn bvh_builder(image: &larp_loader::LoadedImage, hash: &str) -> Result<()> {
 /// the two missing is said, and with neither the title is left as it is.
 fn dlss(hash: &str, image: &larp_loader::LoadedImage) -> Result<bool> {
     use larp_hle::dlss;
-    let mode = larp_game::hooks::hooks(hash).and_then(|h| h.upscaler_mode);
+    let mode = morfin_host_game::hooks::hooks(hash).and_then(|h| h.upscaler_mode);
     if !dlss::wanted() {
         if let Some(mode) = mode {
             crate::hooks::upscaler_fallback(image.base(), &mode);
@@ -511,7 +511,7 @@ fn dlss(hash: &str, image: &larp_loader::LoadedImage) -> Result<bool> {
 }
 
 fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
-    let Some(build) = larp_game::identify(hash) else {
+    let Some(build) = morfin_host_game::identify(hash) else {
         return;
     };
     let setting = std::env::var("LARP_TITLE_DENOISERS").unwrap_or_default();
@@ -521,7 +521,7 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
     // filters causes car-window red/salmon reflection artifacts and up to
     // 16-34% reflective-scene GPU regressions (PR #930 A/B). Explicit opt-in
     // remains available via `LARP_TITLE_DENOISERS=0` or `=reflections`.
-    let (why, lists): (&str, &[&[larp_game::CodePatch]]) = if setting == "0" {
+    let (why, lists): (&str, &[&[morfin_host_game::CodePatch]]) = if setting == "0" {
         ("LARP_TITLE_DENOISERS=0", &[build.denoiser_filters, build.denoiser_histories])
     } else if setting.eq_ignore_ascii_case("reflections") {
         ("LARP_TITLE_DENOISERS=reflections", &[build.denoiser_filters])

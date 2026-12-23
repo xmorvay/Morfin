@@ -11,7 +11,7 @@
 //! title's frame:
 //!
 //! - The sleep and the simulation's markers stand around the title's
-//!   in-game tick (`larp_game::hooks::Hooks::ingame_tick`), on its update
+//!   in-game tick (`morfin_host_game::hooks::Hooks::ingame_tick`), on its update
 //!   thread: the tick runs the job graph that reads the pads, updates the
 //!   game, then waits for the render thread and builds the frame's draws.
 //! - The submission begins where the title's submit thread begins a frame

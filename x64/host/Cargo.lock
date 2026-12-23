@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-game",
  "larp-gpu",
  "larp-hle",
  "larp-loader",
@@ -458,24 +457,11 @@ dependencies = [
  "mimalloc",
  "morfin-game",
  "morfin-host-core",
+ "morfin-host-game",
  "morfin-text",
  "tracing",
  "walkdir",
  "windows-sys",
-]
-
-[[package]]
-name = "larp-game"
-version = "0.1.0"
-dependencies = [
- "larp-loader",
- "memchr",
- "morfin-host-core",
- "morfin-host-formats",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
 ]
 
 [[package]]
@@ -505,7 +491,6 @@ name = "larp-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-game",
  "larp-gpu",
  "larp-loader",
  "larp-opus",
@@ -515,6 +500,7 @@ dependencies = [
  "morfin-host-core",
  "morfin-host-deflate",
  "morfin-host-formats",
+ "morfin-host-game",
  "opus-pure",
  "tracing",
  "windows",
@@ -752,6 +738,20 @@ name = "morfin-host-formats"
 version = "0.1.0"
 dependencies = [
  "fast-bcpack",
+]
+
+[[package]]
+name = "morfin-host-game"
+version = "0.1.0"
+dependencies = [
+ "larp-loader",
+ "memchr",
+ "morfin-host-core",
+ "morfin-host-formats",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+ "zlib-rs",
 ]
 
 [[package]]

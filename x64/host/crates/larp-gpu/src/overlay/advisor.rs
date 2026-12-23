@@ -92,7 +92,7 @@ const CAP_SHARE: f32 = 0.95;
 const CAP_IMPAIRED: f32 = 0.90;
 /// Frames a second under which frames without a cap suffer.
 pub const UNCAPPED_IMPAIRED: f32 = 45.0;
-/// The highest cap F10's `Frame rate limit` offers (`larp_game` settings'
+/// The highest cap F10's `Frame rate limit` offers (`morfin_host_game` settings'
 /// `frame_rate` choices): at it, raising the cap is no advice.
 pub const HIGHEST_CAP: u32 = 120;
 
@@ -108,7 +108,7 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// The mode for the `perf_alerts` setting's value (`larp_game`
+    /// The mode for the `perf_alerts` setting's value (`morfin_host_game`
     /// settings: `off` 0, `auto` 1, `always` 2; `None` its default).
     pub fn from_setting(value: Option<f64>) -> Mode {
         match value {

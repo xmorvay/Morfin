@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use larp_game::sgd5;
+use morfin_host_game::sgd5;
 use larp_shader::gfx10::{self, Instruction};
 use larp_shader::{Container, DxilProgram, FourCC, HwStage, ShaderError, native_programs};
 

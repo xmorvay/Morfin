@@ -939,7 +939,7 @@ mod tests {
         }
 
         let apply = |strength: u32| {
-            let mut block = [0u8; larp_game::settings::BLOCK_SIZE];
+            let mut block = [0u8; morfin_host_game::settings::BLOCK_SIZE];
             block[0x230..0x234].copy_from_slice(&strength.to_le_bytes());
             // SAFETY: complete private settings block, no title initialized.
             unsafe { crate::settings::applying(block.as_mut_ptr()) };

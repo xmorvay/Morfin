@@ -328,10 +328,10 @@ pub(crate) fn collect_with(paths: &[PathBuf], options: CollectOptions) -> Result
             let data = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
             files += 1;
             let inputs = sources(&data);
-            if larp_game::sgd5::is_sgd5(&data) {
+            if morfin_host_game::sgd5::is_sgd5(&data) {
                 let n = inputs.iter().filter(|s| matches!(s, Source::Packed(_))).count();
                 ensure!(
-                    n == larp_game::sgd5::record_headers(&data).count() && (n > 0 || !data.starts_with(b"SGD5")),
+                    n == morfin_host_game::sgd5::record_headers(&data).count() && (n > 0 || !data.starts_with(b"SGD5")),
                     "damaged archive {}",
                     path.display()
                 );

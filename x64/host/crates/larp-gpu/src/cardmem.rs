@@ -249,7 +249,7 @@ pub(crate) fn figures() -> Option<Figures> {
     look().figures
 }
 
-/// The texture detail the player asked for (`larp_game` `settings.rs`
+/// The texture detail the player asked for (`morfin_host_game` `settings.rs`
 /// `Target::TextureDetail`): how many levels below the title's choice every
 /// streamed texture is asked for, 0 to 2. The title's own band choice is
 /// replaced whole by one that takes this many bands off its answer

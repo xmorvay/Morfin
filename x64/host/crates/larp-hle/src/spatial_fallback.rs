@@ -1,5 +1,5 @@
 //! Diagnostic and fallback detour for the title's spatial audio endpoint
-//! initializer (`larp_game::hooks::SpatialAudioInit`, `0x1E7_F580` on 1.0.2.1).
+//! initializer (`morfin_host_game::hooks::SpatialAudioInit`, `0x1E7_F580` on 1.0.2.1).
 //!
 //! On setups where the default playback device is a virtual audio router (such
 //! as SteelSeries GG Sonar, #2451) or rejects `ISpatialAudioClient` (#3044),
@@ -40,7 +40,7 @@ type SpatialInitFn =
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static FORCE_STEREO_ADDR: AtomicUsize = AtomicUsize::new(0);
 
-/// Installs the detour for [`larp_game::hooks::SpatialAudioInit`] before any
+/// Installs the detour for [`morfin_host_game::hooks::SpatialAudioInit`] before any
 /// title thread runs.
 ///
 /// # Safety
@@ -48,7 +48,7 @@ static FORCE_STEREO_ADDR: AtomicUsize = AtomicUsize::new(0);
 /// running yet.
 pub unsafe fn install(
     base: usize,
-    spec: &larp_game::hooks::SpatialAudioInit,
+    spec: &morfin_host_game::hooks::SpatialAudioInit,
 ) -> Result<(), larp_loader::DetourError> {
     FORCE_STEREO_ADDR.store(base + spec.force_stereo_rva, Ordering::Release);
     // SAFETY: caller guarantees `base` matches `spec` and no title code runs yet.

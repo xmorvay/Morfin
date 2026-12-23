@@ -1,5 +1,5 @@
 //! The title's first-person view, which no control of its reaches
-//! (`larp_game::hooks::FirstPerson`): the settings' `first_person`, its
+//! (`morfin_host_game::hooks::FirstPerson`): the settings' `first_person`, its
 //! row of the menu, or F7.
 //!
 //! The title's own test for that view is true when its view mode is 2; its

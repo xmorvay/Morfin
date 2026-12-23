@@ -68,12 +68,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
-use larp_game::hooks::Function;
+use morfin_host_game::hooks::Function;
 use larp_hle::mips::{self as layer, Kind, Range};
 
 /// The table of the build and where the image is.
 struct At {
-    m: &'static larp_game::mips::Mips,
+    m: &'static morfin_host_game::mips::Mips,
     base: usize,
 }
 
@@ -2068,7 +2068,7 @@ pub unsafe fn plain_layout(block: usize) -> usize {
 /// teardown cleared a view adds one).
 static VIEW_IMAGES: Mutex<Vec<Box<[u8]>>> = Mutex::new(Vec::new());
 
-/// The fill of view `index` (`larp_game::mips::Mips::fills`), the
+/// The fill of view `index` (`morfin_host_game::mips::Mips::fills`), the
 /// title's lines: once (the view's address 0 until then), the texture
 /// found as the fill finds it, then the layout (+24), the size (+16) and the
 /// texels' address (+8, last). A texture whose address is a loaded handle
@@ -2076,7 +2076,7 @@ static VIEW_IMAGES: Mutex<Vec<Box<[u8]>>> = Mutex::new(Vec::new());
 /// object of the layer's for it; another (the title's fallback textures)
 /// the title's layout and its memory's address.
 fn fill(index: usize) {
-    use larp_game::mips::{ViewLayout, ViewTexture};
+    use morfin_host_game::mips::{ViewLayout, ViewTexture};
     let t = at();
     let f = &t.m.fills[index];
     let view = t.g(f.view);
@@ -2622,14 +2622,14 @@ extern "system" fn wind_levels(entry: u64) -> u64 {
 }
 
 /// Replaces streamed textures' functions that name memory (mip streaming's
-/// and loaded textures') in the image at `base` (`larp_game::mips`). All
+/// and loaded textures') in the image at `base` (`morfin_host_game::mips`). All
 /// or none: every entry is compared before the first is written. The layer
 /// serves mip levels and loaded textures only under handles, so a build
 /// with no table, or an image whose entries are not the code the table
 /// names, is an error that stops the run. Call before the title runs, after
 /// [`crate::hooks::stream_pager`].
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
-    let Some(m) = larp_game::mips::mips(blake3_hex) else {
+    let Some(m) = morfin_host_game::mips::mips(blake3_hex) else {
         return Err("no table of mip streaming's functions for this build (mips): the layer serves mip levels only \
                     under handles, through their replacements"
             .into());

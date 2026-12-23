@@ -14,7 +14,7 @@
 //! what the title never gives back. The caller writes to thread-local scratch space. The affected draw may lack
 //! textures until the title rebuilds its record.
 
-use larp_game::hooks::RecordRoom;
+use morfin_host_game::hooks::RecordRoom;
 use std::cell::UnsafeCell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -122,7 +122,7 @@ pub fn install(hash: &str, base: usize) {
     let Some(records) = asked(std::env::var("LARP_RECORD_POOL").ok().as_deref()) else {
         return;
     };
-    let Some(room) = larp_game::hooks::hooks(hash).and_then(|h| h.record_room) else {
+    let Some(room) = morfin_host_game::hooks::hooks(hash).and_then(|h| h.record_room) else {
         return;
     };
     if ROOM.set(Room { base, room, records }).is_err() {
@@ -147,7 +147,7 @@ mod tests {
     use super::*;
 
     fn room() -> RecordRoom {
-        larp_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93").unwrap().record_room.unwrap()
+        morfin_host_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93").unwrap().record_room.unwrap()
     }
 
     // As the title lays it out on the Series X profile.

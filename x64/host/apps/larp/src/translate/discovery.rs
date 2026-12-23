@@ -8,7 +8,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
-use larp_game::sgd5;
+use morfin_host_game::sgd5;
 use larp_shader::Container;
 use memchr::memmem;
 
