@@ -16,7 +16,7 @@
 //! following conditions: the above copyright notice and this permission
 //! notice shall be included in all copies or substantial portions of the
 //! software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-//! EXPRESS OR IMPLIED.
+//! EXPRESS OR IMPLIED
 
 use super::{Pattern, Pipes, Swizzle, x, y, z};
 
