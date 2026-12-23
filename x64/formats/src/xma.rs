@@ -6,7 +6,7 @@
 //!
 //! the frame decoder follows FFmpeg's `wmaprodec.c` (LGPL-2.1-or-later, used
 //! under GPL-3.0-or-later) restricted to what XMA needs: at most two
-//! channels, four subframe sizes (512 down to 128), no LFE channel.
+//! channels, four subframe sizes (512 down to 128), no LFE channel
 
 mod tables;
 
@@ -18,7 +18,7 @@ pub const PACKET_BYTES: usize = 2048;
 const PACKET_BITS: usize = PACKET_BYTES * 8;
 const HEADER_BITS: usize = 32;
 pub const FRAME_SAMPLES: usize = 512;
-/// samples per channel in one subframe, the unit of skips and loop ends.
+/// samples per channel in one subframe, the unit of skips and loop ends
 pub const SUBFRAME_SAMPLES: usize = 128;
 const LENGTH_BITS: u32 = 15;
 const MIN_SUBFRAME: usize = SUBFRAME_SAMPLES;
@@ -61,13 +61,13 @@ pub struct Frame {
     pub data: Vec<u8>,
     pub bits: usize,
     /// bit offset in the buffer where it starts, and where the next frame
-    /// starts (`None` when the buffer has no further frame).
+    /// starts (`None` when the buffer has no further frame)
     pub start: usize,
     pub next: Option<usize>,
 }
 
 /// bit positions in a buffer of packets, skipping each packet's header and
-/// the packets of other streams.
+/// the packets of other streams
 struct Cursor<'a> {
     data: &'a [u8],
     pos: usize,
@@ -150,7 +150,7 @@ pub fn read_frame(data: &[u8], start: usize) -> Option<Frame> {
 
 /// where the frame after the one at `start`..`end` begins: right after it,
 /// unless it was the last frame to begin in its packet and the rest of that
-/// packet is padding.
+/// packet is padding
 fn next_frame(data: &[u8], start: usize, end: usize) -> Option<usize> {
     let index = start / PACKET_BITS;
     let header = packet(data, index)?;
@@ -161,7 +161,7 @@ fn next_frame(data: &[u8], start: usize, end: usize) -> Option<usize> {
         let bits = cursor.bits(LENGTH_BITS)? as usize;
         // the same rule as `read_frame`: a length that does not cover its own
         // field is not a frame. a zero length would never move `at`, so a
-        // damaged packet would loop here for good.
+        // damaged packet would loop here for good
         if bits <= LENGTH_BITS as usize {
             return None;
         }
@@ -172,7 +172,7 @@ fn next_frame(data: &[u8], start: usize, end: usize) -> Option<usize> {
     let mut end = end;
     // a frame that ends in a packet where no frame begins (the tail of a frame
     // that crossed packets, then padding) is the last one before the next
-    // packet that has frames.
+    // packet that has frames
     let ends_in_packet_without_frames = end / PACKET_BITS != index
         && !end.is_multiple_of(PACKET_BITS)
         && packet(data, end / PACKET_BITS)?.frames == 0;
@@ -239,7 +239,7 @@ impl Bits<'_> {
 }
 
 /// a prefix code built like FFmpeg's `ff_vlc_init_from_lengths`: codes are
-/// handed out in table order, each the next free one of its length.
+/// handed out in table order, each the next free one of its length
 struct Vlc {
     entries: Box<[Prefix]>,
 }
@@ -371,7 +371,7 @@ fn log2(v: usize) -> u32 {
 /// half-length inverse MDCT as FFmpeg defines it (`av_tx` MDCT, inverse):
 /// `n` coefficients to the middle `n` samples of the 2n-sample window,
 /// negated and scaled by `scale`. computed as a DCT-IV through an
-/// n/2-point complex FFT.
+/// n/2-point complex FFT
 fn imdct_half(input: &[f32], out: &mut [f32], scale: f32) {
     let n = input.len();
     let m = n / 2;
@@ -393,7 +393,7 @@ fn imdct_half(input: &[f32], out: &mut [f32], scale: f32) {
     };
     let im = &mut im[..m];
     // pre-rotation, each point stored at its bit-reversed place, which is
-    // where the FFT's input permutation would move it.
+    // where the FFT's input permutation would move it
     let pre = rotations
         .pre_re
         .iter()
@@ -413,7 +413,7 @@ fn imdct_half(input: &[f32], out: &mut [f32], scale: f32) {
         let j = m - 1 - k;
         let wi = re[k] * s[k] + im[k] * c[k];
         let wr = re[j] * c[j] - im[j] * s[j];
-        // DCT-IV: c[2k] = Re, c[n-1-2k] = -Im; output j is c[n-1-j].
+        // DCT-IV: c[2k] = Re, c[n-1-2k] = -Im; output j is c[n-1-j]
         pairs[k] = [-(wi as f32) * scale, (wr as f32) * scale];
     }
 }
@@ -425,7 +425,7 @@ struct Rotations {
     post_im: Vec<f64>,
     reversed: Vec<u16>,
     /// the butterfly rotations of every stage, the stage of length `len`
-    /// starting at `len / 2 - 1`.
+    /// starting at `len / 2 - 1`
     twiddle_re: Vec<f64>,
     twiddle_im: Vec<f64>,
 }
@@ -568,7 +568,7 @@ struct Channel {
     table_idx: usize,
     num_vec_coeffs: usize,
     coeffs: [f32; FRAME_SAMPLES],
-    /// the frame's output, then half a frame of overlap for the next one.
+    /// the frame's output, then half a frame of overlap for the next one
     out: [f32; FRAME_SAMPLES + FRAME_SAMPLES / 2],
 }
 
@@ -692,7 +692,7 @@ impl Decoder {
             pos: 0,
             // past the data there are only zeros to read. a count beyond it
             // would never let a stereo tile header overread, and its loop
-            // takes no subframe on zero bits, so it would spin for good.
+            // takes no subframe on zero bits, so it would spin for good
             end: bits.min(data.len().saturating_mul(8)),
         };
         let len = b.read(LENGTH_BITS) as usize;
@@ -710,7 +710,7 @@ impl Decoder {
     }
 
     /// the overlap left after the last frame, then silence: half a frame of
-    /// samples per channel.
+    /// samples per channel
     pub fn flush(&mut self, out: &mut Vec<i16>) {
         self.append_pcm(out, FRAME_SAMPLES / 2);
         self.reset();
@@ -737,7 +737,7 @@ impl Decoder {
         }
         b.read(8);
         if b.bit() {
-            // trim at start and end, which only WMA Pro files apply.
+            // trim at start and end, which only WMA Pro files apply
             if b.bit() {
                 b.read(log2(FRAME_SAMPLES * 2));
             }
@@ -755,7 +755,7 @@ impl Decoder {
         while !self.parsed_all_subframes {
             self.subframe(b)?;
         }
-        // FFmpeg flags `len != consumed + 2` but keeps the samples; so do we.
+        // FFmpeg flags `len != consumed + 2` but keeps the samples; so do we
         if b.overread() || b.consumed() > len {
             return Err(Error("frame overread"));
         }
@@ -766,7 +766,7 @@ impl Decoder {
         if offset == FRAME_SAMPLES - MIN_SUBFRAME {
             return Ok(MIN_SUBFRAME);
         }
-        // four subframe sizes: a 1-bit "not maximal", then 1 bit of shift.
+        // four subframe sizes: a 1-bit "not maximal", then 1 bit of shift
         let shift = if b.bit() { 1 + b.read(1) } else { 0 };
         let len = FRAME_SAMPLES >> shift;
         if len < MIN_SUBFRAME {
@@ -932,7 +932,7 @@ impl Decoder {
                         if b.bit() {
                             if b.bit() {
                                 // a broken escape ends the channel's
-                                // coefficients, as in FFmpeg.
+                                // coefficients, as in FFmpeg
                                 break;
                             }
                             offset += b.read(self.esc_len) as usize + 4;
@@ -1083,7 +1083,7 @@ impl Decoder {
                     self.ch[self.channel_indexes[i]].num_vec_coeffs = subframe_len;
                 }
             }
-            // quantisation step (16-bit samples: 90 * 16 >> 4).
+            // quantisation step (16-bit samples: 90 * 16 >> 4)
             let mut quant_step = 90;
             let mut step = b.signed(6);
             quant_step += step;
@@ -1231,7 +1231,7 @@ fn windows() -> &'static [Vec<f32>; 3] {
 }
 
 /// FFmpeg's `vector_fmul_window` in place: the first half of `block` holds
-/// the previous block's tail, the second half the current block's head.
+/// the previous block's tail, the second half the current block's head
 fn window_overlap(block: &mut [f32], window: &[f32]) {
     let half = block.len() / 2;
     let (lo, hi) = block[..2 * half].split_at_mut(half);
@@ -1270,7 +1270,7 @@ mod tests {
     /// a frame that crosses a packet where no frame begins (a full
     /// continuation) and ends in another such packet, followed by padding: the
     /// next frame is the first one of the next packet that has frames, not the
-    /// padding the frame ended in.
+    /// padding the frame ended in
     #[test]
     fn the_frame_after_continuation_packets_starts_in_the_next_packet_with_frames() {
         let mut data = vec![0u8; 4 * PACKET_BYTES];
@@ -1299,7 +1299,7 @@ mod tests {
     }
 
     /// the direct sum `imdct_half` stands for (FFmpeg's naive inverse MDCT:
-    /// the standard formula, negated).
+    /// the standard formula, negated)
     fn imdct_reference(input: &[f32]) -> Vec<f32> {
         let n = input.len();
         (0..n)
@@ -1388,7 +1388,7 @@ mod tests {
         put_at(&mut frame, &mut bw, 0, 1); // ch1 mod=false
         let decoder = Decoder::new(2, 48_000);
         let bands = decoder.num_sfb[0];
-        // scale factors: 2 channels x `bands` bands, code 1 is delta=0.
+        // scale factors: 2 channels x `bands` bands, code 1 is delta=0
         put_at(&mut frame, &mut bw, 0, 2); // ch0 sf step=1
         put_at(&mut frame, &mut bw, 0xffff_ffff, bands as u32);
         put_at(&mut frame, &mut bw, 0, 2); // ch1 sf step=1
@@ -1429,7 +1429,7 @@ mod tests {
                 .sum::<i64>()
         };
         // the two channels carry the same coefficients: the stereo transform
-        // (`(l - r, l + r)`) leaves the first silent and doubles the second.
+        // (`(l - r, l + r)`) leaves the first silent and doubles the second
         assert_eq!(energy(0), 0);
         let (got, want) = (energy(1), 1_250_019_378i64);
         assert!(
