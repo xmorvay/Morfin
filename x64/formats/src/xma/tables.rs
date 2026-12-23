@@ -1,7 +1,7 @@
 //! huffman and level tables of the WMA Pro bitstream that XMA2 frames use,
 //! converted from FFmpeg's `libavcodec/wmaprodata.h` (LGPL-2.1-or-later,
 //! used here under GPL-3.0-or-later as that licence allows). pairs are
-//! (symbol, code length) in canonical code order.
+//! (symbol, code length) in canonical code order
 
 pub(super) const CRITICAL_FREQ: [u16; 28] = [
     100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700,
