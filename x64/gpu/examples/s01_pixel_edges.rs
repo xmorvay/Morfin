@@ -1,4 +1,4 @@
-//! S01/S12 pixel parity using the maintainer's procedural smoke and edge controls.
+//! S01/S12 pixel parity using the maintainer's procedural smoke and edge controls
 #[path = "s01_fixture/gpu.rs"]
 mod gpu;
 use gpu::{Indirect, IndirectInfo, Pipeline, Targets, build_pipeline};
@@ -27,7 +27,7 @@ mod translate {
 type Canvas = Targets;
 type Pipes = Vec<[Pipeline; 2]>;
 // the three indirect group counts live in identity-mapped memory.
-// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
+// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw
 const ARGUMENTS: u64 = SPACE_BASE + 0x30000;
 
 fn textures(
@@ -443,7 +443,7 @@ impl Runner {
                 .iter()
                 .map(|v| attachment(*v, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, [0.; 4]))
                 .collect();
-            // VkClearDepthStencilValue overlays the first two 32-bit words.
+            // VkClearDepthStencilValue overlays the first two 32-bit words
             let depth = attachment(
                 canvas.depth.dsv_view.unwrap(),
                 VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
