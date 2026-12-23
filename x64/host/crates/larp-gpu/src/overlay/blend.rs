@@ -30,6 +30,16 @@ float4 texel(float4 at : SV_Position) : SV_Target {
     float4 col = panel.Load(int3(int2(at.xy) - origin, 0));
     // Convert straight display RGB, then premultiply in the target's space.
     float3 straight = saturate(col.rgb / max(col.a, 1e-4));
+    // Distinguish the violet word from neutral text and its dark shadow.
+    // Whiten in display space before the HDR transform, preserving coverage.
+    if (credit_width_inv > 0.0) {
+        float u = (at.x - origin.x) * credit_width_inv;
+        float violet = smoothstep(0.01, 0.09, straight.b - straight.g);
+        float shine = violet * (1.0 - smoothstep(0.06, 0.33, abs(u - glint_position)));
+        straight = lerp(straight, float3(1, 1, 1), shine);
+        col.a *= lerp(0.78 + 0.09 * violet, 1.0, shine);
+        col.rgb = straight * col.a;
+    }
     if (paper_white_nits > 0.0) {
         float3 lin709 = pow(saturate(straight), 2.2);
         float3 lin2020 = float3(
@@ -41,13 +51,6 @@ float4 texel(float4 at : SV_Position) : SV_Target {
     } else if (linear_output != 0) {
         float3 linear709 = (straight <= 0.04045) ? straight / 12.92 : pow((straight + 0.055) / 1.055, 2.4);
         col.rgb = linear709 * col.a;
-    }
-    // A softly feathered glint crosses the cached credit. Scale both alpha
-    // and premultiplied colour in the target space, including HDR.
-    if (credit_width_inv > 0.0) {
-        float u = (at.x - origin.x) * credit_width_inv;
-        float shine = 1.0 - smoothstep(0.0, 0.26, abs(u - glint_position));
-        col *= lerp(0.56, 1.0, shine);
     }
     return col;
 }
@@ -243,8 +246,8 @@ impl Pass {
 // Seconds, independent of frame rate and frame generation. Enter and leave
 // fully outside the texture so crossing the period boundary is invisible.
 fn glint(seconds: f64) -> f32 {
-    let phase = seconds.rem_euclid(12.0);
-    if phase < 2.4 { (phase / 2.4 * 1.6 - 0.3) as f32 } else { -1.0 }
+    let phase = seconds.rem_euclid(2.0);
+    (0.18 + 1.24 * (phase / 1.25).min(1.0)) as f32
 }
 
 impl View<'_> {

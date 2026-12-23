@@ -6,11 +6,11 @@ use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIFact
 
 #[test]
 fn credit_glint_is_invisible_at_both_ends_and_repeats_in_real_time() {
-    assert!(glint(0.0) < -0.26 && glint(2.399) > 1.26);
-    assert!((glint(1.2) - 0.5).abs() < 1e-5);
-    assert_eq!(glint(1.2), glint(13.2));
-    assert_eq!(glint(2.4), -1.0);
-    assert_eq!(glint(11.99), -1.0);
+    assert!(glint(0.0) < 0.59 - 0.33 && glint(1.25) > 1.33);
+    assert!((glint(0.625) - 0.8).abs() < 1e-5);
+    assert_eq!(glint(0.625), glint(2.625));
+    assert_eq!(glint(1.25), glint(1.99));
+    assert_eq!(glint(0.0), glint(2.0));
 }
 
 #[test]

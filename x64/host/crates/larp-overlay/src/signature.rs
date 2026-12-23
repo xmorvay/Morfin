@@ -14,13 +14,13 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
         .expect("bundled credit mask")
         .into_luma8()
     });
-    let em = (height as f32 * 20.0 / 1080.0).round().clamp(13.0, 52.0);
+    let em = (height as f32 * 23.0 / 1080.0).round().clamp(13.0, 52.0);
     let radius = (em / 14.0).round() as i32;
     let pad = (radius * 2) as u32;
     let ink_w = (LETTERS.width() as f32 * em / 160.0).round() as u32;
     let ink_h = (LETTERS.height() as f32 * em / 160.0).round() as u32;
     let (w, h) = (ink_w + 2 * pad, ink_h + 2 * pad);
-    let y = (em * 0.94).round() as u32 - pad;
+    let y = (em * 0.82).round() as u32 - pad;
     if w + 16 > width || y + h > height {
         return None;
     }
@@ -37,20 +37,20 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
                 let offset = (radius + dy) * w as i32 + dx;
                 let px = &mut shadow[(i as i32 + offset) as usize];
                 let d = (dx * dx + dy * dy) as f32 / (radius * radius) as f32;
-                *px = px.max(coverage * (0.46 - 0.15 * d));
+                *px = px.max(coverage * (0.58 - 0.18 * d));
             }
         }
     }
     // Split in the space before Morfin in the source mask, independent of output scale.
-    let pink_start = pad + (780 * ink_w + LETTERS.width() / 2) / LETTERS.width();
+    let violet_start = pad + (780 * ink_w + LETTERS.width() / 2) / LETTERS.width();
     let (pixels, alpha) = mask
         .iter()
         .zip(shadow)
         .enumerate()
         .map(|(i, (c, shade))| {
-            let ink = c * 0.68;
-            let colour = if i as u32 % w >= pink_start {
-                [255.0, 176.0, 203.0]
+            let ink = (c * 1.18).min(1.0) * 0.94;
+            let colour = if i as u32 % w >= violet_start {
+                [182.0, 156.0, 255.0]
             } else {
                 [250.0, 248.0, 244.0]
             };
@@ -85,22 +85,22 @@ mod tests {
             previous = image.width;
             assert_eq!(image.alpha.len(), (image.width * image.height) as usize);
             assert!(image.alpha.contains(&0) && image.alpha.iter().any(|&a| a > 145));
-            assert!(image.alpha.iter().all(|&a| a < 225));
-            let mut pink = false;
+            assert!(image.alpha.iter().all(|&a| a < 250));
+            let mut violet = false;
             let mut white = false;
             for (i, &[r, g, b]) in image.pixels.iter().enumerate() {
                 if r < 100 {
                     continue;
                 }
-                if b > g {
+                if b > r {
                     assert!(i as u32 % image.width > image.width / 2);
-                    pink = true;
+                    violet = true;
                 } else {
                     assert!((i as u32 % image.width) < image.width * 2 / 3);
                     white = true;
                 }
             }
-            assert!(white && pink);
+            assert!(white && violet);
             for (&a, rgb) in image.alpha.iter().zip(&image.pixels) {
                 assert!(rgb.iter().all(|&v| v <= a));
             }
