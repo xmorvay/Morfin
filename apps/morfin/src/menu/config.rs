@@ -21,7 +21,7 @@ use super::shared::{self, Rows};
 pub(super) mod draft;
 
 // every row the page shows is a config.toml key: see `shared` and `settings::layout`.
-/// the minimap zoom the title's own is: `display.minimap_zoom`'s default.
+/// the minimap zoom the title's own is: `display.minimap_zoom`'s default
 pub const DEFAULT_MINIMAP_ZOOM: i32 = 5;
 pub const DEFAULT_FG_MODE: i32 = 0;           // Multiplier: index + 2, up to 6x
 pub const DEFAULT_FG_BACKEND: i32 = 0;
@@ -29,18 +29,18 @@ pub const DEFAULT_FG_BACKEND: i32 = 0;
 pub const DEFAULT_TEXTURE_DETAIL: i32 = 0;    // 0=Full, 1=1 Level Down, 2=2 Levels Down
 pub const DEFAULT_HDR_MODE: i32 = 0;          // 0=Auto, 1=Off, 2=On
 
-// the sidebar icon's look: no row changes it.
+// the sidebar icon's look: no row changes it
 pub const DEFAULT_SOLID_UNFOCUSED: bool = false;
 pub const DEFAULT_STROKE_WIDTH: f32 = 3.0;
 pub const DEFAULT_ICON_COLOR: i32 = 0;        // 0=White, 1=Vice Pink, 2=Cyan, 3=Gold
 pub const DEFAULT_ICON_SIZE_PRESET: i32 = 1;  // 0=Compact, 1=Standard, 2=Large
 pub const DEFAULT_ICON_OPACITY: f32 = 1.0;
 
-/// the ends of the Level of Detail and Grass Detail Distance rows, and their step.
+/// the ends of the Level of Detail and Grass Detail Distance rows, and their step
 pub const LOD_RANGE: (f32, f32) = (0.25, 3.0);
 pub const GRASS_RANGE: (f32, f32) = (0.25, 2.0);
 pub const DETAIL_STEP: f32 = 0.05;
-/// the ends of the Motion Blur Strength row, and its step.
+/// the ends of the Motion Blur Strength row, and its step
 pub const BLUR_SCALE_RANGE: (f32, f32) = (0.0, 2.0);
 pub const BLUR_SCALE_STEP: f32 = 0.25;
 
@@ -58,7 +58,7 @@ pub fn save_if_dirty() -> bool {
 }
 
 /// [`save`], marked dirty again when it fails: what failed stays queued, and the next save, or the one at exit,
-/// tries it again.
+/// tries it again
 pub fn save_or_retry() -> bool {
     let saved = save();
     if !saved {
@@ -67,7 +67,7 @@ pub fn save_or_retry() -> bool {
     saved
 }
 
-// the shared settings, seeded from the resolved config by `seed`.
+// the shared settings, seeded from the resolved config by `seed`
 static WINDOW_MODE: AtomicI32 = AtomicI32::new(0);
 static ASPECT_RATIO: AtomicI32 = AtomicI32::new(0);
 enum OutputEdit {
@@ -97,24 +97,24 @@ impl OutputChoice {
 }
 
 static OUTPUT: Mutex<OutputChoice> = Mutex::new(OutputChoice { confirmed: None, edit: OutputEdit::Unchanged, prior_aspect: None, reset_aspect: false });
-/// the frame rate cap the page holds: the slider's, or config.toml's until the slider is moved.
+/// the frame rate cap the page holds: the slider's, or config.toml's until the slider is moved
 static FRAME_RATE: Mutex<Interval> = Mutex::new(Interval::Ms(10.0));
 static VSYNC_ENABLED: AtomicBool = AtomicBool::new(false);
 pub const GAMMA: u32 = 1;
 pub const TAA: u32 = 2;
 pub const BLUR: u32 = 4;
 pub const BLUR_SCALE: u32 = 8;
-/// the title's lodScale: the Level of Detail row, `graphics.lod_scale`.
+/// the title's lodScale: the Level of Detail row, `graphics.lod_scale`
 pub const LOD: u32 = 16;
-/// the title's small-object size: the Small Objects row.
+/// the title's small-object size: the Small Objects row
 pub const SMALL_OBJECTS: u32 = 32;
-/// the title's global illumination, which follows ray-traced lighting.
+/// the title's global illumination, which follows ray-traced lighting
 pub const GI: u32 = 64;
-/// the title's grassLod: the Grass Detail Distance row, `graphics.grass_lod`.
+/// the title's grassLod: the Grass Detail Distance row, `graphics.grass_lod`
 pub const GRASS: u32 = 128;
-/// the fields the engine writes over what the title holds: what config.toml sets at launch, and each row changed.
+/// the fields the engine writes over what the title holds: what config.toml sets at launch, and each row changed
 static OVERRIDES: AtomicU32 = AtomicU32::new(0);
-/// the fields changed on the page this run.
+/// the fields changed on the page this run
 static PICKED: AtomicU32 = AtomicU32::new(0);
 
 pub fn overrides() -> u32 {
@@ -127,17 +127,17 @@ fn change(field: u32) {
     super::engine::mark_engine_dirty(field);
 }
 
-/// the title's gamma, 0 to 30: `display.gamma`'s, or the title's own once the engine has read it.
+/// the title's gamma, 0 to 30: `display.gamma`'s, or the title's own once the engine has read it
 static GAMMA_BITS: AtomicU32 = AtomicU32::new(0x4170_0000);
 
-/// the FOV rows (`gameplay_fov::Cam` order): horizontal degrees at 16:9, 0 = the title's own FOV.
+/// the FOV rows (`gameplay_fov::Cam` order): horizontal degrees at 16:9, 0 = the title's own FOV
 static FOV_DEGREES: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
 static HUD_SCALE_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
 static MINIMAP_ZOOM: AtomicI32 = AtomicI32::new(DEFAULT_MINIMAP_ZOOM);
-/// `input.mouse_sensitivity` and `input.mouse_aim_sensitivity`, in that order; 1.0 each by default.
+/// `input.mouse_sensitivity` and `input.mouse_aim_sensitivity`, in that order; 1.0 each by default
 static SENSITIVITY_BITS: [AtomicU32; 2] = [const { AtomicU32::new(0x3f80_0000) }; 2];
 const SENSITIVITY_KEYS: [&str; 2] = ["input.mouse_sensitivity", "input.mouse_aim_sensitivity"];
-/// the pause menu's sensitivity sliders: 5% to 300% in 1% steps.
+/// the pause menu's sensitivity sliders: 5% to 300% in 1% steps
 pub const SENSITIVITY_RANGE: (f32, f32) = (0.05, 3.0);
 pub const SENSITIVITY_STEP: f32 = 0.01;
 
@@ -151,24 +151,24 @@ static FRAME_START: AtomicI32 = AtomicI32::new(1);
 static DEPTH_OF_FIELD: AtomicBool = AtomicBool::new(true);
 static ADVANCED_GRAPHICS: AtomicBool = AtomicBool::new(false);
 
-/// the title's anti-aliasing, 0 Off, 1 TAA, 2 TAA 2: `display.anti_aliasing`'s, or the title's own once read.
+/// the title's anti-aliasing, 0 Off, 1 TAA, 2 TAA 2: `display.anti_aliasing`'s, or the title's own once read
 static TAA_MODE: AtomicI32 = AtomicI32::new(2);
 static MOTION_BLUR: AtomicBool = AtomicBool::new(true);
 static MOTION_BLUR_SCALE_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
 static LOD_SCALE_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
 static GRASS_LOD_BITS: AtomicU32 = AtomicU32::new(0x3f80_0000);
 static TEXTURE_DETAIL: AtomicI32 = AtomicI32::new(DEFAULT_TEXTURE_DETAIL);
-/// `display.ray_tracing` as `RayTracing::ALL`'s index, and the Custom parts in `Part::ALL`'s order.
+/// `display.ray_tracing` as `RayTracing::ALL`'s index, and the Custom parts in `Part::ALL`'s order
 static RAY_TRACING: AtomicI32 = AtomicI32::new(0);
 static RAY_TRACED: [AtomicBool; 3] = [AtomicBool::new(true), AtomicBool::new(true), AtomicBool::new(true)];
-/// the Small Objects row: an index into `SmallObjects::ALL`.
+/// the Small Objects row: an index into `SmallObjects::ALL`
 static SMALL_OBJECTS_ROW: AtomicI32 = AtomicI32::new(0);
 static HDR_MODE: AtomicI32 = AtomicI32::new(DEFAULT_HDR_MODE);
 
 static VERBOSE_LOGGING: AtomicBool = AtomicBool::new(false);
 
 /// the pause menu's own file from before every row was a config.toml key: a run moves what it holds into
-/// config.toml (`ini_move`).
+/// config.toml (`ini_move`)
 pub const INI: &str = "pengvin-menu.ini";
 
 pub(super) fn entries(text: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -183,7 +183,7 @@ pub(super) fn entries(text: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-// frame rate and VSync picked in the menu this run. until one is, the title runs at the config's, as it booted.
+// frame rate and VSync picked in the menu this run. until one is, the title runs at the config's, as it booted
 static PICKED_FRAME_RATE: AtomicBool = AtomicBool::new(false);
 static PICKED_VSYNC: AtomicBool = AtomicBool::new(false);
 
@@ -200,7 +200,7 @@ struct Applied {
 static BOOT_APPLIED: OnceLock<Applied> = OnceLock::new();
 
 /// what runs once the page's picks are applied: a picked "title timing", an unpicked key or the boot cap's own row
-/// (a written 16.667 is 1000/60) keeps the boot pacing.
+/// (a written 16.667 is 1000/60) keeps the boot pacing
 fn applied(boot: Applied, window: i32, interval: Option<Interval>, vsync: Option<bool>) -> Applied {
     Applied {
         window,
@@ -239,7 +239,7 @@ fn graphics_changed(detail: i32, mode: i32, parts: [bool; 3], small: i32) -> boo
             || crate::settings::parts_off(mode, parts) != display.ray_tracing_parts_off()))
 }
 
-/// changes to the shared settings not yet written to config.toml: a value, or None to remove the key.
+/// changes to the shared settings not yet written to config.toml: a value, or None to remove the key
 struct Pending {
     changes: BTreeMap<&'static str, Option<toml::Value>>,
     hud_press: bool,
@@ -249,7 +249,7 @@ static PENDING: Mutex<Pending> = Mutex::new(Pending { changes: BTreeMap::new(), 
 
 struct Labelled<T> {
     rows: Rows<T>,
-    /// each row's label as the stepper shows it, NUL-ended.
+    /// each row's label as the stepper shows it, NUL-ended
     labels: Vec<&'static [u8]>,
 }
 
@@ -264,10 +264,10 @@ impl<T> Labelled<T> {
     }
 }
 
-/// the output rows of each Aspect Ratio row, made the first time that aspect is picked.
+/// the output rows of each Aspect Ratio row, made the first time that aspect is picked
 static OUTPUT_ROWS: [OnceLock<Labelled<Option<Output>>>; ASPECTS.len()] = [const { OnceLock::new() }; ASPECTS.len()];
 
-/// the width over height the output rows are at: the Aspect Ratio row's, and the monitor's on Auto.
+/// the width over height the output rows are at: the Aspect Ratio row's, and the monitor's on Auto
 fn output_aspect(aspect_row: i32) -> f32 {
     aspect_ratio_value(aspect_row).unwrap_or_else(|| {
         let (w, h) = morfin_win32::window::screen_size().unwrap_or((1920, 1080));
@@ -286,7 +286,7 @@ fn output_rows() -> &'static Labelled<Option<Output>> {
 
 static SEEDED: std::sync::Once = std::sync::Once::new();
 
-/// the shared settings as the run resolved them, once.
+/// the shared settings as the run resolved them, once
 pub(super) fn seed() {
     SEEDED.call_once(|| {
         let settings = crate::settings::get();
@@ -322,7 +322,7 @@ pub(super) fn seed_graphics(display: &crate::settings::Display) {
     SMALL_OBJECTS_ROW.store(small_objects_row(display.small_objects), Ordering::SeqCst);
 }
 
-/// the [graphics] values a run starts with: what config.toml sets, else what its preset gives.
+/// the [graphics] values a run starts with: what config.toml sets, else what its preset gives
 fn graphics_of(settings: &crate::settings::Settings) -> Graphics {
     let preset = Graphics::preset_values(settings.graphics.preset);
     let own = &settings.graphics;
@@ -335,7 +335,7 @@ fn graphics_of(settings: &crate::settings::Settings) -> Graphics {
     }
 }
 
-/// the rows past the shared ones, as config.toml gives them; a key it leaves unset keeps the title's own.
+/// the rows past the shared ones, as config.toml gives them; a key it leaves unset keeps the title's own
 fn seed_picture(settings: &crate::settings::Settings) {
     let display = &settings.display;
     let mut fields = 0;
@@ -352,7 +352,7 @@ fn seed_picture(settings: &crate::settings::Settings) {
     GRASS_LOD_BITS.store(graphics.grass_lod.unwrap_or(1.0).to_bits(), Ordering::SeqCst);
     MOTION_BLUR.store(graphics.motion_blur.unwrap_or(true), Ordering::SeqCst);
     MOTION_BLUR_SCALE_BITS.store(graphics.motion_blur_scale.unwrap_or(1.0).to_bits(), Ordering::SeqCst);
-    // the title's parser keeps lodScale and grassLod at 1.0 at most: the engine writes what config.toml asks.
+    // the title's parser keeps lodScale and grassLod at 1.0 at most: the engine writes what config.toml asks
     if settings.graphics.lod_scale.is_some() {
         fields |= LOD;
     }
@@ -373,7 +373,7 @@ fn seed_picture(settings: &crate::settings::Settings) {
     OVERRIDES.fetch_or(fields, Ordering::Release);
 }
 
-/// what the engine read the title holding at boot, for the rows config.toml leaves to the title.
+/// what the engine read the title holding at boot, for the rows config.toml leaves to the title
 pub(super) fn title_picture(gamma: u32, taa: u32) {
     if overrides() & GAMMA == 0 {
         GAMMA_BITS.store((gamma.min(30) as f32).to_bits(), Ordering::SeqCst);
@@ -383,7 +383,7 @@ pub(super) fn title_picture(gamma: u32, taa: u32) {
     }
 }
 
-// what a reset goes back to: the value the next launch gets once the page takes its key out.
+// what a reset goes back to: the value the next launch gets once the page takes its key out
 pub(super) fn inherited_gamma() -> f32 {
     inherited_settings().display.gamma.map_or_else(super::engine::boot_gamma, |gamma| gamma.title() as f32)
 }
@@ -407,12 +407,12 @@ fn fov_of(display: &crate::settings::Display, cam: Cam) -> Option<crate::setting
     }
 }
 
-/// whether a `--set` gave `key` for this run: it wins over config.toml on the next launch too.
+/// whether a `--set` gave `key` for this run: it wins over config.toml on the next launch too
 pub fn pinned(key: &str) -> bool {
     crate::settings::written().is_some_and(|written| written.pinned.iter().any(|pinned| pinned == key))
 }
 
-/// writes `value` (None removes the key) to config.toml when the menu next saves.
+/// writes `value` (None removes the key) to config.toml when the menu next saves
 pub(super) fn queue<T: serde::Serialize>(key: &'static str, value: Option<T>) {
     queue_change(key, value, false);
 }
@@ -433,7 +433,7 @@ fn queue_change<T: serde::Serialize>(key: &'static str, value: Option<T>, hud_pr
 /// the shared settings the next launch gets once the menu removes a key: the file's top part when the run reads a
 /// profile (only the profile's part loses the key), the config's defaults otherwise.
 /// read once, when the rows are built: the rows and every reset then agree on it, even if the file changes
-/// during the run.
+/// during the run
 fn inherited() -> crate::settings::Display {
     inherited_settings().display.clone()
 }
@@ -510,7 +510,7 @@ pub fn output_res_preset() -> i32 {
 pub fn output_res_last() -> i32 { output_rows().rows.last() }
 pub fn output_res_name(v: i32) -> &'static str { output_rows().rows.labels.get(v as usize).map_or("", String::as_str) }
 pub fn output_res_label(v: i32) -> Option<&'static [u8]> { output_rows().labels.get(usize::try_from(v).ok()?).copied() }
-/// the output size of row `v`: None is the title's own choice.
+/// the output size of row `v`: None is the title's own choice
 pub fn output_res_value(v: i32) -> Option<Output> { output_rows().rows.value(v) }
 pub fn set_output_res_preset(v: i32) {
     let value = output_res_value(v.clamp(0, output_res_last()));
@@ -610,13 +610,13 @@ pub fn set_gamma(v: f32) {
     queue(shared::GAMMA, crate::settings::Gamma::new(v as u32).ok());
 }
 fn reset_gamma() {
-    // unset, the title's own: what it held at boot, which the engine writes back.
+    // unset, the title's own: what it held at boot, which the engine writes back
     GAMMA_BITS.store(inherited_gamma().to_bits(), Ordering::SeqCst);
     change(GAMMA);
     queue::<bool>(shared::GAMMA, None);
 }
 
-/// the FOV row of `cam`: horizontal degrees at 16:9, 0 = "Game default" (nothing written).
+/// the FOV row of `cam`: horizontal degrees at 16:9, 0 = "Game default" (nothing written)
 pub fn fov_degrees(cam: Cam) -> u32 { FOV_DEGREES[cam as usize].load(Ordering::Relaxed) }
 fn set_fov_degrees(cam: Cam, deg: u32) {
     let deg = gameplay_fov::snap_degrees(deg);
@@ -679,7 +679,7 @@ pub fn set_upscaler_quality(v: i32) {
     UPSCALER_QUALITY.store(c, Ordering::SeqCst);
     queue(shared::UPSCALER_QUALITY, Some(shared::quality_of(c)));
 }
-/// clamped `<= 1.0` so the game never renders above output resolution.
+/// clamped `<= 1.0` so the game never renders above output resolution
 pub fn upscaler_quality_scale(v: i32) -> f32 {
     match v {
         0 => 1.0,
@@ -840,7 +840,7 @@ pub fn frame_gen_mode_name(v: i32) -> &'static str {
     match v { 1 => "3x", 2 => "4x", 3 => "5x", 4 => "6x", _ => "2x" }
 }
 
-/// the backend takes a multiplier: DLSS-G, XeFG, Apex, and AMD's with the FSR multi-frame generation shim.
+/// the backend takes a multiplier: DLSS-G, XeFG, Apex, and AMD's with the FSR multi-frame generation shim
 pub fn variable_multiplier(backend: i32) -> bool { draft::multiplier_top(backend) != 0 }
 pub fn frame_gen_backend() -> i32 { FG_BACKEND.load(Ordering::Relaxed).clamp(0, 5) }
 fn supports_generation(backend: i32) -> bool {
@@ -861,9 +861,9 @@ fn available_frame_start(row: i32) -> i32 {
     if row > frame_start_last() { shared::frame_start_index(FrameStart::PresentTimed) } else { row.max(0) }
 }
 pub fn frame_start() -> i32 { available_frame_start(FRAME_START.load(Ordering::Relaxed)) }
-/// the row's last choice: AMD Anti-Lag 2 only on a card that offers it.
+/// the row's last choice: AMD Anti-Lag 2 only on a card that offers it
 pub fn frame_start_last() -> i32 { shared::frame_start_last(morfin_gpu::anti_lag_offered()) }
-/// saved to config.toml and applied from the title's next frame on.
+/// saved to config.toml and applied from the title's next frame on
 pub fn set_frame_start(v: i32) {
     let c = available_frame_start(v);
     FRAME_START.store(c, Ordering::SeqCst);
@@ -884,7 +884,7 @@ pub fn frame_start_name(v: i32) -> &'static str {
 pub fn perf_hud() -> i32 { shared::perf_hud_index(morfin_heart::hud::level()) }
 pub fn set_perf_hud(v: i32) {
     let level = shared::perf_hud_of(v);
-    // a benchmark flight holds the HUD at Ultra and puts the player's level back after; a pick then isn't saved.
+    // a benchmark flight holds the HUD at Ultra and puts the player's level back after; a pick then isn't saved
     if morfin_heart::hud::set(level) {
         queue(shared::PERF_HUD, Some(level));
     }
@@ -896,7 +896,7 @@ pub fn perf_hud_name(v: i32) -> String {
         .get(usize::try_from(v).unwrap_or(0))
         .map_or_else(String::new, |choice| choice.label.to_string())
 }
-/// F3 stepped the HUD to `level`: saved to config.toml about a second after the last press, off the input thread.
+/// F3 stepped the HUD to `level`: saved to config.toml about a second after the last press, off the input thread
 pub fn perf_hud_pressed(level: morfin_heart::hud::Level) {
     queue_change(shared::PERF_HUD, Some(level), true);
     save_soon();
@@ -967,7 +967,7 @@ pub fn set_perf_hud_scale(v: f32) {
     queue(shared::PERF_HUD_SCALE, Some(to_step(look.scale)));
 }
 
-/// what the overlay is drawn at: config.toml's opacity, or the level's own without one.
+/// what the overlay is drawn at: config.toml's opacity, or the level's own without one
 pub fn perf_hud_alpha() -> f32 {
     morfin_gpu::hud::drawn_alpha(morfin_gpu::hud::look().alpha, morfin_heart::hud::level())
 }
@@ -982,7 +982,7 @@ pub fn set_perf_hud_background(v: f32) {
     queue(shared::PERF_HUD_BACKGROUND, Some(to_step(look.background)));
 }
 
-/// a slider value as config.toml shows it: 0.6, not the f32's 0.6000000238418579. every slider steps by 0.05 or 0.1.
+/// a slider value as config.toml shows it: 0.6, not the f32's 0.6000000238418579. every slider steps by 0.05 or 0.1
 fn to_step(v: f32) -> f64 { (f64::from(v) * 100.0).round() / 100.0 }
 
 pub fn vignette() -> bool { crate::vignette::enabled() }
@@ -991,7 +991,7 @@ pub fn set_vignette(v: bool) {
     queue(shared::VIGNETTE, Some(v));
 }
 
-/// the Colour Filter takes the title's warm yellow-green tint out of the scene (SDR output only).
+/// the Colour Filter takes the title's warm yellow-green tint out of the scene (SDR output only)
 pub fn colour_filter() -> bool { morfin_gpu::vk::compose::grade::enabled() }
 pub fn set_colour_filter(v: bool) {
     apply_colour_filter(v);
@@ -1002,7 +1002,7 @@ pub(crate) fn apply_colour_filter(on: bool) {
     morfin_gpu::vk::compose::grade::set(on);
 }
 
-/// the Refresh-Slot Pacing row, `display.refresh_slots`: live, the pacer reads it at its next frame.
+/// the Refresh-Slot Pacing row, `display.refresh_slots`: live, the pacer reads it at its next frame
 pub fn refresh_slots() -> bool { morfin_gpu::vk::dlssg::refresh_slots() }
 pub fn set_refresh_slots(v: bool) {
     morfin_gpu::vk::dlssg::set_refresh_slots(v);
@@ -1104,7 +1104,7 @@ pub fn set_controller_speaker(v: bool) {
 pub fn taa_mode() -> i32 { TAA_MODE.load(Ordering::Relaxed).clamp(0, 2) }
 
 /// the mode the title is given. an upscaler replaces the title's TAA, but with TAA off the title freezes the noise
-/// its cutouts (fences, leaves) are drawn with, and no upscaler can average still noise into an edge.
+/// its cutouts (fences, leaves) are drawn with, and no upscaler can average still noise into an edge
 pub fn title_taa_mode() -> i32 {
     let running = super::ultrawide::running_upscaler().map_or_else(upscaler_backend, |(backend, _)| backend);
     title_taa(taa_mode(), running)
@@ -1128,7 +1128,7 @@ pub fn taa_mode_name(v: i32) -> &'static str {
     match v { 0 => "Off", 1 => "TAA", _ => "TAA 2" }
 }
 
-// motion blur, its strength, Level of Detail and Grass Detail Distance: `graphics.*` keys the page changes live.
+// motion blur, its strength, Level of Detail and Grass Detail Distance: `graphics.*` keys the page changes live
 pub fn motion_blur() -> bool { MOTION_BLUR.load(Ordering::Relaxed) }
 pub fn set_motion_blur(v: bool) {
     MOTION_BLUR.store(v, Ordering::SeqCst);
@@ -1141,19 +1141,19 @@ fn reset_motion_blur() {
     queue::<bool>(shared::MOTION_BLUR, None);
 }
 
-/// `v` on a row's steps, inside its ends.
+/// `v` on a row's steps, inside its ends
 pub fn snap(v: f32, (low, high): (f32, f32), step: f32) -> f32 {
     ((v.clamp(low, high) / step).round() * step * 1000.0).round() / 1000.0
 }
 
-/// the value `key` is written as: the f32 the row holds, as its shortest decimal.
+/// the value `key` is written as: the f32 the row holds, as its shortest decimal
 fn written(v: f32) -> f64 {
     v.to_string().parse().unwrap_or(f64::from(v))
 }
 
 /// the title's `lodScale`: how far out objects keep their detailed models. the title's parser allows 1.0 at most;
 /// PengVIn writes the launch value into its settings from the streaming tick (`mips::lod_scale`), and a change
-/// through `SettingsManager::set`.
+/// through `SettingsManager::set`
 pub fn set_tree_lod_distance(value: f32) {
     tree_lod::set(value);
     queue(shared::TREE_LOD, Some(tree_lod::scale() as i32));
@@ -1179,10 +1179,10 @@ fn reset_lod_scale() {
 }
 
 /// whether Level of Detail was changed in the menu this run: from then on `SettingsManager::set` carries it, and
-/// the streaming tick no longer writes the launch value.
+/// the streaming tick no longer writes the launch value
 pub fn picked_lod_scale() -> bool { PICKED.load(Ordering::Relaxed) & LOD != 0 }
 
-/// the title's `grassLod`: how far grass keeps its detail.
+/// the title's `grassLod`: how far grass keeps its detail
 pub fn grass_lod() -> f32 { f32::from_bits(GRASS_LOD_BITS.load(Ordering::Relaxed)) }
 pub fn set_grass_lod(v: f32) {
     if !v.is_finite() { return; }
@@ -1218,17 +1218,17 @@ fn reset_fov(cam: Cam) {
     queue::<bool>(shared::FOV[cam as usize], None);
 }
 
-/// sensitivity `which` (0 the camera's, 1 aiming's) as its slider holds it.
+/// sensitivity `which` (0 the camera's, 1 aiming's) as its slider holds it
 pub fn sensitivity(which: usize) -> f32 {
     f32::from_bits(SENSITIVITY_BITS[which].load(Ordering::Relaxed))
 }
-/// on the slider's 1% grid; written to config.toml for the next launch.
+/// on the slider's 1% grid; written to config.toml for the next launch
 pub fn set_sensitivity(which: usize, v: f32) {
     let snapped = sensitivity_step(v);
     SENSITIVITY_BITS[which].store(snapped.to_bits(), Ordering::SeqCst);
     queue(SENSITIVITY_KEYS[which], pengvin_hle::settings::Sensitivity::new(snapped).ok());
 }
-/// `v` on the sliders' 1% grid, inside their range.
+/// `v` on the sliders' 1% grid, inside their range
 fn sensitivity_step(v: f32) -> f32 {
     let (low, high) = SENSITIVITY_RANGE;
     ((v * 100.0).round() / 100.0).clamp(low, high)
@@ -1258,9 +1258,9 @@ fn reset_aspect_ratio() {
     edit_aspect_ratio(inherited_settings().display.aspect_ratio.row(), true);
 }
 
-/// the FSR 4 Model row (`Fsr4Model::ALL`).
+/// the FSR 4 Model row (`Fsr4Model::ALL`)
 pub fn fsr4_model() -> i32 { FSR4_MODEL.load(Ordering::Relaxed).clamp(0, Fsr4Model::ALL.len() as i32 - 1) }
-/// applies live: FSR 4 is made again with the chosen network at its next upscaling.
+/// applies live: FSR 4 is made again with the chosen network at its next upscaling
 pub fn set_fsr4_model(v: i32) {
     let model = Fsr4Model::ALL[v.clamp(0, Fsr4Model::ALL.len() as i32 - 1) as usize];
     FSR4_MODEL.store(model.row(), Ordering::SeqCst);
@@ -1269,7 +1269,7 @@ pub fn set_fsr4_model(v: i32) {
 }
 
 pub fn texture_detail() -> i32 { TEXTURE_DETAIL.load(Ordering::Relaxed).clamp(0, 2) }
-/// applies live: the title's next texture requests ask for that many fewer top levels.
+/// applies live: the title's next texture requests ask for that many fewer top levels
 pub fn set_texture_detail(v: i32) {
     let v = v.clamp(0, 2);
     TEXTURE_DETAIL.store(v, Ordering::SeqCst);
@@ -1278,16 +1278,16 @@ pub fn set_texture_detail(v: i32) {
     queue(shared::TEXTURE_DETAIL, Some(detail));
 }
 
-/// the Ray Tracing row: 0 On, 1 Off, 2 Custom (`RayTracing::ALL`).
+/// the Ray Tracing row: 0 On, 1 Off, 2 Custom (`RayTracing::ALL`)
 pub fn ray_tracing() -> i32 { RAY_TRACING.load(Ordering::Relaxed).clamp(0, 2) }
 pub fn ray_tracing_mode() -> crate::settings::RayTracing { crate::settings::RayTracing::ALL[ray_tracing() as usize] }
-/// applies live: Off empties the next TLAS; a part off in Custom misses from the next dispatch.
+/// applies live: Off empties the next TLAS; a part off in Custom misses from the next dispatch
 pub fn set_ray_tracing(v: i32) {
     RAY_TRACING.store(v.clamp(0, 2), Ordering::SeqCst);
     queue(shared::RAY_TRACING, Some(ray_tracing_mode()));
 }
 
-/// a Custom part's row, in `Part::ALL`'s order.
+/// a Custom part's row, in `Part::ALL`'s order
 pub fn ray_traced(part: usize) -> bool { RAY_TRACED[part].load(Ordering::Relaxed) }
 pub fn set_ray_traced(part: usize, on: bool) {
     RAY_TRACED[part].store(on, Ordering::SeqCst);
@@ -1306,16 +1306,16 @@ fn store_ray_tracing(display: &crate::settings::Display) {
     }
 }
 
-/// the Small Objects row: an index into `SmallObjects::ALL`.
+/// the Small Objects row: an index into `SmallObjects::ALL`
 pub fn small_objects() -> i32 { SMALL_OBJECTS_ROW.load(Ordering::Relaxed).clamp(0, small_objects_last()) }
 pub fn small_objects_last() -> i32 { crate::settings::SmallObjects::ALL.len() as i32 - 1 }
-/// applies live: the title's settings get the multiplied value at the next flush.
+/// applies live: the title's settings get the multiplied value at the next flush
 pub fn set_small_objects(v: i32) {
     SMALL_OBJECTS_ROW.store(v.clamp(0, small_objects_last()), Ordering::SeqCst);
     super::engine::mark_engine_dirty(SMALL_OBJECTS);
     queue(shared::SMALL_OBJECTS, Some(crate::settings::SmallObjects::ALL[small_objects() as usize]));
 }
-/// what the title's own small-object size is multiplied by.
+/// what the title's own small-object size is multiplied by
 pub fn small_objects_scale() -> f32 {
     crate::settings::SmallObjects::ALL[small_objects() as usize].scale()
 }
@@ -1339,7 +1339,7 @@ fn apply_ray_tracing() {
 }
 
 /// whether the title's own global illumination goes off: with ray tracing Off, or Custom with Lighting off. its
-/// rays missing alone is not enough: a miss reads the sky, which lights the scene all the same.
+/// rays missing alone is not enough: a miss reads the sky, which lights the scene all the same
 pub fn title_gi_off() -> bool {
     !morfin_gpu::host_rt::ray_tracing_loaded() || gi_off(ray_tracing_mode(), ray_traced(1))
 }
@@ -1392,7 +1392,7 @@ pub(super) fn parse_bool(v: &str) -> Option<bool> {
 }
 
 /// the upscaler `backend` runs as on this GPU: itself when the GPU can run it, FSR 3.1 for FSR 4 where only
-/// that runs (FidelityFX falls back the same way), and Off otherwise.
+/// that runs (FidelityFX falls back the same way), and Off otherwise
 pub fn on_this_gpu(backend: i32) -> i32 {
     fallback(backend, &super::gpu_caps::supported_upscalers())
 }
@@ -1416,7 +1416,7 @@ pub fn reconcile_with_gpu_caps() {
     }
 }
 
-/// the page's values as the run's config.toml gives them.
+/// the page's values as the run's config.toml gives them
 pub fn load() {
     seed();
     super::log(&format!("config: read config.toml -> {}", summary()));
@@ -1426,20 +1426,20 @@ pub fn save() -> bool {
     write_back()
 }
 
-/// what [`apply_ini_move`] does to a pause-menu ini from before, worked out without writing anything.
+/// what [`apply_ini_move`] does to a pause-menu ini from before, worked out without writing anything
 pub struct IniMove {
     pub ini: PathBuf,
     text: String,
-    /// the profile whose part the keys go to; None for the file's top.
+    /// the profile whose part the keys go to; None for the file's top
     pub profile: Option<String>,
-    /// the keys config.toml gets, with their values.
+    /// the keys config.toml gets, with their values
     pub moved: Vec<(&'static str, toml::Value)>,
-    /// the ini's keys left out because config.toml already sets them, with the ini's values.
+    /// the ini's keys left out because config.toml already sets them, with the ini's values
     pub kept: Vec<(&'static str, toml::Value)>,
 }
 
 impl IniMove {
-    /// the move in one line, as `pengvin run --dry-run` and the run note it.
+    /// the move in one line, as `pengvin run --dry-run` and the run note it
     pub fn note(&self) -> String {
         let part = self.profile.as_deref().map_or_else(String::new, |profile| format!(" [profile.{profile}]"));
         let listed = |keys: &[(&str, toml::Value)]| keys.iter().map(|(key, value)| format!("{key} = {value}")).collect::<Vec<_>>().join(", ");
@@ -1466,14 +1466,14 @@ impl IniMove {
     }
 }
 
-/// the name of the old ini's copy beside it.
+/// the name of the old ini's copy beside it
 const INI_BEFORE: &str = "pengvin-menu.ini.before-config";
 
 /// moves the shared settings a pause-menu ini from before kept into config.toml, once. the ini belongs to the
 /// saves folder it sits in: one a profile's paths.saves names was that profile's, and its keys go to that
 /// profile's part; any other was every profile's, and its keys go to the file's top. a key that part already sets
 /// stays as the file has it. the ini keeps its other keys, and its old text is kept beside it. a run does this in
-/// two steps, [`ini_move`] then [`apply_ini_move`], to tell an ini it cannot read from a file it cannot write.
+/// two steps, [`ini_move`] then [`apply_ini_move`], to tell an ini it cannot read from a file it cannot write
 #[cfg(test)]
 fn move_shared_from_ini(resolved: &crate::settings::Resolved) -> Result<Option<IniMove>, crate::run::failure::Failure> {
     match ini_move(resolved)? {
@@ -1483,7 +1483,7 @@ fn move_shared_from_ini(resolved: &crate::settings::Resolved) -> Result<Option<I
 }
 
 /// makes the move [`ini_move`] worked out, and gives it back as made. whether a key is set is asked again under
-/// config.toml's lock, so a launcher save since then stays.
+/// config.toml's lock, so a launcher save since then stays
 pub fn apply_ini_move(file: &std::path::Path, planned: IniMove) -> Result<IniMove, crate::run::failure::Failure> {
     use crate::run::failure::At;
     let IniMove { ini, text, profile, moved, mut kept } = planned;
@@ -1495,7 +1495,7 @@ pub fn apply_ini_move(file: &std::path::Path, planned: IniMove) -> Result<IniMov
     };
     let (moved, set_since): (Vec<_>, Vec<_>) = moved.into_iter().partition(|(key, _)| wrote.iter().any(|wrote| wrote == key));
     kept.extend(set_since);
-    // the first move's copy is the ini as it was before any: a later move keeps it.
+    // the first move's copy is the ini as it was before any: a later move keeps it
     let before = ini.with_file_name(INI_BEFORE);
     if !before.exists() {
         replace(&before, &text).at(before.display())?;
@@ -1505,7 +1505,7 @@ pub fn apply_ini_move(file: &std::path::Path, planned: IniMove) -> Result<IniMov
     Ok(IniMove { ini, text, profile, moved, kept })
 }
 
-/// the move [`apply_ini_move`] would make, or None when there is no ini from before to move.
+/// the move [`apply_ini_move`] would make, or None when there is no ini from before to move
 pub fn ini_move(resolved: &crate::settings::Resolved) -> Result<Option<IniMove>, crate::run::failure::Failure> {
     use crate::run::failure::At;
     use morfin_heart::config::Source;
@@ -1530,14 +1530,14 @@ pub fn ini_move(resolved: &crate::settings::Resolved) -> Result<Option<IniMove>,
     } else {
         None
     };
-    // unset in the part the keys go to: a profile's part does not hold a key that only the file's top sets.
+    // unset in the part the keys go to: a profile's part does not hold a key that only the file's top sets
     let unset = |key: &str| {
         part.as_ref()
             .is_none_or(|part| matches!((part.origins.of(key), &profile), (Source::Default, _) | (Source::File, Some(_))))
     };
     let old = shared::from_old_ini(&text);
     // the ini's quality was its upscaler's. when the part keeps another upscaler, the quality would set that
-    // one's scale, so it stays out too; with the same upscaler on both sides, it moves.
+    // one's scale, so it stays out too; with the same upscaler on both sides, it moves
     let part_upscaler = part.as_ref().map(|part| morfin_heart::config::name(&part.settings.display.upscaler));
     let other_upscaler = old.iter().any(|(key, value)| {
         *key == shared::UPSCALER && !unset(key) && part_upscaler.as_deref() != value.as_str()
@@ -1548,7 +1548,7 @@ pub fn ini_move(resolved: &crate::settings::Resolved) -> Result<Option<IniMove>,
     Ok(Some(IniMove { ini, text, profile, moved, kept }))
 }
 
-/// writes `text` to `file` through a file beside it, so that a write cut short leaves the old file whole.
+/// writes `text` to `file` through a file beside it, so that a write cut short leaves the old file whole
 fn replace(file: &std::path::Path, text: &str) -> std::io::Result<()> {
     let mut temporary = tempfile::NamedTempFile::new_in(file.parent().unwrap_or(std::path::Path::new(".")))?;
     std::io::Write::write_all(&mut temporary, text.as_bytes())?;
@@ -1557,7 +1557,7 @@ fn replace(file: &std::path::Path, text: &str) -> std::io::Result<()> {
 }
 
 /// writes the shared settings changed in the menu to the config.toml and profile the run read. what fails to
-/// write stays queued for the next save.
+/// write stays queued for the next save
 pub(super) fn write_back() -> bool {
     let Ok(mut pending) = PENDING.lock() else {
         return false;
@@ -1569,7 +1569,7 @@ pub(super) fn write_back() -> bool {
     saved
 }
 
-/// writes `pending` to `written`'s file and profile, and empties it once written.
+/// writes `pending` to `written`'s file and profile, and empties it once written
 pub(super) fn write_pending(
     written: Option<&crate::settings::Written>,
     pending: &mut BTreeMap<&'static str, Option<toml::Value>>,
@@ -1710,7 +1710,7 @@ fn reset_vignette() {
     queue::<bool>(shared::VIGNETTE, None);
 }
 
-/// "Show advanced": the Graphics tab lists the title's own graphics settings too.
+/// "Show advanced": the Graphics tab lists the title's own graphics settings too
 pub fn advanced_graphics() -> bool { ADVANCED_GRAPHICS.load(Ordering::Relaxed) }
 pub fn set_advanced_graphics(v: bool) {
     ADVANCED_GRAPHICS.store(v, Ordering::SeqCst);
@@ -1843,12 +1843,12 @@ mod tests {
 
     #[test]
     fn the_boot_values_and_picks_back_to_them_are_no_display_change() {
-        // Arrange: nothing picked, then a VSync reset and a frame rate pick that land on the boot values.
+        // Arrange: nothing picked, then a VSync reset and a frame rate pick that land on the boot values
         let untouched = applied(BOOT, 0, None, None);
         let reset_vsync = applied(BOOT, 0, None, Some(false));
         let same_rate = applied(BOOT, 0, Some(Interval::Ms(16.0)), None);
 
-        // act + Assert: each still runs as it booted.
+        // act + Assert: each still runs as it booted
         assert_eq!(untouched, BOOT);
         assert_eq!(reset_vsync, BOOT, "resetting VSync to its boot value is no change");
         assert_eq!(same_rate, BOOT);
@@ -1857,11 +1857,11 @@ mod tests {
     #[test]
     fn a_saved_cap_picked_again_after_another_is_no_display_change() {
         for fps in [60.0, 120.0, 144.0] {
-            // Arrange: the cap booted as config.toml saved it, rounded; its row holds the exact value.
+            // Arrange: the cap booted as config.toml saved it, rounded; its row holds the exact value
             let row = 1000.0 / fps;
             let boot = Applied { interval: Interval::Ms(shared::written_ms(row)), ..BOOT };
 
-            // Act: another cap, then that row again.
+            // Act: another cap, then that row again
             let other = applied(boot, 0, Some(Interval::Ms(1000.0 / 30.0)), None);
             let back = applied(boot, 0, Some(Interval::Ms(row)), None);
 
@@ -1873,16 +1873,16 @@ mod tests {
 
     #[test]
     fn title_timing_keeps_the_boot_pacing() {
-        // arrange + Act: "title timing" picked on a run that booted with a cap.
+        // arrange + Act: "title timing" picked on a run that booted with a cap
         let title = applied(BOOT, 0, Some(Interval::Title), None);
 
-        // Assert: the frame clock falls back to the boot cap, so the pacing did not change.
+        // Assert: the frame clock falls back to the boot cap, so the pacing did not change
         assert_eq!(title, BOOT);
     }
 
     #[test]
     fn a_live_display_or_pacing_change_differs_from_boot() {
-        // arrange + Act + Assert: each live key on its own; output size has no live path, so it is not one.
+        // arrange + Act + Assert: each live key on its own; output size has no live path, so it is not one
         assert_ne!(applied(BOOT, 1, None, None), BOOT, "window mode");
         assert_ne!(applied(BOOT, 0, Some(Interval::Ms(8.0)), None), BOOT, "frame rate");
         assert_ne!(applied(BOOT, 0, None, Some(true)), BOOT, "VSync");
@@ -1946,7 +1946,7 @@ mod tests {
     #[test]
     fn an_ini_moved_before_gives_up_its_menu_keys_and_keeps_its_first_copy() {
         // an ini #2169's move already went through: its copy holds the six old keys; the three it left are inert,
-        // and the menu's own gamma moves now.
+        // and the menu's own gamma moves now
         let tree = tree("hdr = true\n", true, "gamma = 12\nframe_gen_backend = 0\nhdr_mode = 0\namd_antilag = 0\n");
         let first = "window_mode = 1\ngamma = 12\n";
         std::fs::write(tree.ini.with_extension("ini.before-config"), first).expect("the first copy");
@@ -1980,7 +1980,7 @@ mod tests {
 
     #[test]
     fn the_inis_quality_stays_out_when_its_upscaler_does() {
-        // config.toml has the launcher's old "off"; the ini ran FSR 4 at Performance.
+        // config.toml has the launcher's old "off"; the ini ran FSR 4 at Performance
         let fsr = tree("fsr4 = \"off\"\n", true, "upscaler_backend = 3\nupscaler_quality = 4\n");
         let resolved = crate::settings::resolve(Some(&fsr.file), None, &[]).expect("resolves");
         let planned = ini_move(&resolved).expect("worked out").expect("an old ini");
@@ -1989,7 +1989,7 @@ mod tests {
         assert_eq!(kept, [shared::UPSCALER, shared::UPSCALER_QUALITY]);
         let cases = [
             ("config.toml sets neither", "", vec![shared::UPSCALER, shared::UPSCALER_QUALITY]),
-            // the ini's title upscaler at Performance, against config.toml's title upscaler: the quality is its.
+            // the ini's title upscaler at Performance, against config.toml's title upscaler: the quality is its
             ("the same upscaler on both sides", "fsr4 = \"off\"\n", vec![shared::UPSCALER_QUALITY]),
         ];
         for (name, display, want) in cases {
@@ -2003,7 +2003,7 @@ mod tests {
 
     #[test]
     fn the_note_names_an_ini_value_the_move_leaves_out() {
-        // the ini ran at 60 FPS; config.toml says uncapped, and keeps it.
+        // the ini ran at 60 FPS; config.toml says uncapped, and keeps it
         let tree = tree("frame_interval = 0\n", true, "output_res_preset = 4\nframe_rate_preset = 6\ngamma = 12\n");
         let resolved = crate::settings::resolve(Some(&tree.file), None, &[]).expect("resolves");
         let made = move_shared_from_ini(&resolved).expect("moves").expect("an old ini");
@@ -2022,7 +2022,7 @@ mod tests {
         let resolved = crate::settings::resolve(Some(&tree.file), None, &[]).expect("resolves");
         let planned = ini_move(&resolved).expect("worked out").expect("an old ini");
         assert_eq!(planned.moved.len(), 2, "both keys are unset when worked out");
-        // the launcher saves an output size in between.
+        // the launcher saves an output size in between
         crate::settings::write(&tree.file, None, shared::OUTPUT, Some(&toml::Value::String("1920x1080".into()))).expect("a save");
         let made = apply_ini_move(&tree.file, planned).expect("moves");
         assert_eq!(made.moved, [(shared::VSYNC, toml::Value::Boolean(true))]);
