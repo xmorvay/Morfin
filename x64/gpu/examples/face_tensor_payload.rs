@@ -78,7 +78,7 @@ fn check(
         .unwrap();
     let mut push = [0u32; 64];
     for (reg, base) in [(4, src_base), (8, dst_base)] {
-        // D3D's default component mapping, as used by real typed table descriptors.
+        // D3D's default component mapping, as used by real typed table descriptors
         push[reg..reg + 4].copy_from_slice(&encode_typed_buffer_vsharp(
             base, RECORDS, stride, dxgi, 0x1688,
         ));
