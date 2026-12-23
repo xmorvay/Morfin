@@ -33,9 +33,9 @@ use table::HOOKS;
 pub struct Function {
     pub rva: usize,
     /// its first whole instructions, five bytes or more: what a detour's jump
-    /// displaces. none is a relative branch or a branch's target.
+    /// displaces. none is a relative branch or a branch's target
     pub entry: &'static [u8],
-    /// offsets in `entry` of the 32-bit displacements of RIP-relative operands.
+    /// offsets in `entry` of the 32-bit displacements of RIP-relative operands
     pub rip_relative: &'static [usize],
 }
 
@@ -136,7 +136,7 @@ impl Image for FileImage<'_> {
     fn bytes_at(&self, rva: usize, len: usize) -> Option<&[u8]> {
         let first = self.info.rva_to_file_offset(u32::try_from(rva).ok()?)? as usize;
         // the whole range must lie in one section's raw data: the last byte maps
-        // to the file offset the first one implies.
+        // to the file offset the first one implies
         let last = self
             .info
             .rva_to_file_offset(u32::try_from(rva.checked_add(len.checked_sub(1)?)?).ok()?)?
@@ -341,7 +341,7 @@ fn verify_checks(checks: Vec<Check>, image: &dyn Image) -> Result<(), HookError>
 }
 
 /// the table of the build with this BLAKE3 hash (hex), unchecked. [`for_build`]
-/// is the way to get hooks to place; this is for the tests.
+/// is the way to get hooks to place; this is for the tests
 fn hooks(blake3_hex: &str) -> Option<&'static Hooks> {
     HOOKS
         .iter()
