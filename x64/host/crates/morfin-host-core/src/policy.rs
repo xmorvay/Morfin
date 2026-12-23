@@ -8,7 +8,7 @@
 use std::path::{Component, Path, PathBuf};
 
 /// Marker file at the root of the source tree.
-pub const ROOT_MARKER: &str = ".larp-root";
+pub const ROOT_MARKER: &str = ".morfin-host-root";
 
 #[derive(Debug, thiserror::Error)]
 pub enum PolicyError {
