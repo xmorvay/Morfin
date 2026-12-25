@@ -591,6 +591,7 @@ impl Buffer {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Records {
     pub buffer_start: u64,
     pub address: u64,

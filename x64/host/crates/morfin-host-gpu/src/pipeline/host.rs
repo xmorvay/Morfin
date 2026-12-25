@@ -355,6 +355,33 @@ impl GraphicsState {
         format!("{:?} {}", self.targets, self.depth_format.0)
     }
 
+    /// this state with every pixel passing and nothing written, for counting what a draw covers.
+    /// the input names stay `self`'s, which must outlive it.
+    pub(super) fn counting(&self) -> GraphicsState {
+        let mut state = GraphicsState {
+            blend: self.blend,
+            sample_mask: self.sample_mask,
+            rasterizer: self.rasterizer,
+            depth: self.depth,
+            depth_bounds: false,
+            inputs: self.inputs.clone(),
+            names: Vec::new(),
+            strip_cut: self.strip_cut,
+            topology: self.topology,
+            targets: self.targets,
+            depth_format: self.depth_format,
+            samples: self.samples,
+            described: OnceLock::new(),
+        };
+        for target in &mut state.blend.RenderTarget {
+            target.RenderTargetWriteMask = 0;
+        }
+        state.depth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+        state.depth.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        state.depth.StencilEnable = false.into();
+        state
+    }
+
     fn depth1(&self) -> D3D12_DEPTH_STENCIL_DESC1 {
         let d = &self.depth;
         D3D12_DEPTH_STENCIL_DESC1 {

@@ -180,6 +180,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_LOG",
     "MORFIN_LOG_FILE",
     "MORFIN_CARD_TIMES",
+    "MORFIN_SHADER_TRIAL",
     // private recording paths, sample position and pacing have no effect
     // on translated title shaders or the pipeline descriptions they use.
     "MORFIN_CAPTURE",

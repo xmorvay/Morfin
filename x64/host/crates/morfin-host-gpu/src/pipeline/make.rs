@@ -31,7 +31,7 @@
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -41,6 +41,7 @@ use super::Shader;
 use super::host::{GraphicsState, HostPipeline};
 
 mod prebind;
+pub(super) mod trial;
 
 /// startup preload priority tiers for graphics pipelines kept resident in RAM.
 const TIER_NONE: u8 = 0;
@@ -368,6 +369,9 @@ pub(crate) struct Pending {
     // published only after ready has accounted for first use. a preloaded
     // pipeline can be peeked before its first draw without consuming it.
     drawn: super::Published<HostPipeline>,
+    /// what a shader trial runs in its place ([`trial`]).
+    trial: AtomicPtr<HostPipeline>,
+    counting: [AtomicPtr<HostPipeline>; 2],
     /// what identifies it across runs (shader containers and state).
     key: String,
     /// the frame a draw or dispatch first asked for it in ([`first_ask`]).
@@ -428,6 +432,8 @@ impl Pending {
             preload_tier: AtomicU8::new(tier),
             made: OnceLock::new(),
             drawn: Default::default(),
+            trial: Default::default(),
+            counting: Default::default(),
             key,
             asked: AtomicU64::new(u64::MAX),
             warmed: AtomicBool::new(false),
@@ -452,6 +458,8 @@ impl Pending {
             preload_tier: AtomicU8::new(TIER_NONE),
             made: OnceLock::new(),
             drawn: Default::default(),
+            trial: Default::default(),
+            counting: Default::default(),
             key: quad_key(&base.key),
             asked: AtomicU64::new(u64::MAX),
             warmed: AtomicBool::new(false),
@@ -966,6 +974,9 @@ pub(crate) fn waiting() -> u64 {
 /// non-blocking peek: returns the host pipeline only if already compiled,
 /// without queuing, waiting, or advancing drop/quad tracking.
 pub(crate) fn peek(p: &Arc<Pending>) -> Option<&HostPipeline> {
+    if let Some(made) = trial::of(p) {
+        return Some(made);
+    }
     p.drawn.get().or_else(|| p.made.get()).and_then(Option::as_ref)
 }
 
@@ -973,6 +984,9 @@ pub(crate) fn peek(p: &Arc<Pending>) -> Option<&HostPipeline> {
 /// queues it on first use.
 #[inline(always)]
 pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
+    if let Some(made) = trial::of(p) {
+        return Some(made);
+    }
     if let Some(made) = p.drawn.get() {
         return made.as_ref();
     }

@@ -58,6 +58,14 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
+    pub(crate) fn new(count: usize) -> Arc<Answers> {
+        Arc::new(Answers { words: (0..count).map(|_| Default::default()).collect() })
+    }
+
+    pub(crate) fn value(&self, index: usize) -> u64 {
+        self.words[index][0].load(Ordering::Relaxed)
+    }
+
     fn answer(&self, index: u32) -> usize {
         std::ptr::from_ref(&self.words[index as usize][0]) as usize
     }
@@ -555,6 +563,38 @@ pub(crate) fn drawn(list: &crate::host::HostList, ran: bool, what: impl FnOnce()
     }
     #[cfg(not(feature = "diagnostics"))]
     let _ = what;
+}
+
+/// counts the samples `work` draws into `answers`, on a list with no title query open.
+pub(crate) fn counted(list: &crate::host::HostList, answers: &Arc<Answers>, index: u32, work: impl FnOnce()) {
+    let mut o = Open {
+        answers: answers.clone(),
+        index,
+        draws: 0,
+        recorded: 0,
+        slots: Vec::new(),
+        fresh: true,
+        segments: 0,
+        cut: false,
+        lost: false,
+    };
+    {
+        let mut q = list.queries().state();
+        q.hold(answers);
+        q.open.push(o);
+        q.begin_segment(list);
+    }
+    work();
+    let mut q = list.queries().state();
+    q.end_segment(list);
+    o = q.open.pop().expect("opened above");
+    q.flush(list, &mut o);
+}
+
+/// stores `value` at query `index` of `answers` once the list has run.
+pub(crate) fn mark(list: &crate::host::HostList, answers: &Arc<Answers>, index: u32, value: u64) {
+    list.queries().state().hold(answers);
+    list.defer_write(answers.answer(index) as *mut u8, crate::queue::Written::Own(value), 8);
 }
 
 /// records `work`, a draw of the layer's own, into `list` outside the

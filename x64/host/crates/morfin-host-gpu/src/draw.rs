@@ -6317,6 +6317,9 @@ impl State {
         if self.quad_mask.is_some() {
             self.quad_used();
         }
+        if crate::pipeline::counting() {
+            return p;
+        }
         let Quad::Pixels(pixels, _partial) = self.quad_class(p) else {
             return p;
         };
@@ -9523,6 +9526,9 @@ impl State {
         } else {
             x
         };
+        if fallback.is_none() {
+            crate::pipeline::compare(self.pipeline as This, list, || self.dispatch_mesh(list, x, None));
+        }
         #[cfg(feature = "diagnostics")]
         self.trace("mesh", x, 0);
         let ran = self.prepare_for(list, true).is_some();
@@ -13084,6 +13090,9 @@ impl State {
         if self.masked_out() {
             return;
         }
+        crate::pipeline::compare(self.pipeline as This, list, || {
+            self.draw(list, vertices, instances, first, first_instance);
+        });
         #[cfg(feature = "diagnostics")]
         self.trace("draw", vertices, first);
         let prepared = self.prepare_for(list, false);
@@ -13275,6 +13284,9 @@ impl State {
         if self.masked_out() {
             return;
         }
+        crate::pipeline::compare(self.pipeline as This, list, || {
+            self.draw_indexed(list, indices, instances, first, base, first_instance);
+        });
         #[cfg(feature = "diagnostics")]
         self.trace("indexed", indices, first);
         let draw = resolve_indexed(self.topology, || {
@@ -13507,6 +13519,11 @@ impl State {
             my_counter_shard().failed(PrepPath::Indirect, PrepFailure::Setup);
             why(what);
         };
+        if kind != DISPATCH {
+            crate::pipeline::compare(self.pipeline as This, list, || {
+                self.execute_indirect(list, (kind, stride, max), records);
+            });
+        }
         let Some(p) = crate::pipeline::host_pipeline(self.pipeline as This) else {
             #[cfg(feature = "diagnostics")]
             {

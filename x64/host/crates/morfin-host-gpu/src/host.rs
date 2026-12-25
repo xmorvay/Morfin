@@ -18830,6 +18830,7 @@ impl Meter {
                 making = crate::pipeline::making(),
             );
             crate::cardzones::report();
+            crate::pipeline::trial_report();
             if let Some(report) = ON_EVERY_REPORT.get() {
                 report();
             }

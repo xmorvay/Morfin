@@ -406,7 +406,36 @@ struct Interface {
 fn file(hash: &str, stage: &str) -> Option<&'static File> {
     let stage = STAGES.iter().find(|s| s.0 == stage)?.0;
     let key = (ReplacementHash::parse(hash)?, stage);
+    if let Some(file) = TRIAL.get().and_then(|trial| trial.files.get(&key)) {
+        return Some(file);
+    }
     files().active(key, crate::host::shadow_od())
+}
+
+thread_local! {
+    /// the files a thread building a shader trial takes before the folder's.
+    static TRIAL: std::cell::Cell<Option<&'static Replacements>> = const { std::cell::Cell::new(None) };
+}
+
+/// the files of a shader trial's folder (`crate::pipeline`), shelved ones too.
+pub(crate) struct Trial(Replacements);
+
+pub(crate) fn trial(dir: &Path) -> Result<Trial, String> {
+    read_except(dir, false, |_| false).map(Trial)
+}
+
+impl Trial {
+    pub(crate) fn has(&self, hash: &str, stage: &'static str) -> bool {
+        ReplacementHash::parse(hash).is_some_and(|hash| self.0.files.contains_key(&(hash, stage)))
+    }
+
+    /// `make` with these files in place of the folder's.
+    pub(crate) fn with<R>(&'static self, make: impl FnOnce() -> R) -> R {
+        TRIAL.set(Some(&self.0));
+        let made = make();
+        TRIAL.set(None);
+        made
+    }
 }
 
 /// reads the folder, once. called at the start of `morfin run` and
@@ -598,6 +627,10 @@ fn retired(name: &str) -> bool {
 }
 
 fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
+    read_except(dir, bundled, retired)
+}
+
+fn read_except(dir: &Path, bundled: bool, skipped: fn(&str) -> bool) -> Result<Replacements, String> {
     let mut files = HashMap::new();
     let mut refused = 0u64;
     let entries = std::fs::read_dir(dir)
@@ -606,7 +639,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
     for entry in entries {
         let entry = entry.map_err(|e| format!("reading {}: {e}", dir.display()))?;
         let path = entry.path();
-        if path.is_file() && !path.file_name().and_then(|n| n.to_str()).is_some_and(retired) {
+        if path.is_file() && !path.file_name().and_then(|n| n.to_str()).is_some_and(skipped) {
             paths.push(path);
         }
     }
@@ -1976,12 +2009,12 @@ mod tests {
 
     #[test]
     fn retired_replacements_match_whole_names_only() {
-        assert!(retired("adc5c689b0552cc2.mesh.dxil"));
+        assert!(retired("a6a6702e5c2a8ba9.mesh.dxil"));
         assert!(retired("b7a81f5b96f4ca93.mesh.views"));
         assert!(retired("6697dff15287e544.compute.dxil"));
         assert!(!retired("6697dff15287e544.pixel.dxil"));
-        assert!(!retired("adc5c689b0552cc2.meshx.dxil"));
-        assert!(!retired("adc5c689b0552cc2.pixel.dxil"));
+        assert!(!retired("a6a6702e5c2a8ba9.meshx.dxil"));
+        assert!(!retired("a6a6702e5c2a8ba9.pixel.dxil"));
         assert!(!retired("0000caed66eea3b1.compute.dxil"));
     }
 

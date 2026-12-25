@@ -1501,6 +1501,14 @@ pub(crate) use make::{
     avail_memory_headroom, drawn_preload_floor, recovering_preloads, resample_drawn_preloads,
 };
 pub use make::with_render_phase_preloads;
+pub(crate) use make::trial::{counting, report as trial_report};
+
+/// see [`make::trial::compare`].
+pub(crate) fn compare(this: This, list: &crate::host::HostList, draw: impl FnMut()) {
+    if make::trial::comparing() && !this.is_null() {
+        make::trial::compare(&pipeline(this).host, list, draw);
+    }
+}
 
 #[test]
 fn only_a_working_render_phase_barrier_allows_input_during_startup() {
