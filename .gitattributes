@@ -5,3 +5,4 @@
 *.ico binary
 *.png binary
 *.gz binary
+*.css linguist-detectable=false
