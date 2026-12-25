@@ -1,6 +1,6 @@
-//! A bounded, off-screen first indexed draw. The texture stays in VRAM. Only
+//! a bounded, off-screen first indexed draw. the texture stays in VRAM. only
 //! retired geometry is mapped for range checks and for framing without the
-//! title's per-instance view constants. No writes to the title's render targets.
+//! title's per-instance view constants. no writes to the title's render targets.
 use super::{Composer, PUSH_STAGES};
 use crate::vk::{
     VkContext, VkError,
@@ -18,7 +18,7 @@ const OUTPUT: usize = SIDE as usize * SIDE as usize * 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VertexLayout {
     PositionUv { uv: u32 },
-    // Volume meshes have no material UVs. The lighting pass samples
+    // volume meshes have no material UVs. the lighting pass samples
     // screen-space inputs at the projected position.
     VolumeHalf4,
 }
@@ -212,7 +212,7 @@ impl Composer {
         let buf = resources.buffer.as_ref().unwrap();
         let local = resources.geometry.as_ref().unwrap();
         let ranges = (g.vertices.len(), g.indices.len());
-        // Only compare bytes which were previously initialized. The output
+        // only compare bytes which were previously initialized. the output
         // starts on a 16-byte boundary past both of the current bindings.
         let unchanged = resources.resident == Some(ranges)
             && unsafe {
@@ -292,8 +292,8 @@ impl Composer {
                 minDepth: 0.,
                 maxDepth: 1.,
             };
-            // SAFETY: fit validated every index, base and attribute. The material's
-            // ownership was acquired on this queue. The output is independent.
+            // SAFETY: fit validated every index, base and attribute. the material's
+            // ownership was acquired on this queue. the output is independent.
             unsafe {
                 (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
                 (dev.cmd_push_constants)(
@@ -423,7 +423,7 @@ impl Composer {
     }
 }
 
-// Bounded to a single layout and a single frame in flight. The one-shot
+// bounded to a single layout and a single frame in flight. the one-shot
 // submission has completed before any buffer overwrite or teardown.
 pub(crate) struct Resources {
     ctx: &'static VkContext,

@@ -1,5 +1,5 @@
-//! Edit only the selected entry. The launcher and the game share a graphics
-//! catalog, an INI reader and the same per-title settings file.
+//! edit only the selected entry. the launcher and the game share a graphics
+//! catalog, an INI reader and the same per-title settings file
 use crate::profile::Profile;
 use anyhow::{Context, Result, ensure};
 use std::{
@@ -10,15 +10,15 @@ use std::{
 
 #[rustfmt::skip]
 #[allow(dead_code)]
-#[path = "../../../x64/host/crates/larp-game/src/settings.rs"]
+#[path = "../../../x64/host/crates/morfin-host-game/src/settings.rs"]
 mod catalog;
 #[rustfmt::skip]
 #[allow(dead_code)]
-#[path = "../../../x64/host/crates/larp-hle/src/settings/file.rs"]
+#[path = "../../../x64/host/crates/morfin-host-hle/src/settings/file.rs"]
 mod file;
 
 /// The same detail settings used by the 1080p profile. Auto selects DLSS
-/// when it is available and keeps the host's device checks in control.
+/// when it is available and keeps the host's device checks in control
 pub fn starter_ini() -> &'static str {
     static INI: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         let mut doc = file::File::parse(include_str!("../../../config/dlss-detail.ini"));
@@ -168,7 +168,7 @@ const DETAIL: &[(&str, &str)] = &[
     ("vrs_enabled", "Variable rate shading"),
     ("transfer_queues_enabled", "Transfer queues"),
 ];
-// Same steps as the mouse and keyboard menu in the Windows host.
+// same steps as the mouse and keyboard menu in the Windows host
 const CONTROLS: &[(&str, &str, &[&str])] = &[
     (
         "AimSensitivity",
@@ -306,7 +306,7 @@ impl Options {
         let path = if tab == Tab::Controls {
             let profile = Profile::load(bin.join("config.toml"))?;
             ensure!(
-                profile.tr_q() && env::var_os("LARP_MNK_BINDINGS").is_none(),
+                profile.tr_q() && env::var_os("MORFIN_MNK_BINDINGS").is_none(),
                 "Custom input profile"
             );
             local.join("bindings-trq.ini")

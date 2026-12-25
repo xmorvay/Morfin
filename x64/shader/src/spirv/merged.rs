@@ -1,6 +1,6 @@
-//! Merged programs ([`crate::merge`]) translate as one, and some facts the translator works out
-//! per instruction follow the code's paths. Where two programs' paths meet, a fact each holds on
-//! its own may be lost or changed. A merge is only used when every such fact of every program is
+//! merged programs ([`crate::merge`]) translate as one, and some facts the translator works out
+//! per instruction follow the code's paths. where two programs' paths meet, a fact each holds on
+//! its own may be lost or changed. a merge is only used when every such fact of every program is
 //! the same in the merged program.
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use super::{ShaderOptions, SpirvError, cfg::Cfg};
 use crate::gfx10;
 use crate::merge::Merged;
 
-/// Per instruction offset, the facts that change what it does when lost.
+/// per instruction offset, the facts that change what it does when lost.
 #[derive(Debug, PartialEq)]
 struct Facts {
     sampler: Option<[u32; 4]>,
@@ -54,7 +54,7 @@ impl Analysis {
     }
 }
 
-/// Refuses `merged` unless each of `programs`, translated alone with `options`, has the same
+/// refuses `merged` unless each of `programs`, translated alone with `options`, has the same
 /// facts at each of its instructions as the merged program has there.
 pub fn keeps_facts(programs: &[&[u8]], merged: &Merged, options: &ShaderOptions) -> Result<(), SpirvError> {
     let alone = ShaderOptions { variants: None, ..options.clone() };
@@ -121,30 +121,30 @@ mod tests {
             ("a sample that takes its level of detail from the quad in one program only", [sampler(0x100), vec![sample.clone()]].concat(), [sampler(0x100), vec![quad_sample]].concat(), false),
         ];
         for (what, a, b, kept) in cases {
-            // Arrange
+            // arrange
             let (a, b) = (program(&a), program(&b));
             let merged = merge(&[&a, &b]).unwrap();
 
-            // Act
+            // act
             let got = keeps_facts(&[&a, &b], &merged, &compute());
 
-            // Assert
+            // assert
             assert_eq!(got.is_ok(), kept, "{what}: {got:?}");
         }
     }
 
     #[test]
     fn a_merged_program_translates_to_valid_spirv() {
-        // Arrange
+        // arrange
         let xor = assemble("v_xor_b32", Some(Arg::V(4)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap();
         let add = assemble("v_add_nc_u32", Some(Arg::V(1)), &[Arg::V(2), Arg::V(3)], Mods::default()).unwrap();
         let merged = merge(&[&program(&[xor, add.clone()]), &program(&[add])]).unwrap();
         let options = ShaderOptions { variants: Some(merged.variants.clone()), ..compute() };
 
-        // Act
+        // act
         let words = crate::translate_gfx10_to_spirv(&merged.code, &options).unwrap().words;
 
-        // Assert
+        // assert
         let Ok(mut child) = std::process::Command::new("spirv-val")
             .args(["--target-env", "vulkan1.3"])
             .stdin(std::process::Stdio::piped())

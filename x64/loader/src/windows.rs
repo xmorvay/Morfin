@@ -1,5 +1,5 @@
-//! Win64 title startup. The platform adapter owns native modules and thread
-//! callbacks. The PengVIn loader owns build checks, image preparation, package
+//! Win64 title startup. the platform adapter owns native modules and thread
+//! callbacks. the PengVIn loader owns build checks, image preparation, package
 //! lookup, import classification and dependency ordering, including late loads.
 use crate::{PreparedImage, prepare};
 use anyhow::{Context, Result, ensure};
@@ -39,7 +39,7 @@ pub fn check_folder(folder: &Path) -> Result<PreparedImage> {
     prepare_title(&fs::read(&exe).with_context(|| format!("reading {}", exe.display()))?)
 }
 
-// Only package-local DLL names may be mapped by the title backend. Host OS and
+// only package-local DLL names may be mapped by the title backend. host OS and
 // HLE imports must never be shadowed by a similarly named file next to the game.
 fn package_path(root: &Path, name: &str) -> Result<PathBuf> {
     ensure!(
@@ -91,8 +91,8 @@ fn load_batch<'a, T>(
     wanted: &dyn Fn(&str) -> bool,
     mut map: impl FnMut(&PreparedImage) -> Result<T>,
 ) -> Result<Vec<(String, T)>> {
-    // Iterative depth first traversal. Delay imports and dependency cycles must
-    // not initialise a library twice. Keep only the host handles after mapping.
+    // iterative depth first traversal. delay imports and dependency cycles must
+    // not initialise a library twice. keep only the host handles after mapping.
     enum Step<T> {
         Open(String),
         Finish(String, T),

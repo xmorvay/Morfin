@@ -1,7 +1,7 @@
 use super::builder::SpirvBuilder as Builder;
 use super::ops::*;
 
-/// Dynamic `f32` bit patterns passed in the probe's input buffer so the host driver cannot
+/// dynamic `f32` bit patterns passed in the probe's input buffer so the host driver cannot
 /// constant-fold away arithmetic flush-to-zero behavior.
 pub const FTZ_PROBE_INPUTS: [u32; 17] = [
     0x0000_0001, //  0: +denorm (smallest positive subnormal)
@@ -59,7 +59,7 @@ const CASE_NAMES: [&str; FTZ_PROBE_OUTPUTS] = [
     "mad(1-2^-24, min_norm, min_norm) == min_norm (pre-rounding FTZ)",
 ];
 
-/// Emits a 1-invocation compute shader (no `DenormFlushToZero` execution mode) that takes a 64-bit
+/// emits a 1-invocation compute shader (no `DenormFlushToZero` execution mode) that takes a 64-bit
 /// `PhysicalStorageBuffer` base address in a 2-word (8-byte) push constant block `pc[0..2]`, loads
 /// `FTZ_PROBE_INPUTS` from words `0..FTZ_PROBE_INPUTS.len()`, and stores the `FTZ_PROBE_OUTPUTS`
 /// arithmetic/comparison probe results into words `FTZ_PROBE_INPUTS.len()..FTZ_PROBE_WORDS`.
@@ -73,7 +73,7 @@ pub fn ftz_probe_spirv() -> Vec<u32> {
     let f32_ty = b.ty_f32();
     let bool_ty = b.ty_bool();
 
-    // Declare a 2-word (8-byte) push constant block matching the probe's 8-byte pipeline layout
+    // declare a 2-word (8-byte) push constant block matching the probe's 8-byte pipeline layout
     // range (VUID-VkComputePipelineCreateInfo-layout-10069).
     let pc_var = b.push_constants_var_len(2);
     b.add_interface_var(pc_var);
@@ -279,7 +279,7 @@ mod tests {
         let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
         super::super::tests::validate_spirv(&bytes, "vulkan1.3").unwrap();
 
-        // Verify the declared push constant block is exactly 2 u32 words (8 bytes), matching the
+        // verify the declared push constant block is exactly 2 u32 words (8 bytes), matching the
         // 8-byte VkPushConstantRange (VUID-VkComputePipelineCreateInfo-layout-10069).
         let mut const_u32 = std::collections::HashMap::new();
         let mut ptr_to = std::collections::HashMap::new();
@@ -403,7 +403,7 @@ mod tests {
             let bytes: Vec<u8> = out.words.iter().flat_map(|w| w.to_le_bytes()).collect();
             super::super::tests::validate_spirv(&bytes, "vulkan1.3").unwrap();
 
-            // Resolve the stored constant value (through OpBitcast if any) in the final OpStore.
+            // resolve the stored constant value (through OpBitcast if any) in the final OpStore.
             let mut const_val: HashMap<u32, u32> = HashMap::new();
             let mut bitcast_src: HashMap<u32, u32> = HashMap::new();
             let mut last_store_obj = None;
@@ -447,7 +447,7 @@ mod tests {
             0x8000_0000, 0x0000_0000, 0x0080_0000,
         ];
         assert!(ftz_probe_passed(&expected));
-        // If mul(+denorm, +1.0) preserved the denormal, the probe rejects.
+        // if mul(+denorm, +1.0) preserved the denormal, the probe rejects.
         expected[4] = 0x0000_0001;
         assert!(!ftz_probe_passed(&expected));
     }
@@ -519,7 +519,7 @@ mod tests {
             n
         };
 
-        // Plain arithmetic chain: partial_hw_f32_flush keeps dirty entry-input flushes (so
+        // plain arithmetic chain: partial_hw_f32_flush keeps dirty entry-input flushes (so
         // driver constant-folding to identities can never forward a denormal) while eliding
         // all software output settles on the arithmetic chain.
         let arith = [
@@ -550,7 +550,7 @@ mod tests {
             count_op(&full_arith, OP_SELECT),
         );
 
-        // Clean intermediates flowing into preserving ops or identity ops need zero extra flushes,
+        // clean intermediates flowing into preserving ops or identity ops need zero extra flushes,
         // while dirty entry inputs into preserving ops still get flushed.
         let guarded = [
             assemble("v_min_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap(),

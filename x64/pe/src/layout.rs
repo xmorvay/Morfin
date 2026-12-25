@@ -1,7 +1,7 @@
-/// Offset of `e_lfanew` (u32) in the DOS header.
+/// offset of `e_lfanew` (u32) in the DOS header.
 pub const DOS_E_LFANEW: usize = 0x3C;
 
-/// Size of the `PE\0\0` signature that precedes the file header.
+/// size of the `PE\0\0` signature that precedes the file header.
 pub const NT_SIGNATURE_SIZE: usize = 4;
 pub const FILE_HEADER_SIZE: usize = 20;
 
@@ -16,7 +16,7 @@ pub const OPT_CHECKSUM: usize = 64;
 pub const OPT_DLL_CHARACTERISTICS: usize = 70;
 /// `IMAGE_OPTIONAL_HEADER64::NumberOfRvaAndSizes` (u32).
 pub const OPT_NUMBER_OF_RVA_AND_SIZES: usize = 108;
-/// First `IMAGE_DATA_DIRECTORY` entry (each is `{ rva: u32, size: u32 }`).
+/// first `IMAGE_DATA_DIRECTORY` entry (each is `{ rva: u32, size: u32 }`).
 pub const OPT_DATA_DIRECTORY: usize = 112;
 pub const DATA_DIRECTORY_SIZE: usize = 8;
 

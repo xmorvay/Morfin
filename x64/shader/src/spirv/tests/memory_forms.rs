@@ -100,7 +100,7 @@ fn around(sgprs: &[(u8, u32)], vgprs: &[(u8, u32)], exec: Exec, access: &[u32], 
     program(&insts)
 }
 
-/// Where the title's memory is: at its own addresses, or rebased into an arena that answers at
+/// where the title's memory is: at its own addresses, or rebased into an arena that answers at
 /// every address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Memory {
@@ -118,7 +118,7 @@ fn translate_on(code: &[u8], wave64: bool, memory: Memory) -> Vec<u32> {
     translate(code, wave64, target)
 }
 
-/// A host whose `PackHalf2x16` rounds to nearest (NVIDIA's): the evaluator's rounds toward zero, as RADV's
+/// a host whose `PackHalf2x16` rounds to nearest (NVIDIA's): the evaluator's rounds toward zero, as RADV's
 /// does, so on this host a module may not use it at all for its values to say anything.
 fn pack_half_to_nearest() -> Target {
     Target { pack_half_not_rtz: true, ..Target::default() }
@@ -192,8 +192,8 @@ fn run_on(module: &[u32], program: &Program, input: &Input, memory: Memory) -> R
         (mem[&at], (at..at + 4).any(|b| undefined.contains(&b)))
     });
     let mut wave = Wave::new(0);
-    // Lane 0 alone, as the evaluator runs it: no access reads another lane, and 63 lanes fewer
-    // keep the suite fast. The program's own EXEC writes still turn the others on and off.
+    // lane 0 alone, as the evaluator runs it: no access reads another lane, and 63 lanes fewer
+    // keep the suite fast. the program's own EXEC writes still turn the others on and off.
     wave.s[126] = 1;
     let mut host = Regions(&input.bytes);
     let mut cpu = Machine::new(program, wave, &mut host);
@@ -374,7 +374,7 @@ fn check_load(
     }
 }
 
-/// Every numeric type, every element layout once, and the formats that are none.
+/// every numeric type, every element layout once, and the formats that are none.
 const REPRESENTATIVE_FORMATS: [u32; 21] = [0, 1, 2, 3, 4, 5, 6, 13, 22, 29, 36, 38, 45, 50, 61, 64, 71, 74, 77, 78, 79];
 
 #[test]
@@ -400,11 +400,11 @@ fn tbuffer_loads_follow_the_interpreter() {
     });
 }
 
-/// On the arena a load is made whatever its guard says and its result chosen after: what lies
+/// on the arena a load is made whatever its guard says and its result chosen after: what lies
 /// out of range, or under a lane that is off, must not come through.
 #[test]
 fn buffer_loads_follow_the_interpreter_on_the_arena() {
-    // The identity tests cover the format/selector matrix. Exercise each width on the
+    // the identity tests cover the format/selector matrix. exercise each width on the
     // arena with a live, out-of-range or masked lane, without multiplying those matrices.
     let value = words_of(2);
     let inputs = [Input::new((0..WORDS).map(|k| value(k, 0)).collect())];
@@ -503,7 +503,7 @@ fn buffer_format_stores_follow(target: Target) {
     });
 }
 
-/// A float channel of a typed store narrows toward zero, as the console's does, on a host whose
+/// a float channel of a typed store narrows toward zero, as the console's does, on a host whose
 /// `PackHalf2x16` rounds to nearest (NVIDIA's) too.
 #[test]
 fn typed_stores_narrow_floats_toward_zero_where_pack_half_rounds_to_nearest() {
@@ -527,10 +527,10 @@ fn global_loads_on_the_arena_keep_the_destination_of_a_lane_that_is_off() {
     }
 }
 
-/// On the arena every load is made, kept or not. One the title keeps is at the element's own address,
+/// on the arena every load is made, kept or not. one the title keeps is at the element's own address,
 /// as on `main`: a byte or short of its own size, dwords one at a time or the whole element at once;
 /// every other is of an access placed at title address 0, the arena's start, aligned for every size.
-/// Elements here sit at odd and half-aligned offsets, in range and not, with the lane on and off.
+/// elements here sit at odd and half-aligned offsets, in range and not, with the lane on and off.
 #[test]
 fn loads_on_the_arena_are_the_elements_own_or_at_title_address_zero() {
     let odd = |_| 3;
@@ -555,12 +555,12 @@ fn loads_on_the_arena_are_the_elements_own_or_at_title_address_zero() {
     ];
     let mut wrong = Vec::new();
     for (form, access, size) in &forms {
-        // Raw widths come from the opcode. Vary the format only for formatted loads.
+        // raw widths come from the opcode. vary the format only for formatted loads.
         let formats: &[u32] = if size.is_some() { &[22] } else { &[1, 13, 22, 64, 74, 77] };
         for &format in formats {
             let e = element_bytes(format);
             let bytes = size.unwrap_or(e);
-            // Check a half-aligned and an indexed address once per path; every width
+            // check a half-aligned and an indexed address once per path; every width
             // still covers the odd address, last byte, out-of-range and masked lane.
             for (i, case) in cases.iter().enumerate() {
                 if (i == 0 || i == 5) && format != 22 { continue; }
@@ -651,7 +651,7 @@ fn buffer_load_with_dynamic_oob_select_disabled_skips_offset_end_check() {
     let vgprs = [(0, VOFF), (4, held(4)), (5, held(5))];
     let code = around(&sgprs, &vgprs, Exec::All, &body, &[4, 5], false);
 
-    // Act & Assert
+    // act & Assert
     for memory in [Memory::Identity, Memory::Arena] {
         let mut run_mem = mem.clone();
         let module = translate_on(&code, false, memory);
@@ -668,8 +668,8 @@ fn buffer_load_with_dynamic_oob_select_disabled_skips_offset_end_check() {
     }
 }
 
-/// A global load in a lane that is off: where the planner declines the lane region (here, for a
-/// probe point after the load), the load is made with the lane off. It is made at title address 0,
+/// a global load in a lane that is off: where the planner declines the lane region (here, for a
+/// probe point after the load), the load is made with the lane off. it is made at title address 0,
 /// whatever the lane's address registers hold, and the lane's register keeps its value.
 #[test]
 fn a_global_load_in_a_lane_that_is_off_reads_at_title_address_zero() {
@@ -762,7 +762,7 @@ fn buffer_load_format_x_outlines_non_coherent_and_coherent_helpers() {
     let mut load_non_glc = mubuf(0, &c);
     let mut load_glc = mubuf(0, &c);
     load_glc[0] |= 1 << 14; // GLC -> coherent
-    // Include an inline multi-component dynamic load (`buffer_load_format_xy`) in the entry point
+    // include an inline multi-component dynamic load (`buffer_load_format_xy`) in the entry point
     // so the validator verifies `fmt_table_var` / `norm_inv_var` stay scoped per function.
     let mut load_xy = mubuf(1, &c);
     let mut access = Vec::new();
@@ -887,7 +887,7 @@ fn buffer_load_format_x_outlines_non_coherent_and_coherent_helpers() {
         "coherent helper must set coherent/volatile memory operands"
     );
 
-    // Verify the 32/64/96/128-bit load rebases `elem_va` once against dynamic `bits >> 3` before
+    // verify the 32/64/96/128-bit load rebases `elem_va` once against dynamic `bits >> 3` before
     // adding the selected word byte offset (preserving whole-element rebasing on straddling reads).
     let param_va = fn_first_param[&plain_fn];
     let has_whole_elem_rebase = plain_loads.iter().any(|&(ptr, _)| {
@@ -917,12 +917,12 @@ fn buffer_load_format_x_outlines_non_coherent_and_coherent_helpers() {
 #[test]
 fn buffer_load_format_x_d16_and_normalized_values() {
     let mut buffer = vec![0u32; WORDS];
-    // Element 0 at BASE:
+    // element 0 at BASE:
     // word 0 = 0xFF80_0040 (bytes: 0x40, 0x00, 0x80, 0xFF; half0=0x0040, half1=0xFF80; f16 1.0=0x3c00, 2.0=0x4000)
     // word 1 = 0xCAFE_BABE
     buffer[0] = 0xFF80_0040;
     buffer[1] = 0xCAFE_BABE;
-    // Element 1 at BASE + 16: word 4 = 0x4000_3c00 (f16 X=1.0, Y=2.0), word 5 = 0x8000_7FFF (snorm16 X=+1.0, Y=-1.0)
+    // element 1 at BASE + 16: word 4 = 0x4000_3c00 (f16 X=1.0, Y=2.0), word 5 = 0x8000_7FFF (snorm16 X=+1.0, Y=-1.0)
     buffer[4] = 0x4000_3C00;
     buffer[5] = 0x8000_7FFF;
 

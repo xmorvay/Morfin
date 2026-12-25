@@ -1,4 +1,4 @@
-//! Seed the selected title once. Never merge a preset into a player's saved settings.
+//! Seed the selected title once. Never merge a preset into a player's saved settings
 use crate::{options::starter_ini, profile::Profile};
 use anyhow::{Context, Result};
 use morfin_heart::achievements::{DEFAULT_TITLE_ID, detect_title_id};
@@ -14,7 +14,7 @@ pub const HEADER: &str = "; Morfin Series S";
 
 pub fn settings_path(local: &Path, folder: Option<&Path>) -> PathBuf {
     let id = folder.and_then(detect_title_id).unwrap_or(DEFAULT_TITLE_ID);
-    env::var_os("LARP_DATA_DIR")
+    env::var_os("MORFIN_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| local.join("data"))
         .join(format!("{id:08X}/settings.ini"))
@@ -28,7 +28,7 @@ pub fn eligible(bin: &Path, settings: &Path, dx12: bool) -> Result<bool> {
 }
 
 // Persist in the same directory so an interrupted first launch cannot leave a
-// partial INI. A concurrent settings edit always wins.
+// partial INI. A concurrent settings edit always wins
 fn seed(path: &Path, text: &str) -> Result<()> {
     if path.try_exists()? {
         return Ok(());

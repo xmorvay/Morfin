@@ -132,7 +132,7 @@ impl<'a> LoweringCtx<'a> {
                 let s3 = s_words.get(3).copied().unwrap_or(zero_u);
                 self.indexed_samp_lod = Some([s2, s3]);
                 let slot = if self.opts.float_srv_only {
-                    // Slots 0/1 remain the typed nulls. The replay fills all
+                    // slots 0/1 remain the typed nulls. the replay fills all
                     // compact slots and relocates literal samplers above them.
                     let u = self.b.ty_u32();
                     let b = self.b.ty_bool();
@@ -943,7 +943,7 @@ impl<'a> LoweringCtx<'a> {
         let bool_ty = self.b.ty_bool();
         let zero = self.b.const_u32(0);
         let c_false = self.b.const_bool(false);
-        // A sampled-only instruction must not use a storage slot as a sampled index.
+        // a sampled-only instruction must not use a storage slot as a sampled index.
         let tag_mask = if need_srv && !need_uav {
             0xFFFF_0000 | IMG_FLAG_IS_UAV
         } else {
@@ -1047,7 +1047,7 @@ impl<'a> LoweringCtx<'a> {
         let u32_ty = self.b.ty_u32();
         let mask = self.b.const_u32(IMG_SLOT_MASK);
         let slot = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[slot, mask]);
-        // Compact read-only replay includes a per-type null at zero.
+        // compact read-only replay includes a per-type null at zero.
         let slot = if self.opts.float_srv_only {
             let zero = self.b.const_u32(0);
             let count = self.b.const_u32(COMPACT_IMAGES);

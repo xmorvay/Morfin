@@ -6,7 +6,7 @@ use super::{MeshTopology, ShaderOptions, ShaderStage, SpirvError};
 
 pub const STREAM_ADDRESS: u32 = 32;
 pub const STREAM_FIRST_GROUP: u32 = STREAM_ADDRESS + 2;
-/// The address, two words, of the word holding where in the stream the dispatch's first group goes.
+/// the address, two words, of the word holding where in the stream the dispatch's first group goes.
 pub const STREAM_BASE: u32 = STREAM_ADDRESS + 3;
 
 #[derive(Clone, Copy, Debug)]
@@ -46,8 +46,8 @@ impl MeshStream {
                 params |= 1 << (t - 32);
             }
         }
-        // The vertex reader can map one export to several locations, including halves
-        // and per-primitive inputs. Use its map and keep the full layout for unknown reads.
+        // the vertex reader can map one export to several locations, including halves
+        // and per-primitive inputs. use its map and keep the full layout for unknown reads.
         if opts.target.compact_mesh_streams() && opts.pixel_reads.0.is_some() {
             let mut remaining = params;
             while remaining != 0 {
@@ -109,7 +109,7 @@ impl MeshStream {
         }
     }
 
-    /// Whether the program writes memory besides its stream: its dispatches keep their place among the draws.
+    /// whether the program writes memory besides its stream: its dispatches keep their place among the draws.
     pub fn writes_memory(self) -> bool {
         self.writes_memory
     }
@@ -259,7 +259,7 @@ impl MeshStream {
     }
 }
 
-/// Whether `inst` stores to or is atomic on a buffer, an image or plain memory; not scratch, LDS or GDS.
+/// whether `inst` stores to or is atomic on a buffer, an image or plain memory; not scratch, LDS or GDS.
 fn writes_memory(inst: &gfx10::Instruction) -> bool {
     let Some(name) = inst.name() else { return false };
     let access = match inst.encoding {
@@ -274,7 +274,7 @@ fn writes_memory(inst: &gfx10::Instruction) -> bool {
     access.is_some_and(|access| access.starts_with("store") || access.starts_with("atomic"))
 }
 
-/// The dispatch's first group in the stream, read from the word [`STREAM_BASE`] points at.
+/// the dispatch's first group in the stream, read from the word [`STREAM_BASE`] points at.
 pub(super) fn base(b: &mut SpirvBuilder) -> u32 {
     let lo = push(b, STREAM_BASE);
     let hi = push(b, STREAM_BASE + 1);
@@ -330,7 +330,7 @@ mod tests {
         gfx10::decode(&code).unwrap().remove(0)
     }
 
-    /// A program that writes memory must not be batched ahead of the draws before it.
+    /// a program that writes memory must not be batched ahead of the draws before it.
     #[test]
     fn only_stores_and_atomics_outside_the_program_write_memory() {
         let cases: [(&[u32], &str, bool); 12] = [

@@ -56,10 +56,10 @@ pub struct Program {
     pub insts: Vec<Instruction>,
     pub fields: Vec<Fields>,
     pub wave64: bool,
-    /// The MODE register's low byte a wave starts the program with (`native::float_mode`).
+    /// the MODE register's low byte a wave starts the program with (`native::float_mode`).
     pub float_mode: u8,
     vgprs: u16,
-    /// Where M0-relative VGPR accesses stop: the allocation, and in wave64 the shared VGPRs past
+    /// where M0-relative VGPR accesses stop: the allocation, and in wave64 the shared VGPRs past
     /// it as far as the program names them (the header's shared count is not passed in).
     relative_top: u16,
     pub points: Vec<bool>,
@@ -101,7 +101,7 @@ impl Program {
         self
     }
 
-    /// A wave64 VGPR past the allocation: one 32-lane register both halves of the wave share.
+    /// a wave64 VGPR past the allocation: one 32-lane register both halves of the wave share.
     pub(crate) fn shared_vgpr(&self, reg: u8) -> bool {
         self.wave64 && u16::from(reg) >= self.vgprs
     }
@@ -295,23 +295,23 @@ pub trait Host {
     fn executes_images(&self) -> bool {
         false
     }
-    /// Whether `image_load` and `image_store` of 2D images go through `texel` and `store_texel`
+    /// whether `image_load` and `image_store` of 2D images go through `texel` and `store_texel`
     /// (a capture's images): otherwise their results are opaque.
     fn holds_images(&self) -> bool {
         false
     }
-    /// The bytes of texel (x, y) of the image at `base` as its memory stores them, rows tightly
+    /// the bytes of texel (x, y) of the image at `base` as its memory stores them, rows tightly
     /// packed; false when the host has no image there.
     fn texel(&mut self, _base: u64, _x: u32, _y: u32, _out: &mut [u8]) -> bool {
         false
     }
-    /// An `image_store` at instruction `offset` of `lane` writes `bytes` to texel (x, y) of the image
-    /// at `base`. Images read by `texel` keep what they held.
+    /// an `image_store` at instruction `offset` of `lane` writes `bytes` to texel (x, y) of the image
+    /// at `base`. images read by `texel` keep what they held.
     fn store_texel(&mut self, _offset: usize, _lane: usize, _base: u64, _x: u32, _y: u32, _bytes: &[u8]) {}
-    /// A dword an image load of `lane` gave from a held image, in order (a capture's loads, kept
+    /// a dword an image load of `lane` gave from a held image, in order (a capture's loads, kept
     /// for a replay that feeds them back through `recorded`).
     fn loaded(&mut self, _lane: usize, _dword: u32) {}
-    /// The next dword an image load of `lane` takes in place of its hash (`harness::Mode::loads`).
+    /// the next dword an image load of `lane` takes in place of its hash (`harness::Mode::loads`).
     fn recorded(&mut self, _lane: usize) -> Option<u32> {
         None
     }
@@ -361,12 +361,12 @@ pub struct Effects {
     pub covered: Vec<bool>,
     pub steps: u64,
     pub ambiguous: u64,
-    /// Lanes that ran a permute, swizzle or permlane, and those of them whose source lane was off in
+    /// lanes that ran a permute, swizzle or permlane, and those of them whose source lane was off in
     /// EXEC where the instruction's form asks (not `fi`).
     pub cross_lane: (u64, u64),
     pub views: Vec<(usize, u8, [u64; 6])>,
     pub(crate) viewed: std::collections::HashSet<(usize, u8)>,
-    /// The first `LOADS_KEPT` loads from memory: the instruction's offset, the address, and where
+    /// the first `LOADS_KEPT` loads from memory: the instruction's offset, the address, and where
     /// it read the program's own code, the offset in the code it read (pcrel's differential test).
     pub loads: Vec<(usize, u64, Option<u64>)>,
 }
@@ -394,7 +394,7 @@ pub(crate) fn address(t: u8) -> u8 {
     plain(t) & !PCREL
 }
 
-/// A loop's head, an instruction inside the loop's instructions `from..=to`. A wave that reaches
+/// a loop's head, an instruction inside the loop's instructions `from..=to`. a wave that reaches
 /// it without having run an instruction outside those since it last did takes another turn;
 /// otherwise it enters the loop again.
 #[derive(Clone, Copy)]
@@ -402,7 +402,7 @@ pub struct Count {
     pub at: usize,
     pub from: usize,
     pub to: usize,
-    /// The most times it was reached in one entry, the entry included.
+    /// the most times it was reached in one entry, the entry included.
     pub most: u64,
     pub entries: u64,
     now: u64,
@@ -416,7 +416,7 @@ impl Count {
 }
 
 impl Program {
-    /// The instructions of the loop around instruction `at`: from the target of the nearest
+    /// the instructions of the loop around instruction `at`: from the target of the nearest
     /// backward branch to at or before it that comes from at or after it, to the last backward
     /// branch into those (an out-of-line block of the loop placed after it branches back in).
     pub fn loop_span(&self, at: usize) -> (usize, usize) {
@@ -452,8 +452,8 @@ pub struct Machine<'a> {
     pub fx: Effects,
     pub code_base: u64,
     pub limit: u64,
-    /// The loads, by instruction offset, that read the program and 0 beside it, as the translation
-    /// has a load of the code whose address nothing bounds. No memory is beside the program for
+    /// the loads, by instruction offset, that read the program and 0 beside it, as the translation
+    /// has a load of the code whose address nothing bounds. no memory is beside the program for
     /// them, so what they read is the same wherever the program is.
     pub code_only: std::collections::HashSet<usize>,
     pub host: &'a mut dyn Host,
@@ -497,7 +497,7 @@ impl<'a> Machine<'a> {
         self.run_from(0, false).map(|_| ())
     }
 
-    /// Runs from instruction `from` to the end of the program or, with `pause`, past the next
+    /// runs from instruction `from` to the end of the program or, with `pause`, past the next
     /// `s_barrier`: the instruction to go on from, once the other waves of the group reached it.
     pub fn run_from(&mut self, from: usize, pause: bool) -> Result<Option<usize>, Trap> {
         let p = self.program;
@@ -509,7 +509,7 @@ impl<'a> Machine<'a> {
             return self.unsupported(&p.insts[i], "a float mode other than singles to nearest with denormals flushed, halves with theirs kept");
         }
         // `lds_step` detects two lanes of one instruction writing different bytes to the same
-        // LDS byte. Reset it here because each `Machine` starts `fx.steps` from 0, so a later
+        // LDS byte. reset it here because each `Machine` starts `fx.steps` from 0, so a later
         // wave or post-barrier phase must not collide with an earlier phase's step numbers.
         self.wave.lds_step.fill(0);
         loop {
@@ -730,8 +730,8 @@ impl<'a> Machine<'a> {
             &mut heap
         };
         self.host.read_taint(addr, taints);
-        // The bytes stored past 2^64 wrap to 0, as the address does.
-        // Each part is a range of the map, not a filter over it: a load walks only its own bytes.
+        // the bytes stored past 2^64 wrap to 0, as the address does.
+        // each part is a range of the map, not a filter over it: a load walks only its own bytes.
         let n = out.len() as u64;
         let end = addr.checked_add(n);
         let below = match end {
@@ -950,7 +950,7 @@ impl<'a> Machine<'a> {
             }
             match name {
                 "s_mov_b64" => {
-                    // Both source words are read before either is written: an odd source pair
+                    // both source words are read before either is written: an odd source pair
                     // may overlap the destination.
                     let lo = match s0 {
                         Operand::Scalar { code, .. } => self.get_s(code).o,

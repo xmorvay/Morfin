@@ -1,4 +1,4 @@
-//! A CPU picture of the HUD's panel: rectangles and the atlas' glyphs, blended over an opaque
+//! a CPU picture of the HUD's panel: rectangles and the atlas' glyphs, blended over an opaque
 //! background.
 
 use super::font::{Atlas, Font};
@@ -24,11 +24,11 @@ pub(crate) enum Align {
 pub(crate) struct Canvas {
     pub width: usize,
     pub height: usize,
-    /// Rows top down, sRGB.
+    /// rows top down, sRGB.
     pub pixels: Vec<[u8; 3]>,
     pub atlas: &'static Atlas,
-    /// For a panel: how much of each pixel is still its background (the ground and the wells `fill` paints)
-    /// and not a figure, line or graph drawn over it, 255 all of it. The background can be made more
+    /// for a panel: how much of each pixel is still its background (the ground and the wells `fill` paints)
+    /// and not a figure, line or graph drawn over it, 255 all of it. the background can be made more
     /// see-through than what is drawn on it (`display.perf_hud_background`).
     pub surface: Option<Vec<u8>>,
 }
@@ -39,12 +39,12 @@ impl Canvas {
         Canvas { width, height, pixels, atlas, surface: None }
     }
 
-    /// A canvas whose `ground` is a background, with what is drawn over it told apart (`surface`).
+    /// a canvas whose `ground` is a background, with what is drawn over it told apart (`surface`).
     pub(crate) fn panel(width: usize, height: usize, ground: Colour, atlas: &'static Atlas) -> Canvas {
         Canvas { surface: Some(vec![255; width * height]), ..Canvas::new(width, height, ground, atlas) }
     }
 
-    /// Keeps the top `height` rows.
+    /// keeps the top `height` rows.
     pub(crate) fn cut(&mut self, height: usize) {
         self.height = height.min(self.height);
         self.pixels.truncate(self.width * self.height);
@@ -59,7 +59,7 @@ impl Canvas {
         for (under, over) in under.iter_mut().zip([c.0, c.1, c.2]) {
             *under = ((u32::from(over) * a + u32::from(*under) * (255 - a) + 127) / 255) as u8;
         }
-        // What is drawn covers that much of the background under it.
+        // what is drawn covers that much of the background under it.
         if let Some(surface) = &mut self.surface {
             surface[at] = ((u32::from(surface[at]) * (255 - a) + 127) / 255) as u8;
         }
@@ -73,7 +73,7 @@ impl Canvas {
         }
     }
 
-    /// An opaque rectangle of background, such as a graph's well: what was drawn there is painted over.
+    /// an opaque rectangle of background, such as a graph's well: what was drawn there is painted over.
     pub(crate) fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, c: Colour) {
         for row in y.max(0)..(y + h).min(self.height as i32) {
             for col in x.max(0)..(x + w).min(self.width as i32) {
@@ -245,7 +245,7 @@ impl Canvas {
         if s.is_empty() { 0 } else { (pen - tracking_64 + 32) >> 6 }
     }
 
-    /// Each glyph alone, on a pen kept in 1/64 pixel and snapped to a pixel per glyph. Returns the
+    /// each glyph alone, on a pen kept in 1/64 pixel and snapped to a pixel per glyph. returns the
     /// width.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn text(&mut self, x: i32, baseline: i32, font: Font, s: &str, c: Colour, align: Align, tracking_64: i32) -> i32 {

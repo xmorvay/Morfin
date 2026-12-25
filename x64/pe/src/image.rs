@@ -97,7 +97,7 @@ pub struct CodeViewInfo {
 }
 
 impl CodeViewInfo {
-    /// The key symbol servers use: GUID (Windows byte order) + age.
+    /// the key symbol servers use: GUID (Windows byte order) + age.
     pub fn symbol_key(&self) -> String {
         let g = &self.guid;
         let d1 = u32::from_le_bytes([g[0], g[1], g[2], g[3]]);
@@ -222,13 +222,13 @@ impl ImageInfo {
     pub fn rva_to_file_offset(&self, rva: u32) -> Option<u32> {
         self.sections.iter().find_map(|s| {
             let delta = rva.checked_sub(s.rva)?;
-            // Raw data may be padded past the virtual size; that padding is
+            // raw data may be padded past the virtual size; that padding is
             // not part of the section in memory.
             let backed = match s.virtual_size {
                 0 => s.file_size,
                 vs => vs.min(s.file_size),
             };
-            // Header values are untrusted: an offset near 4 GiB overflows.
+            // header values are untrusted: an offset near 4 GiB overflows.
             (delta < backed).then(|| s.file_offset.checked_add(delta))?
         })
     }
@@ -275,7 +275,7 @@ fn parse_imports(
     let mut descriptors = table.descriptors()?;
     while let Some(desc) = descriptors.next()? {
         let iat_rva = desc.first_thunk.get(LE);
-        // Prefer the unbound name table; fall back to the IAT for old linkers.
+        // prefer the unbound name table; fall back to the IAT for old linkers.
         let int_rva = match desc.original_first_thunk.get(LE) {
             0 => iat_rva,
             rva => rva,
@@ -319,7 +319,7 @@ fn parse_delay_imports(
     Ok(modules)
 }
 
-/// Pairs each name-table entry with its IAT slot. The IAT RVA is not checked
+/// pairs each name-table entry with its IAT slot. the IAT RVA is not checked
 /// by `object`, so every slot is checked to lie inside the image here.
 fn entries<'data>(
     mut thunks: ImportThunkList<'data>,
@@ -347,8 +347,8 @@ fn entries<'data>(
 fn parse_exports(file: &PeFile64<'_>, image_base: u64) -> Result<Vec<ExportInfo>, PeError> {
     use object::read::{ExportFlags, ExportTarget as ReadTarget, NameOrOrdinal};
 
-    // The PE-specific table keeps one name per address-table slot, so two
-    // names sharing an ordinal lose all but the last one. The generic
+    // the PE-specific table keeps one name per address-table slot, so two
+    // names sharing an ordinal lose all but the last one. the generic
     // iterator yields every name, then the ordinal-only entries.
     file.exports()
         .map_err(|e| PeError::Malformed(format!("export table: {e}")))?
@@ -363,7 +363,7 @@ fn parse_exports(file: &PeFile64<'_>, image_base: u64) -> Result<Vec<ExportInfo>
                 NameOrOrdinal::Ordinal(_) => None,
             };
             let (rva, forward) = match e.target() {
-                // The generic iterator adds the image base to an address.
+                // the generic iterator adds the image base to an address.
                 ReadTarget::Address { address } => {
                     (Some(address.wrapping_sub(image_base) as u32), None)
                 }

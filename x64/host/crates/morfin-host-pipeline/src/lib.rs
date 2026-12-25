@@ -1,0 +1,23 @@
+//! offline conversion of the user's game data into host formats.
+//!
+//! everything here runs on the user's machine, reads the user's files and
+//! writes into the user's cache. nothing produced here is ever committed:
+//! derived data is still game data.
+//!
+//! the unit of work is a [`Converter`]: bytes in, bytes out, deterministic.
+//! results are stored in a content-addressed [`Cache`] keyed by converter
+//! id, converter version and input bytes, so re-running the pipeline after
+//! a game update or a converter fix only redoes what changed.
+
+mod cache;
+
+pub use cache::{Cache, CacheKey};
+
+/// a deterministic transformation of one input into one output.
+pub trait Converter: Send + Sync {
+    /// stable identifier, e.g. `"texture.detile"`. part of the cache key.
+    fn id(&self) -> &'static str;
+    /// bump whenever the output for a given input changes.
+    fn version(&self) -> u32;
+    fn convert(&self, input: &[u8]) -> anyhow::Result<Vec<u8>>;
+}

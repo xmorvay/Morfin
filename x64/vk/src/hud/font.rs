@@ -10,7 +10,7 @@ const HEADER: usize = 12;
 const SCALE_RECORD: usize = 24;
 const GLYPH_RECORD: usize = 16;
 
-/// The file's style ids, in order.
+/// the file's style ids, in order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Font {
     Label,
@@ -22,15 +22,15 @@ pub(crate) enum Font {
 
 #[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct Glyph {
-    /// Its top-left texel in the atlas.
+    /// its top-left texel in the atlas.
     pub x: u16,
     pub y: u16,
     pub w: u8,
     pub h: u8,
-    /// The bitmap's corner from the pen position on the baseline; `top` is negative above it.
+    /// the bitmap's corner from the pen position on the baseline; `top` is negative above it.
     pub left: i8,
     pub top: i16,
-    /// The pen advance in 1/64 pixel.
+    /// the pen advance in 1/64 pixel.
     pub advance_64: i32,
 }
 
@@ -45,7 +45,7 @@ pub(crate) struct Atlas {
 }
 
 impl Atlas {
-    /// The glyph of `c` in `font`; one the style lacks gives its '?', else its ' ', else nothing.
+    /// the glyph of `c` in `font`; one the style lacks gives its '?', else its ' ', else nothing.
     pub(crate) fn glyph(&self, font: Font, c: char) -> Glyph {
         let style = font as u8;
         [c, '?', ' ']
@@ -105,7 +105,7 @@ pub(crate) fn atlases() -> &'static [Atlas] {
     &ATLASES
 }
 
-/// The largest scale at which a layout made for 1080 rows is no taller than the picture, with the
+/// the largest scale at which a layout made for 1080 rows is no taller than the picture, with the
 /// rounding a 1440-row picture needs for 4/3.
 pub(crate) fn atlas_for_rows(rows: u32) -> &'static Atlas {
     atlases()

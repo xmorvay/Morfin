@@ -1,5 +1,5 @@
-//! Read-only preflight of the graphics pipelines actually used by the title.
-//! Reuse the reference cache reader, including its input-layout and key logic.
+//! read-only preflight of the graphics pipelines actually used by the title.
+//! reuse the reference cache reader, including its input-layout and key logic
 use super::{blobs, created, make};
 use morfin_vk::vk::{VkContext, world::InputElement};
 use std::{
@@ -21,8 +21,8 @@ pub(crate) fn with_key(this: super::This, visit: impl FnOnce(&str)) {
     }
 }
 
-/// Identification only. Do not copy containers or translate a program when
-/// enumerating mesh pipeline variants in an opt-in test.
+/// identification only. do not copy containers or translate a program when
+/// enumerating mesh pipeline variants in an opt-in test
 pub(crate) fn stage_hashes(this: super::This) -> Option<(String, String)> {
     if this.is_null() {
         return None;
@@ -155,8 +155,8 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     }
     blobs::use_pipeline_cache(dir);
     let mut keys = created::drawn();
-    // Restrict a material investigation to the exact draw keys in the log.
-    // Do not mix this with sampling or silently drop an unknown key.
+    // restrict a material investigation to the exact draw keys in the log.
+    // do not mix this with sampling or silently drop an unknown key
     let requested = std::env::var_os("MORFIN_CHECK_MATERIALS");
     let materials = requested.is_some();
     let all_created = requested.as_deref() == Some(std::ffi::OsStr::new("inventory-created"));
@@ -203,7 +203,7 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     }
     // D3D12 records a second pipeline key when a quad mask is active.
     // PengVIn's portable pixel stage reads that mask dynamically from the
-    // draw constants, so compile its base stage pair once for both keys.
+    // draw constants, so compile its base stage pair once for both keys
     let mut remaining = keys.clone();
     let mut variants = 0;
     let list: Vec<_> = created::list()
@@ -219,15 +219,15 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     if list.is_empty() {
         return Err("no previous graphics draws recorded".into());
     }
-    // Recheck only console-specific topologies after a full link pass.
+    // recheck only console-specific topologies after a full link pass
     let special = std::env::var("MORFIN_CHECK_PRIMITIVES").as_deref() == Ok("1");
     let mut list = list;
     if all_created {
         println!("Created pipelines, including unused programs. A match does not imply a draw.");
     }
     if all_materials {
-        // Filter after matching the history (including mask variants), but
-        // before sharding. Each base program belongs to exactly one shard.
+        // filter after matching the history (including mask variants), but
+        // before sharding. each base program belongs to exactly one shard
         let total = list.len();
         list.retain(|r| {
             r.shaders.iter().any(|s| s.0 == "mesh") && r.shaders.iter().any(|s| s.0 == "pixel")
@@ -250,7 +250,7 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             return Err("no rectangle or quad records".into());
         }
     }
-    // Optionally exercise a bounded, reproducible spread of recorded states.
+    // optionally exercise a bounded, reproducible spread of recorded states
     if let Ok(n) = std::env::var("MORFIN_CHECK_SAMPLE") {
         let n = n
             .parse::<usize>()
@@ -269,8 +269,8 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
         }
         println!("Sample only: {} of {total} programs", list.len());
     }
-    // A stable partition of the matched population for independent validators.
-    // Do not let the sampling option turn a shard into a second sample.
+    // a stable partition of the matched population for independent validators.
+    // do not let the sampling option turn a shard into a second sample
     if let Ok(part) = std::env::var("MORFIN_CHECK_SHARD") {
         if special || std::env::var_os("MORFIN_CHECK_SAMPLE").is_some() {
             return Err("choose either a shader subset or a shard".into());
@@ -294,8 +294,8 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
         .collect();
     let mut store = created::selected_containers(&names);
     if inventory {
-        // No Vulkan device, pipeline compilation or guest execution. This
-        // prefilter makes it cheap to choose the next live comparisons.
+        // no Vulkan device, pipeline compilation or guest execution. this
+        // prefilter makes it cheap to choose the next live comparisons
         use morfin_vk::vk::world_pipeline::{InputKind, LIVE_SLOTS, mesh_material};
         use morfin_vk::vk::world::reference_pair;
         let mut counts = BTreeMap::new();
@@ -318,7 +318,7 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
                 };
                 let mesh = get("mesh")?;
                 let pixel = get("pixel")?;
-                // Include excluded pairs. A known program can still need an
+                // include excluded pairs. a known program can still need an
                 // unsupported render target, resource type or device feature.
                 if let Ok(labels) = reference_pair(&mesh.container, &pixel.container) {
                     inspected += 1;
@@ -575,8 +575,8 @@ pub(crate) fn mesh(
     packet(this, Some(groups))
 }
 
-/// Same static gate for the offline inventory and live mesh replays. A
-/// matching layout alone says nothing about visibility or texture contents.
+/// same static gate for the offline inventory and live mesh replays. a
+/// matching layout alone says nothing about visibility or texture contents
 fn mesh_layout(
     g: &super::host::GraphicsState,
     state: &FixedState,

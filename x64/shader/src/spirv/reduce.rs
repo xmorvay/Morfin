@@ -1,5 +1,5 @@
-//! Whole-wave reductions as DPP butterflies: `v_cndmask(IDENTITY)` holds off lanes at the identity, DPP steps and `v_permlanex16` reduce, `v_readlane` reads the result (wave64 folds one half into the other first: the low half, or the high half in the masked DPP8 form).
-//! Under Vulkan lanes a pixel wave never launched are not invocations (shuffles from them are undefined), so the butterfly result is replaced by a subgroup reduction of the masked value.
+//! whole-wave reductions as DPP butterflies: `v_cndmask(IDENTITY)` holds off lanes at the identity, DPP steps and `v_permlanex16` reduce, `v_readlane` reads the result (wave64 folds one half into the other first: the low half, or the high half in the masked DPP8 form).
+//! under Vulkan lanes a pixel wave never launched are not invocations (shuffles from them are undefined), so the butterfly result is replaced by a subgroup reduction of the masked value.
 
 use std::collections::HashMap;
 
@@ -169,7 +169,7 @@ fn dpp8_step(inst: &Inst, reg: u8, op: Combine, sel: u32) -> bool {
         && matches!(v.dpp, Some(crate::gfx10::Dpp::Lanes { sel: s, .. }) if s == sel)
 }
 
-/// The DPP8 butterfly's last step, `op reg, reg, reg row_mirror` writing every lane: lane `i` takes lane `15 - i` of its row.
+/// the DPP8 butterfly's last step, `op reg, reg, reg row_mirror` writing every lane: lane `i` takes lane `15 - i` of its row.
 /// FI and BOUND_CTRL are not looked at: with every lane on no source lane is off, and row_mirror never leaves the row.
 fn row_mirror_step(inst: &Inst, reg: u8, op: Combine) -> bool {
     let Fields::Valu(v) = &inst.fields else {
@@ -194,7 +194,7 @@ fn row_mirror_step(inst: &Inst, reg: u8, op: Combine) -> bool {
         )
 }
 
-/// The mask a masked reduction holds its lanes under: `s_and_b32` (wave32) or `s_and_b64` (wave64) of the saved exec with another mask, into a register apart from the saved one.
+/// the mask a masked reduction holds its lanes under: `s_and_b32` (wave32) or `s_and_b64` (wave64) of the saved exec with another mask, into a register apart from the saved one.
 fn and_with_saved(inst: &Inst, saved: u8, dwords: u8) -> Option<u8> {
     if inst.name != if dwords == 2 { "s_and_b64" } else { "s_and_b32" } {
         return None;
@@ -538,7 +538,7 @@ impl LoweringCtx<'_> {
         let Some(act) = act else {
             return self.lower_inst(inst);
         };
-        // The reduction's own code, around the instruction and after it, is charged to the instruction.
+        // the reduction's own code, around the instruction and after it, is charged to the instruction.
         let _tally = super::op_tally::structure(inst.name().unwrap_or(super::op_tally::OUTSIDE), "reduction");
         let u32_ty = self.b.ty_u32();
         let slot = match act {
@@ -795,7 +795,7 @@ mod tests {
         }
     }
 
-    /// Pixel program 1c5b457d at 0x5e88: the lowest light bit of the wave, under `s[64:65] & exec`.
+    /// pixel program 1c5b457d at 0x5e88: the lowest light bit of the wave, under `s[64:65] & exec`.
     const W64_MASKED_MIN: [u32; 21] = [
         0xbe8a25c1,
         0x878c0a40,
@@ -812,7 +812,7 @@ mod tests {
         0xbefe040a,
     ];
 
-    /// The same program at 0x5ee0: the highest light bit, which ends its light loop at 0x5fc8.
+    /// the same program at 0x5ee0: the highest light bit, which ends its light loop at 0x5fc8.
     const W64_MASKED_MAX: [u32; 21] = [
         0xbe8a25c1,
         0x878c0a40,
@@ -829,7 +829,7 @@ mod tests {
         0xbefe040a,
     ];
 
-    /// The same program at 0x6008, inside the loop: the wave's light words ORed.
+    /// the same program at 0x6008, inside the loop: the wave's light words ORed.
     const W64_MASKED_OR: [u32; 22] = [
         0xbe8425c1,
         0x87860440,

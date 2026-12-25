@@ -80,7 +80,7 @@ impl LoweringCtx<'_> {
     }
 
     pub(super) fn compact_feedback_ptr(&mut self) -> u32 {
-        // The standalone compute probe uses its existing trace-pointer slot.
+        // the standalone compute probe uses its existing trace-pointer slot.
         let word = if self.harness.is_some() {
             PUSH_TRACE
         } else {
@@ -600,7 +600,7 @@ impl LoweringCtx<'_> {
             }
         }
         if let Some(table) = self.hx().loads {
-            // The lane's next dwords of the table, as many as the instruction loads; the count moves
+            // the lane's next dwords of the table, as many as the instruction loads; the count moves
             // on only in lanes EXEC has on, as the reference's `Host::recorded` does.
             let (lane, loaded) = (self.hx().lane, self.hx().loaded);
             let table = self.b.const_u64(table);
@@ -670,7 +670,7 @@ impl LoweringCtx<'_> {
         h = self.hx_fold(h, a);
         let mut value = self.hx_unit(h);
         if half.is_some() && kind == 2 {
-            // In the program's half rounding mode, as the reference rounds: RADV's packHalf2x16 always rounds toward zero.
+            // in the program's half rounding mode, as the reference rounds: RADV's packHalf2x16 always rounds toward zero.
             let (f32_ty, u16_ty) = (self.b.ty_f32(), self.b.ty_u16());
             let f = self.b.bitcast(f32_ty, value);
             let h = self.half_of_f32(f);

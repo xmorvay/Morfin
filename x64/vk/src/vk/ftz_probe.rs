@@ -43,7 +43,7 @@ pub(super) fn run_probe(ctx: &VkContext) -> Result<[u32; FTZ_PROBE_OUTPUTS], VkE
     result
 }
 
-/// Shared one-workgroup dispatch for PengVIn's numeric probes. There are no descriptor sets.
+/// shared one-workgroup dispatch for PengVIn's numeric probes. there are no descriptor sets.
 pub(super) fn dispatch(
     ctx: &VkContext,
     spirv: &[u32],

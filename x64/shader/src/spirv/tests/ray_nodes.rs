@@ -99,7 +99,7 @@ impl Rng {
         self.next() % n
     }
 
-    /// A float of either sign whose magnitude is in [2^lo, 2^(hi + 1)), subnormal below 2^-126.
+    /// a float of either sign whose magnitude is in [2^lo, 2^(hi + 1)), subnormal below 2^-126.
     fn float(&mut self, lo: i32, hi: i32) -> f32 {
         let e = lo + self.below((hi - lo + 1) as u32) as i32;
         let (sign, m) = (self.next() & 0x8000_0000, self.next() & 0x7F_FFFF);
@@ -131,7 +131,7 @@ impl Rng {
     }
 }
 
-/// A normal f32 as the f16 it truncates to; one too large or too small for an f16 as infinity or 0.
+/// a normal f32 as the f16 it truncates to; one too large or too small for an f16 as infinity or 0.
 fn half(x: f32) -> u32 {
     let bits = x.to_bits();
     let sign = bits >> 16 & 0x8000;
@@ -164,7 +164,7 @@ fn rounding(rtz_f32: bool) -> ShaderOptions {
     ShaderOptions { target: Target { rtz_f32, ..options.target }, ..options }
 }
 
-/// One round of rays and nodes, a pair a lane, for a test that runs `program` under another configuration.
+/// one round of rays and nodes, a pair a lane, for a test that runs `program` under another configuration.
 pub(super) fn memory() -> HashMap<u64, u32> {
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
     let mut mem = HashMap::new();
@@ -174,7 +174,7 @@ pub(super) fn memory() -> HashMap<u64, u32> {
     mem
 }
 
-/// A slab's difference or product never falls below 2^-126, where the lowering is not the interpreter's.
+/// a slab's difference or product never falls below 2^-126, where the lowering is not the interpreter's.
 fn lane(rng: &mut Rng, mem: &mut HashMap<u64, u32>, lane: usize) -> u32 {
     let scene = rng.below(5);
     let kind = if scene == 4 {
@@ -253,7 +253,7 @@ fn lane(rng: &mut Rng, mem: &mut HashMap<u64, u32>, lane: usize) -> u32 {
         }
     }
     if scene == 4 {
-        // The second child's entry distance rounded to nearest, less a step: what it is rounded
+        // the second child's entry distance rounded to nearest, less a step: what it is rounded
         // toward zero when the nearest was away from zero.
         let enter = (0..3)
             .map(|c| {
@@ -368,7 +368,7 @@ fn lowered_box32_hits_where_a_slab_product_rounds_down_to_tmax() {
     }
 }
 
-/// Six slab distances a child, each one add and one multiply of the card's where it rounds toward zero itself.
+/// six slab distances a child, each one add and one multiply of the card's where it rounds toward zero itself.
 #[test]
 fn lowered_boxes_use_the_cards_rounding_only_where_the_driver_has_it() {
     let code = program();
@@ -389,7 +389,7 @@ fn lowered_boxes_use_the_cards_rounding_only_where_the_driver_has_it() {
     assert_spirv_valid(&stripped.as_bytes());
 }
 
-/// The harness has no function to call: the intersection, its loop over a box's children
+/// the harness has no function to call: the intersection, its loop over a box's children
 /// included, is written into the entry function, and validates there as it does in its own.
 #[test]
 fn lowered_ray_nodes_validate_inline_in_the_harness() {
@@ -568,7 +568,7 @@ fn rdna1_boxes_infinite_hits_sort_before_misses_and_zeroes_stay_tied() {
     assert_eq!(lowered(&simt::prepare(&words), mem), want);
 }
 
-/// Lowered ray-triangle tests for the gfx10.1 card: the shape tests fail until its triangle path is
+/// lowered ray-triangle tests for the gfx10.1 card: the shape tests fail until its triangle path is
 /// cheaper, the bit-equality tests (guards) hold before and after.
 mod rdna1_triangles {
     use std::collections::{HashMap, HashSet};
@@ -579,7 +579,7 @@ mod rdna1_triangles {
 
     const IDS: u32 = 0xB14E_27D8;
     const INF: f32 = f32::INFINITY;
-    // Dominant x, y and z, each with both signs; every z is non-zero so the ray crosses the z = 0 plane.
+    // dominant x, y and z, each with both signs; every z is non-zero so the ray crosses the z = 0 plane.
     const DIRS: [[f32; 3]; 8] = [
         [3.0, 1.0, 2.0],
         [-3.0, 2.0, -1.0],
@@ -605,9 +605,9 @@ mod rdna1_triangles {
         verts: [[f32; 3]; 5],
         origin: [f32; 3],
         dir: [f32; 3],
-        /// Where the ray meets the triangle's plane, when that is the point of the row.
+        /// where the ray meets the triangle's plane, when that is the point of the row.
         aim: [f32; 3],
-        /// Whether the interpreter must hit or miss it, when the row is not a tie.
+        /// whether the interpreter must hit or miss it, when the row is not a tie.
         expect: Option<bool>,
     }
 
@@ -624,7 +624,7 @@ mod rdna1_triangles {
         std::array::from_fn(|k| (a[k] + b[k] + c[k]) / 3.0)
     }
 
-    /// For every kind: its three corners and three edge midpoints, with all eight directions.
+    /// for every kind: its three corners and three edge midpoints, with all eight directions.
     fn on_edge_rows() -> Vec<Row> {
         let mut rows = Vec::new();
         for kind in 0..4u32 {
@@ -640,7 +640,7 @@ mod rdna1_triangles {
         rows
     }
 
-    /// The two triangles of a pair, back to back, for rays through three points of their shared edge.
+    /// the two triangles of a pair, back to back, for rays through three points of their shared edge.
     fn pair_rows() -> Vec<Row> {
         let mut rows = Vec::new();
         for (first, (p, q)) in [(0u32, (V[1], V[2])), (2, (V[2], V[4]))] {
@@ -743,7 +743,7 @@ mod rdna1_triangles {
         options
     }
 
-    /// Every row's words from the lowering against the interpreter's, every mismatch reported.
+    /// every row's words from the lowering against the interpreter's, every mismatch reported.
     fn assert_the_same_words(rows: &[Row], rtz_f32: bool) {
         let want = console(rows);
         let got = on_the_card(rows, &card(rtz_f32, HostGfx::Gfx10_1));
@@ -759,7 +759,7 @@ mod rdna1_triangles {
     #[test]
     fn rdna1_rays_on_edges_and_corners_equal_the_interpreter_bit_for_bit() {
         let rows: Vec<Row> = on_edge_rows().into_iter().chain(pair_rows()).collect();
-        // Moved a quarter of the way to the centroid the ray hits, a quarter away it misses: the row is on the edge.
+        // moved a quarter of the way to the centroid the ray hits, a quarter away it misses: the row is on the edge.
         let nudged = |s: f32| -> Vec<Row> {
             rows.iter()
                 .map(|r| {
@@ -834,7 +834,7 @@ mod rdna1_triangles {
         })
     }
 
-    /// The instructions of the helper function ray_nodes_intersect.
+    /// the instructions of the helper function ray_nodes_intersect.
     fn helper<'a>(insts: &[(u32, &'a [u32])]) -> Vec<(u32, &'a [u32])> {
         let id = insts
             .iter()
@@ -972,7 +972,7 @@ mod rdna1_triangles {
                 cur = a[0];
                 continue;
             }
-            // Whether the condition is built from a float comparison of something against zero.
+            // whether the condition is built from a float comparison of something against zero.
             let (mut seen, mut stack, mut found) = (HashSet::new(), vec![a[0]], false);
             while let Some(id) = stack.pop() {
                 if !seen.insert(id) {

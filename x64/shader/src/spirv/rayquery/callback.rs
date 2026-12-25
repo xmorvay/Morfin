@@ -1434,7 +1434,7 @@ impl ObsState {
     }
 }
 
-/// The live-out values, the raw accumulators and the two value sets they come with.
+/// the live-out values, the raw accumulators and the two value sets they come with.
 type LiveOuts = (Vec<(Value, LiveOutKind)>, Vec<RawAccumulator>, HashSet<Value>, HashSet<Value>);
 
 fn compute_live_outside(

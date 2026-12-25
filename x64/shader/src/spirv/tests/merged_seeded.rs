@@ -1,5 +1,5 @@
-//! Programs edited at random from one body, merged and translated as one: each program, run as
-//! its variant of the merge, computes what the GFX10 interpreter computes for it alone. An edit
+//! programs edited at random from one body, merged and translated as one: each program, run as
+//! its variant of the merge, computes what the GFX10 interpreter computes for it alone. an edit
 //! may give one program a branch, a jump or an end of its own.
 
 use std::collections::HashMap;
@@ -34,7 +34,7 @@ fn asm(name: &str, dst: Arg, src: &[Arg]) -> Vec<u32> {
     assemble(name, Some(dst), src, Mods::default()).unwrap_or_else(|| panic!("{name}"))
 }
 
-/// A piece of a body: instructions, or a jump forward over the next few pieces.
+/// a piece of a body: instructions, or a jump forward over the next few pieces.
 #[derive(Clone)]
 enum Item {
     Op(Vec<u32>),
@@ -70,7 +70,7 @@ fn fold() -> Vec<u32> {
     words
 }
 
-/// One piece: mostly an instruction over `v1`-`v5` and `s10`-`s13`, sometimes a comparison, a
+/// one piece: mostly an instruction over `v1`-`v5` and `s10`-`s13`, sometimes a comparison, a
 /// jump forward or an end.
 fn item(rng: &mut Rng) -> Item {
     match rng.below(8) {
@@ -81,7 +81,7 @@ fn item(rng: &mut Rng) -> Item {
     }
 }
 
-/// One instruction over `v1`-`v5` and `s10`-`s13`.
+/// one instruction over `v1`-`v5` and `s10`-`s13`.
 fn instruction(rng: &mut Rng) -> Vec<u32> {
     const VALU: [&str; 9] = [
         "v_add_nc_u32",
@@ -107,7 +107,7 @@ fn instruction(rng: &mut Rng) -> Vec<u32> {
     }
 }
 
-/// A few pieces inserted, deleted or replaced.
+/// a few pieces inserted, deleted or replaced.
 fn edited(body: &[Item], rng: &mut Rng) -> Vec<Item> {
     let mut out = body.to_vec();
     for _ in 0..1 + rng.below(2) {
@@ -183,7 +183,7 @@ fn nvidia_structured_merged_variants_match_interpreter_for_folded_branches_and_p
         ]
     };
 
-    // Case 1: Guarded fallthrough branch ladder (variant-only s_cbranch_scc0 with different
+    // case 1: Guarded fallthrough branch ladder (variant-only s_cbranch_scc0 with different
     // targets + anchor_after_ends) exercising compound `variant_M & s_cbranch_scc0` lowering.
     let cmp_eq = |imm: u32| {
         assemble("s_cmp_eq_u32", None, &[Arg::S(10), Arg::Lit(imm)], Mods::default()).unwrap()
@@ -219,7 +219,7 @@ fn nvidia_structured_merged_variants_match_interpreter_for_folded_branches_and_p
         program(&ops)
     };
 
-    // Case 2: Two-entry irreducible loop where Variant 0 skips a 1-instruction landing pad on
+    // case 2: Two-entry irreducible loop where Variant 0 skips a 1-instruction landing pad on
     // initial entry (running it only on back-edges), while Variant 1 runs it on entry and every
     // back-edge.
     let build_loop = |skip_first: bool, count: u32| -> Vec<u8> {
@@ -331,10 +331,10 @@ fn each_seed_computes_what_its_programs_do_alone(seeds: u64, nvidia_shapes: bool
         }
         kept += 1;
 
-        // Act
+        // act
         let words = translate_gfx10_to_spirv(&merged.code, &options).unwrap_or_else(|e| panic!("seed {seed}: {e}")).words;
 
-        // Assert
+        // assert
         if seed % 20 == 0 {
             assert_spirv_valid(&words.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>());
         }

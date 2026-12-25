@@ -1,5 +1,5 @@
-//! Keep C2 and C3 caster coverage and receiver selection in sync.
-//! Ultra also samples a double-resolution private C2 tile.
+//! keep C2 and C3 caster coverage and receiver selection in sync.
+//! ultra also samples a double-resolution private C2 tile.
 use super::builder::SpirvBuilder;
 use super::ops::*;
 use crate::gfx10::Operand;
@@ -8,9 +8,9 @@ const DESCRIPTOR: u32 = 40;
 const _: () = assert!(DESCRIPTOR > super::LIVE_PROBE_ADDRESS + 1 && DESCRIPTOR + 8 <= 64);
 
 pub const SUN_BIAS_WORD: u32 = DESCRIPTOR + 8;
-// Keep the title's own dither span (~0.00879). The outer map can lack
+// keep the title's own dither span (~0.00879). the outer map can lack
 // blockers through edge 0.476 even when both projections are in bounds.
-// Reserve only the last 1% in addition to the native filter guard.
+// reserve only the last 1% in addition to the native filter guard.
 pub const SUN_INSET: f32 = 0.01;
 const CASTER_MARGIN: f32 = 0.11;
 const _: () = assert!(CASTER_MARGIN > SUN_INSET + 0.009);
@@ -18,15 +18,15 @@ const _: () = assert!(CASTER_MARGIN > SUN_INSET + 0.009);
 const INSET_WORD: u32 = SUN_BIAS_WORD + 1;
 const _: () = assert!(INSET_WORD < 50);
 
-// The tile classifiers and resolves must agree on when the distant mask
-// is needed. The mask starts at the edge of C0..C2 even when C3 extends
-// the atlas. Keep the four-map score for the separate squared atlas fade.
+// the tile classifiers and resolves must agree on when the distant mask
+// is needed. the mask starts at the edge of C0..C2 even when C3 extends
+// the atlas. keep the four-map score for the separate squared atlas fade.
 pub fn sun_mask_program(id: u32) -> bool {
     matches!(id, 0xaa03_42dc | 0x3c49_aa53 | 0x3f15_731f)
 }
 
-// At each saturating mask instruction the three-map score is still live.
-// Both halves of a paired resolve have their own score.
+// at each saturating mask instruction the three-map score is still live.
+// both halves of a paired resolve have their own score.
 fn mask_site(at: u32) -> Option<(u32, u8)> {
     Some(match at {
         0x0650 => (0xaa03_42dc, 19),
@@ -48,7 +48,7 @@ pub(super) fn mask_operand(ctx: &mut super::lower::LoweringCtx<'_>, original: u3
     {
         return original;
     }
-    // Reject unrelated sites before hashing the complete shader.
+    // reject unrelated sites before hashing the complete shader.
     let Some((id, reg)) = mask_site(ctx.at) else {
         return original;
     };
@@ -60,14 +60,14 @@ pub(super) fn mask_operand(ctx: &mut super::lower::LoweringCtx<'_>, original: u3
     let float = b.ty_f32();
     let mut edge = b.bitcast(float, bits);
     if add {
-        // First pixel of a pair shares (edge * scale - 7) with the atlas.
-        // Recreate only the addend of its saturating +1 mask instruction.
+        // first pixel of a pair shares (edge * scale - 7) with the atlas.
+        // recreate only the addend of its saturating +1 mask instruction.
         let scale = b.const_f32(f32::from_bits(0x4185_5556));
         let offset = b.const_f32(-7.0);
         let scaled = b.emit_res(OP_F_MUL, float, &[edge, scale]);
         edge = b.emit_res(OP_F_ADD, float, &[scaled, offset]);
     }
-    // A rejected outer fit publishes unity. Keep its original operand.
+    // a rejected outer fit publishes unity. keep its original operand.
     let boolean = b.ty_bool();
     let factor = depth_factor(b);
     let one = b.const_f32(1.0);
@@ -89,7 +89,7 @@ fn depth_factor(b: &mut SpirvBuilder) -> u32 {
 }
 
 // C2 edge, jittered eligibility limit and C1 edge at each first-set-bit
-// instruction. Paired pixels are independent.
+// instruction. paired pixels are independent.
 fn selector(id: u32, at: u32) -> Option<[u8; 3]> {
     match (id, at) {
         (0x9de7_f4ae, 0x15a4) => Some([39, 4, 26]),
@@ -118,9 +118,9 @@ pub(super) fn handoff(b: &mut SpirvBuilder, mask: u32, selected: u32, scores: [u
     let inset = b.bitcast(float, bits);
     let enabled = b.emit_res(OP_I_NOT_EQUAL, boolean, &[bits, zero]);
 
-    // The forward-shifted C2 square also has a near edge. Protect receivers
+    // the forward-shifted C2 square also has a near edge. protect receivers
     // within twice the C1 radius on that side of the fit.
-    // The limit already contains the per-pixel dither. Widening it again
+    // the limit already contains the per-pixel dither. widening it again
     // switches receivers to C3 before its casters cover the same surface.
     let [edge, limit, inner] = scores.map(|v| b.bitcast(float, v));
     let threshold = b.emit_res(OP_F_SUB, float, &[limit, inset]);
@@ -139,9 +139,9 @@ pub(super) fn handoff(b: &mut SpirvBuilder, mask: u32, selected: u32, scores: [u
     b.select(uint, change, three, selected)
 }
 
-// The two four-region tree batch programs use a positive extent for XY
-// overlap, and a negative extent for containment. Only the latter removes
-// a C2 caster from C3. Preserve the C2 overlap test and all LOD/area tests.
+// the two four-region tree batch programs use a positive extent for XY
+// overlap, and a negative extent for containment. only the latter removes
+// a C2 caster from C3. preserve the C2 overlap test and all LOD/area tests.
 const BATCH: u32 = 0x0d9e_b586;
 const IMPOSTERS: u32 = 0x7e44_a88b;
 
@@ -165,7 +165,7 @@ fn containment(id: u32, at: usize) -> Option<Containment> {
         (IMPOSTERS, 0x2c38) => (29, 14, 62, true),
         _ => return None,
     };
-    // Radius is half the width. The resolve magnifies the outer depth
+    // radius is half the width. the resolve magnifies the outer depth
     // interval by five when computing the edge score.
     let shrink = 2.0 * CASTER_MARGIN / if depth { 5.0 } else { 1.0 };
     Some(Containment {
@@ -222,8 +222,8 @@ impl Containment {
     }
 }
 
-// Each selector loads slope, base and cap as three adjacent instructions.
-// Match the actual resolve and byte offsets. The preceding +152 projection
+// each selector loads slope, base and cap as three adjacent instructions.
+// match the actual resolve and byte offsets. the preceding +152 projection
 // coefficient also participates in the comparison and must stay unchanged.
 fn bias_site(id: u32, at: usize, offset: u16) -> bool {
     let relative = match offset {
@@ -245,8 +245,8 @@ pub(super) fn bias_load(code: &[u8], at: usize, offset: u16) -> bool {
     matches!(offset, 272 | 288 | 304) && bias_site(super::program_id(code), at, offset)
 }
 
-// All three terms are normalized depth distances. Scaling them together
-// preserves both the slope response and its clamp in world units. The
+// all three terms are normalized depth distances. scaling them together
+// preserves both the slope response and its clamp in world units. the
 // register used to address each array is four times the selected cascade.
 pub(super) fn receiver_bias(b: &mut SpirvBuilder, byte_index: u32, value: u32) -> u32 {
     let uint = b.ty_u32();
@@ -261,11 +261,11 @@ pub(super) fn receiver_bias(b: &mut SpirvBuilder, byte_index: u32, value: u32) -
     b.select(uint, is_outer, result, value)
 }
 
-// Each range is dominated by a load from the image table at +0x360.
-// Check the source register too: noise and alpha reads are interleaved.
+// each range is dominated by a load from the image table at +0x360.
+// check the source register too: noise and alpha reads are interleaved.
 fn resolve_id(len: usize, offset: usize, base: u8) -> Option<u32> {
     match (len, offset, base) {
-        // Per-pixel opaque and alpha programs, including the second alpha path.
+        // per-pixel opaque and alpha programs, including the second alpha path.
         (16_896, 0x1c00..=0x1fe0, 56) => Some(0x9de7_f4ae),
         (20_608, 0x1cb0..=0x205c, 48) | (20_608, 0x2480..=0x2a84, 56) => Some(0x8d12_8a5b),
         (40_000, 0x26ac..=0x2fb8 | 0x703c..=0x786c, 72) => Some(0x4b86_febb),
@@ -276,7 +276,7 @@ fn resolve_id(len: usize, offset: usize, base: u8) -> Option<u32> {
     }
 }
 
-// The live, unoffset atlas UV pair differs for the two paired receivers.
+// the live, unoffset atlas UV pair differs for the two paired receivers.
 fn center_register(id: u32, offset: usize) -> Option<u8> {
     match id {
         0x9de7_f4ae | 0x8d12_8a5b => Some(10),
@@ -323,7 +323,7 @@ pub(super) fn sample(
     };
     let first = word(b, 0);
     let armed = b.emit_res(OP_I_NOT_EQUAL, boolean, &[first, zero]);
-    // Route the entire kernel by the receiver, even when a tap crosses a tile border.
+    // route the entire kernel by the receiver, even when a tap crosses a tile border.
     let [x, y] = center.map(|v| b.bitcast(float, v));
     let start = b.const_f32(0.5);
     let end = b.const_f32(0.75);
@@ -332,7 +332,7 @@ pub(super) fn sample(
     let inside = b.emit_res(OP_LOGICAL_AND, boolean, &[lo, hi]);
     let use_c2 = b.emit_res(OP_LOGICAL_AND, boolean, &[armed, inside]);
 
-    // Branch per lane, with a uniform raw descriptor in each arm. A zero
+    // branch per lane, with a uniform raw descriptor in each arm. a zero
     // first word disables the override and must never be sampled.
     let tile = b.alloc_id();
     let atlas = b.alloc_id();
@@ -344,8 +344,8 @@ pub(super) fn sample(
     for (i, dst) in desc.iter_mut().enumerate().skip(1) {
         *dst = word(b, i as u32);
     }
-    // The title builds taps at 1/4096. Halve the displacement around
-    // the same receiver on the 8192 map. Remove the atlas Y origin before
+    // the title builds taps at 1/4096. halve the displacement around
+    // the same receiver on the 8192 map. remove the atlas Y origin before
     // averaging, then expand the quarter-height tile to the whole image.
     let half = b.const_f32(0.5);
     let two = b.const_f32(2.0);

@@ -1,7 +1,7 @@
-//! Where a program's image descriptors come from.
+//! where a program's image descriptors come from.
 //!
-//! A slot of the title's heap holds a T# in the card's own layout. On GFX12 that layout keeps the mip range in other
-//! bits of words 1 and 3 than the console's, which programs read with scalar bit extracts. So a scalar load that feeds
+//! a slot of the title's heap holds a T# in the card's own layout. on GFX12 that layout keeps the mip range in other
+//! bits of words 1 and 3 than the console's, which programs read with scalar bit extracts. so a scalar load that feeds
 //! an image instruction writes the console's words to the registers and keeps the card's beside them, and an image
 //! instruction takes the card's words where every path to it carries them.
 
@@ -13,31 +13,31 @@ use super::cfg::{self, Cfg};
 use crate::gfx10::{Encoding, Fields, Instruction, Operand};
 
 const SGPRS: usize = 128;
-/// The words of a T# the two layouts disagree on.
+/// the words of a T# the two layouts disagree on.
 pub(crate) const MOVED: [u8; 2] = [1, 3];
-/// Wanted by a size query, which may load only the first four words.
+/// wanted by a size query, which may load only the first four words.
 const SIZE_QUERY: u8 = 1 << 7;
 
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Tsharps {
-    /// For a scalar load's offset, the dwords of it at which a T# starts.
+    /// for a scalar load's offset, the dwords of it at which a T# starts.
     pub loads: HashMap<usize, SmallVec<[u8; 2]>>,
-    /// The image instructions whose words 1 and 3 are a load's on every path.
+    /// the image instructions whose words 1 and 3 are a load's on every path.
     pub direct: BTreeSet<usize>,
-    /// Scalar moves that carry a moved word, by offset: the destination registers.
+    /// scalar moves that carry a moved word, by offset: the destination registers.
     pub moves: HashMap<usize, SmallVec<[u8; 2]>>,
-    /// Vector loads of a word an image instruction takes as its descriptor's, which are not followed.
+    /// vector loads of a word an image instruction takes as its descriptor's, which are not followed.
     pub unknown: BTreeSet<usize>,
     pub native: BTreeSet<usize>,
 }
 
-/// Which moved words of a T# (bit k for word k) an image instruction below wants from each register.
+/// which moved words of a T# (bit k for word k) an image instruction below wants from each register.
 #[derive(Clone, PartialEq)]
 struct Wanted {
     sgprs: [u8; SGPRS],
-    /// A lane of a vector register the program spills scalars to.
+    /// a lane of a vector register the program spills scalars to.
     lanes: BTreeMap<(u8, u8), u8>,
-    /// A whole vector register, or any lane of it.
+    /// a whole vector register, or any lane of it.
     vgprs: BTreeMap<u8, u8>,
 }
 
@@ -78,7 +78,7 @@ fn scalar(op: &Operand) -> Option<(usize, u8)> {
     }
 }
 
-/// The register words a scalar move or select takes each destination word from. An exclusive or counts: three of them
+/// the register words a scalar move or select takes each destination word from. an exclusive or counts: three of them
 /// swap two registers, and the title's compiler moves descriptors so.
 fn scalar_copy<'a>(name: &str, fields: &'a Fields) -> Option<(usize, u8, &'a [Operand])> {
     let Fields::Sop {
@@ -104,8 +104,8 @@ fn scalar_copy<'a>(name: &str, fields: &'a Fields) -> Option<(usize, u8, &'a [Op
     Some((dst, dwords, src))
 }
 
-/// The register a scalar bit extract reads BASE_LEVEL or LAST_LEVEL from, as a program that only asks for a texture's
-/// size does. No field of a V# is four bits there.
+/// the register a scalar bit extract reads BASE_LEVEL or LAST_LEVEL from, as a program that only asks for a texture's
+/// size does. no field of a V# is four bits there.
 fn mip_read(name: &str, fields: &Fields) -> Option<usize> {
     let Fields::Sop { src, .. } = fields else { return None };
     match src.as_slice() {
@@ -182,7 +182,7 @@ fn wanted_at_entry(cfg: &Cfg, wave64: bool) -> Vec<Wanted> {
     entry
 }
 
-/// One instruction, from what is wanted below it to what is wanted above it.
+/// one instruction, from what is wanted below it to what is wanted above it.
 fn back(want: &mut Wanted, inst: &Instruction, wave64: bool, found: Option<&mut Tsharps>) {
     let name = inst.name().unwrap_or("");
     let fields = inst.fields(wave64);
@@ -265,7 +265,7 @@ fn back(want: &mut Wanted, inst: &Instruction, wave64: bool, found: Option<&mut 
         if matches!(name, "v_mov_b32" | "v_cndmask_b32")
             && let Some(Operand::Vector { reg, .. }) = &v.dst
         {
-            // The lanes this leaves alone keep what they held.
+            // the lanes this leaves alone keep what they held.
             let words = want.vgprs.get(reg).copied().unwrap_or(0);
             if words != 0 {
                 for src in v.src.iter().take(2) {
@@ -312,7 +312,7 @@ fn back(want: &mut Wanted, inst: &Instruction, wave64: bool, found: Option<&mut 
                 continue;
             }
             match load {
-                // A shorter load is of something else, whose register an image instruction reads again only past a
+                // a shorter load is of something else, whose register an image instruction reads again only past a
                 // branch that this path does not take.
                 Some((first, dwords)) if c >= first => {
                     let at = (c - first) as u8;
@@ -349,7 +349,7 @@ fn back(want: &mut Wanted, inst: &Instruction, wave64: bool, found: Option<&mut 
     }
 }
 
-/// For each register, the moved word it holds with the card's word kept beside it, on every path.
+/// for each register, the moved word it holds with the card's word kept beside it, on every path.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct KeptWord {
     load: u32,
@@ -473,7 +473,7 @@ fn carried(cfg: &Cfg, wave64: bool, found: &mut Tsharps) {
     }
 }
 
-/// The image instructions no path brings a moved word of a loaded T# to.
+/// the image instructions no path brings a moved word of a loaded T# to.
 fn never_loaded<'a>(cfg: &'a Cfg, wave64: bool, found: &Tsharps) -> Vec<&'a Instruction> {
     #[derive(Clone, PartialEq)]
     struct May {
@@ -576,7 +576,7 @@ fn never_loaded<'a>(cfg: &'a Cfg, wave64: bool, found: &Tsharps) -> Vec<&'a Inst
     none
 }
 
-/// Over one program, for a census: its image instructions, those that take the card's words, and by text what the
+/// over one program, for a census: its image instructions, those that take the card's words, and by text what the
 /// translation does not follow: a descriptor that arrives another way (`way`), a load that splits the moved words
 /// (`split`), and a moved word read from a load no image instruction uses (`read`).
 #[doc(hidden)]

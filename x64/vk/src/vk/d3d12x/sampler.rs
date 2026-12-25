@@ -1,4 +1,4 @@
-//! Common GFX10 sampler conversion. The caller supplies the current resolution bias.
+//! common GFX10 sampler conversion. the caller supplies the current resolution bias.
 use crate::vk::descriptors::canonical_f32_bits;
 use crate::vk::ffi::{
     VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
@@ -48,7 +48,7 @@ impl SamplerDesc {
     }
 }
 
-/// The caller checks the raw clamp and border fields before using their fallbacks.
+/// the caller checks the raw clamp and border fields before using their fallbacks.
 pub(crate) fn decode_gfx10_ssharp(w: [u32; 4]) -> SamplerDesc {
     let field = |word: u32, at: u32, bits: u32| (word >> at) & ((1 << bits) - 1);
     let signed = |value: u32, bits: u32| ((value << (32 - bits)) as i32 >> (32 - bits)) as f32;
@@ -258,7 +258,7 @@ pub(crate) fn literal_sampler_desc(
         late("PERF_Z snapping is ignored");
     }
     if !desc.unnormalized_coordinates {
-        // A NaN limit is taken as 15 (clamp would keep the NaN, and the clamp below would panic).
+        // a NaN limit is taken as 15 (clamp would keep the NaN, and the clamp below would panic).
         let most = if max_bias.is_nan() {
             15.0
         } else {
@@ -313,8 +313,8 @@ pub(crate) fn literal_sampler_desc(
     unnormalized
 }
 
-/// Use display-space detail on the title's anisotropic mipmapped textures.
-/// Screen-space filters and native-resolution draws keep the original bias.
+/// use display-space detail on the title's anisotropic mipmapped textures.
+/// screen-space filters and native-resolution draws keep the original bias.
 pub fn world_mip_bias(bias: f32, min: u32, mip: u32, scale: Option<f32>) -> f32 {
     match scale {
         Some(scale) if min >= 2 && mip >= 2 && scale > 0.0 && scale < 1.0 => bias + scale.log2(),

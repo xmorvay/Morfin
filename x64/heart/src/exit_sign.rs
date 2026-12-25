@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 pub const HOLD: Duration = Duration::from_secs(2);
 
-/// A hold shorter than this shows nothing, so a tap that opens the pause menu draws no sign.
+/// a hold shorter than this shows nothing, so a tap that opens the pause menu draws no sign.
 pub const QUIET: Duration = Duration::from_millis(250);
 
 static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
-/// Nanoseconds from [`EPOCH`] to the start of the hold, plus one; zero while nothing is held.
+/// nanoseconds from [`EPOCH`] to the start of the hold, plus one; zero while nothing is held.
 static SINCE: AtomicU64 = AtomicU64::new(0);
 
 pub fn held(since: Option<Instant>) {
@@ -36,7 +36,7 @@ pub fn fraction(held: Duration) -> Option<f32> {
     (held >= QUIET).then(|| (held.as_secs_f32() / HOLD.as_secs_f32()).min(1.0))
 }
 
-/// The whole seconds left to show for a `fraction` of the hold: 2, then 1, then 0 at its end.
+/// the whole seconds left to show for a `fraction` of the hold: 2, then 1, then 0 at its end.
 pub fn seconds_left(fraction: f32) -> u32 {
     (HOLD.as_secs_f32() * (1.0 - fraction.clamp(0.0, 1.0))).ceil() as u32
 }

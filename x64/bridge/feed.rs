@@ -1,6 +1,6 @@
-//! Snapshot the title's graphics heap by upload generation. CPU-written
+//! snapshot the title's graphics heap by upload generation. CPU-written
 //! tiles only change through heap_send. GPU-writable tiles are recorded on
-//! the exact list that reads them, never taken from CPU memory.
+//! the exact list that reads them, never taken from CPU memory
 use super::*;
 use crate::{barriers::Wait, host::transition};
 use morfin_vk::vk::interop::{FrameFeed, FrameTile, MeshBuffer};
@@ -100,8 +100,8 @@ fn copy(
     indices: &[usize],
 ) {
     let dst = dest.resource();
-    // SAFETY: each run fits the pinned heap and the packed transfer. Both
-    // resources are kept alive through the submission's completion.
+    // SAFETY: each run fits the pinned heap and the packed transfer. both
+    // resources are kept alive through the submission's completion
     unsafe {
         list.ResourceBarrier(&[transition(
             dst,
@@ -155,8 +155,8 @@ pub(super) fn record(
     if !candidate(src) || src.pin.as_ref().map(|p| p.span()) != Some((start, bytes)) {
         return Err("frame graphics heap size".into());
     }
-    // Round copies outwards at both ends. The descriptor sees only the
-    // requested bytes; global page identities survive narrower SRVs.
+    // round copies outwards at both ends. the descriptor sees only the
+    // requested bytes; global page identities survive narrower SRVs
     let first = (src.offset / PAGE) as usize;
     let stop = (src.offset + src.len).next_multiple_of(PAGE).min(bytes);
     let span = stop - first as u64 * PAGE;
@@ -169,12 +169,12 @@ pub(super) fn record(
         })
         .collect();
     {
-        // Submission is delayed relative to recording. Hold room for the
-        // first generation and dirty replacements before capturing textures.
+        // submission is delayed relative to recording. hold room for the
+        // first generation and dirty replacements before capturing textures
         let mut s = state();
         if s.reserved.is_none() {
-            // The first draw can name just a slice. Hold enough credit
-            // for subsequent full views, before admitting other pages.
+            // the first draw can name just a slice. hold enough credit
+            // for subsequent full views, before admitting other pages
             let size = bytes.next_multiple_of(PAGE) + (32 << 20);
             if !reserve(size) {
                 return Err("frame input budget".into());
@@ -208,8 +208,8 @@ pub(super) fn record(
     Ok(feed)
 }
 
-// Called once at the end of the graphics submission, after its final heap
-// drain. All lists in this submission see exactly this CPU-upload generation.
+// called once at the end of the graphics submission, after its final heap
+// drain. all lists in this submission see exactly this CPU-upload generation
 pub(crate) fn publish(device: &ID3D12Device, number: u64, list: &ID3D12GraphicsCommandList) {
     let mut s = state();
     s.through = number;

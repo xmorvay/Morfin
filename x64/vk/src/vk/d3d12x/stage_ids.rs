@@ -1,6 +1,6 @@
-//! Reference stage identities shared by native selectors and the Windows
-//! material inventory. An identity alone never authorizes a replacement.
-//! The native selectors still require compatible hardware and shader ABI.
+//! reference stage identities shared by native selectors and the Windows
+//! material inventory. an identity alone never authorizes a replacement.
+//! the native selectors still require compatible hardware and shader ABI.
 pub(super) const TRANSFORM_SKIN: [u8; 32] = [
     0x62, 0x6e, 0xbf, 0x0a, 0x39, 0xcb, 0xf6, 0xa0, 0x0f, 0x6a, 0x86, 0x61, 0x03, 0x67, 0xc0, 0xaf,
     0xc1, 0xb1, 0x7d, 0x6a, 0xa8, 0x79, 0x0a, 0xcc, 0x95, 0xf1, 0x4b, 0x51, 0xb9, 0x11, 0x1f, 0xe4,

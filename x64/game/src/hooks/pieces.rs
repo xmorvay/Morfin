@@ -10,7 +10,7 @@ pub struct Pieces {
     pub uav_alias: Function,
     pub calls: PiecesCalls,
     pub globals: PiecesGlobals,
-    /// Root view fields in the graphics context (dirty bit 0x10) and the compute context.
+    /// root view fields in the graphics context (dirty bit 0x10) and the compute context
     pub graphics_address_at: usize,
     pub graphics_size_at: usize,
     pub graphics_dirty_at: usize,
@@ -40,13 +40,13 @@ pub struct PiecesCalls {
 pub struct PiecesGlobals {
     pub device: usize,
     pub device_main: usize,
-    /// Resource interface id and `qword_14615C080` (format, sample count, quality, layout).
+    /// resource interface id and `qword_14615C080` (format, sample count, quality, layout)
     pub resource_iid: usize,
     pub buffer_desc: usize,
     pub window_a: usize,
     pub window_size: usize,
     pub window_b: usize,
-    /// Buffer-object vtables: placed in a streamed resource, and vertex buffer.
+    /// buffer-object vtables: placed in a streamed resource, and vertex buffer
     pub placed_vtable: usize,
     pub vertex_vtable: usize,
 }

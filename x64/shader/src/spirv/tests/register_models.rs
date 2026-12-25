@@ -1,7 +1,7 @@
 //! NVIDIA's shapes (`nvidia_shapes`) are analyses on top of the register model, and a wrong one is
 //! silent: a dominator cache that keeps a register past a write inside the region reads a stale value
-//! and the module still validates. So every row validates, runs in the interpreter where it can, stores
-//! something, and stores the same words with the shapes on as with them off. Each row keeps registers
+//! and the module still validates. so every row validates, runs in the interpreter where it can, stores
+//! something, and stores the same words with the shapes on as with them off. each row keeps registers
 //! live across the place that drops the cache and stores them at the end.
 
 use std::collections::HashMap;
@@ -68,9 +68,9 @@ struct Case {
     code: Vec<u8>,
     opts: ShaderOptions,
     lanes: usize,
-    /// Memory the program starts with.
+    /// memory the program starts with.
     memory: HashMap<u64, u32>,
-    /// The interpreter has no image operations: an indexed image helper is validated only.
+    /// the interpreter has no image operations: an indexed image helper is validated only.
     interpreted: bool,
 }
 
@@ -90,7 +90,7 @@ fn case(what: &str, paired: bool, code: Vec<u8>, opts: ShaderOptions) -> Case {
     }
 }
 
-/// Lanes leave a loop at different times: EXEC shrinks each turn, and the trip count and the saved EXEC are
+/// lanes leave a loop at different times: EXEC shrinks each turn, and the trip count and the saved EXEC are
 /// scalar registers carried around the back edge.
 fn exec_loop(paired: bool) -> Case {
     let (save, restore) = if paired {
@@ -127,7 +127,7 @@ fn exec_loop(paired: bool) -> Case {
     )
 }
 
-/// A call drops the register cache, so the registers written before it are read back from storage after it.
+/// a call drops the register cache, so the registers written before it are read back from storage after it.
 fn swappc(paired: bool) -> Case {
     let swappc_s4 = 0xBE80_0000u32 | (4 << 16) | (0x21 << 8) | 4;
     let code = storing(
@@ -151,7 +151,7 @@ fn swappc(paired: bool) -> Case {
     )
 }
 
-/// The ray-node helper is called with lane registers loaded before it and stored after it.
+/// the ray-node helper is called with lane registers loaded before it and stored after it.
 fn ray_node_call() -> Case {
     let opts = ray_nodes::options();
     let lanes = ray_nodes::LANES;
@@ -165,7 +165,7 @@ fn ray_node_call() -> Case {
     }
 }
 
-/// Lane 1 and lane 33 write a register beyond the VGPR budget, which lives in a workgroup row.
+/// lane 1 and lane 33 write a register beyond the VGPR budget, which lives in a workgroup row.
 fn spilled_row() -> Case {
     let code = storing(
         &[
@@ -206,7 +206,7 @@ fn spilled_row() -> Case {
     case("a register spilled into the shared row", true, code, opts)
 }
 
-/// An indexed image helper keeps a pending write across its outlined call and a branch.
+/// an indexed image helper keeps a pending write across its outlined call and a branch.
 fn indexed_image_helper() -> Case {
     let mut words = a("s_mov_b32", Some(Arg::S(10)), &[Arg::Code(129)]);
     words.extend([0xF000_0F08, 0x0002_0804]); // image_load
@@ -230,7 +230,7 @@ fn indexed_image_helper() -> Case {
     row
 }
 
-/// Half the lanes take one arm of an EXEC diamond that writes a lane and a scalar register, both
+/// half the lanes take one arm of an EXEC diamond that writes a lane and a scalar register, both
 /// written before the diamond and stored after the merge. NVIDIA's shapes carry the register cache
 /// across the diamond, so a value cached before it and kept past a write inside it is stale here.
 fn masked_diamond(paired: bool) -> Case {
@@ -274,7 +274,7 @@ fn masked_diamond(paired: bool) -> Case {
 
 /// `results` fused sums of one register each with an addend only the run knows: they wait for one
 /// decision, and are written together where it is made, under the facts that have the translation
-/// flush f32 denormals itself. Each sum is just below FLT_MIN, so the decision is taken.
+/// flush f32 denormals itself. each sum is just below FLT_MIN, so the decision is taken.
 fn fused_group(results: u8, paired: bool) -> Case {
     let mut body = vec![
         a("v_mov_b32", Some(Arg::V(1)), &[Arg::Lit(0x0080_0000)]),
@@ -316,7 +316,7 @@ fn cases() -> Vec<Case> {
     for results in [2, 3] {
         cases.extend([fused_group(results, false), fused_group(results, true)]);
     }
-    // Mesh groups of two paired waves: the all-equal diamond and a ballot loop behind an EXEC-zero branch.
+    // mesh groups of two paired waves: the all-equal diamond and a ballot loop behind an EXEC-zero branch.
     let diamond = wave64::all_equal_diamond_opts();
     cases.push(case(
         "the all-equal diamond",

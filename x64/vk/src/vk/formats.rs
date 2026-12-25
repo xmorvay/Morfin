@@ -53,7 +53,7 @@ pub const D16_S8_REQUIRED_FEATURES: VkFlags =
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FormatSupport {
     pub d16_unorm_s8_uint: bool,
-    /// The card renders to the shared-exponent format; GFX10.1 only samples it.
+    /// the card renders to the shared-exponent format; GFX10.1 only samples it.
     pub e5b9g9r9_color: bool,
 }
 

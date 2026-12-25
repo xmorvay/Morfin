@@ -16,7 +16,7 @@ const SSRC: [u32; 2] = [12, 14];
 const SDST: u32 = 10;
 
 const IMM16: &[u16] = &[0x0000, 0x0001, 0x0020, 0x7FFF, 0x8000, 0xFF80, 0xFFFF];
-/// The MODE fields `s_getreg_b32` and `s_setreg_b32` are run with: all of it, and the halves'
+/// the MODE fields `s_getreg_b32` and `s_setreg_b32` are run with: all of it, and the halves'
 /// rounding (offset 2, size 2).
 const MODE_FIELDS: &[u16] = &[1 | 31 << 11, 1 | 2 << 6 | 1 << 11];
 

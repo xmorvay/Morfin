@@ -37,7 +37,7 @@ pub const MISSING_ON_GFX103: &[&str] = &[
     "v_mul_lo_i32",
 ];
 
-/// Whether the card behind a fixture's `info` lacks the case's opcode: what it wrote for one is
+/// whether the card behind a fixture's `info` lacks the case's opcode: what it wrote for one is
 /// no answer, so a run leaves such a case out and a check of a fixture that has one does too.
 pub fn lacks(info: &str, case: &Case) -> bool {
     info.lines()
@@ -146,8 +146,8 @@ pub fn parse_cases(text: &str) -> Result<Vec<Case>, String> {
         .collect()
 }
 
-/// Every `--only` name that selects none of `names`, the opcode names of the cases that would run.
-/// A filter that selects nothing leaves nothing to compare, and nothing compared reads as agreement.
+/// every `--only` name that selects none of `names`, the opcode names of the cases that would run.
+/// a filter that selects nothing leaves nothing to compare, and nothing compared reads as agreement.
 pub fn only_selects(only: &[String], names: &[&str]) -> Result<(), String> {
     let none: Vec<&str> = only
         .iter()
@@ -1586,7 +1586,7 @@ fn both_nan(card: u32, ours: u32) -> bool {
                 || (nan16((card >> 16) as u16) && nan16((ours >> 16) as u16))))
 }
 
-/// A group our interpreter refuses is left out of the comparison, its registers being where the
+/// a group our interpreter refuses is left out of the comparison, its registers being where the
 /// interpreter stopped; the record's other groups are compared all the same.
 pub struct Judged {
     pub refused: Option<(usize, String)>,
@@ -1726,7 +1726,7 @@ impl Form {
         self.verdicts[Verdict::Differs as usize] > 0
     }
 
-    /// An index into `CLASSES`. A register that differs outranks a refusal: what was compared
+    /// an index into `CLASSES`. a register that differs outranks a refusal: what was compared
     /// and differs is a finding whatever else the interpreter refused.
     pub fn class(&self) -> usize {
         if self.differs() {

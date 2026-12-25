@@ -138,7 +138,7 @@ impl HdrTransfer {
         )
     }
 
-    /// Linear BT.2020 light (as `decode_pq` and `sdr_to_linear` give it) as the linear BT.709 an SDR plane holds:
+    /// linear BT.2020 light (as `decode_pq` and `sdr_to_linear` give it) as the linear BT.709 an SDR plane holds:
     /// SDR white at `ui_white`, brighter clipped.
     pub(super) fn linear_to_sdr(&self, s: &mut Spirv, rgb: u32) -> u32 {
         let converted = self

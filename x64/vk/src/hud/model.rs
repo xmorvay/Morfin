@@ -1,23 +1,23 @@
-//! The HUD's arithmetic: the frames of the last seconds, the figures read from them and the
-//! graph's columns. No Vulkan.
+//! the HUD's arithmetic: the frames of the last seconds, the figures read from them and the
+//! graph's columns. no Vulkan.
 
 use std::collections::VecDeque;
 
 #[cfg(windows)]
 use super::frame_lows::lows_from_sorted_intervals;
 
-/// The graph's span and the percentiles' window.
+/// the graph's span and the percentiles' window.
 pub(crate) const WINDOW_NS: u64 = 6_000_000_000;
-/// The 0.1% low needs this many frames, more than the window holds below 167 fps, so frames older
+/// the 0.1% low needs this many frames, more than the window holds below 167 fps, so frames older
 /// than the window are kept until this many newer ones have come.
 const LOW_01_FRAMES: usize = 1_000;
 const MAX_DISPLAY_FRAME_NS: u64 = 4_000_000_000;
-/// The graph's full height is the first of these that holds the 95th percentile with room to spare.
+/// the graph's full height is the first of these that holds the 95th percentile with room to spare.
 const CEILINGS: [f32; 10] = [8.33, 16.67, 33.33, 50.0, 66.67, 100.0, 200.0, 500.0, 1000.0, 4000.0];
 
 #[derive(Default)]
 pub(crate) struct Frames {
-    /// When each frame ended, how long it took and, with frame generation, how many frames were
+    /// when each frame ended, how long it took and, with frame generation, how many frames were
     /// shown in that time (generated ones included), oldest first: the window's frames and, while
     /// there are fewer than `LOW_01_FRAMES` of them, older ones up to that count; and with our frame
     /// generation, how many were made (real and generated).
@@ -30,19 +30,19 @@ pub(crate) struct Frames {
 
 #[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct Times {
-    /// Over the last half second.
+    /// over the last half second.
     pub fps: f32,
     pub frame_ms: f32,
-    /// The frames shown a second over the same half second, generated ones included; `None`
+    /// the frames shown a second over the same half second, generated ones included; `None`
     /// without frame generation.
     pub shown_fps: Option<f32>,
-    /// The frames made a second over the same half second, real and generated; `None` without our
-    /// frame generation. Over `shown_fps`, the screen dropped the rest.
+    /// the frames made a second over the same half second, real and generated; `None` without our
+    /// frame generation. over `shown_fps`, the screen dropped the rest.
     pub made_fps: Option<f32>,
-    /// The rate over the window's slowest 1% of frames: their count over their summed time, so
+    /// the rate over the window's slowest 1% of frames: their count over their summed time, so
     /// every stall in that tail counts in full and not only the one at its edge.
     pub low_fps: f32,
-    /// The same over the slowest 0.1% of the window's frames, or of the last `LOW_01_FRAMES` when
+    /// the same over the slowest 0.1% of the window's frames, or of the last `LOW_01_FRAMES` when
     /// the window holds fewer; 0 until that many frames have come.
     pub low_01_fps: f32,
     pub p50_ms: f32,
@@ -53,7 +53,7 @@ pub(crate) struct Times {
 }
 
 impl Frames {
-    /// A frame was presented at `now_ns`, on any monotonic clock. `shown` is the running count of
+    /// a frame was presented at `now_ns`, on any monotonic clock. `shown` is the running count of
     /// frames frame generation has shown, `None` without it; `made` the running count it made.
     pub(crate) fn frame(&mut self, now_ns: u64, shown: Option<u64>, made: Option<u64>) {
         if let Some(last) = self.last_ns.filter(|&last| now_ns > last) {
@@ -68,7 +68,7 @@ impl Frames {
         }
     }
 
-    /// The frames that ended within the window.
+    /// the frames that ended within the window.
     fn window(&self) -> impl DoubleEndedIterator<Item = &(u64, u64, Option<u64>, Option<u64>)> {
         let start = self.last_ns.map_or(0, |last| {
             self.frames.partition_point(|&(end, ..)| last - end >= WINDOW_NS)
@@ -117,7 +117,7 @@ impl Frames {
             low_fps.unwrap_or_default() as f32,
             low_01_fps.unwrap_or_default() as f32,
         );
-        // The ceiling rises as soon as the frames need it and falls only once they are well clear of
+        // the ceiling rises as soon as the frames need it and falls only once they are well clear of
         // the lower one, so a rate on the edge of two scales does not make the graph jump.
         let (rise, fall) = (ceiling_for(t.p95_ms * 1.15), ceiling_for(t.p95_ms * 1.4));
         self.ceiling_ms = if self.ceiling_ms <= 0.0 || rise > self.ceiling_ms {
@@ -130,7 +130,7 @@ impl Frames {
     }
 
     /// `n` columns over the window, newest last: each is the longest frame (ns) that overlaps its
-    /// slice of time, so a stall is as wide as it lasted. Slices are fixed in time, so the graph
+    /// slice of time, so a stall is as wide as it lasted. slices are fixed in time, so the graph
     /// scrolls by whole columns.
     pub(crate) fn columns(&self, n: usize) -> Vec<u64> {
         let mut columns = vec![0u64; n];
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn the_lows_average_their_whole_tail() {
-        // 1000 frames in 4.64 s: 985 of 4 ms, 10 of 20 ms, 5 stalls of 100 ms. The 99th percentile
+        // 1000 frames in 4.64 s: 985 of 4 ms, 10 of 20 ms, 5 stalls of 100 ms. the 99th percentile
         // alone reads 20 ms (50 fps); the slowest 1% hold all five stalls, the slowest 0.1% one.
         let mut durations = vec![4u64; 985];
         durations.extend([20; 10]);
@@ -214,7 +214,7 @@ mod tests {
         let t = f.times();
         assert_eq!((t.fps.round(), t.shown_fps.map(f32::round)), (50.0, Some(100.0)));
         assert_eq!(t.made_fps.map(f32::round), Some(200.0));
-        // Frame generation stops: the next frames carry no count, and the half second holds none.
+        // frame generation stops: the next frames carry no count, and the half second holds none.
         for _ in 0..30 {
             f.frame(now, None, None);
             now += 20 * MS;
@@ -225,8 +225,8 @@ mod tests {
 
     #[test]
     fn the_point_one_percent_low_reads_below_167_fps() {
-        // At 60 fps the window holds 353 frames, too few for a 0.1% low on their own: it reads the
-        // last 1000 frames. The stall is older than the window but within them.
+        // at 60 fps the window holds 353 frames, too few for a 0.1% low on their own: it reads the
+        // last 1000 frames. the stall is older than the window but within them.
         let mut durations = vec![17u64; 1200];
         durations[300] = 50;
         let t = at(&durations).times();

@@ -87,7 +87,7 @@ fn a_half_nan_widens_with_its_sign_and_payload() {
         0x3c00, 0x8000, 0x0001, 0x7c00, 0xfc00, 0x7bff,
     ];
     let inputs: Vec<[u32; 2]> = halves.iter().map(|&h| [h, 0]).collect();
-    // `omod` leaves NaNs unchanged. The evaluator has no 16-bit `FAbs`, so no abs here.
+    // `omod` leaves NaNs unchanged. the evaluator has no 16-bit `FAbs`, so no abs here.
     let mods = [
         Mods::default(),
         Mods { neg: 1, ..Mods::default() },
@@ -144,7 +144,7 @@ fn a_half_converts_to_a_16_bit_integer_with_nan_zero_and_saturation() {
     let inputs: Vec<[u32; 2]> = halves.iter().map(|&h| [h, 0]).collect();
     for name in ["v_cvt_i16_f16", "v_cvt_u16_f16"] {
         let mut wrong = differences(name, 1, &inputs, &[FLOAT_MODE], &[Mods::default()]);
-        // The evaluator leaves a negated NaN undefined, so neg gets the numbers alone.
+        // the evaluator leaves a negated NaN undefined, so neg gets the numbers alone.
         wrong.extend(differences(name, 1, &inputs[4..], &[FLOAT_MODE], &[Mods { neg: 1, ..Mods::default() }]));
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }

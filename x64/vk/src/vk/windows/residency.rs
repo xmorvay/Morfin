@@ -1,10 +1,10 @@
-//! Exercise PengVIn's sparse page allocator and address rebasing on the selected adapter.
+//! exercise PengVIn's sparse page allocator and address rebasing on the selected adapter.
 use super::{VkContext, VkError, arena, context::Result, ffi::*};
 use std::ptr::null;
 
 impl VkContext {
-    /// Bind just two pages near the end of the guest's virtual address range.
-    /// The test uses 64-bit offsets and verifies both pages byte for byte.
+    /// bind just two pages near the end of the guest's virtual address range.
+    /// the test uses 64-bit offsets and verifies both pages byte for byte.
     pub fn verify_residency(&self) -> Result<(u64, u64)> {
         let arena = self.arena()?;
         let page = arena.page();
@@ -29,12 +29,12 @@ impl VkContext {
             arena
                 .flush_with_commit(&[(at, len)], &Default::default(), &[], &stopped, |_, _| {})
                 .map_err(|e| VkError::Vulkan("sparse bind", e))?;
-            // The graphics and bind queue are the same and have no other users in this check.
+            // the graphics and bind queue are the same and have no other users in this check.
             VkError::check("wait for sparse binding", unsafe {
                 (self.dev.queue_wait_idle)(self.queue)
             })?;
             let pattern = |i: usize| (i.wrapping_mul(31) ^ (i >> 8) ^ (i >> 16)) as u8;
-            // SAFETY: only host writes while the queue is idle. Readback uses the other half.
+            // SAFETY: only host writes while the queue is idle. readback uses the other half.
             unsafe {
                 let src = std::slice::from_raw_parts_mut(staging.mapped, len as usize);
                 for (i, b) in src.iter_mut().enumerate() {
@@ -42,7 +42,7 @@ impl VkContext {
                 }
             }
             self.submit_one_shot(self.queue, |cmd| {
-                // SAFETY: both target pages are bound. The return copy follows a transfer barrier.
+                // SAFETY: both target pages are bound. the return copy follows a transfer barrier.
                 unsafe {
                     let barrier = |stage, access| {
                         let b = VkMemoryBarrier2 {
@@ -104,7 +104,7 @@ impl VkContext {
 }
 
 impl VkContext {
-    /// Stream two complete sets of mipmapped textures through the same pool and then
+    /// stream two complete sets of mipmapped textures through the same pool and then
     /// ask the allocator to return its empty blocks to the driver under pressure.
     pub fn verify_texture_reuse(&self) -> Result<(u64, u64, u64)> {
         use super::texture_heap::DeviceTextureHeap;
@@ -164,8 +164,8 @@ impl VkContext {
     }
 }
 
-// Vulkan's opaque image tail is a single allocation for the smallest levels.
-// Use the adapter's tail layout, not the guest's texture offsets.
+// vulkan's opaque image tail is a single allocation for the smallest levels.
+// use the adapter's tail layout, not the guest's texture offsets.
 #[repr(C)]
 struct OpaqueBinds {
     image: VkImage,
@@ -173,8 +173,8 @@ struct OpaqueBinds {
     binds: *const VkSparseMemoryBind,
 }
 
-// Vulkan's VkSparseImageMemoryBind and VkSparseImageMemoryBindInfo.
-// The more detailed levels are tiled, not opaque byte ranges.
+// vulkan's VkSparseImageMemoryBind and VkSparseImageMemoryBindInfo.
+// the more detailed levels are tiled, not opaque byte ranges.
 #[repr(C)]
 struct Tile {
     subresource: VkImageSubresource,
@@ -192,9 +192,9 @@ struct TileBinds {
 }
 
 impl VkContext {
-    /// Exercise the permanent low-detail levels, then stream one level in and
-    /// out. Copy and read back every resident level at each step.
-    /// Called before the presenter starts, with exclusive use of the queue.
+    /// exercise the permanent low-detail levels, then stream one level in and
+    /// out. copy and read back every resident level at each step.
+    /// called before the presenter starts, with exclusive use of the queue.
     pub fn verify_sparse_texture(&self) -> Result<Option<(u32, u64, u64, u64)>> {
         if !self.sparse_images {
             return Ok(None);
@@ -249,7 +249,7 @@ impl VkContext {
                 }
                 let mut reqs = vec![VkSparseImageMemoryRequirements::default(); count as usize];
                 query(self.device, image, &mut count, reqs.as_mut_ptr());
-                // Skip drivers that also require separate metadata binds.
+                // skip drivers that also require separate metadata binds.
                 if count != 1 {
                     return Ok(None);
                 }

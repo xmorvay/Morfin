@@ -1,4 +1,4 @@
-//! The outputs are derived from the game: keep them outside the repository.
+//! the outputs are derived from the game: keep them outside the repository.
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
@@ -268,7 +268,7 @@ fn main() {
             };
             shape += label;
             shape.push(' ');
-            // The program's length is the code dwords at +0x08 of its stage metadata; the code
+            // the program's length is the code dwords at +0x08 of its stage metadata; the code
             // piece may be longer (the dump saves up to 0x100 bytes past it).
             let len = piece(d, meta_word)
                 .filter(|m| m.len() >= 12)

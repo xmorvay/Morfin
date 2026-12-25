@@ -1305,7 +1305,7 @@ pub struct VkUnifiedMemoryFactsPENGVIN {
     pub gfxVersion: u32,
     pub identityStart: u64,
     pub identityEnd: u64,
-    /// The scalar-load shadow's bit (`1 << 46` on RDNA2 and RDNA3), 0 when there is none.
+    /// the scalar-load shadow's bit (`1 << 46` on RDNA2 and RDNA3), 0 when there is none.
     pub smemShadowBit: u64,
     pub drmFd: i32,
     pub rectList: u32,
@@ -1321,7 +1321,7 @@ const _: () = assert!(size_of::<VkUnifiedMemoryFactsPENGVIN>() == 64);
 
 pub const VK_UNIFIED_MEMORY_ABI_VERSION_PENGVIN: u32 = 3;
 
-/// The title's `PA_SC_AA_MASK` for the draws that follow: bits `16 * pixel ..` are the samples kept for the pixel at
+/// the title's `PA_SC_AA_MASK` for the draws that follow: bits `16 * pixel ..` are the samples kept for the pixel at
 /// `(x & 1) + 2 * (y & 1)` of each 2x2 quad (patches/mesa.patch, `radv_um.h`).
 pub type PFN_vkCmdSetQuadMaskPENGVIN = unsafe extern "system" fn(VkCommandBuffer, u64);
 
@@ -1364,7 +1364,7 @@ pub struct VkUnifiedMemoryBindPENGVIN {
 pub const VK_UNIFIED_MEMORY_BIND_NO_SHADOW_BIT_PENGVIN: u32 = 0x1;
 pub const VK_UNIFIED_MEMORY_BIND_DEVICE_MEMORY_BIT_PENGVIN: u32 = 0x2;
 pub const VK_UNIFIED_MEMORY_EFFECT_NOW_PENGVIN: u32 = 0;
-/// The page tables change in the next submit (`AMDGPU_VM_DELAY_UPDATE`).
+/// the page tables change in the next submit (`AMDGPU_VM_DELAY_UPDATE`).
 pub const VK_UNIFIED_MEMORY_EFFECT_NEXT_SUBMIT_PENGVIN: u32 = 1;
 
 pub type PFN_vkBindUnifiedMemoryPENGVIN = unsafe extern "system" fn(
@@ -3249,7 +3249,7 @@ impl VulkanLibrary {
     #[cfg(windows)]
     pub fn load() -> Result<Self, String> {
         use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
-        // The global loader is shared by every context for the lifetime of the process.
+        // the global loader is shared by every context for the lifetime of the process.
         static LIB: std::sync::OnceLock<Result<VulkanLibrary, String>> = std::sync::OnceLock::new();
         let lib = LIB.get_or_init(|| {
             let name = windows_sys::core::w!("vulkan-1.dll");

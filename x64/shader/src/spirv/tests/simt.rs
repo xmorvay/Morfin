@@ -1,12 +1,12 @@
-//! Subgroups are 32 invocations wide, as under `Wave64::Paired`, and run in lockstep: each step runs the instruction with the lowest
+//! subgroups are 32 invocations wide, as under `Wave64::Paired`, and run in lockstep: each step runs the instruction with the lowest
 //! position among the running invocations, for every invocation at that position, so invocations
 //! that took different arms of a selection or left a loop at different times meet again at the
-//! merge block (the module's blocks come in structured order). Group operations combine the
-//! invocations of that step. A workgroup barrier holds a subgroup until every invocation of the
+//! merge block (the module's blocks come in structured order). group operations combine the
+//! invocations of that step. a workgroup barrier holds a subgroup until every invocation of the
 //! workgroup reached one.
 //!
-//! Uniform and push-constant blocks read 0; outputs drop their stores. Physical storage is a word
-//! map keyed by 4-aligned address; only aligned 32-bit words are read and written. Anything else
+//! uniform and push-constant blocks read 0; outputs drop their stores. physical storage is a word
+//! map keyed by 4-aligned address; only aligned 32-bit words are read and written. anything else
 //! (an opcode this does not know, a shuffle from an inactive invocation, a non-uniform barrier)
 //! is a test failure.
 
@@ -68,7 +68,7 @@ struct Lane {
     calls: Vec<(usize, u32, u32, u32)>,
 }
 
-/// Runs the module's workgroup over `mem`; returns how many `OpStore`s reached each word of it.
+/// runs the module's workgroup over `mem`; returns how many `OpStore`s reached each word of it.
 pub(in crate::spirv) fn run_workgroup(
     words: &[u32],
     invocations: usize,
@@ -109,7 +109,7 @@ fn width(types: &Ids<Ty>, ty: u32) -> u32 {
     }
 }
 
-/// The single nearest zero of those around `x + rest`, `rest` being less than half a step of `x`.
+/// the single nearest zero of those around `x + rest`, `rest` being less than half a step of `x`.
 fn toward_zero(x: f64, rest: f64) -> f32 {
     let near = x as f32;
     if near.is_infinite() && x.is_finite() {
@@ -431,7 +431,7 @@ pub(super) fn execute(
                                 }
                                 OP_GROUP_NON_UNIFORM_BALLOT_FIND_LSB
                                 | OP_GROUP_NON_UNIFORM_BALLOT_FIND_MSB => {
-                                    // Only the bits of the subgroup's invocations count; with none
+                                    // only the bits of the subgroup's invocations count; with none
                                     // of them set the result is undefined, here all ones.
                                     let words = &lanes[l].vals[&a[3]];
                                     let bits = (words[0] | words[1] << 32) & mask(SUBGROUP as u32);

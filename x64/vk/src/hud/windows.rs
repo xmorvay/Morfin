@@ -1,5 +1,5 @@
-//! Windows presentation adapter for PengVIn's HUD. No GPU API or polling here.
-//! The D3D12 host supplies a snapshot on its overlay worker, off the present path.
+//! Windows presentation adapter for PengVIn's HUD. no GPU API or polling here.
+//! the D3D12 host supplies a snapshot on its overlay worker, off the present path.
 #![allow(dead_code)]
 #[path = "monitor.rs"]
 mod monitor;
@@ -32,9 +32,9 @@ pub struct Sample<'a> {
     pub frames_ms: &'a [f32],
     pub fps: Option<f32>,
     pub ms: Option<f32>,
-    /// Long-window lows, if the host holds enough samples for both tails.
+    /// long-window lows, if the host holds enough samples for both tails.
     pub lows_ms: Option<(f32, f32)>,
-    /// An actual presentation rate, backend and ratio, only while generating.
+    /// an actual presentation rate, backend and ratio, only while generating.
     pub generated: Option<(f32, &'a str, f32)>,
     pub render: Option<([u32; 2], [u32; 2])>,
     pub upscaler: &'a str,
@@ -131,8 +131,8 @@ impl Sample<'_> {
         hud
     }
 
-    // The Windows compositor uses 720-row logical units and a 0.64
-    // multiplier. Keep the exact inverse; rounding it to 1.04 blurred
+    // the Windows compositor uses 720-row logical units and a 0.64
+    // multiplier. keep the exact inverse; rounding it to 1.04 blurred
     // every glyph by squeezing a 372 px atlas into 371 px at 1080p.
     const BASE: f32 = 0.64 * (1080.0 / 720.0);
 

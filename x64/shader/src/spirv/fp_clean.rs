@@ -95,11 +95,11 @@ impl SBits {
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 struct FwdState {
-    /// Clean (not an f32 denormal) on ALL lanes (active and inactive).
+    /// clean (not an f32 denormal) on ALL lanes (active and inactive).
     all_v: VBits,
-    /// Clean (not an f32 denormal) on all currently-active lanes (`all_v ⊆ act_v`).
+    /// clean (not an f32 denormal) on all currently-active lanes (`all_v ⊆ act_v`).
     act_v: VBits,
-    /// Clean SGPRs.
+    /// clean SGPRs.
     s: SBits,
 }
 
@@ -114,9 +114,9 @@ impl FwdState {
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 struct BwdState {
-    /// All reachable uses are indifferent to replacing `±FLT_MIN` with `±0.0` (same sign).
+    /// all reachable uses are indifferent to replacing `±FLT_MIN` with `±0.0` (same sign).
     no_flt_min: VBits,
-    /// All reachable uses are indifferent to replacing `-0.0` with `+0.0`.
+    /// all reachable uses are indifferent to replacing `-0.0` with `+0.0`.
     no_zero_sign: VBits,
 }
 
@@ -139,12 +139,12 @@ impl BwdState {
 
 #[derive(Clone, Copy, Default, Debug)]
 pub(crate) struct InstFpFlags {
-    /// Bit `i` (0..3): `src[i]` is provably not an f32 denormal on active lanes.
-    /// Bit 3: implicit accumulator `dst` (`v_fmac_f32` / `v_mac_f32` / `v_dot2c_f32_f16`) is clean.
+    /// bit `i` (0..3): `src[i]` is provably not an f32 denormal on active lanes.
+    /// bit 3: implicit accumulator `dst` (`v_fmac_f32` / `v_mac_f32` / `v_dot2c_f32_f16`) is clean.
     pub clean_src: u8,
-    /// All reachable uses of this instruction's VGPR `dst` are indifferent to `±FLT_MIN` vs `±0.0` (same sign).
+    /// all reachable uses of this instruction's VGPR `dst` are indifferent to `±FLT_MIN` vs `±0.0` (same sign).
     pub dst_no_flt_min: bool,
-    /// All reachable uses of this instruction's VGPR `dst` are indifferent to `-0.0` vs `+0.0`.
+    /// all reachable uses of this instruction's VGPR `dst` are indifferent to `-0.0` vs `+0.0`.
     pub dst_no_zero_sign: bool,
 }
 
@@ -179,13 +179,13 @@ impl FpClean {
     }
 }
 
-/// True when `bits` as f32 is NOT a denormal (zero, normal, infinity, or NaN).
+/// true when `bits` as f32 is NOT a denormal (zero, normal, infinity, or NaN).
 #[inline]
 pub(crate) fn is_non_subnorm_f32_bits(bits: u32) -> bool {
     (bits & 0x7f80_0000) != 0 || (bits & 0x007f_ffff) == 0
 }
 
-/// True when `bits` as a constant f32 factor makes `a * bits` an exact multiple of `2^-149`
+/// true when `bits` as a constant f32 factor makes `a * bits` an exact multiple of `2^-149`
 /// (or zero / Inf / NaN), so `fma(a, bits, c)` can never round `< FLT_MIN` to `FLT_MIN`.
 #[inline]
 pub(crate) fn is_exact_grid_f32_factor(bits: u32) -> bool {
@@ -341,7 +341,7 @@ fn step_fwd(
     wave64: bool,
     has_centroid_selects: bool,
 ) -> u8 {
-    // 1. Compute source cleanliness BEFORE updating destinations.
+    // 1. compute source cleanliness BEFORE updating destinations.
     let mut clean_src = 0u8;
     if let Fields::Valu(v) = fields {
         let no_dpp = v.dpp.is_none();
@@ -370,11 +370,11 @@ fn step_fwd(
         || name.contains("saveexec")
         || name.contains("wrexec");
     if modifies_exec && !is_exec_narrowing_only(name, fields) {
-        // Inactive lanes may become active: only all-lane guarantees survive.
+        // inactive lanes may become active: only all-lane guarantees survive.
         state.act_v = state.all_v;
     }
 
-    // Preserve SGPR cleanliness across simple scalar copies / sign tweaks / readfirstlane.
+    // preserve SGPR cleanliness across simple scalar copies / sign tweaks / readfirstlane.
     let mut handled_sgpr_dst: Option<u8> = None;
     match fields {
         Fields::Sop {
@@ -424,7 +424,7 @@ fn step_fwd(
                 && code < 126
                 && !v.src.is_empty()
             {
-                // When EXEC == 0, `v_readfirstlane_b32` reads lane 0, so a vector source must be
+                // when EXEC == 0, `v_readfirstlane_b32` reads lane 0, so a vector source must be
                 // clean across all lanes (`all_v`), not merely active lanes (`act_v`).
                 let src_clean = match v.src[0] {
                     Operand::Vector { reg, .. } => state.all_v.get(reg),
@@ -612,7 +612,7 @@ fn is_finite_gt_flt_min_mag(bits: u32) -> bool {
     mag > 0x0080_0000 && (bits & 0x7f80_0000) != 0x7f80_0000
 }
 
-/// Backward transfer over one instruction: returns `(dst_no_flt_min, dst_no_zero_sign)` for
+/// backward transfer over one instruction: returns `(dst_no_flt_min, dst_no_zero_sign)` for
 /// this instruction's destination VGPR, and updates `state` from post-inst to pre-inst.
 fn step_bwd(
     state: &mut BwdState,
@@ -633,7 +633,7 @@ fn step_bwd(
     let mut dst_nfm = false;
     let mut dst_nzs = false;
 
-    // 1. Record dst flags and apply kills (only when exec_all and full overwrite without RMW).
+    // 1. record dst flags and apply kills (only when exec_all and full overwrite without RMW).
     match fields {
         Fields::Valu(v) => {
             if let Some(Operand::Vector { reg, dwords: 1 }) = v.dst
@@ -708,7 +708,7 @@ fn step_bwd(
                 }
             }
 
-            // 2. Process reads of VALU sources (and implicit dst accumulator if RMW).
+            // 2. process reads of VALU sources (and implicit dst accumulator if RMW).
             let plain_mods = v.dpp.is_none() && v.sdwa.is_none();
             let eff_d_nzs = dst_nzs || v.clamp;
             // `omod = 3` (halving) canonicalizes `-0.0` to `+0.0`, whereas `-FLT_MIN * 0.5` flushes
@@ -763,7 +763,7 @@ fn step_bwd(
                         let other = 1 - idx;
                         let ob = const_operand_f32_bits(v, other);
                         let is_zero = ob.is_some_and(|k| (k & 0x7fff_ffff) == 0);
-                        // Legacy zero rule maps `(-0 * finite) -> +0`, whereas `(-FLT_MIN * finite)`
+                        // legacy zero rule maps `(-0 * finite) -> +0`, whereas `(-FLT_MIN * finite)`
                         // settles to `-0`, so non-zero factors require output zero-sign indifference.
                         let nfm = is_zero
                             || (eff_d_nzs
@@ -1144,7 +1144,7 @@ pub(crate) fn analyze(
         force_empty_entry.fill(true);
     }
 
-    // Precompute per-instruction exec_all flag using `exec_in`.
+    // precompute per-instruction exec_all flag using `exec_in`.
     let mut block_exec_all: Vec<Vec<bool>> = Vec::with_capacity(n);
     for b in 0..n {
         let mut st = exec_in.get(b).cloned();
@@ -1267,7 +1267,7 @@ pub(crate) fn analyze(
                 bq.push(b);
                 in_bq[b] = true;
             } else if !can_reach_end[b] {
-                // Exitless loop / closed component: seed conservative NONE so any store or
+                // exitless loop / closed component: seed conservative NONE so any store or
                 // observation inside the loop propagates back to predecessors.
                 bwd_out[b] = Some(BwdState::NONE);
                 bq.push(b);
@@ -1315,7 +1315,7 @@ pub(crate) fn analyze(
         }
 
         for b in 0..n {
-            // Recompute exact intersection over all successors (if any successor was unvisited/infinite loop, conservative NONE).
+            // recompute exact intersection over all successors (if any successor was unvisited/infinite loop, conservative NONE).
             let mut st = if succs[b].is_empty() {
                 match cfg.blocks[b].term {
                     Terminator::End => BwdState::ALL,

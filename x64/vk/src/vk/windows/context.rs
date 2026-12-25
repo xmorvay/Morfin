@@ -1,5 +1,5 @@
-//! Windows host for PengVIn's Vulkan translator. Every queue used here is synchronous.
-//! The guest address space and its streaming queues are separate from this bootstrap.
+//! Windows host for PengVIn's Vulkan translator. every queue used here is synchronous.
+//! the guest address space and its streaming queues are separate from this bootstrap.
 use super::policy::ArenaFacts;
 use super::win_surface::Window;
 use super::{
@@ -39,7 +39,7 @@ pub(super) fn wait_gpu(
 
 pub(super) type Result<T> = std::result::Result<T, VkError>;
 // Windows draw translation and presentation can share the same queue from
-// different threads. Serialize only submission/idle, not command recording.
+// different threads. serialize only submission/idle, not command recording.
 pub(super) static SUBMIT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(super) fn unsupported(what: &str) -> VkError {
@@ -187,7 +187,7 @@ impl VkContext {
         Self::create(Some(Window::new(visible)?), None)
     }
 
-    /// No window or swapchain is needed for the offline graphics pipeline check.
+    /// no window or swapchain is needed for the offline graphics pipeline check.
     pub fn headless() -> Result<Self> {
         Self::create(None,None)
     }
@@ -276,7 +276,7 @@ impl VkContext {
     fn select(inst: &Instance, physical: VkPhysicalDevice) -> Result<Adapter> {
         let api = &inst.fns;
         // SAFETY: all output records below are Vulkan POD initialized with the declared
-        // structure type. Their pNext chain lives until the last query/create call.
+        // structure type. their pNext chain lives until the last query/create call.
         unsafe {
             let mut props: VkPhysicalDeviceProperties = std::mem::zeroed();
             (api.get_physical_device_properties)(physical, &mut props);
@@ -621,8 +621,8 @@ impl VkContext {
         self.shared_buffer_preferring(size, usage, memory_props, bda, 0)
     }
 
-    // A coherent mapping can be write-combined. CPU reads of a feedback
-    // bitset or a whole attachment then serialize on the device. Prefer a
+    // a coherent mapping can be write-combined. CPU reads of a feedback
+    // bitset or a whole attachment then serialize on the device. prefer a
     // cached mapping for those buffers, preserving the required flags.
     pub(super) fn shared_buffer_preferring(
         &self,
@@ -794,7 +794,7 @@ impl VkContext {
         }
 
         if result.is_ok() {
-            // Only the queue submission needs external serialization. Wait
+            // only the queue submission needs external serialization. wait
             // on this command buffer's own fence without blocking the thread
             // submitting the next composition pass or draining unrelated work.
             unsafe {
@@ -832,7 +832,7 @@ impl VkContext {
                             (self.dev.wait_for_fences)(self.device, 1, &done, 1, u64::MAX),
                         );
                         if result.is_err() {
-                            // Keep resources alive through a failed host wait.
+                            // keep resources alive through a failed host wait.
                             let _queue = SUBMIT.lock().unwrap_or_else(|e| e.into_inner());
                             (self.dev.queue_wait_idle)(queue);
                         }

@@ -134,7 +134,7 @@ RaytracingAccelerationStructure scene0 : register(t248, space1);
 RaytracingAccelerationStructure scene1 : register(t249, space1);
 // The host top level of structure view 2 (table at root parameter 1, +0xE0: site 7).
 RaytracingAccelerationStructure scene2 : register(t250, space1);
-// The layer's copies of its bottom levels' triangle positions (crates/larp-gpu/src/rt.rs, Range):
+// The layer's copies of its bottom levels' triangle positions (crates/morfin-host-gpu/src/rt.rs, Range):
 // a copy is dword 0 the geometries G, dwords 1..G each geometry's first triangle, dword G + 1 the
 // triangles, then from byte 4 (G + 2) 36 bytes a triangle: its vertices' float3 in index order,
 // in the bottom level's space. Read only.
@@ -166,7 +166,7 @@ uint rt_triangle(uint copy, uint geometry, uint primitive)
 // Diagnostic builds add the active lanes where `lanes` holds to counter `i`, once a wave.
 void rt_count(uint i, bool lanes)
 {
-#ifdef LARP_RT_COUNTS
+#ifdef MORFIN_RT_COUNTS
     uint n = WaveActiveCountBits(lanes);
     if (WaveIsFirstLane() && n != 0u)
     {
@@ -189,7 +189,7 @@ float4 cbv_row(ByteAddressBuffer b, uint o, uint row)
     return asfloat(b.Load4(o + (row << 4u)));
 }
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (larp_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (morfin_host_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 // The same with the slot's shift read already (the table views' sh_ in comp_main).

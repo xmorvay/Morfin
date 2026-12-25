@@ -1,4 +1,4 @@
-//! Near-identical compute programs merged into one: the instructions they share once, each
+//! near-identical compute programs merged into one: the instructions they share once, each
 //! program's own instructions behind a branch on the program running ([`crate::Variants`]).
 
 use std::collections::HashMap;
@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use crate::Variants;
 use crate::gfx10::{self, Instruction};
 
-/// At most this many programs in one merge: one bit each in a [`Variants`] mask.
+/// at most this many programs in one merge: one bit each in a [`Variants`] mask.
 pub const MAX_PROGRAMS: usize = 32;
 
-/// One merged program.
+/// one merged program.
 #[derive(Debug, Clone)]
 pub struct Merged {
     pub code: Vec<u8>,
@@ -20,14 +20,14 @@ fn is_branch(inst: &Instruction) -> bool {
     inst.name().is_some_and(|n| n == "s_branch" || n.starts_with("s_cbranch_"))
 }
 
-/// Reads or sets the program counter, or holds an offset from it that is not a branch's: the
+/// reads or sets the program counter, or holds an offset from it that is not a branch's: the
 /// merged layout moves every instruction, so such a program (its constants placed after the code,
 /// its calls, its subvector loops) cannot merge.
 fn uses_pc(inst: &Instruction) -> bool {
     inst.name().is_some_and(|n| n.contains("pc_b64") || n == "s_call_b64" || n.starts_with("s_subvector_loop_"))
 }
 
-/// An instruction's words with a branch's offset cleared.
+/// an instruction's words with a branch's offset cleared.
 fn key(inst: &Instruction) -> gfx10::Words {
     let mut w = inst.words.clone();
     if is_branch(inst) {
@@ -48,7 +48,7 @@ enum Step {
     Second(usize),
 }
 
-/// The shortest edit script between `a` and `b` with at most `limit` edits (Myers), in memory
+/// the shortest edit script between `a` and `b` with at most `limit` edits (Myers), in memory
 /// linear in their lengths: split at the middle snake, small pieces aligned by [`align_small`].
 fn align<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<Vec<Step>> {
     let (d, _) = middle_snake(a, b, limit)?;
@@ -57,7 +57,7 @@ fn align<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<Vec<Step>> {
     Some(steps)
 }
 
-/// Below this many edits a piece is aligned keeping every row: at most this squared in memory.
+/// below this many edits a piece is aligned keeping every row: at most this squared in memory.
 const SMALL: usize = 64;
 
 fn split<K: PartialEq>(a: &[K], b: &[K], a0: usize, b0: usize, out: &mut Vec<Step>) {
@@ -76,7 +76,7 @@ fn split<K: PartialEq>(a: &[K], b: &[K], a0: usize, b0: usize, out: &mut Vec<Ste
     split(&a[u..], &b[v..], a0 + u, b0 + v, out);
 }
 
-/// The edit distance between `a` and `b` when it is at most `limit`, and a snake (x, y) to
+/// the edit distance between `a` and `b` when it is at most `limit`, and a snake (x, y) to
 /// (u, v) on a shortest path, splitting it into two halves of about half the edits each.
 fn middle_snake<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<(usize, (usize, usize, usize, usize))> {
     let (n, m) = (a.len() as isize, b.len() as isize);
@@ -124,7 +124,7 @@ fn middle_snake<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<(usize, 
     None
 }
 
-/// The shortest edit script between `a` and `b` with at most `limit` edits (Myers), keeping a
+/// the shortest edit script between `a` and `b` with at most `limit` edits (Myers), keeping a
 /// row per edit: memory grows with `limit` squared.
 fn align_small<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<Vec<Step>> {
     let (n, m) = (a.len() as isize, b.len() as isize);
@@ -187,7 +187,7 @@ fn align_small<K: PartialEq>(a: &[K], b: &[K], limit: usize) -> Option<Vec<Step>
     Some(steps)
 }
 
-/// The most instructions two programs of `len` instructions may differ in and still merge. Over
+/// the most instructions two programs of `len` instructions may differ in and still merge. over
 /// the title's compute programs (NVIDIA target), 8% groups 395 programs in 166 groups where 2%
 /// groups 339 in 146, every 2% group kept, and the merged program is at most 1.29 times the
 /// size of an average member.
@@ -195,7 +195,7 @@ pub fn edit_limit(len: usize) -> usize {
     len * 2 / 25 + 16
 }
 
-/// Patched code and its instruction counts for repeated comparisons with group leaders.
+/// patched code and its instruction counts for repeated comparisons with group leaders.
 pub struct Candidate {
     code: Vec<u8>,
     len: usize,
@@ -218,13 +218,13 @@ impl Candidate {
         if self.len.abs_diff(other.len) > limit {
             return false;
         }
-        // Each insertion or deletion changes one count by one. Collisions can only lower the bound.
+        // each insertion or deletion changes one count by one. collisions can only lower the bound.
         let distance: usize = self.counts.iter().zip(&other.counts).map(|(a, b)| a.abs_diff(*b) as usize).sum();
         distance <= limit && near_identical(&self.code, &other.code)
     }
 }
 
-/// Whether `a` and `b` differ in few enough instructions to merge.
+/// whether `a` and `b` differ in few enough instructions to merge.
 pub fn near_identical(a: &[u8], b: &[u8]) -> bool {
     let (Ok(x), Ok(y)) = (gfx10::decode(a), gfx10::decode(b)) else {
         return false;
@@ -250,13 +250,13 @@ pub fn near_identical(a: &[u8], b: &[u8]) -> bool {
 struct Slot {
     inst: Instruction,
     mask: u32,
-    /// Per program, the index of its instruction this slot is.
+    /// per program, the index of its instruction this slot is.
     from: Vec<Option<usize>>,
 }
 
-/// Merges `programs` (at most [`MAX_PROGRAMS`]): program `n` runs when push-constant word
-/// [`crate::spirv::VARIANT`] holds `n`. Refused when they are not near-identical or when the
-/// last instruction is some programs' only. A branch or end of some programs only is theirs
+/// merges `programs` (at most [`MAX_PROGRAMS`]): program `n` runs when push-constant word
+/// [`crate::spirv::VARIANT`] holds `n`. refused when they are not near-identical or when the
+/// last instruction is some programs' only. a branch or end of some programs only is theirs
 /// alone; a shared branch whose programs expect different places is split per place.
 pub fn merge(programs: &[&[u8]]) -> Result<Merged, String> {
     if programs.len() < 2 || programs.len() > MAX_PROGRAMS {
@@ -313,12 +313,12 @@ pub fn merge(programs: &[&[u8]]) -> Result<Merged, String> {
         slots = next;
     }
     let all = if n == 32 { u32::MAX } else { (1u32 << n) - 1 };
-    // Other programs go on after a branch or end of some programs only: one must follow it.
+    // other programs go on after a branch or end of some programs only: one must follow it.
     if let Some(s) = slots.last().filter(|s| s.mask != all) {
         return Err(format!("{} ends some programs only and nothing follows it", s.inst.text(false)));
     }
     let slots = anchor_after_ends(split_branches(slots, &lists, n), n, all)?;
-    // New offsets, and per program where each of its instructions (and its end) now is.
+    // new offsets, and per program where each of its instructions (and its end) now is.
     let mut offset = Vec::with_capacity(slots.len());
     let mut at = 0usize;
     for s in &slots {
@@ -345,7 +345,7 @@ pub fn merge(programs: &[&[u8]]) -> Result<Merged, String> {
             continue;
         }
         if s.mask == 0 {
-            // An anchor ([`anchor_after_ends`]) lands right after the instruction that follows it.
+            // an anchor ([`anchor_after_ends`]) lands right after the instruction that follows it.
             words[k][0] = (words[k][0] & 0xFFFF_0000) | words[k + 1].len() as u32;
             continue;
         }
@@ -383,12 +383,12 @@ pub fn merge(programs: &[&[u8]]) -> Result<Merged, String> {
     Ok(merged)
 }
 
-/// A shared branch lands once for every program that takes it, so each must find none of its
-/// own instructions between where the branch lands and where it expects to. Where programs
+/// a shared branch lands once for every program that takes it, so each must find none of its
+/// own instructions between where the branch lands and where it expects to. where programs
 /// expect places no one landing serves, the branch becomes one copy per set of programs that
 /// one landing serves, each copy theirs only: a program takes its copy and skips the others'.
 fn split_branches(slots: Vec<Slot>, lists: &[Vec<Instruction>], n: usize) -> Vec<Slot> {
-    // Per program, the slot each of its instructions is, and its end after the last slot.
+    // per program, the slot each of its instructions is, and its end after the last slot.
     let mut slot_of: Vec<HashMap<usize, usize>> = vec![HashMap::new(); n];
     for (k, s) in slots.iter().enumerate() {
         for (v, f) in s.from.iter().enumerate() {
@@ -401,7 +401,7 @@ fn split_branches(slots: Vec<Slot>, lists: &[Vec<Instruction>], n: usize) -> Vec
     for (v, &end) in ends.iter().enumerate() {
         slot_of[v].insert(end, slots.len());
     }
-    // A landing at slot `to` serves program `v` aiming at slot `t` when none of the slots in between is `v`'s.
+    // a landing at slot `to` serves program `v` aiming at slot `t` when none of the slots in between is `v`'s.
     let serves = |to: usize, t: usize, v: usize| t >= to && slots[to..t].iter().all(|s| s.mask & 1 << v == 0);
     let mut out = Vec::with_capacity(slots.len());
     let mut copies: Vec<Vec<usize>> = Vec::new();
@@ -415,7 +415,7 @@ fn split_branches(slots: Vec<Slot>, lists: &[Vec<Instruction>], n: usize) -> Vec
                 .filter_map(|(v, f)| f.and_then(|i| slot_of[v].get(&target(&lists[v][i])).map(|&t| (t, v))))
                 .collect();
             wants.sort_unstable();
-            // Nearest target first: a landing serves every later program it skips nothing of.
+            // nearest target first: a landing serves every later program it skips nothing of.
             let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
             for (t, v) in wants {
                 match groups.iter_mut().find(|(to, _)| serves(*to, t, v)) {
@@ -442,14 +442,14 @@ fn split_branches(slots: Vec<Slot>, lists: &[Vec<Instruction>], n: usize) -> Vec
     out
 }
 
-/// A jump or end of some programs only: the other programs go on after it.
+/// a jump or end of some programs only: the other programs go on after it.
 fn stops(inst: &Instruction) -> bool {
     inst.name().is_some_and(|n| n == "s_branch" || n.starts_with("s_endpgm") || n == "s_code_end")
 }
 
-/// The code after a jump or end is read (decoded, and so translated) only where a branch lands
-/// on it. After one of some programs only, the other programs go on: an `s_cbranch_scc1` of no
-/// program's lands there. No program runs it or reads it back, and the edge it adds is the one
+/// the code after a jump or end is read (decoded, and so translated) only where a branch lands
+/// on it. after one of some programs only, the other programs go on: an `s_cbranch_scc1` of no
+/// program's lands there. no program runs it or reads it back, and the edge it adds is the one
 /// the other programs already take past the jump.
 fn anchor_after_ends(slots: Vec<Slot>, n: usize, all: u32) -> Result<Vec<Slot>, String> {
     const S_CBRANCH_SCC1: u32 = 0xBF85_0000;
@@ -467,7 +467,7 @@ fn anchor_after_ends(slots: Vec<Slot>, n: usize, all: u32) -> Result<Vec<Slot>, 
     Ok(out)
 }
 
-/// Each program, read out of the merge by skipping the other programs' own instructions, is
+/// each program, read out of the merge by skipping the other programs' own instructions, is
 /// its own instructions in order, each branch landing on the instruction it did.
 fn check(merged: &Merged, lists: &[Vec<Instruction>], n: usize) -> Result<(), String> {
     let insts = gfx10::decode(&merged.code).map_err(|e| format!("{e}"))?;
@@ -645,7 +645,7 @@ mod tests {
             }
             let codes: Vec<Vec<u8>> = lists.iter().map(|l| program(l)).collect();
 
-            // Act
+            // act
             let merged = merge(&codes.iter().map(Vec::as_slice).collect::<Vec<_>>()).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
 
             // Assert: each program reads back as its own instructions, and the merge adds at most what was edited.
@@ -672,7 +672,7 @@ mod tests {
         }
     }
 
-    /// Whether `steps` walks all of `a` and `b` in order, pairing only equal elements, and how many edits it makes.
+    /// whether `steps` walks all of `a` and `b` in order, pairing only equal elements, and how many edits it makes.
     fn edits_of(steps: &[Step], a: &[u8], b: &[u8]) -> Option<usize> {
         let (mut i, mut j, mut edits) = (0, 0, 0);
         for &step in steps {
@@ -696,11 +696,11 @@ mod tests {
             let b: Vec<u8> = (0..rng.below(300)).map(|_| rng.below(symbols) as u8).collect();
             let all = a.len() + b.len();
 
-            // Act
+            // act
             let small = align_small(&a, &b, all).map(|s| edits_of(&s, &a, &b));
             let linear = align(&a, &b, all).map(|s| edits_of(&s, &a, &b));
 
-            // Assert
+            // assert
             let d = small.flatten().unwrap_or_else(|| panic!("seed {seed}: keeping every row gave no script"));
             assert_eq!(linear, Some(Some(d)), "seed {seed}: {} and {} long, {d} edits", a.len(), b.len());
             assert!(align(&a, &b, d.saturating_sub(1)).is_none() || d == 0, "seed {seed}: aligned under its distance");

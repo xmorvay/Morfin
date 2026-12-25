@@ -43,7 +43,7 @@ pub struct MeshPixelLink {
     pub pixel_code: Vec<u8>,
 }
 
-/// Matches semantic components by ordinal, not by the physical input/output mask; an unrecognized layout keeps the original path.
+/// matches semantic components by ordinal, not by the physical input/output mask; an unrecognized layout keeps the original path.
 pub fn mesh_pixel_link(
     mesh_container: &Container<'_>, mesh: &NativeProgram,
     pixel_container: &Container<'_>, pixel: &NativeProgram,
@@ -63,7 +63,7 @@ pub fn mesh_pixel_link(
     let last = primitives.iter().map(|out| out.param & 0x7f).max().unwrap_or(first);
     let prim_count = u32::from(last - first) + 1;
     let count = inputs.iter().map(|input| u32::from(input.attr) + 1).max().unwrap_or(0);
-    // The header-backed path uses a five-bit range/count. Param 0 as the first primitive
+    // the header-backed path uses a five-bit range/count. param 0 as the first primitive
     // export cannot be expressed by its vertex-export count-minus-one convention.
     if first == 0 || last >= 32 || count == 0 || count > 31 || count + prim_count > 32 {
         return Ok(None);
@@ -130,7 +130,7 @@ pub fn mesh_pixel_link(
     }))
 }
 
-/// Where each pixel input of a vertex and pixel container pair comes from, matched by semantic (`OSG1`/`ISG1`): the `SPI_PS_INPUT_CNTL` words, attribute k reading the vertex shader's export `param` of the same semantic.
+/// where each pixel input of a vertex and pixel container pair comes from, matched by semantic (`OSG1`/`ISG1`): the `SPI_PS_INPUT_CNTL` words, attribute k reading the vertex shader's export `param` of the same semantic.
 /// `None` where every input already reads its own index, or the pair is of another kind.
 pub fn vertex_pixel_link(
     vs_container: &Container<'_>, vs: &NativeProgram, ps_container: &Container<'_>, ps: &NativeProgram,
@@ -194,12 +194,12 @@ fn vertex_format(dxgi: u32) -> Option<(u32, u32)> {
     })
 }
 
-/// The bytes one element of a DXGI vertex format takes; None for a format no vertex fetch is linked for.
+/// the bytes one element of a DXGI vertex format takes; None for a format no vertex fetch is linked for.
 pub fn vertex_format_bytes(dxgi: u32) -> Option<u32> {
     vertex_format(dxgi).map(|(_, bytes)| bytes)
 }
 
-/// Whether `dxgi` is a format a vertex attribute can be fetched in.
+/// whether `dxgi` is a format a vertex attribute can be fetched in.
 pub fn is_vertex_format(dxgi: u32) -> bool {
     vertex_format(dxgi).is_some()
 }
@@ -221,8 +221,8 @@ fn sgprs_named(fields: &Fields) -> u8 {
     all.iter().map(end).max().unwrap_or(0)
 }
 
-/// A vertex shader that calls its attribute fetch out of line (`s_swappc_b64 s[n:n+1], s[n:n+1]`) gets the fetch program here, appended and called directly (`s_call_b64`) as the console's own pipelines link it.
-/// The program uses the console's vertex ABI (s[0:1] vertex buffer table, s2 vertex offset, s3 start instance, v0 and v3 vertex and instance index). `None` where the shader or layout is of another kind.
+/// a vertex shader that calls its attribute fetch out of line (`s_swappc_b64 s[n:n+1], s[n:n+1]`) gets the fetch program here, appended and called directly (`s_call_b64`) as the console's own pipelines link it.
+/// the program uses the console's vertex ABI (s[0:1] vertex buffer table, s2 vertex offset, s3 start instance, v0 and v3 vertex and instance index). `None` where the shader or layout is of another kind.
 pub fn vertex_fetch_link(
     container: &Container<'_>, vs: &NativeProgram, elements: &[InputElement],
 ) -> Result<Option<Vec<u8>>, ShaderError> {
@@ -274,7 +274,7 @@ pub fn vertex_fetch_link(
     let mut fetch: Vec<u32> = Vec::new();
     let mut slot = None;
     for (k, &(instance, s, offset, format, vgpr, channels)) in loads.iter().enumerate() {
-        // The index goes in the destination of its class's last load, which reads it last.
+        // the index goes in the destination of its class's last load, which reads it last.
         if k == 0 || loads[k - 1].0 != instance {
             let index = loads.iter().rev().find(|l| l.0 == instance).map_or(vgpr, |l| l.4);
             let (sys_s, sys_v) = if instance { (3, 3) } else { (2, 0) };
@@ -300,7 +300,7 @@ pub fn vertex_fetch_link(
     Ok(Some(code))
 }
 
-/// One vertex attribute read of a vertex program whose fetch is inline, as the archive's own
+/// one vertex attribute read of a vertex program whose fetch is inline, as the archive's own
 /// pipelines are compiled: vertex buffer slot, byte offset, the read's buffer format (`None` for
 /// raw dwords) and the dwords it reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -311,9 +311,9 @@ pub struct FetchRead {
     pub dwords: u8,
 }
 
-/// The vertex attribute reads of inline-fetch code: each `buffer_load_dword*` or
+/// the vertex attribute reads of inline-fetch code: each `buffer_load_dword*` or
 /// `tbuffer_load_format_*` indexed (idxen, no offset VGPR, zero `soffset`) by the vertex index
-/// (`v_add_nc_u32 vN, s, v0`) through a descriptor an `s_load_dwordx4` read at 16 × slot. Reads
+/// (`v_add_nc_u32 vN, s, v0`) through a descriptor an `s_load_dwordx4` read at 16 × slot. reads
 /// indexed by anything else (another buffer) are left out; `None` where a vertex-indexed read is
 /// of another kind (a per-instance index, a format load, a descriptor not found).
 pub fn inline_fetch(code: &[u8]) -> Result<Option<Vec<FetchRead>>, ShaderError> {
@@ -326,7 +326,7 @@ pub fn inline_fetch(code: &[u8]) -> Result<Option<Vec<FetchRead>>, ShaderError> 
         if !typed && !name.starts_with("buffer_load_") {
             continue;
         }
-        // The VALU that last wrote the index VGPR before this read.
+        // the VALU that last wrote the index VGPR before this read.
         let written = insts[..k].iter().rev().find_map(|i| match i.fields(true) {
             Fields::Valu(v) if matches!(v.dst, Some(Operand::Vector { reg, .. }) if reg == index) => Some((i.name(), v.src)),
             _ => None,
@@ -339,7 +339,7 @@ pub fn inline_fetch(code: &[u8]) -> Result<Option<Vec<FetchRead>>, ShaderError> 
             }
             continue;
         }
-        // A raw read is of whole dwords: a byte or short load reads one too, but not an attribute's.
+        // a raw read is of whole dwords: a byte or short load reads one too, but not an attribute's.
         let raw = name.starts_with("buffer_load_dword");
         if !idxen || offen || soffset != Operand::Const(128) || !(typed || raw) || name.contains("d16") || typed != format.is_some() {
             return Ok(None);
@@ -367,7 +367,7 @@ fn dxgi_of_format(format: u32) -> Option<u32> {
     (0..=64).find(|&dxgi| vertex_format(dxgi).is_some_and(|(f, _)| f == format))
 }
 
-/// The channels of a DXGI vertex format [`vertex_format`] knows.
+/// the channels of a DXGI vertex format [`vertex_format`] knows.
 fn dxgi_channels(dxgi: u32) -> Option<u32> {
     Some(match dxgi {
         2..=4 | 10..=14 | 24 | 25 | 28..=32 => 4,
@@ -378,8 +378,8 @@ fn dxgi_channels(dxgi: u32) -> Option<u32> {
     })
 }
 
-/// The kind of one channel of a DXGI vertex format whose channels are all alike, and how many it
-/// has. Formats of one kind differ only in their channel count.
+/// the kind of one channel of a DXGI vertex format whose channels are all alike, and how many it
+/// has. formats of one kind differ only in their channel count.
 fn dxgi_channel_kind(dxgi: u32) -> Option<(u8, u32)> {
     const KINDS: [[u32; 4]; 12] = [
         [41, 16, 6, 2],
@@ -398,9 +398,9 @@ fn dxgi_channel_kind(dxgi: u32) -> Option<(u8, u32)> {
     KINDS.iter().enumerate().find_map(|(kind, row)| row.iter().position(|&f| f == dxgi && f != 0).map(|at| (kind as u8, at as u32 + 1)))
 }
 
-/// Whether `declared` has, for every input the vertex program reads, the attribute a layout
+/// whether `declared` has, for every input the vertex program reads, the attribute a layout
 /// recovered from the archive's pipelines (`read`, [`fetch_layout`]) reads it from: the same
-/// slot, offset and step, and the same format or one of more channels of the same kind. A
+/// slot, offset and step, and the same format or one of more channels of the same kind. a
 /// pipeline's code shows only the channels its shader uses, so a declared RGBA8_UINT is read as
 /// R8_UINT; an attribute elsewhere, or of another kind, is another attribute.
 pub fn declares_what_is_read(container: &Container<'_>, vs: &NativeProgram, read: &[InputElement], declared: &[InputElement]) -> Result<bool, ShaderError> {
@@ -437,18 +437,18 @@ fn dxgi_of_dwords(component_type: u32, channels: u32) -> Option<u32> {
     row.get(channels.checked_sub(1)? as usize).copied()
 }
 
-/// The input layout a vertex shader that calls its fetch out of line was compiled against in the
+/// the input layout a vertex shader that calls its fetch out of line was compiled against in the
 /// archive's own pipelines, from the inline fetch `reads` of those pipelines' code (all of them,
 /// [`inline_fetch`]): the reads in (slot, offset) order give the inputs the program reads in row
 /// order, a typed read its format and a raw read the signature's type at the row's width.
-/// Inputs it does not read get a placeholder (the fetch skips them). `None` where the reads do
+/// inputs it does not read get a placeholder (the fetch skips them). `None` where the reads do
 /// not give exactly one per input read, or one is not as wide as its input.
 pub fn fetch_layout(container: &Container<'_>, vs: &NativeProgram, reads: &[FetchRead]) -> Result<Option<Vec<InputElement>>, ShaderError> {
     let StageIo::Vs { inputs, .. } = &vs.io else { return Ok(None) };
     let Some(signature) = container.part(FourCC(*b"ISG1")) else { return Ok(None) };
     let mut signature = generic_signature(signature.data)?;
     signature.sort_by_key(|s| s.row);
-    // One read per attribute: a pipeline that uses fewer of its channels reads fewer dwords.
+    // one read per attribute: a pipeline that uses fewer of its channels reads fewer dwords.
     let mut merged: BTreeMap<(u32, u32), FetchRead> = BTreeMap::new();
     for r in reads {
         let at = merged.entry((r.slot, r.offset)).or_insert(*r);
@@ -470,7 +470,7 @@ pub fn fetch_layout(container: &Container<'_>, vs: &NativeProgram, reads: &[Fetc
         let element = |format, slot, offset| InputElement { name: s.name.to_vec(), index: s.index, format, slot, offset, per_instance: false, step: 0 };
         match read_rows.iter().position(|(r, _)| r.row == s.row && r.name == s.name && r.index == s.index) {
             Some(at) => {
-                // A read narrower than its input is one a pipeline cut to the channels it uses
+                // a read narrower than its input is one a pipeline cut to the channels it uses
                 // (a later channel's read starts past the attribute): not the attribute itself.
                 let (read, channels) = (reads[at], read_rows[at].1);
                 if u32::from(read.dwords) != channels {
@@ -497,7 +497,7 @@ mod tests {
 
     fn signature(name: &[u8], row: u8, mask: u8) -> Vec<u8> {
         let mut bytes = vec![0; 40];
-        bytes[0] = 1; // One element, starting after the 8-byte header.
+        bytes[0] = 1; // one element, starting after the 8-byte header.
         bytes[4] = 8;
         bytes[12] = 40;
         bytes[24] = 1; // UINT32
@@ -640,7 +640,7 @@ mod tests {
             }
             count
         };
-        // Each of the three fetches by index: the card's strided load, and the translated one for a V# it cannot take.
+        // each of the three fetches by index: the card's strided load, and the translated one for a V# it cannot take.
         assert_eq!((loads(&vs.patched_code()), loads(&linked)), (0, 6));
 
         assert!(vertex_fetch_link(&isg1, &vs, &layout[..2]).unwrap().is_none());
@@ -650,7 +650,7 @@ mod tests {
 
     #[test]
     fn an_inline_fetch_gives_the_layout_that_links_a_swappc_shader_as_its_stream_does() {
-        // A swappc vertex shader reading POSITION (xyz) and COLOR (xyzw), and the layout its stream gives.
+        // a swappc vertex shader reading POSITION (xyz) and COLOR (xyzw), and the layout its stream gives.
         let words = [0xbe84_2104, 0xbf8c_3f70, 0xf800_08cf, 0x0706_0504, 0xbf81_0000];
         let io = StageIo::Vs {
             inputs: vec![
@@ -666,7 +666,7 @@ mod tests {
         let stream = [element(b"POSITION", 6, 0), element(b"COLOR", 28, 12)];
         let want = vertex_fetch_link(&isg1, &vs, &stream).unwrap().unwrap();
 
-        // An archive pipeline's own code with that shader: the fetch inline.
+        // an archive pipeline's own code with that shader: the fetch inline.
         let load_desc = [0xf408_0200, 0xfa00_0000, 0xbf8c_c07f]; // s_load_dwordx4 s[8:11], s[0:1], 0; s_waitcnt
         let vertex_index = 0x4a00_0002; // v_add_nc_u32 v0, s2, v0
         let instance_index = 0x4a00_0603; // v_add_nc_u32 v0, s3, v3
@@ -685,7 +685,7 @@ mod tests {
         let layout = fetch_layout(&isg1, &vs, &reads).unwrap().unwrap();
         assert_eq!(vertex_fetch_link(&isg1, &vs, &layout).unwrap().unwrap(), want);
 
-        // Each a layout the reads do not give: no layout, rather than a wrong one.
+        // each a layout the reads do not give: no layout, rather than a wrong one.
         let narrowed = inline_fetch(&code(&[&load_desc, &[vertex_index], &raw_xyz, &typed(3, 12), &end])).unwrap().unwrap();
         let missing = inline_fetch(&code(&[&load_desc, &[vertex_index], &raw_xyz, &end])).unwrap().unwrap();
         for (name, reads) in [("a read cut to the channels used", narrowed), ("an input no pipeline reads", missing)] {
@@ -710,7 +710,7 @@ mod tests {
         let sig = signatures(&[(b"POSITION", 0, 7), (b"COLOR", 1, 1), (b"TEXCOORD", 2, 3)]);
         let isg1 = container(*b"ISG1", &sig);
         let element = |name: &[u8], format, slot, offset| InputElement { name: name.to_vec(), index: 0, format, slot, offset, per_instance: false, step: 0 };
-        // As the pipelines read it: R8_UINT for the one channel, a placeholder for TEXCOORD.
+        // as the pipelines read it: R8_UINT for the one channel, a placeholder for TEXCOORD.
         let read = [element(b"POSITION", 6, 0, 0), element(b"COLOR", 62, 0, 12), element(b"TEXCOORD", 2, 0, 0)];
         let declared = |color: InputElement, texcoord: InputElement| [element(b"POSITION", 6, 0, 0), color, texcoord];
         let texcoord = element(b"TEXCOORD", 16, 0, 16);

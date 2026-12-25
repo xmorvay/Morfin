@@ -1,4 +1,4 @@
-//! Install only the pinned files named in the Morfin runtime manifest.
+//! install only the pinned files named in the Morfin runtime manifest
 use anyhow::{Context, Result, ensure};
 use sha2::{Digest, Sha256};
 use std::{

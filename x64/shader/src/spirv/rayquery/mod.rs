@@ -194,7 +194,7 @@ pub(crate) struct Plan {
     merged_queries: Vec<MergedQuery>,
     pub(super) merged_by_block: HashMap<usize, Vec<usize>>,
     pub(crate) unrewritten_hit_loads: Vec<(usize, usize, String)>,
-    /// The RayQuery variable each walk uses, from `apply_to_cfg`.
+    /// the RayQuery variable each walk uses, from `apply_to_cfg`.
     query_slot: Vec<usize>,
 }
 
@@ -658,8 +658,8 @@ impl Plan {
         self.query_slot.get(qidx).copied().unwrap_or(qidx)
     }
 
-    /// Gives walks one RayQuery variable unless one walk runs while the other's query
-    /// still has loads to come. Each RayQuery variable holds a whole traversal state, so
+    /// gives walks one RayQuery variable unless one walk runs while the other's query
+    /// still has loads to come. each RayQuery variable holds a whole traversal state, so
     /// fewer of them live at once means fewer VGPRs. `cfg` is the one `apply_to_cfg` left,
     /// where each walk is its header block jumping to its exit.
     fn query_slots(&self, cfg: &Cfg) -> Vec<usize> {
@@ -691,7 +691,7 @@ impl Plan {
         let mut uses: Vec<Vec<usize>> = vec![Vec::new(); self.query_list.len()];
         for (&(b, _), al) in &self.attr_loads {
             let at = owner.get(&b).copied().unwrap_or(b);
-            // A merged load reads copies each walk made as it ended, and a candidate load
+            // a merged load reads copies each walk made as it ended, and a candidate load
             // inside the walk's own callback is done when the walk ends.
             if let AttrSource::Single(q) = al.source
                 && at != self.query_list[q].header
@@ -699,7 +699,7 @@ impl Plan {
                 uses[q].push(at);
             }
         }
-        // A query is live from its walk to its loads. Paths that pass through the walk
+        // a query is live from its walk to its loads. paths that pass through the walk
         // again still count: a lane outside exec there keeps the state of an earlier pass.
         let live: Vec<Vec<bool>> = self
             .query_list

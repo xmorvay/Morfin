@@ -11,19 +11,19 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-larp-core = { path = "crates/larp-core" }
-larp-pe = { path = "crates/larp-pe" }
-larp-loader = { path = "crates/larp-loader" }
-larp-hle = { path = "crates/larp-hle" }
-larp-gpu = { path = "crates/larp-gpu" }
-larp-shader = { path = "crates/larp-shader" }
-larp-formats = { path = "crates/larp-formats" }
-larp-pipeline = { path = "crates/larp-pipeline" }
-larp-game = { path = "crates/larp-game" }
-larp-tracy = { path = "crates/larp-tracy" }
-larp-ultrawide = { path = "crates/larp-ultrawide" }
-larp-deflate = { path = "crates/larp-deflate" }
-larp-opus = { path = "crates/larp-opus" }
+morfin-host-core = { path = "crates/morfin-host-core" }
+morfin-host-pe = { path = "crates/morfin-host-pe" }
+morfin-host-loader = { path = "crates/morfin-host-loader" }
+morfin-host-hle = { path = "crates/morfin-host-hle" }
+morfin-host-gpu = { path = "crates/morfin-host-gpu" }
+morfin-host-shader = { path = "crates/morfin-host-shader" }
+morfin-host-formats = { path = "crates/morfin-host-formats" }
+morfin-host-pipeline = { path = "crates/morfin-host-pipeline" }
+morfin-host-game = { path = "crates/morfin-host-game" }
+morfin-host-tracy = { path = "crates/morfin-host-tracy" }
+morfin-host-ultrawide = { path = "crates/morfin-host-ultrawide" }
+morfin-host-deflate = { path = "crates/morfin-host-deflate" }
+morfin-host-opus = { path = "crates/morfin-host-opus" }
 
 # External crates
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
@@ -73,18 +73,18 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Whole-program Fat LTO across crates (`larp-hle` <-> `larp-gpu` hot path).
+# Whole-program Fat LTO across crates (`morfin-host-hle` <-> `morfin-host-gpu` hot path).
 lto = "fat"
 codegen-units = 1
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p larp --features diagnostics`),
+# feature (`cargo build --profile diag -p morfin --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
 # The profiling build: release code generation plus the `tracy` feature
-# (`cargo build --profile tracy -p larp --features tracy`), in its own
+# (`cargo build --profile tracy -p morfin --features tracy`), in its own
 # folder beside release and diag.
 [profile.tracy]
 inherits = "release"

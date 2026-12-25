@@ -22,7 +22,7 @@ pub const PUSH_HIGH: u32 = 11;
 pub const PUSH_TRASH: u32 = 13;
 pub const PUSH_ZERO: u32 = 15;
 pub const PUSH_DWORDS: u32 = 16;
-/// Set in a lane's stray word (with the offending instruction's offset) once an access left
+/// set in a lane's stray word (with the offending instruction's offset) once an access left
 /// every mapped range.
 pub const STRAY: u32 = 0x8000_0000;
 
@@ -33,7 +33,7 @@ pub const INTERP_SEED: u32 = 0x1A7E_49B1;
 pub struct Mode {
     pub trace: bool,
     pub block: Option<u32>,
-    /// Image loads take, lane by lane and in order, the dwords at this address instead of hashes:
+    /// image loads take, lane by lane and in order, the dwords at this address instead of hashes:
     /// [`LOADS_PER_LANE`] a lane, what the console's code read from a capture's images.
     pub loads: Option<u64>,
 }

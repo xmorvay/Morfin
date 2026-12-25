@@ -1,0 +1,18 @@
+[package]
+name = "morfin-host-pipeline"
+description = "Offline conversion of user-supplied game data into host formats, with a content-addressed cache."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+morfin-host-core.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+tracing.workspace = true
+morfin-host-tracy.workspace = true
+
+[lints]
+workspace = true

@@ -673,7 +673,7 @@ fn bvh32_base_after_shifts(two_tlases: bool) -> (SsaProg, Value, Value, usize, u
     (ir, lo, hi, block, first)
 }
 
-/// The third walk of CS_RTDistantLODLightShadow: the descriptor's second word is a constant made in the loop,
+/// the third walk of CS_RTDistantLODLightShadow: the descriptor's second word is a constant made in the loop,
 /// and the title has reused the register of the shift's high word before the loop.
 #[test]
 fn a_bvh32_constant_second_word_does_not_read_the_shifts_high_register() {
@@ -887,7 +887,7 @@ fn build_synthetic_bvh64_callback_cand_attrs_shader(wave64: bool) -> Vec<u8> {
     a.vop3(0x2FF, 80, 0, iconst(6), vreg(80), 0, 0);
     a.vop3(0x30F, 82, 106, 8, vreg(80), 0, 0);
     a.vop1(0x01, 83, 9, None);
-    a.global_load(0x0C, 84, 82, 0x7D, 48); // Candidate InstanceId
+    a.global_load(0x0C, 84, 82, 0x7D, 48); // candidate InstanceId
     a.global_load(0x0C, 85, 82, 0x7D, 60); // DEAD BLAS pointer fetch inside callback!
 
     a.vop1(0x01, 86, iconst(0), None);
@@ -897,8 +897,8 @@ fn build_synthetic_bvh64_callback_cand_attrs_shader(wave64: bool) -> Vec<u8> {
     a.vop3(0x2FF, 89, 0, iconst(6), vreg(89), 0, 0);
     a.vop3(0x30F, 89, 106, vreg(87), vreg(89), 0, 0);
     a.vop1(0x01, 90, vreg(88), None);
-    a.global_load(0x0C, 91, 89, 0x7D, 48); // Candidate GeometryIndexShl8
-    a.global_load(0x0C, 92, 89, 0x7D, 52); // Candidate PrimitiveIndex
+    a.global_load(0x0C, 91, 89, 0x7D, 48); // candidate GeometryIndexShl8
+    a.global_load(0x0C, 92, 89, 0x7D, 52); // candidate PrimitiveIndex
 
     a.vop2(0x1B, 93, iconst(15), 84, None);
     a.vop2(0x16, 94, iconst(8), 91, None);
@@ -1263,7 +1263,7 @@ fn rq_wave_ballot_paired_wave64_lifts_and_validates() {
 
 #[test]
 fn rq_paired_w64_callback_readfirstlane_does_not_leak_pending_batch() {
-    // Regression test: under single-wave paired wave64 with `scalar_stride > 1`, a
+    // regression test: under single-wave paired wave64 with `scalar_stride > 1`, a
     // `v_readfirstlane_b32` at the end of a `CommitDecision::Always` ray-query callback arm
     // (`rq_cb_commit_capture == None`, `rq_cb_orig_block == Some`) must not stay in `pending_rfl`
     // and leak across the callback arm boundary.
@@ -1332,7 +1332,7 @@ fn rq_paired_w64_callback_readfirstlane_does_not_leak_pending_batch() {
     a.vop3_lit(0x101, 59, 0, 0xFF, vreg(35), 16, 0xFF);
     a.vop2(0x1D, 60, vreg(59), 56, None);
 
-    // Callback with `CommitDecision::Never` (`rq_cb_commit_capture == None`) ending with a
+    // callback with `CommitDecision::Never` (`rq_cb_commit_capture == None`) ending with a
     // non-uniform `v_readfirstlane_b32` whose SGPR destination must not linger in `pending_rfl`.
     a.sop1(0x04, 18, 126, None);
     a.vop3(0x0D5, 126, 0, iconst(1), vreg(46), 0, 0);
@@ -1346,7 +1346,7 @@ fn rq_paired_w64_callback_readfirstlane_does_not_leak_pending_batch() {
     let latch = a.sopp(0x09, 0);
     a.patch_branch(latch, hdr);
 
-    // Two consecutive non-uniform `v_readfirstlane_b32` outside the loop so `scalar_stride >= 2`.
+    // two consecutive non-uniform `v_readfirstlane_b32` outside the loop so `scalar_stride >= 2`.
     a.vop1(0x02, 30, vreg(32), None);
     a.vop1(0x02, 31, vreg(23), None);
     a.sop2(0x00, 30, 30, 31, None);
@@ -1582,7 +1582,7 @@ fn inspect_tlas_key_stores(words: &[u32]) -> Vec<TlasKeyCheck> {
         None
     };
 
-    // When `mem2reg` promotes VGPR `Function` variables to SSA, trace the SSA value directly
+    // when `mem2reg` promotes VGPR `Function` variables to SSA, trace the SSA value directly
     // (through `OpPhi` / `OpUConvert` / `OpBitcast` / `OpBitwiseAnd`) to verify it is non-zero
     // and whether it carries an `OpSelect` EXEC-masking write.
     let inspect_ssa_value = |root: u32| -> (bool, bool) {
@@ -1601,7 +1601,7 @@ fn inspect_tlas_key_stores(words: &[u32]) -> Vec<TlasKeyCheck> {
                 continue;
             }
             let Some(&(op, ref ops, _)) = defs.get(&id) else {
-                // Non-constant external/parameter/load value (not literal 0).
+                // non-constant external/parameter/load value (not literal 0).
                 has_nonzero = true;
                 continue;
             };
@@ -2173,7 +2173,7 @@ fn merged_post_loop_cascaded_phi_lifts_and_validates() {
     spirv_val(&compiled.words).expect("spirv-val cascaded-PHI");
 }
 
-/// Loads InstanceId for the hit in `hit_inst_v` of the walk over the TLAS whose `>> 8`
+/// loads InstanceId for the hit in `hit_inst_v` of the walk over the TLAS whose `>> 8`
 /// is in `shr8_s`, and stores it at `store_off`.
 fn emit_instance_id_load(a: &mut Gfx10Asm, shr8_s: u32, hit_inst_v: u32, store_off: u32) {
     a.vop1(0x01, 60, shr8_s, None);
@@ -2478,7 +2478,7 @@ fn build_looped_synthetic_bvh64_shader() -> Vec<u8> {
 
     a.global_store(0x1C, 1, 24, 0, 32);
     a.global_store(0x1C, 1, 23, 0, 36);
-    // Overwrite origin.x unconditionally for the next outer iteration without reading it here.
+    // overwrite origin.x unconditionally for the next outer iteration without reading it here.
     a.vop1(0x01, 13, vreg(23), None);
     a.sop2(0x01, 22, 22, iconst(1), None); // s_sub_u32 s22, s22, 1
     a.sopc(0x07, 22, iconst(0), None); // s_cmp_lg_u32 s22, 0
@@ -2567,7 +2567,7 @@ fn enclosing_loop_preserves_lifted_ray_query_vgpr_inputs() {
                 );
             }
             _ => {
-                // Promoted to SSA on NVIDIA: verify no OpUndef flows into origin.x through Phis/Selects.
+                // promoted to SSA on NVIDIA: verify no OpUndef flows into origin.x through Phis/Selects.
                 let mut stack = vec![bc_ops[2]];
                 let mut seen = std::collections::HashSet::new();
                 while let Some(id) = stack.pop() {

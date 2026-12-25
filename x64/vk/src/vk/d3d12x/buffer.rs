@@ -1,4 +1,4 @@
-//! The console's buffer descriptors, shared with the Windows draw path.
+//! the console's buffer descriptors, shared with the Windows draw path.
 pub(crate) fn encode_cbv_vsharp(va: u64, size_in_bytes: u32) -> [u32; 4] {
     let q0 = va.wrapping_add(0x0010_0000_0000_0000);
     let q1 = u64::from(size_in_bytes.div_ceil(16)).wrapping_add(0x0002_403C_0000_0000);

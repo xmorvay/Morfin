@@ -303,7 +303,7 @@ impl Settings {
         self.ini = first_run::settings_path(&library::user_dir()?, self.folder.as_deref());
         self.profile = first_run::preview(&self.bin, &self.ini)?;
         self.mode = Renderer::from_name(self.profile.value(RENDERER));
-        self.custom_input = !self.profile.tr_q() || env::var_os("LARP_MNK_BINDINGS").is_some();
+        self.custom_input = !self.profile.tr_q() || env::var_os("MORFIN_MNK_BINDINGS").is_some();
         for tab in &TABS {
             if *tab == Tab::Controls && self.custom_input {
                 continue;

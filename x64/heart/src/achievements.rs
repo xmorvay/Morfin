@@ -1,4 +1,4 @@
-//! Per-profile achievements catalog, persistence, XSAPI v2 JSON responder, in-game toast queue,
+//! per-profile achievements catalog, persistence, XSAPI v2 JSON responder, in-game toast queue,
 //! and unlock audio hook.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -15,7 +15,7 @@ pub const DEFAULT_SCID: &str = "00000000-0000-0000-0000-00007952987a";
 const FILE_NAME: &str = "achievements.json";
 const CATALOG_FILE_NAME: &str = "achievements_catalog.json";
 
-/// Toast lifecycle timings: slide-in, hold (with shrinking bar), slide-out.
+/// toast lifecycle timings: slide-in, hold (with shrinking bar), slide-out.
 const TOAST_IN: Duration = Duration::from_millis(350);
 const TOAST_HOLD: Duration = Duration::from_millis(5000);
 const TOAST_OUT: Duration = Duration::from_millis(550);
@@ -44,10 +44,10 @@ fn default_gamerscore() -> u32 {
 pub struct AchievementProgress {
     #[serde(default)]
     pub unlocked: bool,
-    /// Unix timestamp in seconds when unlocked (`0` when locked).
+    /// unix timestamp in seconds when unlocked (`0` when locked).
     #[serde(default)]
     pub unlocked_at: i64,
-    /// Progress percentage (`0..=100`).
+    /// progress percentage (`0..=100`).
     #[serde(default)]
     pub progress: u32,
 }
@@ -105,11 +105,11 @@ pub struct ToastView {
     pub description: String,
     pub gamerscore: u32,
     pub icon: Option<String>,
-    /// Visual opacity `0.0..=1.0`.
+    /// visual opacity `0.0..=1.0`.
     pub alpha: f32,
-    /// Vertical slide offset factor `0.0` (in place) .. `1.0` (off-screen).
+    /// vertical slide offset factor `0.0` (in place) .. `1.0` (off-screen).
     pub slide: f32,
-    /// Remaining bar fraction `1.0` -> `0.0` shrinking toward the center during hold.
+    /// remaining bar fraction `1.0` -> `0.0` shrinking toward the center during hold.
     pub progress: f32,
 }
 
@@ -131,7 +131,7 @@ pub fn on_unlock(hook: fn()) {
     let _ = ON_UNLOCK.set(hook);
 }
 
-/// Off, an unlock is saved without a toast, and so without its chime.
+/// off, an unlock is saved without a toast, and so without its chime.
 pub fn set_popups(on: bool) {
     POPUPS.store(on, Ordering::Relaxed);
 }
@@ -167,7 +167,7 @@ pub fn unix_now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-/// Formats a Unix timestamp (UTC) as `"YYYY-MM-DD HH:MM"` (or empty when `<= 0`).
+/// formats a Unix timestamp (UTC) as `"YYYY-MM-DD HH:MM"` (or empty when `<= 0`).
 pub fn format_timestamp(unix_secs: i64) -> String {
     if unix_secs <= 0 {
         return String::new();
@@ -194,7 +194,7 @@ pub fn format_timestamp(unix_secs: i64) -> String {
     format!("{month_name} {day}, {year} · {hour:02}:{minute:02} UTC")
 }
 
-/// Formats a Unix timestamp as ISO-8601 UTC (`"YYYY-MM-DDTHH:MM:SSZ"`) for XSAPI responses.
+/// formats a Unix timestamp as ISO-8601 UTC (`"YYYY-MM-DDTHH:MM:SSZ"`) for XSAPI responses.
 pub fn format_iso8601(unix_secs: i64) -> String {
     if unix_secs <= 0 {
         return "0001-01-01T00:00:00Z".into();
@@ -208,7 +208,7 @@ pub fn format_iso8601(unix_secs: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
-/// Howard Hinnant's civil-from-days algorithm (days since 1970-01-01).
+/// howard Hinnant's civil-from-days algorithm (days since 1970-01-01).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -223,8 +223,8 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (year, m as u32, d as u32)
 }
 
-/// Built-in default catalog so achievements work immediately even without an external catalog file.
-/// Custom catalogs placed at `state_home()/achievements_catalog.json` override or extend entries by ID.
+/// built-in default catalog so achievements work immediately even without an external catalog file.
+/// custom catalogs placed at `state_home()/achievements_catalog.json` override or extend entries by ID.
 fn builtin_catalog() -> Vec<AchievementDef> {
     const SPECS: &[(&str, u32, bool)] = &[
         ("1", 5, true),
@@ -320,7 +320,7 @@ fn load_catalog_from(path: &Path) -> BTreeMap<String, AchievementDef> {
     map
 }
 
-/// Returns `true` when the local catalog file holds non-placeholder achievement names.
+/// returns `true` when the local catalog file holds non-placeholder achievement names.
 pub fn is_catalog_populated() -> bool {
     is_catalog_populated_in(&catalog_path())
 }
@@ -337,7 +337,7 @@ pub fn is_catalog_populated_in(path: &Path) -> bool {
         .any(|d| !d.name.trim().is_empty() && d.name != format!("Achievement #{}", d.id))
 }
 
-/// Atomically writes `defs` to the local catalog path in state storage.
+/// atomically writes `defs` to the local catalog path in state storage.
 pub fn save_catalog(defs: &[AchievementDef]) -> std::io::Result<()> {
     save_catalog_to(&catalog_path(), defs)
 }
@@ -347,7 +347,7 @@ pub fn save_catalog_to(path: &Path, defs: &[AchievementDef]) -> std::io::Result<
     write_json_atomic(path, defs)
 }
 
-/// Reads the hex `<TitleId>` element from a local title manifest (`MicrosoftGame.Config` or `microsoft_gameconfig.bin`).
+/// reads the hex `<TitleId>` element from a local title manifest (`MicrosoftGame.Config` or `microsoft_gameconfig.bin`).
 pub fn detect_title_id(game_dir: &Path) -> Option<u32> {
     if let Ok(text) = std::fs::read_to_string(game_dir.join("MicrosoftGame.Config"))
         && let Some(id) = parse_title_id_xml(&text)
@@ -544,7 +544,7 @@ fn apply_updates(
     Ok(changed)
 }
 
-/// Manually sets an achievement unlocked or locked from the launcher UI.
+/// manually sets an achievement unlocked or locked from the launcher UI.
 pub fn set_unlocked_manual(profile: Option<&str>, id: &str, unlocked: bool) -> std::io::Result<()> {
     set_unlocked_manual_in(&store_path(), &catalog_path(), profile, id, unlocked)
 }
@@ -615,7 +615,7 @@ fn push_toast(def: &AchievementDef) {
     }
 }
 
-/// Returns the currently active in-game achievement unlock toast (if any) with animation factors.
+/// returns the currently active in-game achievement unlock toast (if any) with animation factors.
 pub fn shown_toast() -> Option<ToastView> {
     let (view, just_shown) = shown_toast_at(Instant::now());
     if just_shown && let Some(hook) = ON_UNLOCK.get() {
@@ -665,7 +665,7 @@ fn shown_toast_at(now: Instant) -> (Option<ToastView>, bool) {
     }
 }
 
-/// Builds an XSAPI v2 JSON list response for `GET /users/xuid(...)/achievements...`.
+/// builds an XSAPI v2 JSON list response for `GET /users/xuid(...)/achievements...`.
 fn xsapi_list_json(items: Vec<AchievementView>, title_id: u32) -> String {
     let list: Vec<serde_json::Value> = items
         .iter()
@@ -799,7 +799,7 @@ fn extract_update_entry(v: &serde_json::Value) -> Option<(String, u32)> {
 mod tests {
     use super::*;
 
-    /// Held by every test that reads or changes the process-wide toast queue or `POPUPS`.
+    /// held by every test that reads or changes the process-wide toast queue or `POPUPS`.
     static TOASTS: Mutex<()> = Mutex::new(());
 
     fn toasts() -> std::sync::MutexGuard<'static, ()> {
@@ -822,7 +822,7 @@ mod tests {
 
         let newly = apply_updates(&store, &cat, Some("personal"), vec![("1".into(), 100)], false).unwrap();
         assert!(newly);
-        // Second unlock is a no-op.
+        // second unlock is a no-op.
         assert!(!apply_updates(&store, &cat, Some("personal"), vec![("1".into(), 100)], false).unwrap());
 
         let after = list_from(&store, &cat, Some("personal"));
@@ -831,11 +831,11 @@ mod tests {
         assert!(first.unlocked_at > 0);
         assert_eq!(first.progress, 100);
 
-        // Other profile stays locked.
+        // other profile stays locked.
         let other = list_from(&store, &cat, Some("default"));
         assert!(!other.iter().find(|a| a.id == "1").unwrap().unlocked);
 
-        // Manual lock resets it.
+        // manual lock resets it.
         set_unlocked_manual_in(&store, &cat, Some("personal"), "1", false).unwrap();
         let relocked = list_from(&store, &cat, Some("personal"));
         assert!(!relocked.iter().find(|a| a.id == "1").unwrap().unlocked);
@@ -868,7 +868,7 @@ mod tests {
     #[test]
     fn list_places_unlocked_first_and_locked_hidden_last_in_id_order() {
         let (_dir, store, cat) = temp_paths();
-        // Unlock one originally-hidden (#1) and one visible (#19) achievement.
+        // unlock one originally-hidden (#1) and one visible (#19) achievement.
         assert!(apply_updates(&store, &cat, Some("personal"), vec![("19".into(), 100)], false).unwrap());
         assert!(apply_updates(&store, &cat, Some("personal"), vec![("1".into(), 100)], false).unwrap());
 
@@ -922,12 +922,12 @@ mod tests {
         assert!(trigger1);
         assert_eq!(v1.unwrap().id, cat[0].id);
 
-        // Subsequent frames for the same toast do not re-trigger the sound.
+        // subsequent frames for the same toast do not re-trigger the sound.
         let (v1_mid, trigger1_mid) = shown_toast_at(t0 + Duration::from_secs(2));
         assert!(!trigger1_mid);
         assert_eq!(v1_mid.unwrap().id, cat[0].id);
 
-        // Second toast triggers only once it advances into view after TOAST_TOTAL.
+        // second toast triggers only once it advances into view after TOAST_TOTAL.
         let (v2, trigger2) = shown_toast_at(t0 + TOAST_TOTAL);
         assert!(trigger2);
         assert_eq!(v2.unwrap().id, cat[1].id);

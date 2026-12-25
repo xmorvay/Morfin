@@ -37,8 +37,8 @@ pub(crate) fn uniform_w64_census(f: impl FnOnce(&mut UniformW64Census)) {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Wave64Plan {
     pub active: bool,
-    /// True on `Wave64::Paired` `Mesh`/`Amplification` stages with `total_threads > 32` that use
-    /// `s_barrier` or Wave64 cross-subgroup ops. Hosts with `maxPreferredMeshWorkGroupInvocations == 32`
+    /// true on `Wave64::Paired` `Mesh`/`Amplification` stages with `total_threads > 32` that use
+    /// `s_barrier` or Wave64 cross-subgroup ops. hosts with `maxPreferredMeshWorkGroupInvocations == 32`
     /// execute multi-subgroup Mesh/Task workgroups serially on a single 32-lane subgroup between
     /// workgroup barriers and require every `OpControlBarrier(Workgroup)` to be in strictly
     /// workgroup-uniform control flow.
@@ -409,7 +409,7 @@ pub(crate) fn compute_local_ballots(
         let name = inst.name().unwrap_or("");
         let fields = inst.fields(true);
 
-        // Pure SGPR spill/reload (`v_readlane_b32` / `v_writelane_b32`): track word parity
+        // pure SGPR spill/reload (`v_readlane_b32` / `v_writelane_b32`): track word parity
         // (`code & 1`) so cross-word spills (e.g. spilling `vcc_hi` and reloading into an even
         // SGPR) conservatively demand a full 64-bit ballot.
         if name == "v_readlane_b32"
@@ -425,7 +425,7 @@ pub(crate) fn compute_local_ballots(
                     let parity_bit = 1u8 << (c & 1);
                     let entry = lane_need.entry(key).or_insert(0);
                     let before = *entry;
-                    // Bit 2 = full-64 demanded; bits 0..=1 = reloaded into even/odd word.
+                    // bit 2 = full-64 demanded; bits 0..=1 = reloaded into even/odd word.
                     *entry |= parity_bit;
                     if need[c] {
                         *entry |= 4;
@@ -565,7 +565,7 @@ pub(crate) fn compute_local_ballots(
             return;
         }
 
-        // Per-lane mask-bit consumers (`v_cndmask_b32`, `v_div_fmas_*`): mask operand does NOT
+        // per-lane mask-bit consumers (`v_cndmask_b32`, `v_div_fmas_*`): mask operand does NOT
         // demand a full 64-bit cross-half mask.
         if super::execflow::lane_mask_bit_src(&fields, name).is_some()
             && let Fields::Valu(v) = &fields
@@ -699,7 +699,7 @@ pub(crate) fn compute_local_ballots(
     local_ballots
 }
 
-/// Whether `inst` writes memory, judged by its encoding rather than by a name infix: a
+/// whether `inst` writes memory, judged by its encoding rather than by a name infix: a
 /// store or atomic of any memory encoding (a plain `image_store` too), any LDS op other than a
 /// read or `ds_nop` (LDS atomics such as `ds_add_u32`, `ds_append`, GWS), and a buffer or flat
 /// load that fills LDS.
@@ -748,7 +748,7 @@ fn is_full32_pure_valu(inst: &crate::gfx10::Instruction, name: &str) -> bool {
     {
         return false;
     }
-    // Partial 16-bit VALU writes preserve the unmodified 16-bit half of `v.dst`, so a
+    // partial 16-bit VALU writes preserve the unmodified 16-bit half of `v.dst`, so a
     // scalar-input 16-bit write onto a per-lane VGPR does NOT make `v.dst` wave-uniform.
     let is_full32_with_16_suffix = name.starts_with("v_pk_")
         || name.starts_with("v_cvt_pk")
@@ -1219,25 +1219,25 @@ pub(crate) fn extract_single_block_loop(body: &Region) -> Option<(usize, &'stati
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum HalfTaint {
-    /// Identical value on both 32-lane half-warps (exact Wave64 value).
+    /// identical value on both 32-lane half-warps (exact Wave64 value).
     Uniform,
-    /// Per-half-warp 64-bit lane mask (`lo` exact on lanes 0..31, `hi` exact on lanes 32..63).
+    /// per-half-warp 64-bit lane mask (`lo` exact on lanes 0..31, `hi` exact on lanes 32..63).
     Mask,
-    /// Per-half-warp lane mask produced by a wave-uniform predicate (`pred ? EXEC_eid : 0`)
+    /// per-half-warp lane mask produced by a wave-uniform predicate (`pred ? EXEC_eid : 0`)
     /// under `exec_mask_id == eid`; all active lanes under any subset of `eid` share the same
     /// boolean outcome.
     UniformPredMask(u32),
-    /// Per-half-warp 32-bit 0/1 boolean saved from `SCC` produced by a wave-uniform predicate
+    /// per-half-warp 32-bit 0/1 boolean saved from `SCC` produced by a wave-uniform predicate
     /// masked with `EXEC` (`exec_mask_id == eid`): `0` whenever `my_word(EXEC_eid) == 0`,
     /// otherwise identical across both half-warps.
     UniformPredBool(u32),
-    /// Lane mask written only on the `my_exec != 0` arm of an `EXEC`-zero `If` (or masked via
+    /// lane mask written only on the `my_exec != 0` arm of an `EXEC`-zero `If` (or masked via
     /// `s_andn2_b64 dst, _, exec`) while `exec_mask_id` was `eid`; exact on every 1-bit of `eid`
     /// (and any subset of `eid`) and promoted to `Mask` when masked against a subset `EXEC`.
     MaskIfExec(u32),
-    /// Lane-exact scalar inside an active equality-partitioned waterfall loop iteration.
+    /// lane-exact scalar inside an active equality-partitioned waterfall loop iteration.
     Waterfall,
-    /// Divergent scalar across half-warps; must not be read and must be dead on region exit.
+    /// divergent scalar across half-warps; must not be read and must be dead on region exit.
     Divergent,
 }
 
@@ -1294,7 +1294,7 @@ enum SccTaint {
     /// `SCC == (my_word(s[reg:reg+1]) != 0)` from a 64-bit mask op at `inst_off` (not yet
     /// recorded in `local_scc64` until a loop branch consumes it).
     MaskPairNz { reg: u8, inst_off: usize },
-    /// Pure function of the current equality-partitioned waterfall key (valid only inside
+    /// pure function of the current equality-partitioned waterfall key (valid only inside
     /// a waterfall loop iteration; never allowed to drive a branch).
     Waterfall,
     Divergent,
@@ -1321,22 +1321,22 @@ impl SccTaint {
 #[derive(Clone, PartialEq, Eq)]
 struct HalfStateData {
     sgpr: [HalfTaint; 128],
-    /// Source word parity (`0` = low 32-bit word, `1` = high 32-bit word) for per-half-warp
+    /// source word parity (`0` = low 32-bit word, `1` = high 32-bit word) for per-half-warp
     /// mask words temporarily moved/swapped through opposite-parity SGPRs.
     parity: [u8; 128],
     z_depth: [u32; 128],
-    /// Copy-equivalence value ID (`0` = unknown/distinct, `> 0` = shared SSA identity copied
+    /// copy-equivalence value ID (`0` = unknown/distinct, `> 0` = shared SSA identity copied
     /// through `s_mov_b64`/`s_mov_b32`/pure `v_writelane_b32`/`v_readlane_b32`).
     val_id: [u32; 128],
-    /// True when 64-bit SGPR pair starting at `c` holds a wave-uniform all-0 or all-1 mask
+    /// true when 64-bit SGPR pair starting at `c` holds a wave-uniform all-0 or all-1 mask
     /// (`0x0` or `0xFFFF_FFFF_FFFF_FFFF`, e.g. from `s_cselect_b64 dst, -1, 0`).
     uniform_bool_mask: [bool; 128],
-    /// True when 64-bit SGPR pair starting at `c` is provably non-zero in this half-warp's word.
+    /// true when 64-bit SGPR pair starting at `c` is provably non-zero in this half-warp's word.
     known_nz: [bool; 128],
-    /// Known compile-time 32-bit literal value in SGPR `c` (survives diverged loops/branches
+    /// known compile-time 32-bit literal value in SGPR `c` (survives diverged loops/branches
     /// when every exit/arm unconditionally assigns the exact same literal constant).
     const_val: [Option<u32>; 128],
-    /// True when SGPR `c` is provably a uniform `0` or `1` boolean (e.g. from `s_mov_b32 dst, src_scc`),
+    /// true when SGPR `c` is provably a uniform `0` or `1` boolean (e.g. from `s_mov_b32 dst, src_scc`),
     /// so `s_cmp_lg_i32/u32 c, 0` followed by `s_mov_b32 dst, src_scc` is an exact identity on `val_id[c]`.
     bool01: [bool; 128],
     /// `(mask_vid, old_vid)` recording that whenever the 64-bit mask identified by `mask_vid`
@@ -1347,30 +1347,30 @@ struct HalfStateData {
     /// `0`, SGPR `c` is provably `0` (e.g., `v_cmp_*` under `EXEC == mask_vid`).
     zero_when_zero: [u32; 128],
     scc: SccTaint,
-    /// When `scc == SccTaint::Uniform` was produced by `s_cmp_lg_i32/u32 s, 0` on a `bool01`
+    /// when `scc == SccTaint::Uniform` was produced by `s_cmp_lg_i32/u32 s, 0` on a `bool01`
     /// SGPR `s`, records `val_id[s]` so `s_mov_b32 dst, src_scc` preserves `val_id[s]`.
     scc_bool_vid: u32,
     /// `(taint, source_word_parity, z_depth, val_id)` for pure `lane_regs` scalar spill slots.
     lanes: HashMap<(u8, u8), (HalfTaint, u8, u32, u32)>,
-    /// Generation counter incremented on every `EXEC` write; tags `MaskIfExec(gen)`.
+    /// generation counter incremented on every `EXEC` write; tags `MaskIfExec(gen)`.
     exec_gen: u32,
     /// `val_id` representing the current `EXEC` mask (for VGPR uniformity subset tracking).
     exec_mask_id: u32,
-    /// For each VGPR `r`, `0` if not wave-uniform, else the `exec_mask_id` under which `v[r]`
+    /// for each VGPR `r`, `0` if not wave-uniform, else the `exec_mask_id` under which `v[r]`
     /// was written with an identical value across all active lanes.
     vgpr_u_exec: [u32; 256],
     exec_known_nz: bool,
-    /// Per-exit states saved by an immediately preceding `Region::Loop` that used `Region::Exit(k)`:
+    /// per-exit states saved by an immediately preceding `Region::Loop` that used `Region::Exit(k)`:
     /// `(d_loop, diverged, exit_idx -> joined_state)` consumed by the following `Region::Dispatch`.
     pending_dispatch: Option<(u32, bool, HashMap<u32, HalfState>)>,
-    /// Minimum `z_depth` required on `EXEC` (`s[126:127]`) after a half-warp early-exited via
-    /// `s_cbranch_execz -> Return/End` in a barrier-free `LocalHalf` suffix. Any subsequent
+    /// minimum `z_depth` required on `EXEC` (`s[126:127]`) after a half-warp early-exited via
+    /// `s_cbranch_execz -> Return/End` in a barrier-free `LocalHalf` suffix. any subsequent
     /// instruction that depends on `EXEC` must keep `z_depth[126..=127] >= exit_exec_depth` so
     /// the exited half-warp would provably have stayed `EXEC == 0` for the entire rest of the shader.
     exit_exec_depth: u32,
 }
 
-/// Heap-boxed so recursive `step_region` frames stay tiny even on deeply nested shaders.
+/// heap-boxed so recursive `step_region` frames stay tiny even on deeply nested shaders.
 #[derive(Clone, PartialEq, Eq)]
 struct HalfState(Box<HalfStateData>);
 
@@ -1580,7 +1580,7 @@ impl HalfState {
         }
     }
 
-    /// Collapses `z_depth` after a diverged one-arm-exits branch or loop break/continue at
+    /// collapses `z_depth` after a diverged one-arm-exits branch or loop break/continue at
     /// `branch_d` back to `target_d`: registers provably zero for this branch (`>= branch_d`)
     /// clamp to `target_d`, while registers NOT provably zero for this branch (`< branch_d`)
     /// drop to `0` so they cannot falsely satisfy `>= target_d` in the fallthrough or backedge.
@@ -2184,7 +2184,7 @@ impl<'a> CoopLocalEnv<'a> {
 
         let fields = inst.fields(true);
 
-        // Any instruction whose effect depends on `EXEC` requires `EXEC` to be an exact mask
+        // any instruction whose effect depends on `EXEC` requires `EXEC` to be an exact mask
         // and, under `guard_depth > 0`, provably zero (`z_depth >= guard_depth`) on the skipped half.
         let is_pure_lane_spill = matches!(name, "v_readlane_b32" | "v_writelane_b32")
             && match &fields {
@@ -2222,7 +2222,7 @@ impl<'a> CoopLocalEnv<'a> {
             }
         }
 
-        // Reject `execz` constant reads; tainted `vccz`/`scc` const reads degrade pure SALU to
+        // reject `execz` constant reads; tainted `vccz`/`scc` const reads degrade pure SALU to
         // `Divergent` (rejected on non-SALU / `EXEC` writes).
         let is_pure_salu = matches!(
             inst.encoding,
@@ -3446,7 +3446,7 @@ impl<'a> CoopLocalEnv<'a> {
             }
         }
 
-        // General instruction: pure SALU propagates `Divergent` into `dst < 126`/`SCC`;
+        // general instruction: pure SALU propagates `Divergent` into `dst < 126`/`SCC`;
         // all memory/VALU/export/DS instructions reject any `Mask` or `Divergent` explicit SGPR.
         let mut exp_r = [false; 128];
         let mut exp_w = [false; 128];
@@ -3605,14 +3605,14 @@ impl<'a> CoopLocalEnv<'a> {
             && state.val_id[rem_c] == state.val_id[126]
             && state.val_id[rem_c + 1] != 0
             && state.val_id[rem_c + 1] == state.val_id[127];
-        // A guarded waterfall wraps the loop in `if (my_word(EXEC) != 0)`. If `s_rem` is not
+        // a guarded waterfall wraps the loop in `if (my_word(EXEC) != 0)`. if `s_rem` is not
         // provably equal to `EXEC`, a half-warp with `EXEC == 0` and `s_rem != 0` would wrongly
         // skip iterations 2+ that execute its remaining `s_rem` lanes in genuine Wave64.
         if guarded && !rem_eq_exec {
             return false;
         }
 
-        // Fixpoint over iterations 1 and 2+: any SGPR/VGPR/lane written inside the loop becomes
+        // fixpoint over iterations 1 and 2+: any SGPR/VGPR/lane written inside the loop becomes
         // loop-carried `Divergent`/non-uniform on subsequent iterations and must not be read as
         // `Uniform` or stale `Waterfall` before being overwritten.
         let mut poison_sgpr = [false; 128];
@@ -4073,7 +4073,7 @@ impl<'a> CoopLocalEnv<'a> {
         true
     }
 
-    /// Recognizes a read-only half-warp-local `AllEqual` diamond (`v_readfirstlane_b32 s_pick,
+    /// recognizes a read-only half-warp-local `AllEqual` diamond (`v_readfirstlane_b32 s_pick,
     /// v_key; v_cmp_ne_{i32,u32} vcc, s_pick, v_key; s_cbranch_vcc{nz,z}`) where both arms perform
     /// strictly read-only work (no barriers, stores, atomics, LDS writes, or exports), only use
     #[allow(clippy::too_many_arguments)]
@@ -4421,7 +4421,7 @@ impl<'a> CoopLocalEnv<'a> {
                     continue;
                 }
                 if name.starts_with("v_permlane") {
-                    // Only allow v_permlanex16_b32 if part of a recognized reduction butterfly!
+                    // only allow v_permlanex16_b32 if part of a recognized reduction butterfly!
                     if !reds
                         .values()
                         .any(|a| matches!(a, super::reduce::Act::Settle { .. }))
@@ -4431,7 +4431,7 @@ impl<'a> CoopLocalEnv<'a> {
                 }
                 if let Fields::Valu(v) = &fields {
                     if let Some(dpp) = v.dpp {
-                        // Allow strictly intra-16-lane-row DPP ops (never cross 32-lane halves).
+                        // allow strictly intra-16-lane-row DPP ops (never cross 32-lane halves).
                         let intra_row = match dpp {
                             crate::gfx10::Dpp::Row { ctrl, .. } => {
                                 ctrl <= 0xFF
@@ -4784,7 +4784,7 @@ impl<'a> CoopLocalEnv<'a> {
         true
     }
 
-    /// A tail-duplicated `s_cbranch_execz` + inner `MaskPairNz` early-out diamond: `cfg.structure()` copied the merge suffix `R_tail` into both arms.
+    /// a tail-duplicated `s_cbranch_execz` + inner `MaskPairNz` early-out diamond: `cfg.structure()` copied the merge suffix `R_tail` into both arms.
     #[allow(clippy::too_many_arguments)]
     fn try_step_tail_dup_execz_if(
         &self,
@@ -4926,7 +4926,7 @@ impl<'a> CoopLocalEnv<'a> {
             }
         };
 
-        // Path 3: `skip` (`inner_exec != 0 && s[rc:rc+1] == 0`), skips `R_tail`.
+        // path 3: `skip` (`inner_exec != 0 && s[rc:rc+1] == 0`), skips `R_tail`.
         let mut skip_st = nz_st.clone();
         boost_pair_z(&mut skip_st, rc, d_next);
         skip_st.known_nz[rc] = false;
@@ -4939,7 +4939,7 @@ impl<'a> CoopLocalEnv<'a> {
             }
         }
 
-        // Path 2: `stay` (`inner_exec != 0 && s[rc:rc+1] != 0`), runs `stay_prefix` + `R_tail`.
+        // path 2: `stay` (`inner_exec != 0 && s[rc:rc+1] != 0`), runs `stay_prefix` + `R_tail`.
         let mut stay_st = nz_st;
         boost_pair_z(&mut stay_st, rc, d_next);
         stay_st.known_nz[rc] = true;
@@ -4956,7 +4956,7 @@ impl<'a> CoopLocalEnv<'a> {
             _ => return false,
         }
 
-        // Path 1: `zero` (`inner_exec == 0`), runs `R_tail` directly; any half that skips
+        // path 1: `zero` (`inner_exec == 0`), runs `R_tail` directly; any half that skips
         // `R_tail` took Path 3 (`s[rc:rc+1] == 0`), so `s[rc:rc+1]` has `z_depth >= d_next`.
         let mut zero_st = state.clone();
         if zero_st.z_depth[126].min(zero_st.z_depth[127]) >= guard_depth {
@@ -5294,7 +5294,7 @@ impl<'a> CoopLocalEnv<'a> {
                     writes.merge_from(&arm_w);
                     if !ended {
                         if was_div {
-                            // Any SGPR/lane written inside a diverged Dispatch arm may differ
+                            // any SGPR/lane written inside a diverged Dispatch arm may differ
                             // from another arm executed by the partner half-warp.
                             for c in 0..126 {
                                 if arm_w.sgpr[c] {
@@ -5616,7 +5616,7 @@ impl<'a> CoopLocalEnv<'a> {
                         let prepare_arm = |st: &mut HalfState, is_nz: bool| {
                             if let Some((r, _)) = mask_pair {
                                 let r = usize::from(r);
-                                // Only advance `z_depth` to `d_next` if already `>= guard_depth`,
+                                // only advance `z_depth` to `d_next` if already `>= guard_depth`,
                                 // preserving the invariant that `z_depth >= d` implies zero on
                                 // every enclosing diverged guard `1..=d`.
                                 if st.z_depth[r].min(st.z_depth[r + 1]) >= guard_depth {
@@ -5821,7 +5821,7 @@ impl<'a> CoopLocalEnv<'a> {
                             }
                             (false, true) => {
                                 if lc.is_none() {
-                                    // Early shader return on `else` arm: only sound when `else` is
+                                    // early shader return on `else` arm: only sound when `else` is
                                     // strictly the `EXEC == 0` arm; keep `d_next` alive via
                                     // `exit_exec_depth` so `EXEC` stays 0 on the exited half.
                                     if mask_pair.is_some() || is_vcc_pred || then_is_zero {
@@ -5866,7 +5866,7 @@ impl<'a> CoopLocalEnv<'a> {
                             }
                             (true, false) => {
                                 if lc.is_none() {
-                                    // Early shader return on `then` arm: only sound when `then` is
+                                    // early shader return on `then` arm: only sound when `then` is
                                     // strictly the `EXEC == 0` arm; keep `d_next` alive via
                                     // `exit_exec_depth` so `EXEC` stays 0 on the exited half.
                                     if mask_pair.is_some() || is_vcc_pred || !then_is_zero {
@@ -6089,7 +6089,7 @@ impl<'a> CoopLocalEnv<'a> {
                                                 && nz_st.eq_when_zero[c] == (b_vid, state.val_id[c])
                                         }
                                     {
-                                        // Updated on `mask != 0` via ops that are identity when
+                                        // updated on `mask != 0` via ops that are identity when
                                         // `mask == 0` (e.g. `s_andn2_b64` + `s_or_b64` with `v_cmp`):
                                         // exact across all active lanes on both arms!
                                         let jt = nz_st.sgpr[c].join(state.sgpr[c]);
@@ -6119,7 +6119,7 @@ impl<'a> CoopLocalEnv<'a> {
                                         && merged.sgpr[126].is_exact_mask()
                                         && merged.exec_mask_id != 0
                                     {
-                                        // Computed inside `if (my_exec != 0)` only; exact on every
+                                        // computed inside `if (my_exec != 0)` only; exact on every
                                         // 1-bit of `EXEC` and sanitizable by `s_and_b64`/`s_orn2_b64` with `EXEC`.
                                         merged.sgpr[c] = HalfTaint::MaskIfExec(merged.exec_mask_id);
                                         merged.parity[c] = (c & 1) as u8;
@@ -6324,7 +6324,7 @@ impl<'a> CoopLocalEnv<'a> {
                                     })
                             };
                             if restored_to_entry {
-                                // Clobbered as a temp and restored to its exact loop-entry value
+                                // clobbered as a temp and restored to its exact loop-entry value
                                 // on every break and continuation path; keep entry state intact.
                             } else if restored_pre_loop_exact {
                                 out.sgpr[c] = lc
@@ -6462,7 +6462,7 @@ impl<'a> CoopLocalEnv<'a> {
         }
     }
 
-    /// Finds the longest prefix `items[..best_end]` (with `best_end >= 1` and at least one
+    /// finds the longest prefix `items[..best_end]` (with `best_end >= 1` and at least one
     /// non-local yield) that can execute independently per 32-lane half-warp with zero
     /// cross-half barriers and provably identical Wave64 results at exit.
     fn find_local_half_prefix(
@@ -6603,7 +6603,7 @@ pub(crate) struct Wave64Vars {
     deferred_rfl_stride: u32,
 }
 
-/// Whether a 64-lane wave of `stage` can be lowered as a pair of 32-lane waves. The code-address
+/// whether a 64-lane wave of `stage` can be lowered as a pair of 32-lane waves. the code-address
 /// analysis reads a wave that cannot as a native one (task.rs), so the two must agree.
 pub(super) fn may_pair(stage: ShaderStage, has_harness: bool) -> bool {
     has_harness || matches!(stage, ShaderStage::Compute | ShaderStage::Mesh | ShaderStage::Amplification)
@@ -7041,7 +7041,7 @@ impl<'a> LoweringCtx<'a> {
         let sem_ar = self
             .b
             .const_u32(MEM_SEM_ACQUIRE_RELEASE | MEM_SEM_WORKGROUP_MEMORY);
-        // Single-wave workgroups and uniform prologue calls under `coop_barrier` (e.g.
+        // single-wave workgroups and uniform prologue calls under `coop_barrier` (e.g.
         // `init_exec` before `lower_coop_state_machine` when `needs_sync == false`) synchronize
         // directly via a workgroup-uniform barrier without allocating `sync_var`.
         if self.w64.plan.max_waves <= 1 || !self.w64.plan.needs_sync {
@@ -7108,7 +7108,7 @@ impl<'a> LoweringCtx<'a> {
             .emit_res(OP_ATOMIC_I_ADD, u32_ty, &[sync_ptr, wg, sem_rel, c1]);
 
         let c0 = self.b.const_u32(0);
-        // Bounded safety spin cap (~4M iterations) prevents permanent GPU hangs
+        // bounded safety spin cap (~4M iterations) prevents permanent GPU hangs
         // (`Xid 109 CTX SWITCH TIMEOUT`) if a pathological shader ever diverges
         // between half-warps despite static Wave64 uniformity.
         let spin_limit = self.b.const_u32(1 << 22);
@@ -7156,7 +7156,7 @@ impl<'a> LoweringCtx<'a> {
         fn_id
     }
 
-    /// Must be called at wave-uniform control flow (never inside `in_region` / `emit_guarded`)
+    /// must be called at wave-uniform control flow (never inside `in_region` / `emit_guarded`)
     /// and before computing any SSA values that would live across a cooperative yield.
     pub(crate) fn w64_lds_sync(&mut self) {
         debug_assert!(!self.in_region, "w64_lds_sync called inside divergent EXEC region");
@@ -7292,7 +7292,7 @@ impl<'a> LoweringCtx<'a> {
             .emit_res(OP_GROUP_NON_UNIFORM_BROADCAST, u32_ty, &[scope, src0, lane])
     }
 
-    /// Batched cross-half `v_readfirstlane_b32`: readfirstlanes under the same `EXEC` mask share
+    /// batched cross-half `v_readfirstlane_b32`: readfirstlanes under the same `EXEC` mask share
     /// one `w64_first_active_lane`, one `if (v_lane == first_lane)` branch, and one `w64_pair_sync`.
     pub(crate) fn w64_readfirstlane_batch(&mut self, srcs: &[u32]) -> Vec<u32> {
         debug_assert!(!srcs.is_empty() && srcs.len() <= self.w64.plan.scalar_stride.max(1) as usize);
@@ -7905,7 +7905,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// With `maxPreferredMeshWorkGroupInvocations == 32`, multi-subgroup Mesh/Task workgroups run their subgroups serially between
+    /// with `maxPreferredMeshWorkGroupInvocations == 32`, multi-subgroup Mesh/Task workgroups run their subgroups serially between
     /// workgroup barriers: spin-waiting between warps deadlocks and non-uniform `OpControlBarrier(Workgroup)` is miscompiled.
     pub(crate) fn lower_coop_state_machine(&mut self) -> Result<(), SpirvError> {
         crate::dependencies::record(10);
@@ -7934,14 +7934,14 @@ impl<'a> LoweringCtx<'a> {
             .const_u32(MEM_SEM_ACQUIRE_RELEASE | MEM_SEM_WORKGROUP_MEMORY);
         let sem_rel = self.b.const_u32(MEM_SEM_RELEASE | MEM_SEM_WORKGROUP_MEMORY);
 
-        // Non-NGG Mesh shaders may issue `s_sendmsg(GS_ALLOC_REQ)` from a single wave inside the
-        // switch. Emit `OpSetMeshOutputsEXT` uniformly at entry and default-cull all primitives so
+        // non-NGG Mesh shaders may issue `s_sendmsg(GS_ALLOC_REQ)` from a single wave inside the
+        // switch. emit `OpSetMeshOutputsEXT` uniformly at entry and default-cull all primitives so
         // only primitives actually exported by `exp prim` are rasterized.
         self.init_mesh_outputs_uniform();
 
         // 3-slot LDS status ring (`24` bytes = 6 u32s): for each slot `s in 0..3`,
         // `coop_mask_var[2*s]` holds the 32-bit `alive` warp mask and `coop_mask_var[2*s + 1]`
-        // holds the 32-bit `at_barrier` warp mask. Slot `cur` is read-only, `nxt` is atomic-OR
+        // holds the 32-bit `at_barrier` warp mask. slot `cur` is read-only, `nxt` is atomic-OR
         // written, and `clr` is zeroed by lane 0.
         let coop_mask_var = self.w64_wg_array(6);
         let c_false = self.b.const_bool(false);
@@ -8310,7 +8310,7 @@ enum UniformStep {
         t_post: UniformPostArm,
         e_post: UniformPostArm,
     },
-    /// Depth-0 `If` whose arms hold cross-half yields but no `s_barrier`: arms run under
+    /// depth-0 `If` whose arms hold cross-half yields but no `s_barrier`: arms run under
     /// wave-uniform predicates and every yield's barrier is hoisted to top level (see
     /// `HoistNode`).
     HoistedYieldIf {
@@ -8320,11 +8320,11 @@ enum UniformStep {
     },
 }
 
-/// Why the hoisting is exact. Outside `w64_local_half` every invocation of a virtual
+/// why the hoisting is exact. outside `w64_local_half` every invocation of a virtual
 /// Wave64 holds the same scalar state (SGPRs, SCC, the full 64-bit `EXEC`/`VCC`), so every
 /// branch the arm takes (`s_cbranch_execz`/`execnz` test the whole 64-bit `EXEC`, `vccz`/`vccnz`
 /// the whole `VCC`, `scc0`/`scc1` the replicated SCC) is taken by both 32-lane halves alike: the
-/// arm's control flow is wave-uniform. It is not workgroup-uniform (another wave can skip the
+/// arm's control flow is wave-uniform. it is not workgroup-uniform (another wave can skip the
 /// arm), which is why an `OpControlBarrier` may not sit inside it on `Wave64::Paired` mesh/task stages.
 /// - the barrier is in workgroup-uniform control flow: no exits, no loop around a yield (a
 ///   `Loop` holding one refuses the plan) and no `s_barrier` in the arm, so every invocation
@@ -8336,7 +8336,7 @@ enum HoistNode {
     Inline(Region),
     LocalHalf(Vec<Region>, LocalHalfMeta),
     Block(usize),
-    /// A nested `If` holding yields: its header runs under the open predicates and its
+    /// a nested `If` holding yields: its header runs under the open predicates and its
     /// condition becomes one more predicate level.
     If {
         header: usize,
@@ -8352,7 +8352,7 @@ enum HoistNode {
 }
 
 impl HoistNode {
-    /// True when the node can leave the rest of the innermost hoisted loop's iteration
+    /// true when the node can leave the rest of the innermost hoisted loop's iteration
     /// (`Break`/`Continue`/`Exit`, or an `If`/`Dispatch` holding one outside a nested hoisted loop).
     fn escapes(&self) -> bool {
         match self {
@@ -8592,7 +8592,7 @@ fn split_region_at_single_barrier(
     }
 }
 
-/// Checks whether `arm` (a post-barrier arm of a `SplitBarrierIf`) contains ONLY non-uniform
+/// checks whether `arm` (a post-barrier arm of a `SplitBarrierIf`) contains ONLY non-uniform
 /// `v_readfirstlane_b32` yields whose destination SGPRs are never read afterwards inside `arm`
 /// (so syncing them at the workgroup-uniform `If` merge is 100% equivalent).
 #[allow(clippy::too_many_arguments)]
@@ -8839,7 +8839,7 @@ impl<'a> LoweringCtx<'a> {
         id
     }
 
-    /// Deferred post-merge `v_readfirstlane_b32`: writes lane `first_lane(EXEC)`'s `src0` to LDS
+    /// deferred post-merge `v_readfirstlane_b32`: writes lane `first_lane(EXEC)`'s `src0` to LDS
     /// without issuing a barrier; the barrier and cross-half reload happen at the uniform `If` merge.
     pub(crate) fn w64_readfirstlane_deferred(&mut self, inst_offset: usize, src0: u32) -> Option<u32> {
         let (var, stride, slot) = {
@@ -8915,7 +8915,7 @@ impl<'a> LoweringCtx<'a> {
         let root_cont_live = local_meta
             .as_ref()
             .map(|m| (&no_live, false, m.no_lanes_live.as_slice()));
-        // Reuse the 6 u32s (24 bytes) already reserved for `coop_mask_var`.
+        // reuse the 6 u32s (24 bytes) already reserved for `coop_mask_var`.
         let max_deferred = (6 / self.w64.plan.max_waves.max(1)).max(1) as usize;
 
         let mut steps = Vec::new();
@@ -9203,7 +9203,7 @@ impl<'a> LoweringCtx<'a> {
             return None;
         }
 
-        // Hoisted loops keep one u32 per wave in LDS; with the deferred-RFL slots it must fit in
+        // hoisted loops keep one u32 per wave in LDS; with the deferred-RFL slots it must fit in
         // the 6 u32s `coop_barrier` reserves (`reserved_lds_bytes`), which this plan does not
         // otherwise use.
         let max_hoist_loop_depth = steps
@@ -9489,7 +9489,7 @@ impl<'a> LoweringCtx<'a> {
         self.lower_block_body(&self.cfg.blocks[header])?;
         let cond = self.eval_branch_cond_in_block(cond_op, Some(header));
         let bool_ty = self.b.ty_bool();
-        // Initialized so a hoisted loop's entry predicate (an AND over the open levels) never
+        // initialized so a hoisted loop's entry predicate (an AND over the open levels) never
         // reads an undefined value.
         let f = self.b.const_bool(false);
         let var = self.b.local_var_init(bool_ty, f);
@@ -9532,7 +9532,7 @@ impl<'a> LoweringCtx<'a> {
             .b
             .const_u32(MEM_SEM_ACQUIRE_RELEASE | MEM_SEM_WORKGROUP_MEMORY);
         let waves = self.w64.plan.max_waves.max(1);
-        // One slot array per nesting depth: every wave reads an inner loop's slots after its
+        // one slot array per nesting depth: every wave reads an inner loop's slots after its
         // last barrier, and a fast wave can reach the outer loop's write before a slow wave has
         // read them (no barrier in between when the outer body yielded earlier).
         let depth = self.w64_hoist.as_ref().map_or(0, |h| h.loops.len());
@@ -9763,8 +9763,8 @@ impl<'a> LoweringCtx<'a> {
             .const_u32(MEM_SEM_ACQUIRE_RELEASE | MEM_SEM_WORKGROUP_MEMORY);
         let c0 = self.b.const_u32(0);
 
-        // Non-NGG Mesh shaders may issue `s_sendmsg(GS_ALLOC_REQ)` from a single wave inside a
-        // divergent branch. Emit `OpSetMeshOutputsEXT` uniformly at entry and default-cull all
+        // non-NGG Mesh shaders may issue `s_sendmsg(GS_ALLOC_REQ)` from a single wave inside a
+        // divergent branch. emit `OpSetMeshOutputsEXT` uniformly at entry and default-cull all
         // primitives so only exported primitives are rasterized.
         self.init_mesh_outputs_uniform();
 
@@ -9893,7 +9893,7 @@ impl<'a> LoweringCtx<'a> {
                     else {
                         unreachable!();
                     };
-                    // The header runs at top level like `TopIf`'s (its own yields, e.g. the
+                    // the header runs at top level like `TopIf`'s (its own yields, e.g. the
                     // `v_cmpx` ballot, are plain workgroup barriers there); the arms are hoisted.
                     debug_assert!(self.w64_hoist.is_none());
                     let var = self.lower_hoisted_if_header(*header, cond_op)?;
@@ -9983,7 +9983,7 @@ impl<'a> LoweringCtx<'a> {
                         self.invalidate_cache();
                     }
 
-                    // If either post-barrier arm defers `v_readfirstlane_b32`, seed LDS slots
+                    // if either post-barrier arm defers `v_readfirstlane_b32`, seed LDS slots
                     // right before the hoisted barrier (after Phase 1 writes to `dst_sgpr`) so
                     // skipped post-barrier reads preserve prior values with zero extra barrier.
                     if let Some((_, entries, var, stride)) = deferred_info {
@@ -10550,7 +10550,7 @@ impl<'a> LoweringCtx<'a> {
         let exited_var = self.b.local_var_init(bool_ty, cf);
         let mut guard_active = false;
 
-        // Keep `coop_barrier = true` through `pre_steps` so `loop_turn_impl` breaks out of guarded
+        // keep `coop_barrier = true` through `pre_steps` so `loop_turn_impl` breaks out of guarded
         // loops rather than emitting `OpReturn` before trailing top-level workgroup barriers.
         let prev_coop = self.w64.plan.coop_barrier;
         let res: Result<(), SpirvError> = (|| {

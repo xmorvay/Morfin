@@ -1,4 +1,4 @@
-//! Execute a title draw into a private attachment. No command is redirected
+//! execute a title draw into a private attachment. no command is redirected
 //! until the result has been compared with the same host draw.
 #[path = "frame.rs"]
 mod frame;
@@ -67,8 +67,8 @@ pub struct ResourceInput {
     pub kind: InputKind,
 }
 
-/// Only accept root ranges whose layout can be reproduced in the compact arena.
-/// User SGPRs contain table offsets, raw 64-bit root addresses, or inline words.
+/// only accept root ranges whose layout can be reproduced in the compact arena.
+/// user SGPRs contain table offsets, raw 64-bit root addresses, or inline words.
 pub fn mesh_resources(bytes: &[u8], pixel: &[u8]) -> Result<Vec<ResourceInput>, String> {
     mesh_material(bytes, pixel).map(|v| v.0)
 }
@@ -133,7 +133,7 @@ pub fn mesh_material(bytes: &[u8], pixel: &[u8]) -> Result<(Vec<ResourceInput>, 
     Ok((inputs, plan))
 }
 
-/// Query the original program, not the host translator's optimized bindings.
+/// query the original program, not the host translator's optimized bindings.
 pub fn constants_and_buffers(vertex: &[u8], pixel: &[u8]) -> Result<Vec<ResourceInput>, String> {
     let mut inputs = Vec::new();
     for (stage, bytes, kind) in [(0, vertex, HwStage::Vs), (32, pixel, HwStage::Ps)] {
@@ -179,7 +179,7 @@ pub struct DrawViewport {
     pub far: f32,
     pub clip: [i32; 4],
 }
-/// The SRV mip range, copied into the matching shared image. The program
+/// the SRV mip range, copied into the matching shared image. the program
 /// may also read the base resource extent and view mip directly from its T#.
 #[derive(Clone)]
 pub struct SampledImage {
@@ -194,14 +194,14 @@ pub struct SampledImage {
 enum ImageSource {
     Shared(std::sync::Arc<Snapshot>),
     Transfer(std::sync::Arc<crate::vk::interop::TextureUpload>),
-    // Private, never exported from the frame worker. FrameTextures owns
+    // private, never exported from the frame worker. FrameTextures owns
     // the actual image and view until the final rendering fence.
     Frame { image: VkImage, view: VkImageView },
 }
 struct Snapshot {
     source: crate::vk::interop::SceneTexture,
 }
-// SAFETY: a snapshot exposes only an immutable sampled view. Its owners
+// SAFETY: a snapshot exposes only an immutable sampled view. its owners
 // keep the view alive through the last submission.
 unsafe impl Sync for Snapshot {}
 impl SampledImage {
@@ -252,14 +252,14 @@ impl SampledImage {
         }
     }
 }
-/// Initial depth belongs to this draw. Validation uses packed CPU bytes.
-/// The optional shared G-buffer receives results in a separate output bank.
+/// initial depth belongs to this draw. validation uses packed CPU bytes.
+/// the optional shared G-buffer receives results in a separate output bank.
 pub struct MeshDepth {
     /// D32F, S8 and ordered four-byte render targets or just D16 when empty.
     pub colors: Vec<u32>,
     pub resident: Option<crate::vk::interop::MeshBuffer>,
     pub planes: Option<crate::vk::interop::MeshPlanes>,
-    /// Contiguous draws on this exact G-buffer, in game order.
+    /// contiguous draws on this exact G-buffer, in game order.
     pub following: Vec<DirectDraw>,
     pub groups: u32,
     pub previous: Vec<u8>,
@@ -278,12 +278,12 @@ pub struct DirectDraw {
     pub instances: u32,
     pub first: u32,
     pub first_instance: u32,
-    /// Matched in native program order. Stride zero denotes a raw SRV.
+    /// matched in native program order. stride zero denotes a raw SRV.
     pub inputs: Vec<(ResourceInput, u32, Vec<u8>)>,
     pub textures: Vec<SampledImage>,
     pub heaps: MaterialHeaps,
     pub render_scale: Option<f32>,
-    /// Exact pre-draw state for partial color writes. Never use host output as input.
+    /// exact pre-draw state for partial color writes. never use host output as input.
     pub initial: Option<crate::vk::interop::SceneTexture>,
     pub vertex_buffers: Vec<(u32, u32, Vec<u8>)>,
 }
@@ -297,7 +297,7 @@ pub struct HeapAccess {
 pub struct DrawReport {
     pub trials: Vec<(&'static str, ColorComparison)>,
     pub access: Option<HeapAccess>,
-    /// A shader declared an image class for which only a typed slot zero exists.
+    /// a shader declared an image class for which only a typed slot zero exists.
     pub default_table: bool,
     pub pixels: Vec<u8>,
     pub changed: usize,
@@ -305,7 +305,7 @@ pub struct DrawReport {
     pub distinct: bool,
 }
 
-/// Count changed pixels separately from background that the draw never touched.
+/// count changed pixels separately from background that the draw never touched.
 #[derive(Debug, PartialEq, Eq)]
 pub struct DepthComparison {
     pub host_changed: usize,
@@ -319,7 +319,7 @@ impl DepthComparison {
         self.host_changed > 0 && self.equal == self.pixels
     }
 }
-/// Ordered by depth, stencil, then color slot. Never equate an empty draw
+/// ordered by depth, stencil, then color slot. never equate an empty draw
 /// or a depth-only write with a validated material.
 #[derive(Default)]
 pub struct ColorComparison {
@@ -327,23 +327,23 @@ pub struct ColorComparison {
     pub changed: Vec<usize>,
     pub differences: Vec<usize>,
     pub peak_byte_delta: Vec<u8>,
-    /// Pixels changed relative to the pre-draw image on both paths.
-    /// This is not a rasterizer coverage query. A write can preserve a value.
+    /// pixels changed relative to the pre-draw image on both paths.
+    /// this is not a rasterizer coverage query. a write can preserve a value.
     pub common_writes: Vec<usize>,
     pub common_errors: Vec<usize>,
     pub common_peak: Vec<u8>,
     pub color_channels: Vec<ChannelComparison>,
 }
-/// Raw bytes for the union of color writes. Interpret 16-bit formats as
-/// packed bytes, not independent RGB components. Never use for acceptance.
+/// raw bytes for the union of color writes. interpret 16-bit formats as
+/// packed bytes, not independent RGB components. never use for acceptance.
 #[derive(Default)]
 pub struct ChannelComparison {
     pub total: usize,
     pub errors: [usize; 4],
     pub abs: [u64; 4],
     pub peak: [u8; 4],
-    /// Worst of the first three byte deltas per pixel: 0, 1, 2, 3..4, 5+.
-    /// Only interpret as RGB for an 8-bit main color target.
+    /// worst of the first three byte deltas per pixel: 0, 1, 2, 3..4, 5+.
+    /// only interpret as RGB for an 8-bit main color target.
     pub rgb_bins: [usize; 5],
     pub worst_host: [u8; 4],
     pub worst_vk: [u8; 4],
@@ -426,7 +426,7 @@ impl DrawReport {
             let mut shared_peak = 0;
             let mut channels = ChannelComparison::default();
             let color = out.written.len() >= 2;
-            // Small meshes cover only a fraction of a G-buffer. Skip whole
+            // small meshes cover only a fraction of a G-buffer. skip whole
             // unchanged spans before visiting individual pixels, including
             // the tail when the surface length isn't a multiple of 256.
             for ((src, left), right) in a.chunks(256).zip(b.chunks(256)).zip(c.chunks(256)) {
@@ -541,9 +541,9 @@ impl Arena {
         self.bytes.resize(base + n, 0);
         Ok(base)
     }
-    // Both descriptor tables and root pointers address the same rebased arena.
-    // A shared range has already been copied at its exact bound extent by the
-    // recording command list. Never upload a second copy over the shared data.
+    // both descriptor tables and root pointers address the same rebased arena.
+    // a shared range has already been copied at its exact bound extent by the
+    // recording command list. never upload a second copy over the shared data.
     fn mesh_input(
         &mut self,
         kind: InputKind,
@@ -558,7 +558,7 @@ impl Arena {
             ) || !bytes.is_empty()
                 || len == 0
                 || at == 0
-                // SRV descriptors store byte addresses. Only the frame
+                // SRV descriptors store byte addresses. only the frame
                 // subviews can start inside a larger 256-aligned allocation.
                 || at % (if kind == InputKind::Buffer { 16 } else { 256 }) != 0
             {
@@ -586,7 +586,7 @@ impl Arena {
         }
     }
     fn new(d: &DirectDraw) -> Result<Self, VkError> {
-        // Zero is the rebased translator's landing page for an invalid range.
+        // zero is the rebased translator's landing page for an invalid range.
         let mut a = Self {
             bytes: vec![0; 4096],
             push: [0; 64],
@@ -815,7 +815,7 @@ impl<'a> Resources<'a> {
         desc: &crate::vk::descriptors::SamplerDesc,
     ) -> Result<(), VkError> {
         let mut sampler = 0;
-        // SAFETY: the descriptor owns no extension pointers. Resources retains the handle through completion.
+        // SAFETY: the descriptor owns no extension pointers. resources retains the handle through completion.
         VkError::check("vkCreateSampler(title)", unsafe {
             (self.ctx.dev.create_sampler)(
                 self.ctx.device,
@@ -894,7 +894,7 @@ impl<'a> Resources<'a> {
     }
 }
 
-/// Single-sample render target. D32S8 has a combined view and layout but two
+/// single-sample render target. D32S8 has a combined view and layout but two
 /// tightly packed copy regions, first float depth and then byte stencil.
 struct PassImage {
     image: VkImage,
@@ -946,7 +946,7 @@ impl PassImage {
         let staging = buffer;
         let buffer = if let Some((planes, first)) = shared {
             for (i, region) in regions[..count as usize].iter_mut().enumerate() {
-                // Six attachments and depth/stencil were validated before recording.
+                // six attachments and depth/stencil were validated before recording.
                 let (offset, pitch) = planes.plane(first + i, !upload).expect("validated plane");
                 region.bufferOffset = offset;
                 region.bufferRowLength = pitch / if first + i == 1 { 1 } else { 4 };
@@ -1017,7 +1017,7 @@ impl PassImage {
                 };
                 (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &copy);
                 if shared.is_some_and(|(p, _)| p.verify()) {
-                    // Independent tightly packed reference. Both copies read
+                    // independent tightly packed reference. both copies read
                     // the same transfer-source image and write disjoint buffers.
                     let check = VkCopyImageToBufferInfo2 {
                         dstBuffer: staging,
@@ -1208,9 +1208,9 @@ impl VkContext {
         self.sequence(d, rest, shared, reference, heap, None, &prepare, &|_, _| {})
     }
 
-    // Prepare back-to-front so each later draw's descriptors and private
+    // prepare back-to-front so each later draw's descriptors and private
     // arena stay alive on the stack through the one synchronous submission.
-    // Recording is forward: all inputs, one rendering scope, all releases.
+    // recording is forward: all inputs, one rendering scope, all releases.
     fn sequence<'a>(
         &'a self,
         leader: DirectDraw,
@@ -1278,7 +1278,7 @@ impl VkContext {
                 return Err(unsupported("mesh depth input"));
             }
             type Dispatch = unsafe extern "system" fn(VkCommandBuffer, u32, u32, u32);
-            // SAFETY: this device enabled EXT_mesh_shader. Use the exact EXT ABI.
+            // SAFETY: this device enabled EXT_mesh_shader. use the exact EXT ABI.
             let f: Dispatch = unsafe {
                 load_device_fn(
                     self.inst.fns.get_device_proc_addr,
@@ -1322,7 +1322,7 @@ impl VkContext {
         let (mut arena, mut program) = prepare(&d)?;
         let prepared = std::time::Instant::now();
         if let Some(mask) = d.quad_mask {
-            // Only single-sample inputs reach this path. The per-draw
+            // only single-sample inputs reach this path. the per-draw
             // override supersedes the pipeline's static sample mask.
             arena.bind_quad(mask, program.pixel.is_some(), self.target.quad_mask_word)?;
             d.state.sample_mask = u32::MAX;
@@ -1365,8 +1365,8 @@ impl VkContext {
             )
         };
         let mut res = Resources::new(self, heap);
-        // Check the original module above before adding any instrumentation.
-        // A separate allocation is accessible only to this isolated submission.
+        // check the original module above before adding any instrumentation.
+        // a separate allocation is accessible only to this isolated submission.
         if d.heaps.feedback {
             if !gbuffer || shared.is_some() || d.textures.is_empty() {
                 return Err(unsupported("feedback outside material replay"));
@@ -1419,9 +1419,9 @@ impl VkContext {
         }
         res.pool = table::pool(self, LIVE_SLOTS)?;
         let set = table::allocate_set(self, res.pool, link.sets)?;
-        // Match d3d12x/descriptors/indexed.rs: slot zero is a cleared float
-        // image of the declared dimension. This is only for bounded replay.
-        // Never let an unpopulated slot point at a different material's view.
+        // match d3d12x/descriptors/indexed.rs: slot zero is a cleared float
+        // image of the declared dimension. this is only for bounded replay.
+        // never let an unpopulated slot point at a different material's view.
         let mut defaults = Vec::new();
         if mesh && !d.textures.is_empty() {
             for (binding, kind) in [
@@ -1467,7 +1467,7 @@ impl VkContext {
         let mut samplers = Vec::new();
         let probe = reference.is_some() && gbuffer && d.heaps.feedback && !default_table;
         if mesh && !d.textures.is_empty() {
-            // d3d12x/descriptors/indexed.rs::default_literal_desc. The
+            // d3d12x/descriptors/indexed.rs::default_literal_desc. the
             // sampler and the comparison sampler have distinct reserved slots.
             for slot in 0..2 {
                 let desc = crate::vk::descriptors::SamplerDesc {
@@ -1490,7 +1490,7 @@ impl VkContext {
                     samplers.push((i as u32 + 2, *res.samplers.last().unwrap(), *desc));
                 }
             }
-            // Never expose uninitialized slots to dynamic indexing.
+            // never expose uninitialized slots to dynamic indexing.
             for slot in res.samplers.len() as u32..COMPACT_SAMPLERS {
                 table::write_image(
                     self,
@@ -1505,8 +1505,8 @@ impl VkContext {
         }
         for (index, image) in d.textures.iter().enumerate() {
             let (sample_image, sample_view) = image.binding(self, in_frame)?;
-            // A one-texel D3D shadow fallback is an R32_FLOAT SRV. Vulkan
-            // depth comparisons require a depth aspect. Preserve its bits.
+            // a one-texel D3D shadow fallback is an R32_FLOAT SRV. Vulkan
+            // depth comparisons require a depth aspect. preserve its bits.
             let sampled = if mesh
                 && compare
                 && image.dimension == Dimension::Plane
@@ -1774,8 +1774,8 @@ impl VkContext {
             minDepth: v.near,
             maxDepth: v.far,
         };
-        // SAFETY: one-shot, private target and arena. All backing owners stay
-        // alive until submission completes. No title addresses reach the device.
+        // SAFETY: one-shot, private target and arena. all backing owners stay
+        // alive until submission completes. no title addresses reach the device.
         let textures = |cmd, acquire| {
             if !d.textures.is_empty() {
                 crate::vk::interop::Presenter::transfer_for(
@@ -1844,8 +1844,8 @@ impl VkContext {
                 textures(cmd, true);
             }
             if !depth_inputs.is_empty() {
-                // Four bytes per shadow SRV in the unused part of the 256-byte
-                // header. Copy each plane with its own correct Vulkan aspect.
+                // four bytes per shadow SRV in the unused part of the 256-byte
+                // header. copy each plane with its own correct Vulkan aspect.
                 let one = VkExtent3D {
                     width: 1,
                     height: 1,
@@ -1952,7 +1952,7 @@ impl VkContext {
         }
 
         if planes.is_some() || follower {
-            // Per-packet CPU spans stop before recursion. The inner draw's
+            // per-packet CPU spans stop before recursion. the inner draw's
             // queue wait must not be charged against every following member.
             tracing::info!(
                 follower,
@@ -1989,7 +1989,7 @@ impl VkContext {
                     later(cmd, step);
                 },
             )?;
-            // Inspect each member independently. An unbound view in any
+            // inspect each member independently. an unbound view in any
             // draw rejects the entire transfer before the host count changes.
             if let Some(buf) = res.feedback.as_ref() {
                 let access = feedback_access(buf, &d.heaps);
@@ -2146,8 +2146,8 @@ impl VkContext {
             Ok(())
         };
         let mut trials = Vec::new();
-        // The private inputs stay on the same queue. Each completed submission
-        // restores all attachments from the original upload. The baseline is
+        // the private inputs stay on the same queue. each completed submission
+        // restores all attachments from the original upload. the baseline is
         // always last, with its own cleared heap feedback and original samplers.
         if variants.is_empty() {
             let start = std::time::Instant::now();
@@ -2174,7 +2174,7 @@ impl VkContext {
                     .as_ref()
                     .ok_or_else(|| unsupported("missing probe depth"))?;
                 let reference = reference.ok_or_else(|| unsupported("missing probe reference"))?;
-                // SAFETY: the one-shot fence retired. All writes are coherent,
+                // SAFETY: the one-shot fence retired. all writes are coherent,
                 // and the next submission has not been recorded yet.
                 let pixels = unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) };
                 let stats = DrawReport::measure(
@@ -2186,7 +2186,7 @@ impl VkContext {
                 )
                 .ok_or_else(|| unsupported("invalid probe attachment length"))?;
                 if let Some(feedback) = &res.feedback {
-                    // SAFETY: the submission is complete. Do not carry sampler
+                    // SAFETY: the submission is complete. do not carry sampler
                     // faults or accessed resource bits into the next draw.
                     let bits = unsafe {
                         std::slice::from_raw_parts_mut(
@@ -2215,7 +2215,7 @@ impl VkContext {
         } else {
             unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) }.to_vec()
         };
-        // Multi-target changes are counted separately for each plane by the caller.
+        // multi-target changes are counted separately for each plane by the caller.
         let changed = if gbuffer {
             0
         } else if let Some(depth) = &d.mesh_depth {
@@ -2232,7 +2232,7 @@ impl VkContext {
         };
         let distinct = !gbuffer && pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
         let access = res.feedback.as_ref().map(|buf| {
-            // A changed sampling branch can touch an unbound view. Compare
+            // a changed sampling branch can touch an unbound view. compare
             // only replays with the baseline's full validated footprint.
             for (name, stats, bits) in footprints {
                 // SAFETY: coherent allocation, same fence and size as above.
@@ -2261,7 +2261,7 @@ impl VkContext {
 
 fn feedback_access(buf: &VkBufferAlloc, heaps: &MaterialHeaps) -> HeapAccess {
     // SAFETY: coherent allocation, complete shader-to-host barrier and
-    // submission fence. The bitset has one trailing sampler status word.
+    // submission fence. the bitset has one trailing sampler status word.
     let len = (COMPACT_VIEW_COUNT / 32) as usize;
     let words = unsafe { std::slice::from_raw_parts(buf.mapped.cast::<u32>(), len + 1) };
     let mut stats = HeapAccess {
@@ -2284,7 +2284,7 @@ fn feedback_access(buf: &VkBufferAlloc, heaps: &MaterialHeaps) -> HeapAccess {
     stats
 }
 
-/// The first command path supports read-only buffers. Reject any unexpected
+/// the first command path supports read-only buffers. reject any unexpected
 /// descriptor binding even if a native resource record was incomplete.
 const SAMPLED_1D: u32 = sampled_binding(NUM_F32, SDIM_1D);
 const SAMPLED_2D: u32 = sampled_binding(NUM_F32, SDIM_2D);
@@ -2351,9 +2351,9 @@ fn inspect_module(
                 || (volume && tail[3] == SAMPLED_3D)
                 || (array && tail[3] == SAMPLED_ARRAY)
                 || (sampler && tail[3] == BINDING_SAMPLERS);
-            // The recorder clears a separate 2D-array view in every slot.
-            // Only feedback runs may use it to discover a missing index.
-            // Flag the result so it can never win a live handoff.
+            // the recorder clears a separate 2D-array view in every slot.
+            // only feedback runs may use it to discover a missing index.
+            // flag the result so it can never win a live handoff.
             let placeholder = !bound
                 && typed_defaults
                 && (matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS)
@@ -2379,9 +2379,9 @@ fn inspect_module(
     Ok(uses_default)
 }
 
-/// Use the mesh replay specialization, including its narrower texture types.
-/// Cache records identify the roots but not the actual views or their contents.
-/// This is a resource audit, never proof that any pixels were rendered.
+/// use the mesh replay specialization, including its narrower texture types.
+/// cache records identify the roots but not the actual views or their contents.
+/// this is a resource audit, never proof that any pixels were rendered.
 impl VkContext {
     pub fn inspect_mesh_material(
         &self,
@@ -2416,7 +2416,7 @@ impl VkContext {
             issues.push("texture slot capacity exceeded".to_owned());
         }
         for (stage, words) in program.stages() {
-            // A cache entry has no live subresource metadata. Even with all
+            // a cache entry has no live subresource metadata. even with all
             // image dimensions available, some declarations need a placeholder.
             if let Err(e) = inspect_module(
                 words,
@@ -2461,8 +2461,8 @@ impl VkContext {
 }
 
 impl DirectDraw {
-    /// Validate the actual translated shader before reserving geometry VRAM.
-    /// Return true when the shader still needs fallback descriptors. A
+    /// validate the actual translated shader before reserving geometry VRAM.
+    /// return true when the shader still needs fallback descriptors. a
     /// discovery draw can gather feedback, but must not join a real batch.
     pub fn material_needs_defaults(&self) -> Result<bool, String> {
         let ctx = self.textures.first().ok_or("missing material")?.context()?;
@@ -2572,7 +2572,7 @@ mod mesh_planes_test;
 
 #[cfg(test)]
 impl VkContext {
-    /// Real Vulkan readback through the same viewport, mask, target format,
+    /// real Vulkan readback through the same viewport, mask, target format,
     /// pipeline linker and color export code as the live comparison.
     pub(in crate::vk) fn verify_quad_pixels(&self) -> Result<(), VkError> {
         use crate::vk::world::DrawProgram;
@@ -2615,7 +2615,7 @@ impl VkContext {
                             bytes: vec![0; 4096],
                             push: [0; 64],
                         };
-                        // Neither shader dereferences this sentinel. The upper
+                        // neither shader dereferences this sentinel. the upper
                         // word would hide every pixel if it overlapped QUAD_HIDDEN.
                         arena.bind_feedback(0xf_0000_1000)?;
                         let geometry = CompiledShader {
@@ -2642,8 +2642,8 @@ impl VkContext {
                             },
                         ))
                     })?;
-                // The first three vertices cover the lower-left triangle.
-                // Skip the exact diagonal to avoid tie-breaking assumptions.
+                // the first three vertices cover the lower-left triangle.
+                // skip the exact diagonal to avoid tie-breaking assumptions.
                 for (i, pixel) in result.pixels.chunks_exact(4).enumerate() {
                     let (x, y) = (i % 16, i / 16);
                     if x == y {
@@ -2860,7 +2860,7 @@ mod tests {
                 }
             }
             arena.bind_quad(mask, true, true).unwrap();
-            // Nonzero bits in each half catch regressions on both dwords.
+            // nonzero bits in each half catch regressions on both dwords.
             let address = 0x0000_000f_1234_5000u64;
             arena.bind_feedback(address).unwrap();
             assert_eq!(

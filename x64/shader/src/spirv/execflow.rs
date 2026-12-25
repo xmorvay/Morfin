@@ -1321,10 +1321,10 @@ fn widens_exec(fields: &Fields, name: &str, wave64: bool) -> bool {
     true
 }
 
-/// What one instruction does to the live vector registers, whatever is live after it.
+/// what one instruction does to the live vector registers, whatever is live after it.
 #[derive(Clone, Copy)]
 struct VgprEffect {
-    /// Relative register moves: everything is live before it.
+    /// relative register moves: everything is live before it.
     full: bool,
     reads: VgprSet,
     cross_reads: VgprSet,
@@ -1499,7 +1499,7 @@ fn vgpr_effect(fields: &Fields, name: &str, quads: bool) -> VgprEffect {
     VgprEffect { full: false, reads, cross_reads, kills }
 }
 
-/// Steps the live sets back over one instruction; returns the registers it kills.
+/// steps the live sets back over one instruction; returns the registers it kills.
 fn apply_vgpr_effect(
     effect: &VgprEffect,
     live_curr: &mut VgprSet,
@@ -1529,7 +1529,7 @@ fn apply_vgpr_effect(
     kills
 }
 
-/// Returns true when every `EXEC` mask reachable in `cfg` is provably a subset of the entry
+/// returns true when every `EXEC` mask reachable in `cfg` is provably a subset of the entry
 /// `LIVE` mask (no lane outside initial `LIVE` can ever become active in `EXEC`).
 fn exec_stays_within_live(cfg: &Cfg, wave64: bool, rq: &super::rayquery::Plan) -> bool {
     let n = cfg.blocks.len();
@@ -1700,12 +1700,12 @@ fn exec_stays_within_live(cfg: &Cfg, wave64: bool, rq: &super::rayquery::Plan) -
     true
 }
 
-/// An instruction's part in [`vgpr_live_in`]'s walk, worked out once: the walk goes over a block
+/// an instruction's part in [`vgpr_live_in`]'s walk, worked out once: the walk goes over a block
 /// again each time a successor's sets grow, and decoding and naming each instruction anew on every
 /// pass was most of the walk's time.
 struct LiveStep {
     fields: Fields,
-    /// The scalar registers it writes, a bit each.
+    /// the scalar registers it writes, a bit each.
     written: u128,
     narrow: bool,
     widens: bool,
@@ -1833,7 +1833,7 @@ pub(crate) fn vgpr_live_in(
         && exec_in.first().is_some_and(|e| e.exec == LIVE)
         && exec_stays_within_live(cfg, wave64, rq);
 
-    // Per-instruction kill flags: `(kill_widen, kill_cross)`.
+    // per-instruction kill flags: `(kill_widen, kill_cross)`.
     let mut inst_kills: Vec<Vec<(bool, bool)>> = Vec::with_capacity(n);
     for (bi, blk) in cfg.blocks.iter().enumerate() {
         let mut st = if !cfg.modifies_exec {
@@ -2092,7 +2092,7 @@ pub(crate) fn vgpr_live_in(
                 }
             }
         }
-        // Lifted ray queries replace `blk.insts` at `by_header`, and merge snapshots run at
+        // lifted ray queries replace `blk.insts` at `by_header`, and merge snapshots run at
         // block entry before `blk.insts` (`lower_block_body`), reading inputs unconditionally.
         if let Some(&(rq_reads, rq_sgpr_written)) = rq_blocks.get(bi) {
             if rq_sgpr_written != 0 {

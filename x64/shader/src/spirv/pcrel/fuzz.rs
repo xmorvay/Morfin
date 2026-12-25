@@ -1176,7 +1176,7 @@ impl Gen {
         }
     }
 
-    /// A turn for each value of a VGPR: a load by it, or a pointer left in the turn's lanes.
+    /// a turn for each value of a VGPR: a load by it, or a pointer left in the turn's lanes.
     fn waterfall(&mut self) {
         use crate::harness::asm::Arg::{Code, Lit, S, V};
         use crate::harness::asm::{Mods, assemble};
@@ -1214,7 +1214,7 @@ impl Gen {
         self.lanes_read(vector);
     }
 
-    /// Writes v1 per lane, loaded from v[8:9] first if `load`.
+    /// writes v1 per lane, loaded from v[8:9] first if `load`.
     fn lanes_read(&mut self, load: bool) {
         use crate::harness::asm::Arg::{Code, Lit, V};
         if load {
@@ -1227,7 +1227,7 @@ impl Gen {
         self.push(Self::asm("ds_write_b32", None, &[V(13), V(1)]));
     }
 
-    /// A pointer written in the launched lanes or in their whole quads, and read in one of the two.
+    /// a pointer written in the launched lanes or in their whole quads, and read in one of the two.
     fn quads(&mut self) {
         use crate::harness::asm::Arg::{S, V};
         let b = if self.wave64 { "b64" } else { "b32" };
@@ -1517,7 +1517,7 @@ type Loads = Vec<(usize, u64, Option<u64>)>;
 
 type CodeOnly = std::collections::HashSet<usize>;
 
-/// One run of `case` at `base`. The loads in `code_only` read the program and 0 beside it.
+/// one run of `case` at `base`. the loads in `code_only` read the program and 0 beside it.
 fn run(case: &Case, program: &Program, base: u64, code_only: &CodeOnly) -> Result<(Seen, Loads, Vec<u8>), Trap> {
     let mut g = Gen::new(case.seed ^ 0xA5A5, case.wave64);
     let mut wave = g.wave();
@@ -1634,7 +1634,7 @@ pub(super) fn check_case(case: &Case) -> Outcome {
         Ok(s) => s,
     };
     let accepted = || format!("accepted, sites {:?}", sites.iter().map(|(at, s)| (*at, s.lowest)).collect::<BTreeMap<_, _>>());
-    // Beside the program the console has what the title's memory has, and the translation 0. Up to
+    // beside the program the console has what the title's memory has, and the translation 0. up to
     // the first load there the two runs load from the same places; from it on they are run again as
     // the translation has them, with 0 beside the program, and checked like any other.
     let unbounded: CodeOnly = sites.iter().filter(|(_, s)| s.unbounded).map(|(&at, _)| at).collect();
@@ -1841,7 +1841,7 @@ pub(super) fn sweep(from: u64, n: u64, threads: usize, keep: usize) -> (Tally, f
             })
             .collect();
         drop(alive);
-        // Disconnects once every worker has returned or panicked; the timeout is only the watchdog's tick.
+        // disconnects once every worker has returned or panicked; the timeout is only the watchdog's tick.
         while all_done.recv_timeout(std::time::Duration::from_secs(1)) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
             let now = start.elapsed().as_millis() as u64;
             for (seed_now, since) in &busy {
@@ -2397,7 +2397,7 @@ fn loaded(load: [u32; 2]) -> Vec<Vec<u32>> {
 
 const GLOBAL_LOAD_V8: [u32; 2] = [0xDC30_8000, 0x017D_0008]; // global_load_dword v1, v[8:9], off
 
-/// Not kept, and the output is not the same wherever the program is.
+/// not kept, and the output is not the same wherever the program is.
 fn depends_on_the_pc(case: &Case) {
     match check_case(case) {
         Outcome::Passed { refused: true, differs: true, .. } => {}
@@ -2428,7 +2428,7 @@ fn a_load_by_an_index_nothing_bounds_keeps_the_whole_program() {
         Outcome::Passed { refused: false, ran, .. } => assert_eq!((ran.unbounded, ran.varied), (1, 1)),
         o => panic!("{o:?}\n{}", listing(&case)),
     }
-    // The carry, or its register, lost before the high word takes it.
+    // the carry, or its register, lost before the high word takes it.
     for lost in [
         vec![add.clone(), asm("v_add_nc_u32", V(9), &[S(1), V(13)])],
         vec![add.clone(), asm("s_mov_b32", S(106), &[crate::harness::asm::Arg::Code(128)]), high.clone()],
@@ -2477,7 +2477,7 @@ fn the_two_words_of_an_unbounded_address_are_one_address_only_under_the_same_lan
     }
 }
 
-/// Two ways to the rest of the program, picked by s5.
+/// two ways to the rest of the program, picked by s5.
 fn either(one: &[Vec<u32>], two: &[Vec<u32>]) -> Vec<Vec<u32>> {
     use crate::harness::asm::Arg::{Code, S};
     let (one, two) = (one.concat(), two.concat());
@@ -2551,14 +2551,14 @@ fn point() -> [Vec<u32>; 2] {
     [asm("v_mov_b32", V(8), &[S(0)]), asm("v_mov_b32", V(9), &[S(1)])]
 }
 
-/// Some lanes of a wave that has at least one.
+/// some lanes of a wave that has at least one.
 fn launched(ops: &[Vec<u32>], exec: u64) -> Case {
     let mut case = at_the_data(ops);
     (case.full, case.exec, case.seed) = (false, exec, 8);
     case
 }
 
-/// Each lane's v1 at the lane's own place.
+/// each lane's v1 at the lane's own place.
 fn per_lane() -> Vec<Vec<u32>> {
     let mut g = Gen::new(0, false);
     g.lanes_read(true);
@@ -2582,7 +2582,7 @@ fn a_pointer_each_turn_of_a_waterfall_leaves_is_in_every_lane_after_it() {
         launched(&[before, vec![turn, vec![back], asm("s_mov_b32", S(126), &[after])], per_lane()].concat(), 0x0FF0)
     };
     assert!(kept(&program(20, S(12))));
-    // The lanes that were never on have no pointer, so their loads are not of the program.
+    // the lanes that were never on have no pointer, so their loads are not of the program.
     let every = program(20, Code(193));
     assert!(analysis_of_some(&every).is_err(), "{}", listing(&every));
 }
@@ -2593,7 +2593,7 @@ fn analysis_of_some(case: &Case) -> Result<(), String> {
     track(&cfg, &case.code, case.wave64, Start::Some, 256, &[], &roots).map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// A pointer written where EXEC is, and read from the first lane on.
+/// a pointer written where EXEC is, and read from the first lane on.
 fn first_lane_pointer() -> Vec<Vec<u32>> {
     use crate::harness::asm::Arg::{S, V};
     [
@@ -2628,12 +2628,12 @@ fn whole_quads_and_the_launched_lanes_out_of_them_have_a_lane_on() {
     for and in [[S(126), S(14)], [S(14), S(126)]] {
         assert!(kept(&program(&[wqm.clone(), asm("s_and_b32", S(126), &and)])));
     }
-    // Any other mask may leave no lane on.
+    // any other mask may leave no lane on.
     assert!(!kept(&program(&[wqm.clone(), asm("s_and_b32", S(126), &[S(126), S(20)])])));
     let narrowed = [cmpx("v_cmpx_ne_u32", 128, 3), asm("s_mov_b32", S(16), &[S(126)])].concat();
     assert!(!kept(&program(&[narrowed.clone(), wqm.clone()])), "the quads of a mask that may be 0");
     assert!(!kept(&program(&[narrowed, wqm.clone(), asm("s_and_b32", S(126), &[S(126), S(16)])])));
-    // Of the quads of fewer lanes, and of every lane's mask, the launched lanes are not all there.
+    // of the quads of fewer lanes, and of every lane's mask, the launched lanes are not all there.
     let all = |ops: &[Vec<u32>], last: u16| {
         let end = vec![point().concat(), asm("s_mov_b32", S(126), &[if last == 193 { crate::harness::asm::Arg::Code(193) } else { S(14) }])];
         launched(&[vec![save.clone()], ops.to_vec(), end, per_lane()].concat(), 0x0250)
@@ -2651,7 +2651,7 @@ fn whole_quads_and_the_launched_lanes_out_of_them_have_a_lane_on() {
         and(16),
     ];
     assert!(analysis_of_some(&all(&every, 193)).is_err());
-    // The helper lanes have no pointer written before they were on.
+    // the helper lanes have no pointer written before they were on.
     let before = launched(&[vec![point().concat(), wqm], per_lane()].concat(), 0x0250);
     assert!(!kept(&before));
 }
@@ -2701,7 +2701,7 @@ fn a_register_that_holds_exec_on_both_paths_holds_it_where_they_meet() {
     assert!(analysis_of(&program(false)).is_err(), "one path saves the lanes before it narrows them");
 }
 
-/// A code load at the pc plus 4 * j, j = cvt_i32(0.5 * x + c), with x's range set only by float
+/// a code load at the pc plus 4 * j, j = cvt_i32(0.5 * x + c), with x's range set only by float
 /// compares on k * x that narrow EXEC, at times on the else side of them.
 fn float_guarded(seed: u64) -> Case {
     use crate::harness::asm::Arg::{Code, Lit, S, V};

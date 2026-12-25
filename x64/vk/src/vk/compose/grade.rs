@@ -1,14 +1,14 @@
-//! The Colour Filter: natural-light colour correction of the scene that takes the title's warm yellow-green tint out.
+//! the Colour Filter: natural-light colour correction of the scene that takes the title's warm yellow-green tint out.
 //!
-//! Applied to the bottom plane (the world image) only, on an SDR output, as the composer draws it onto the screen. The
-//! HUD is drawn over it and stays as the title made it. The values are baked into the shaders as constants; whether the
+//! applied to the bottom plane (the world image) only, on an SDR output, as the composer draws it onto the screen. the
+//! HUD is drawn over it and stays as the title made it. the values are baked into the shaders as constants; whether the
 //! corrected pipelines are used is [`enabled`], switched live from the menu.
 //!
-//! Per pixel, in linear light: a luminance-keeping white balance that fades out toward white, then saturation and
-//! vibrance (muted colours lifted more than vivid ones). Then, on the sRGB-encoded value, a contrast S-curve that keeps
+//! per pixel, in linear light: a luminance-keeping white balance that fades out toward white, then saturation and
+//! vibrance (muted colours lifted more than vivid ones). then, on the sRGB-encoded value, a contrast S-curve that keeps
 //! black, middle grey and white in place.
 //!
-//! The values come from `colour.toml` beside `config.toml` (`key = number` lines, `#` comments) and default to
+//! the values come from `colour.toml` beside `config.toml` (`key = number` lines, `#` comments) and default to
 //! [`Asked::DEFAULT`] when it is missing.
 
 use std::sync::OnceLock;
@@ -16,32 +16,32 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{Spirv, op, spv};
 
-/// Rec. 709 luminance weights.
+/// rec. 709 luminance weights.
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
-/// Stops a channel moves per unit of `temperature` (red, green, blue).
+/// stops a channel moves per unit of `temperature` (red, green, blue).
 const WARMTH: [f32; 3] = [-0.396, 0.0, 0.465];
-/// Stops green moves per unit of `tint`.
+/// stops green moves per unit of `tint`.
 const TINT: f32 = -0.4;
-/// Encoded luminance where the white balance starts to fade, and over how much it fades.
+/// encoded luminance where the white balance starts to fade, and over how much it fades.
 const FADE_FROM: f32 = 0.6;
 const FADE_OVER: f32 = 0.4;
 const FADE_GAMMA: f32 = 1.0 / 2.2;
-/// Keeps the saturation measure finite for black.
+/// keeps the saturation measure finite for black.
 const TINY: f32 = 1.0e-6;
 
 pub(super) static ENABLED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the scene is drawn corrected.
+/// whether the scene is drawn corrected.
 pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-/// Switches the correction; takes effect from the next composed frame.
+/// switches the correction; takes effect from the next composed frame.
 pub fn set(enabled: bool) {
     ENABLED.store(enabled, Ordering::Relaxed);
 }
 
-/// The settings, as `colour.toml` asks for them.
+/// the settings, as `colour.toml` asks for them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Asked {
     pub temperature: f32,
@@ -53,7 +53,7 @@ pub struct Asked {
 }
 
 impl Asked {
-    /// Chosen from the measured asphalt, road paint and sky of a gameplay recording.
+    /// chosen from the measured asphalt, road paint and sky of a gameplay recording.
     pub const DEFAULT: Self = Self {
         temperature: 1.0,
         tint: 0.0,
@@ -63,7 +63,7 @@ impl Asked {
         highlights: 0.7,
     };
 
-    /// Every key with the range it accepts.
+    /// every key with the range it accepts.
     const KEYS: [(&'static str, f32, f32); 6] = [
         ("temperature", -2.0, 2.0),
         ("tint", -1.0, 1.0),
@@ -114,10 +114,10 @@ impl Asked {
     }
 }
 
-/// The correction, ready to emit or apply.
+/// the correction, ready to emit or apply.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grade {
-    /// White-balance gains with luminance 1.
+    /// white-balance gains with luminance 1.
     gains: [f32; 3],
     highlights: f32,
     saturation: f32,
@@ -126,7 +126,7 @@ pub struct Grade {
 }
 
 impl Grade {
-    /// None when the settings change nothing.
+    /// none when the settings change nothing.
     pub fn new(asked: Asked) -> Option<Self> {
         let stops = [0, 1, 2].map(|k| {
             asked.temperature * WARMTH[k] + if k == 1 { asked.tint * TINT } else { 0.0 }
@@ -148,11 +148,11 @@ impl Grade {
         (!neutral).then_some(grade)
     }
 
-    /// The correction `colour.toml` asks for, read once: the defaults when the file is missing or refused.
+    /// the correction `colour.toml` asks for, read once: the defaults when the file is missing or refused.
     pub fn asked() -> Option<Self> {
         static ASKED: OnceLock<Option<Grade>> = OnceLock::new();
         *ASKED.get_or_init(|| {
-            // Tests see the defaults, whatever the user's file says.
+            // tests see the defaults, whatever the user's file says.
             if cfg!(test) {
                 return Self::new(Asked::DEFAULT);
             }
@@ -170,13 +170,13 @@ impl Grade {
         })
     }
 
-    /// Pass the same normalized gains and curve parameters to the Windows SDR shader.
+    /// pass the same normalized gains and curve parameters to the Windows SDR shader.
     #[cfg(windows)]
     pub fn shader_parameters(&self) -> ([f32; 3], f32, f32, f32, f32) {
         (self.gains, self.highlights, self.saturation, self.vibrance, self.contrast)
     }
 
-    /// The correction on the CPU, sRGB-encoded in and out: the reference the shaders are checked against.
+    /// the correction on the CPU, sRGB-encoded in and out: the reference the shaders are checked against.
     pub fn apply(&self, encoded: [f32; 3]) -> [f32; 3] {
         let linear = encoded.map(decode);
         let graded = self.linear(linear);
@@ -203,7 +203,7 @@ impl Grade {
         a / (a + b)
     }
 
-    /// The constants the shader's steps use, declared before the shader's function.
+    /// the constants the shader's steps use, declared before the shader's function.
     pub(super) fn declare(&self, s: &mut Spirv, glsl: u32, float: u32, vec3: u32) -> Declared {
         let vector = |s: &mut Spirv, v: [f32; 3]| {
             let parts = v.map(|x| s.float(float, x));
@@ -264,7 +264,7 @@ impl Declared {
         s.val(op::EXT_INST, ty, &operands)
     }
 
-    /// White balance, saturation and vibrance of a linear-light colour; the result is within 0 to 1.
+    /// white balance, saturation and vibrance of a linear-light colour; the result is within 0 to 1.
     pub(super) fn linear(&self, s: &mut Spirv, c: u32) -> u32 {
         let (float, vec3) = (self.float, self.vec3);
         let luma = s.val(op::DOT, float, &[c, self.luma]);
@@ -298,7 +298,7 @@ impl Declared {
         self.ext(s, vec3, spv::FCLAMP, &[c, self.zero3, self.one3])
     }
 
-    /// The contrast curve on an sRGB-encoded colour.
+    /// the contrast curve on an sRGB-encoded colour.
     pub(super) fn encoded(&self, s: &mut Spirv, e: u32) -> u32 {
         let vec3 = self.vec3;
         let e = self.ext(s, vec3, spv::FCLAMP, &[e, self.zero3, self.one3]);
@@ -363,7 +363,7 @@ mod tests {
         assert!((luma - 1.0).abs() < 1.0e-5);
         let (r, b) = ratios(grade.gains);
         assert!((r - 0.76).abs() < 0.01 && (b - 1.38).abs() < 0.01, "{r} {b}");
-        // The title's asphalt in sun, linear: red 1.35 and blue 0.70 of green.
+        // the title's asphalt in sun, linear: red 1.35 and blue 0.70 of green.
         let only_balance = Grade { saturation: 1.0, vibrance: 0.0, ..grade };
         let asphalt = only_balance.linear([0.135, 0.1, 0.07]);
         let (r, b) = ratios(asphalt);

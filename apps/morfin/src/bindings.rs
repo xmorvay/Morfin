@@ -1,4 +1,4 @@
-//! Update untouched TR-Q defaults when the installed package changes.
+//! update untouched TR-Q defaults when the installed package changes
 use anyhow::Result;
 use std::{collections::HashMap, fs, io::Write, path::Path};
 
@@ -10,8 +10,8 @@ fn entry(line: &str) -> Option<(String, &str)> {
 }
 
 fn updated(current: &str, previous: &str, package: &str) -> String {
-    // The host accepts duplicate controls. Never collapse a user-defined
-    // multi-line mapping into a single stock action.
+    // the host accepts duplicate controls. never collapse a user-defined
+    // multi-line mapping into a single stock action
     let mut counts = HashMap::new();
     for (name, _) in current.lines().filter_map(entry) {
         *counts.entry(name).or_insert(0usize) += 1;

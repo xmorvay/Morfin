@@ -1,6 +1,6 @@
 use super::*;
 
-/// A direct `call` of the place function at `$rva`, its displacement `$rel` bytes.
+/// a direct `call` of the place function at `$rva`, its displacement `$rel` bytes
 macro_rules! place {
     ($rva:expr, [$a:expr, $b:expr, $c:expr, $d:expr], $family:expr) => {
         PlaceCaller {
@@ -113,11 +113,11 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         },
         slab_free: Function {
             rva: 0x550_A450,
-            // Eight pushes (r15, r14, r13, r12, rsi, rdi, rbp, rbx).
+            // eight pushes (r15, r14, r13, r12, rsi, rdi, rbp, rbx)
             entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53],
             rip_relative: &[],
         },
-        // The slab class's table of functions: allocate (+0x259_1DF0), +0xBB_7060, free.
+        // the slab class's table of functions: allocate (+0x259_1DF0), +0xBB_7060, free
         slab_free_slot: 0x61F_DF40,
         window_a: 0x9E1_DAC0,
         window_size: 0x9E1_DAC8,
@@ -166,19 +166,19 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             entry: &[0x41, 0x56, 0x56, 0x57, 0x53],
             rip_relative: &[],
         },
-        // sub rsp, 0x28; call the block allocator (+0x221b9e0).
+        // sub rsp, 0x28; call the block allocator (+0x221b9e0)
         range_alloc: Function {
             rva: 0x43C_4830,
             entry: &[0x48, 0x83, 0xEC, 0x28, 0xE8, 0xA7, 0x71, 0xE5, 0xFD],
             rip_relative: &[],
         },
-        // add rcx, [rip + window A], RIP-relative; then on to the block free (+0x4f8f330).
+        // add rcx, [rip + window A], RIP-relative; then on to the block free (+0x4f8f330)
         range_free: Function {
             rva: 0x41_DBE0,
             entry: &[0x48, 0x03, 0x0D, 0xD9, 0xFE, 0x9F, 0x09],
             rip_relative: &[3],
         },
-        // Four pushes (r14, rsi, rdi, rbx) and the frame's allocation.
+        // four pushes (r14, rsi, rdi, rbx) and the frame's allocation
         range_busy: Function {
             rva: 0x4FD_2870,
             entry: &[0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28],
@@ -190,12 +190,12 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         ],
         page_list_probe: Function {
             rva: 0x4FF_D8C0,
-            // cmp qword ptr [rip + disp32], 0.
+            // cmp qword ptr [rip + disp32], 0
             entry: &[0x48, 0x83, 0x3D, 0xE0, 0x21, 0x1C, 0x02, 0x00],
             rip_relative: &[3],
         },
         pool_handle: 0x71B_FAA8,
-        // Six pushes (r15, r14, rsi, rdi, rbp, rbx).
+        // six pushes (r15, r14, rsi, rdi, rbp, rbx)
         readback_dest: Function {
             rva: 0x97_99E0,
             entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53],
@@ -594,38 +594,38 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         gradient_factors: [0x2BB, 0x2D1],
         requested: [0x765_9A80, 0x765_9B90],
     }),
-    // Both the HeatHaze pass decision (0x17B_D8B4) and its shader flag
-    // (0xAA_1241) call this predicate with the current view's haze settings.
+    // both the HeatHaze pass decision (0x17B_D8B4) and its shader flag
+    // (0xAA_1241) call this predicate with the current view's haze settings
     heat_haze: Some(Function {
         rva: 0xAA_1290,
         entry: &[0x56, 0x48, 0x83, 0xEC, 0x20],
         rip_relative: &[],
     }),
-    // Cap the distances after the title applies its factors. Keep the
-    // earlier batch request separate so a fallback can be streamed in.
+    // cap the distances after the title applies its factors. keep the
+    // earlier batch request separate so a fallback can be streamed in
     tree_lod: Some(TreeLod {
-        // Spatial bounds writer shared with other stores. Three whole pushes.
+        // spatial bounds writer shared with other stores. three whole pushes
         bounds: Function {
             rva: 0x548_32E0,
             entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55],
             rip_relative: &[],
         },
-        // Map class assignment can leave the sphere untouched.
+        // map class assignment can leave the sphere untouched
         classify: CallSite {
             rva: 0x23D_861E,
             bytes: &[0xE8, 0x6D, 0x03, 0x00, 0x00],
         },
-        // Map streaming point query, before the 3D vegetation group exists.
+        // map streaming point query, before the 3D vegetation group exists
         approach: CallSite {
             rva: 0x23D_4EEB,
             bytes: &[0xE8, 0xE0, 0x4E, 0xCC, 0xFE],
         },
-        // Per-job group filtering, before either layout is culled by distance.
+        // per-job group filtering, before either layout is culled by distance
         activation: CallSite {
             rva: 0x4F2_C0DF,
             bytes: &[0xE8, 0xAC, 0x29, 0x00, 0x00],
         },
-        // Initialization and refresh of the cached billboard distance.
+        // initialization and refresh of the cached billboard distance
         model: CallSite {
             rva: 0x68_DA29,
             bytes: &[0xE8, 0x42, 0x97, 0x7D, 0x04],
@@ -634,7 +634,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             rva: 0x4E6_6FC3,
             bytes: &[0xE8, 0xA8, 0x01, 0x00, 0x00],
         },
-        // Visibility range with the individual tree's size already applied.
+        // visibility range with the individual tree's size already applied
         instance: CallSite {
             rva: 0xDE_1DE7,
             bytes: &[0xE8, 0x44, 0xE7, 0x28, 0x04],
@@ -643,8 +643,8 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             rva: 0x556_436D,
             bytes: &[0xE8, 0xDE, 0x2E, 0x90, 0xFF],
         },
-        // The drawable's mesh thresholds and final fade use the same
-        // per-drawable scale getter. Both callers are shared with other props.
+        // the drawable's mesh thresholds and final fade use the same
+        // per-drawable scale getter. both callers are shared with other props
         mesh: CallSite {
             rva: 0x557_9D65,
             bytes: &[0xE8, 0x76, 0xB9, 0x8E, 0xFF],
@@ -653,13 +653,13 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             rva: 0x4E6_538F,
             bytes: &[0xE8, 0x4C, 0x03, 0x00, 0x00],
         },
-        // Vtable +0x60 passes 1.0 in XMM3 for both ends of the view's mesh range.
+        // vtable +0x60 passes 1.0 in XMM3 for both ends of the view's mesh range
         selection: CallSite {
             rva: 0x4EC_70D1,
             bytes: &[0xE8, 0x0A, 0x6F, 0x1A, 0xFB],
         },
-        // The visibility interval call after the imposter type check.
-        // Leave the non-imposter path at 0xDE_1ED9 alone.
+        // the visibility interval call after the imposter type check.
+        // leave the non-imposter path at 0xDE_1ED9 alone
         coverage: CallSite {
             rva: 0xDE_1E4B,
             bytes: &[0xE8, 0x10, 0x21, 0x39, 0x04],
@@ -685,10 +685,10 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         entry: &[0x56, 0x57, 0x48, 0x83, 0xEC, 0x48],
         rip_relative: &[],
     }),
-    // Cascade builder: resolution query before fitting the cameras, then
-    // mode predicate after caster filtering parameters have been computed.
+    // cascade builder: resolution query before fitting the cameras, then
+    // mode predicate after caster filtering parameters have been computed
     shadows: Some(Shadows {
-        // Both depth textures, their companion allocations and the primary scale.
+        // both depth textures, their companion allocations and the primary scale
         sizing: [
             CallSite { rva: 0xCC_38E6, bytes: &[0xE8, 0xC5, 0x52, 0x02, 0x01] },
             CallSite { rva: 0xCC_39E2, bytes: &[0xE8, 0xC9, 0x51, 0x02, 0x01] },
@@ -711,8 +711,8 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         mode_store: 0x574_5131,
         mode_store_code: &[0x89, 0x86, 0xB8, 0x01, 0x00, 0x00],
     }),
-    // `mov eax, esi; or eax, 0x20; cmp eax, 0x2B`, before `je 0x20533E`. Every branch to these
-    // bytes lands on the first one.
+    // `mov eax, esi; or eax, 0x20; cmp eax, 0x2B`, before `je 0x20533E`. every branch to these
+    // bytes lands on the first one
     glass_scene: Some(GlassScene {
         default_test: 0x20_5046,
         default_test_code: &[0x89, 0xF0, 0x83, 0xC8, 0x20, 0x83, 0xF8, 0x2B],
@@ -806,7 +806,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             place!(0x5AD_030A, [0xB1, 0x72, 0x62, 0xFF], PlaceFamily::Other),
             place!(0x5AE_B5AD, [0x0E, 0xC0, 0x60, 0xFF], PlaceFamily::Other),
         ],
-        // The drawable dictionary (sub_1450ea770).
+        // the drawable dictionary (sub_1450ea770)
         nv05_caller: PlaceFamily::Commit,
         post_fixup_calls: [
             CallSite {
@@ -880,7 +880,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         },
     }),
     title_writes: Some(TitleWrites {
-        // The whole function. The site is its first instruction; the loop's branch lands at +0x10.
+        // the whole function. the site is its first instruction; the loop's branch lands at +0x10
         explicit_writeback: WriteSite {
             rva: 0x4E4_B670,
             code: &[
@@ -899,8 +899,8 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::RcxCount,
             resume: Resume::Behind,
         },
-        // From the record's address to the tail jump to fwEntityBatch_MarkInstanceBoundsDirty.
-        // The function's early outs land at +0x27 (0x144fbbf09), behind this run.
+        // from the record's address to the tail jump to fwEntityBatch_MarkInstanceBoundsDirty.
+        // the function's early outs land at +0x27 (0x144fbbf09), behind this run
         entity_transform: WriteSite {
             rva: 0x4FB_BEE2,
             code: &[
@@ -923,7 +923,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::Rcx { offset: 0, len: 0x30 },
             resume: Resume::Behind,
         },
-        // From the record's address to the function's ret; the loop's branch lands at +0xe.
+        // from the record's address to the function's ret; the loop's branch lands at +0xe
         entity_z: WriteSite {
             rva: 0xA1_254E,
             code: &[
@@ -944,7 +944,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::RcxIfStored { offset: 0xC, len: 4 },
             resume: Resume::Behind,
         },
-        // From the records' base to the jump to the function's ret (0x1455c76f9).
+        // from the records' base to the jump to the function's ret (0x1455c76f9)
         entity_distance: WriteSite {
             rva: 0x55C_7725,
             code: &[
@@ -962,9 +962,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::RdxRax { offset: 0x3C, len: 2 },
             resume: Resume::Behind,
         },
-        // From the vertex loop's exit test to the instruction behind the hand-over (Hufflez's
-        // `graphics.vehicle_glass_vb_initial` pattern). The loop's branch goes back to
-        // 0x140f834ea; the early out at 0x140f834c5 (no vertices) lands on the site's first byte.
+        // from the vertex loop's exit test to the instruction behind the hand-over (Hufflez's
+        // `graphics.vehicle_glass_vb_initial` pattern). the loop's branch goes back to
+        // 0x140f834ea; the early out at 0x140f834c5 (no vertices) lands on the site's first byte
         glass_initial: WriteSite {
             rva: 0xF8_38B5,
             code: &[
@@ -981,9 +981,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::GlassVertices(Wrapper::Rax),
             resume: Resume::Behind,
         },
-        // From the last vertex call of the loop to its success epilogue (Hufflez's
-        // `graphics.vehicle_glass_vb_rebuild` pattern). The loop's end (0x1409b1d6c) and its
-        // no-vertex out (0x1409b1d34) jump to the epilogue's first byte.
+        // from the last vertex call of the loop to its success epilogue (Hufflez's
+        // `graphics.vehicle_glass_vb_rebuild` pattern). the loop's end (0x1409b1d6c) and its
+        // no-vertex out (0x1409b1d34) jump to the epilogue's first byte
         glass_rebuild: WriteSite {
             rva: 0x9B_2370,
             code: &[
@@ -1008,9 +1008,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::GlassVertices(Wrapper::ComponentOnStack(0x70)),
             resume: Resume::Returns,
         },
-        // From the failed build's clear of the wrapper to the function's ret (Hufflez's
+        // from the failed build's clear of the wrapper to the function's ret (Hufflez's
         // `graphics.vehicle_glass_vb_tracked` pattern): the jump over the success flag, then
-        // xmm6-15 restored, then the epilogue.
+        // xmm6-15 restored, then the epilogue
         glass_tracked: WriteSite {
             rva: 0x336_1CC4,
             code: &[
@@ -1044,8 +1044,8 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::GlassVertices(Wrapper::ComponentInRsi),
             resume: Resume::Returns,
         },
-        // From the entry to the record's format test (Hufflez's `stream.cpu_map_unmap` pattern).
-        // The null resource's early `ret` and its branch lie behind the site.
+        // from the entry to the record's format test (Hufflez's `stream.cpu_map_unmap` pattern).
+        // the null resource's early `ret` and its branch lie behind the site
         cpu_unmap: WriteSite {
             rva: 0x4E8_ABE0,
             code: &[
@@ -1068,9 +1068,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             },
             resume: Resume::Behind,
         },
-        // From the multi-chunk path's call of the stream's vtable +0x3f8 to its tail call
-        // (Hufflez's `stream.sw_decode_multi` pattern). The single-chunk branch (0x141330a90)
-        // lands behind the run.
+        // from the multi-chunk path's call of the stream's vtable +0x3f8 to its tail call
+        // (Hufflez's `stream.sw_decode_multi` pattern). the single-chunk branch (0x141330a90)
+        // lands behind the run
         decode_multi: WriteSite {
             rva: 0x133_0A92,
             code: &[
@@ -1089,9 +1089,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             span: Span::DecodeAdvance { cursor: DECODE_CURSOR },
             resume: Resume::TailCall,
         },
-        // From the single-chunk path's call of the stream's vtable +0x2f8 to the shared failure
+        // from the single-chunk path's call of the stream's vtable +0x2f8 to the shared failure
         // exit's ret (Hufflez's `stream.sw_decode_single` pattern), which the null-stream branches
-        // (0x141330a60, 0x141330a6b) land on.
+        // (0x141330a60, 0x141330a6b) land on
         decode_single: WriteSite {
             rva: 0x133_0AAD,
             code: &[
@@ -1117,7 +1117,7 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
         },
         // Bink_RegisterTexturePlanes's unmap calls, one per plane (Hufflez's
         // `Bink_RegisterTexturePlanes{,_end}` range, 0x14442f760..=0x14442f9d8, holds these five
-        // and no other call of the unmap or its jmp at 0x144e8abd0).
+        // and no other call of the unmap or its jmp at 0x144e8abd0)
         bink_plane_unmaps: [
             CallSite { rva: 0x442_F7FD, bytes: &[0xE8, 0xDE, 0xB3, 0xA5, 0x00] },
             CallSite { rva: 0x442_F864, bytes: &[0xE8, 0x77, 0xB3, 0xA5, 0x00] },
@@ -1133,9 +1133,9 @@ pub(super) const HOOKS: &[Hooks] = &[Hooks {
             rip_relative: &[],
         },
     }),
-    // Retail render-phase table and invoke prologue ported from gamingwithhomie/larp.
+    // retail render-phase table and invoke prologue ported from gamingwithhomie/larp.
     render_phases: Some(RenderPhases {
-        // `mov edx, [rcx+18h]; mov rax, [rcx+8]`.
+        // `mov edx, [rcx+18h]; mov rax, [rcx+8]`
         invoke: Function {
             rva: 0x43C_3890,
             entry: &[0x8B, 0x51, 0x18, 0x48, 0x8B, 0x41, 0x08],

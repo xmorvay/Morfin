@@ -13,7 +13,7 @@ pub struct Layout {
     pub elements: Vec<Element>,
 }
 
-// Present runs behind the title. Look up both endpoints by the frame number
+// present runs behind the title. look up both endpoints by the frame number
 // submitted with the planes, never by the latest draw call.
 const SLOTS: usize = 6;
 static HISTORY: Mutex<[Option<(u64, Arc<Layout>)>; SLOTS]> = Mutex::new([const { None }; SLOTS]);
@@ -43,7 +43,7 @@ pub(super) fn motion(
 }
 
 impl Layout {
-    // Identical sprites and untextured rows can share a key. Match each
+    // identical sprites and untextured rows can share a key. match each
     // occurrence to its closest counterpart in both directions so an icon
     // that just appeared cannot steal the match of a stationary neighbour.
     fn nearest(&self, element: &Element) -> Option<&Element> {
@@ -130,7 +130,7 @@ impl Motion {
             if !x.is_finite() || !y.is_finite() || !(width > 0.0 && height > 0.0) {
                 continue;
             }
-            // Large panels and full-screen effects are not floating widgets.
+            // large panels and full-screen effects are not floating widgets.
             if width * height > cw * ch / 20.0 {
                 continue;
             }
@@ -174,19 +174,19 @@ impl Motion {
         for &(bounds, delta) in &boxes {
             let Some(offset) = delta else { continue };
             candidates += 1;
-            // Keep the draw count bounded on exceptionally dense HUDs.
+            // keep the draw count bounded on exceptionally dense HUDs.
             if candidates > 64 {
                 return None;
             }
-            // A flattened plane cannot separate two overlapping widgets that
-            // moved differently. Leave those pixels in the ordinary UI.
+            // a flattened plane cannot separate two overlapping widgets that
+            // moved differently. leave those pixels in the ordinary UI.
             if boxes
                 .iter()
                 .any(|&(r, d)| d != delta && r.intersect(bounds).is_some())
             {
                 continue;
             }
-            // Remove each moving region exactly once, including where two
+            // remove each moving region exactly once, including where two
             // widgets moving together share translucent pixels.
             for rect in motion.fixed.drain(..) {
                 let Some(cut) = rect.intersect(bounds) else {

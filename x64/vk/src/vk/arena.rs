@@ -98,7 +98,7 @@ impl Plan {
         !self.fresh.is_empty() || !self.cleared.is_empty()
     }
 
-    /// Every `Fresh` comes before every `Joined`, so a page bound anew forgets what it showed
+    /// every `Fresh` comes before every `Joined`, so a page bound anew forgets what it showed
     /// before and only then takes its holders' shadows.
     fn changes(&self, page: u64) -> impl Iterator<Item = Change> + '_ {
         let fresh = self
@@ -161,7 +161,7 @@ impl Plan {
     }
 }
 
-/// The arena's pieces (64 KiB each) by list. `held` has one `(title address, stale)` for each held
+/// the arena's pieces (64 KiB each) by list. `held` has one `(title address, stale)` for each held
 /// piece: a piece shared by pool pages is told once, at its lowest address; `stale` means the
 /// title unmapped it and it waits out the idle window.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -192,7 +192,7 @@ impl Footprint {
     }
 }
 
-/// What `Table::footprint` copies under the lock: each held page as `(title address, pool page,
+/// what `Table::footprint` copies under the lock: each held page as `(title address, pool page,
 /// stale)`, in address order. `split` groups the pool-backed ones outside it.
 pub struct Counted {
     chunks: u64,
@@ -606,7 +606,7 @@ impl Table {
         demoting.dedup_by_key(|&mut (page, _)| page);
         for (page, old_pool) in demoting {
             if asked.contains(&old_pool) {
-                // Another address takes the piece, so this one copies out of it.
+                // another address takes the piece, so this one copies out of it.
                 plan.behind_lanes = true;
                 wanted.push((page, None, true));
             } else {
@@ -614,15 +614,15 @@ impl Table {
             }
         }
 
-        // Each pool page asked for in this batch: its piece (`None` until one is allocated) and
-        // the pages whose shadows every other address bound to it takes. A new piece's is the
+        // each pool page asked for in this batch: its piece (`None` until one is allocated) and
+        // the pages whose shadows every other address bound to it takes. a new piece's is the
         // page whose bytes are copied into it, if any.
         let mut decided: HashMap<PoolPage, (Option<Piece>, Vec<u64>)> = HashMap::new();
         promoting.sort_unstable_by_key(|&(page, _)| page);
         promoting.dedup_by_key(|&mut (page, _)| page);
         for (page, pool) in promoting {
             let kept = self.shared.contains_key(&pool) && !renewed.contains(&pool);
-            // Rebinding a private page to a piece the pool page already has would drop what the
+            // rebinding a private page to a piece the pool page already has would drop what the
             // card wrote through it, so it stays private.
             if kept || decided.contains_key(&pool) {
                 continue;
@@ -653,7 +653,7 @@ impl Table {
                 Some(shared) => (Some(shared.piece), shared.pages.iter().copied().collect()),
                 None => (None, Vec::new()),
             });
-            // Only the first page copied into a new shared piece keeps what the card wrote
+            // only the first page copied into a new shared piece keeps what the card wrote
             // through it: keeping every one would take a copy per range.
             if copy_if_new && decision.0.is_none() && copying.insert(pool) {
                 decision.1 = vec![page];
@@ -804,7 +804,7 @@ impl Table {
         self.plan_with_card(give, pools, now, &mut More(more))
     }
 
-    /// `plan` was bound by the bind with `value` on the arena's clock. Every page lets go of what
+    /// `plan` was bound by the bind with `value` on the arena's clock. every page lets go of what
     /// it held before any takes its new piece, so a shared piece retires only once no page of
     /// the batch holds it.
     pub fn done(&mut self, plan: Plan, value: u64) {
@@ -955,7 +955,7 @@ pub struct FeedState {
 }
 
 impl FeedState {
-    /// None means a successful scan already covered this submission.
+    /// none means a successful scan already covered this submission.
     pub fn begin(&self, given: Option<u64>) -> Option<u64> {
         if given.is_some_and(|n| n != 0 && n <= self.fed_through) {
             return None;
@@ -964,7 +964,7 @@ impl FeedState {
     }
 
     pub fn ready(&mut self, generation: u64, covered: u64) {
-        // Other lanes can finish out of order or race a mapping change during the scan.
+        // other lanes can finish out of order or race a mapping change during the scan.
         if generation == self.generation {
             self.fed_through = self.fed_through.max(covered);
         }
@@ -984,8 +984,8 @@ pub struct Arena<C: Card = VkCard> {
     clock: VkSemaphore,
     last: AtomicU64,
     inner: Mutex<Inner<C>>,
-    /// Pending binds and the last queued issue covered by a scan. A generation change
-    /// invalidates completed and in-flight scans. Taken after inner, never with it by the feed.
+    /// pending binds and the last queued issue covered by a scan. a generation change
+    /// invalidates completed and in-flight scans. taken after inner, never with it by the feed.
     pub feed: Mutex<FeedState>,
     pub(super) copies: Option<super::changes::Point>,
 }
@@ -1054,7 +1054,7 @@ impl<C: Card> Arena<C> {
     }
 
     /// `table` keeps `plan`, and `shown` publishes the bind's views with the bytes of pieces it
-    /// leaves bound. The bind's value `last` is stored before the feed is told of the bind, so a
+    /// leaves bound. the bind's value `last` is stored before the feed is told of the bind, so a
     /// flush that takes its changes waits for it.
     #[allow(clippy::too_many_arguments)]
     fn committed(
@@ -1751,8 +1751,8 @@ impl Arena<VkCard> {
         }
         let address = address_of(buffer);
         let base = address.wrapping_sub(origin);
-        // Out-of-range ray nodes read a uvec4 at the base with Aligned 16.
-        // Subtracting the page-aligned origin preserves that alignment.
+        // out-of-range ray nodes read a uvec4 at the base with Aligned 16.
+        // subtracting the page-aligned origin preserves that alignment.
         if address == 0 || !address.is_multiple_of(16) {
             return give_up(failed(
                 "vkGetBufferDeviceAddress",
@@ -1815,7 +1815,7 @@ impl Arena<VkCard> {
 
     /// # Safety
     ///
-    /// The device still exists, has finished all work that names the buffer or the clock, and
+    /// the device still exists, has finished all work that names the buffer or the clock, and
     /// is given no more of it.
     pub unsafe fn destroy(&self) {
         let mut inner = self.inner();

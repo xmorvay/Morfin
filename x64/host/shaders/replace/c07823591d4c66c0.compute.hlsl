@@ -72,7 +72,7 @@
 // Slots, bounds and dead writes:
 // - each entry of a table's list (t252, at ((ud + K) >> 5) << 2) is read once, at the start (tl_<table>_<K>), with
 //   no bound: the offset is below 2^29. The console loads each descriptor once into scalar registers (s_load at
-//   the program's start, and table 0 +0x1240 once); the list does not change within a dispatch (larp-gpu
+//   the program's start, and table 0 +0x1240 once); the list does not change within a dispatch (morfin-host-gpu
 //   draw.rs, table_lists);
 // - each shift of a slot (t253) keeps min(e, 2097151) (a root view of the layer's); the min(.., 2147483584) after
 //   it goes: min(e, 2097151) << 2 is at most 8388604;
@@ -100,7 +100,7 @@
 // round(63 sqrt(v)) << 2 | min(class, 3), where the console's is min(class, 3) << 6 | round(63 sqrt(v)), in every
 // store and read of it here; the tiled lighting reads the byte as a plain visibility (byte / 255), which the
 // console's layout breaks into blocks. The other replacements of the same atlas and its two translated writers
-// (e6ac855a4cddb16d and eb9a057a81d18c42, crates/larp-shader/src/emit/by_hash/code.rs) take the same layout.
+// (e6ac855a4cddb16d and eb9a057a81d18c42, crates/morfin-host-shader/src/emit/by_hash/code.rs) take the same layout.
 
 static uint _170;
 
@@ -132,7 +132,7 @@ void comp_main()
     uint _73 = _76 % 8u;
     uint _78 = (_76 / 8u) % 8u;
     uint _79 = _55.y;
-    // Each entry of table 1's list read once (the list does not change within a dispatch: larp-gpu
+    // Each entry of table 1's list read once (the list does not change within a dispatch: morfin-host-gpu
     // draw.rs, table_lists): tl_<table>_<byte offset of the descriptor>.
     uint tl_1_0 = table_lists.Load((_79 >> 5u) << 2u);
     uint tl_1_32 = table_lists.Load(((_79 + 32u) >> 5u) << 2u);
@@ -158,7 +158,7 @@ void comp_main()
     uint _134 = asuint(_132.x);
     uint _136 = asuint(_132.y);
     uint _138 = _55.x;
-    // Each entry of table 0's list read once (the list does not change within a dispatch: larp-gpu
+    // Each entry of table 0's list read once (the list does not change within a dispatch: morfin-host-gpu
     // draw.rs, table_lists): tl_<table>_<byte offset of the descriptor>.
     uint tl_0_768 = table_lists.Load(((_138 + 768u) >> 5u) << 2u);
     uint tl_0_3520 = table_lists.Load(((_138 + 3520u) >> 5u) << 2u);

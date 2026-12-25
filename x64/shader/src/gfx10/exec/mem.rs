@@ -183,8 +183,8 @@ fn encode_channel(value: u32, width: u32, kind: u8) -> (u32, u8) {
     let f = f32::from_bits(value);
     let mask = if width >= 32 { u32::MAX } else { (1 << width) - 1 };
     match kind {
-        // A SCALED store converts as the NORM one does: USCALED as UNORM, SSCALED as SNORM.
-        // Measured bit for bit on RDNA2 (GFX1036, 16_USCALED and 16_SSCALED against 16_UNORM and
+        // a SCALED store converts as the NORM one does: USCALED as UNORM, SSCALED as SNORM.
+        // measured bit for bit on RDNA2 (GFX1036, 16_USCALED and 16_SSCALED against 16_UNORM and
         // 16_SNORM) and on an RX 9070 XT's typed store, every SCALED format it has.
         0 | 2 => {
             let x = if f.is_nan() { 0.0 } else { f.clamp(0.0, 1.0) };
@@ -207,7 +207,7 @@ fn encode_channel(value: u32, width: u32, kind: u8) -> (u32, u8) {
         _ => match width {
             32 => (value, 0),
             16 => (u32::from(typed_store_half(value)), 0),
-            // A finite value as an RX 9070 XT's typed store has it; RDNA2 (GFX1036) stores a
+            // a finite value as an RX 9070 XT's typed store has it; RDNA2 (GFX1036) stores a
             // finite negative as 0 and 1.0 as the half's bits, alike. NaN and the infinities are
             // not measured on RDNA2: OPAQUE.
             11 | 10 => (typed_store_small(value, width - 5), if f.is_finite() { 0 } else { OPAQUE }),
@@ -216,7 +216,7 @@ fn encode_channel(value: u32, width: u32, kind: u8) -> (u32, u8) {
     }
 }
 
-/// A packed 11- or 10-bit FLOAT channel (`mantissa` 6 or 5 bits): the half's exponent and the
+/// a packed 11- or 10-bit FLOAT channel (`mantissa` 6 or 5 bits): the half's exponent and the
 /// high mantissa bits, toward zero; a NaN keeps its high payload bits, at least 1; with no sign
 /// bit, a negative value (-0 and -Inf included) is 0.
 fn typed_store_small(bits: u32, mantissa: u32) -> u32 {
@@ -231,7 +231,7 @@ fn typed_store_small(bits: u32, mantissa: u32) -> u32 {
 
 fn typed_store_half(bits: u32) -> u16 {
     // RDNA2's typed store narrows toward zero regardless of the VALU's FP16 MODE.
-    // The format conversion keeps the sign and high payload bits, including signaling NaNs.
+    // the format conversion keeps the sign and high payload bits, including signaling NaNs.
     if num::nan32(bits) {
         let sign = (bits >> 16) as u16 & 0x8000;
         let payload = ((bits >> 13) as u16 & 0x03ff).max(1);
@@ -241,10 +241,10 @@ fn typed_store_half(bits: u32) -> u16 {
     }
 }
 
-/// A channel of a `d16` formatted load, narrowed to the half the register gets. Measured on RDNA2
+/// a channel of a `d16` formatted load, narrowed to the half the register gets. measured on RDNA2
 /// (GFX1036) and alike on GFX12: an integer saturates to 16 bits, a float narrows toward zero
 /// and keeps the sign and high payload bits of a NaN, signaling ones included, as a typed store does.
-/// A SCALED integer rounds to the nearest half, ties to even, and saturates at 65504 (GFX12).
+/// a SCALED integer rounds to the nearest half, ties to even, and saturates at 65504 (GFX12).
 pub fn d16_load_half(bits: u32, kind: u8) -> u16 {
     match kind {
         2 | 3 => match f32_to_f16(f32::from_bits(bits), false) {
@@ -258,7 +258,7 @@ pub fn d16_load_half(bits: u32, kind: u8) -> u16 {
     }
 }
 
-/// The format of a T# (word 1 bits 20-28), and its texel's bytes. The title's T#s number formats
+/// the format of a T# (word 1 bits 20-28), and its texel's bytes. the title's T#s number formats
 /// as GFX11 does (mesa's gfx11-rsrc.json): 20 is 32_UINT on R32_UINT views, 22 32_FLOAT, 29
 /// 16_16_FLOAT, 30 10_11_11_FLOAT on R11G11B10_FLOAT, 42 8_8_8_8_UNORM, 57 16_16_16_16_FLOAT, 63
 /// 32_32_32_32_FLOAT and 67 5_9_9_9_FLOAT on RGB9E5 views, each on a resource of that DXGI
@@ -286,7 +286,7 @@ fn image_format(fmt: u32) -> Option<(Format, usize)> {
     Some((Format { widths, kind }, widths.iter().sum::<u32>() as usize / 8))
 }
 
-/// A texel's channels x to w as an image load gives them before the T#'s swizzle, each with its
+/// a texel's channels x to w as an image load gives them before the T#'s swizzle, each with its
 /// taint: a channel the format lacks is 0, and 1 for w.
 fn decode_texel(f: Format, bits: u128) -> [(u32, u8); 4] {
     if f.kind == 7 {
@@ -307,7 +307,7 @@ fn decode_texel(f: Format, bits: u128) -> [(u32, u8); 4] {
     })
 }
 
-/// The texel an image store of channels x to w writes, and its taint.
+/// the texel an image store of channels x to w writes, and its taint.
 fn encode_texel(f: Format, values: [u32; 4]) -> (u128, u8) {
     if f.kind == 7 {
         // D3D's RGB9E5 rule (round to nearest); the card's own rounding is not measured: APPROX.
@@ -365,7 +365,7 @@ impl Machine<'_> {
         }
     }
 
-    /// The OOB_SELECT check as measured on RDNA2: an access is in range only whole (a dword the
+    /// the OOB_SELECT check as measured on RDNA2: an access is in range only whole (a dword the
     /// limit cuts is neither written nor read; a formatted access spans its element), the
     /// structured check (mode 0) takes `voffset + inst_offset` (not `soffset`) against the stride,
     /// and the raw check (mode 3) takes the full byte offset against `num_records`, never the
@@ -607,7 +607,7 @@ impl Machine<'_> {
                 } else if d16 {
                     for r in 0..n.div_ceil(2) {
                         let lo = d16_load_half(out[2 * r].0, f.kind);
-                        // An odd last channel leaves the register's high half as it was.
+                        // an odd last channel leaves the register's high half as it was.
                         let (hi, ht) = if 2 * r + 1 < n {
                             (u32::from(d16_load_half(out[2 * r + 1].0, f.kind)), out[2 * r + 1].1)
                         } else {
@@ -685,10 +685,10 @@ impl Machine<'_> {
 
             let n = dwords_of(name);
             for k in 0..n {
-                // Each mode keeps the dword's width in one widened addition, as the SPIR-V `within`
+                // each mode keeps the dword's width in one widened addition, as the SPIR-V `within`
                 // does, so a dword whose offset wraps past 2^32 is out of range in both offline
                 // paths: mode 0 against the stride, mode 3 against num_records (1 and 2 check no
-                // offset). How the card bounds such a dword is not measured.
+                // offset). how the card bounds such a dword is not measured.
                 let ok = self.in_range(&view, index, check_off, 4 * (k as u32 + 1), indexed);
                 let a = at.wrapping_add(4 * k as u64);
                 let r = d.wrapping_add(k as u8);
@@ -1261,7 +1261,7 @@ mod tests {
 
     #[test]
     fn typed_float16_stores_truncate_and_keep_nan_payload_bits() {
-        // Raw destination half words read from R16_FLOAT and RGBA16_FLOAT on GFX1036.
+        // raw destination half words read from R16_FLOAT and RGBA16_FLOAT on GFX1036.
         for (input, expected) in [
             (0x3f80_3000, 0x3c01), (0xbeff_ffff, 0xb7ff),
             (0x477f_f000, 0x7bff), (0x7f80_0000, 0x7c00),
@@ -1278,7 +1278,7 @@ mod tests {
 
     #[test]
     fn packed_small_float_stores_drop_negatives_and_truncate() {
-        // Channels of words an RX 9070 XT's typed store wrote into 10_11_11_FLOAT and
+        // channels of words an RX 9070 XT's typed store wrote into 10_11_11_FLOAT and
         // 11_11_10_FLOAT (morfin-gpu's typed_buffer_accesses_on_the_card_match_the_translation).
         for (input, width, expected) in [
             (0x3f80_0000, 11, 0x3c0), (0xbf80_0000, 11, 0), (0x3f00_0000, 10, 0x1c0),
@@ -1289,7 +1289,7 @@ mod tests {
         ] {
             assert_eq!(encode_channel(input, width, 6), (expected, 0), "input {input:08x}, {width} bits");
         }
-        // X of 10_11_11_FLOAT (36, 11 bits) and 11_11_10_FLOAT (43, 10 bits) on GFX1036:
+        // x of 10_11_11_FLOAT (36, 11 bits) and 11_11_10_FLOAT (43, 10 bits) on GFX1036:
         // 1.0 stored 3c0 and 1e0, and -1, -1.5, -2.5 and -32769 stored 0 in both.
         for width in [11, 10] {
             for input in [-1.0f32, -1.5, -2.5, -32769.0] {
@@ -1299,7 +1299,7 @@ mod tests {
         assert_eq!(encode_channel(1.0f32.to_bits(), 11, 6), (0x3c0, 0));
         assert_eq!(encode_channel(1.0f32.to_bits(), 10, 6), (0x1e0, 0));
         assert_eq!(encode_channel(0x8000_0000, 11, 6), (0, 0));
-        // Not measured on RDNA2, so OPAQUE: -Inf as other negatives, Inf and NaN as the half rule has them.
+        // not measured on RDNA2, so OPAQUE: -Inf as other negatives, Inf and NaN as the half rule has them.
         for (input, width, expected) in [
             (0xff80_0000, 10, 0), (0x7f80_0000, 11, 0x7c0), (0x7f80_0000, 10, 0x3e0),
             (0x7fc0_0000, 11, 0x7e0), (0x7f80_0001, 11, 0x7c1), (0xffc0_0000, 10, 0x3f0),
@@ -1323,7 +1323,7 @@ mod tests {
             assert_eq!(encode_channel(input.to_bits(), 16, 2), (unorm, APPROX), "16_USCALED {input}");
             assert_eq!(encode_channel(input.to_bits(), 16, 3), (snorm, APPROX), "16_SSCALED {input}");
         }
-        // The rest of that measurement's inputs and more, at every SCALED width, against NORM.
+        // the rest of that measurement's inputs and more, at every SCALED width, against NORM.
         for input in [-1.0f32, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 2.0, 1000.0, -1000.0, f32::NAN] {
             for width in [2, 8, 10, 11, 16] {
                 assert_eq!(encode_channel(input.to_bits(), width, 2), encode_channel(input.to_bits(), width, 0), "USCALED {input}, {width} bits");
@@ -1334,7 +1334,7 @@ mod tests {
 
     #[test]
     fn normalized_store_rounds_the_exact_product_away_on_ties() {
-        // Native 0.3f32 * 65535 rounds up. Rounding the product to f32 first
+        // native 0.3f32 * 65535 rounds up. rounding the product to f32 first
         // makes it exactly 19660.5 and a second nearest-even round rounds down.
         for (value, width, kind, native) in [
             (0.3f32.to_bits(), 16, 0, 19661),
@@ -1352,9 +1352,9 @@ mod tests {
         }
     }
 
-    /// A stride of 0 with an index, by OOB_SELECT, and ADD_TID_ENABLE with and without one: the
+    /// a stride of 0 with an index, by OOB_SELECT, and ADD_TID_ENABLE with and without one: the
     /// rules the card's own instructions follow on GFX12 (`native_buffer_bounds_and_addressing_
-    /// follow_the_interpreter`. With a stride of 0 the index adds nothing to the address,
+    /// follow_the_interpreter`. with a stride of 0 the index adds nothing to the address,
     /// and only OOB_SELECT 0 and 1 check it; ADD_TID adds the lane to the index, which is then
     /// checked as an index even without IDXEN.
     #[test]
@@ -1417,7 +1417,7 @@ mod tests {
         use super::super::{EXEC, Host, Machine, Program, Wave};
 
         const BASE: u64 = 0x1000_0000;
-        /// The dword at `at`: its offset from `BASE`, the low 12 bits and bits 32-35, so a dword
+        /// the dword at `at`: its offset from `BASE`, the low 12 bits and bits 32-35, so a dword
         /// 4 GiB on reads a value of its own.
         fn word(at: u64) -> u32 {
             let rel = at.wrapping_sub(BASE);
@@ -1459,7 +1459,7 @@ mod tests {
                 let mut host = Everywhere;
                 let mut m = Machine::new(&program, wave, &mut host);
                 m.run().unwrap();
-                // The dwords in range: `off + 4 * (k + 1) <= 8` in 64 bits.
+                // the dwords in range: `off + 4 * (k + 1) <= 8` in 64 bits.
                 let fits: Vec<usize> = (0..n)
                     .filter(|&k| u64::from(off) + 4 * k as u64 + 4 <= 8)
                     .collect();

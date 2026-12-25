@@ -1,5 +1,5 @@
-//! Format only recognized startup records. Preserve raw diagnostics, error text
-//! and all unrecognized output, including messages from third-party runtimes.
+//! format only recognized startup records. preserve raw diagnostics, error text
+//! and all unrecognized output, including messages from third-party runtimes
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     process::{Command, ExitStatus, Stdio},
@@ -65,8 +65,8 @@ fn summarize(line: &str) -> Option<Line> {
             Some(Line::Error(format!("Game exited with code {code}")))
         };
     }
-    // The host aligns its startup categories to a 15-column gutter. Check the
-    // exact prefixes so unrelated driver or application messages pass through.
+    // the host aligns its startup categories to a 15-column gutter. check the
+    // exact prefixes so unrelated driver or application messages pass through
     if let Some(text) = line.strip_prefix("build          ") {
         let (label, _) = text.rsplit_once(" (")?;
         return if label == "unknown" {
@@ -136,7 +136,7 @@ fn summarize(line: &str) -> Option<Line> {
 
 pub fn local_time() -> SYSTEMTIME {
     let mut time = SYSTEMTIME::default();
-    // SAFETY: GetLocalTime fills this local SYSTEMTIME synchronously.
+    // SAFETY: GetLocalTime fills this local SYSTEMTIME synchronously
     unsafe {
         GetLocalTime(&mut time);
     }
@@ -179,11 +179,11 @@ fn relay(input: impl Read, mut output: impl Write) {
                 .and_then(|s| summarize(s.trim_end_matches(['\r', '\n'])))
         };
         continuation = next;
-        // The two pipes can share one console. Keep the timestamp, tag and
-        // message together even if the output adapter issues several writes.
+        // the two pipes can share one console. keep the timestamp, tag and
+        // message together even if the output adapter issues several writes
         static RECORD: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _guard = RECORD.lock().unwrap_or_else(|e| e.into_inner());
-        // Keep draining the host even if the user closes a redirected log.
+        // keep draining the host even if the user closes a redirected log
         let _ = match summary {
             Some(line) => emit(&mut output, line),
             None => output.write_all(&record),
@@ -201,7 +201,7 @@ pub fn capture(
     started(child.id());
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
-    // Drain both streams concurrently so a long driver message cannot block startup.
+    // drain both streams concurrently so a long driver message cannot block startup
     std::thread::scope(|scope| {
         scope.spawn(move || relay(stdout, out));
         scope.spawn(move || relay(stderr, err));

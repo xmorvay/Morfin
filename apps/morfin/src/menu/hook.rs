@@ -140,7 +140,7 @@ pub(crate) fn hook_vtable_slot(
     true
 }
 
-/// Inline-hook a function stealing `expected.len()` bytes (5..=8, zero RIP-relative insns).
+/// inline-hook a function stealing `expected.len()` bytes (5..=8, zero RIP-relative insns)
 pub(crate) fn hook_inline_n(
     name: &str,
     target: usize,

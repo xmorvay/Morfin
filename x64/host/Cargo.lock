@@ -385,192 +385,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "larp"
-version = "0.10.3"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "larp-core",
- "larp-game",
- "larp-gpu",
- "larp-hle",
- "larp-loader",
- "larp-pe",
- "larp-shader",
- "larp-tracy",
- "larp-ultrawide",
- "memchr",
- "mimalloc",
- "morfin-game",
- "morfin-text",
- "tracing",
- "walkdir",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "larp-deflate"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "larp-formats"
-version = "0.1.0"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
-name = "larp-game"
-version = "0.1.0"
-dependencies = [
- "larp-core",
- "larp-formats",
- "larp-loader",
- "memchr",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "cc",
- "larp-formats",
- "larp-overlay",
- "larp-pipeline",
- "larp-shader",
- "larp-tracy",
- "morfin-vk",
- "serde",
- "serde_json",
- "smallvec",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-hle"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "larp-core",
- "larp-deflate",
- "larp-formats",
- "larp-game",
- "larp-gpu",
- "larp-loader",
- "larp-opus",
- "larp-overlay",
- "larp-pe",
- "larp-tracy",
- "opus-pure",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "larp-core",
- "larp-pe",
- "larp-tracy",
- "morfin-loader",
- "thiserror",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-opus"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "larp-overlay"
-version = "0.1.0"
-dependencies = [
- "ab_glyph",
- "image",
-]
-
-[[package]]
-name = "larp-pe"
-version = "0.1.0"
-dependencies = [
- "morfin-pe",
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "larp-pipeline"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "larp-core",
- "larp-tracy",
- "tracing",
-]
-
-[[package]]
-name = "larp-shader"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "larp-tracy",
- "thiserror",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-tracy"
-version = "0.1.0"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-ultrawide"
-version = "0.1.0"
-dependencies = [
- "miniz_oxide 0.8.9",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -659,6 +473,192 @@ name = "morfin-game"
 version = "0.10.3"
 dependencies = [
  "morfin-pe",
+]
+
+[[package]]
+name = "morfin-host"
+version = "0.10.3"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "clap",
+ "memchr",
+ "mimalloc",
+ "morfin-game",
+ "morfin-host-core",
+ "morfin-host-game",
+ "morfin-host-gpu",
+ "morfin-host-hle",
+ "morfin-host-loader",
+ "morfin-host-pe",
+ "morfin-host-shader",
+ "morfin-host-tracy",
+ "morfin-host-ultrawide",
+ "morfin-text",
+ "tracing",
+ "walkdir",
+ "windows-sys",
+]
+
+[[package]]
+name = "morfin-host-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "morfin-host-deflate"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "morfin-host-formats"
+version = "0.1.0"
+dependencies = [
+ "fast-bcpack",
+]
+
+[[package]]
+name = "morfin-host-game"
+version = "0.1.0"
+dependencies = [
+ "memchr",
+ "morfin-host-core",
+ "morfin-host-formats",
+ "morfin-host-loader",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "cc",
+ "morfin-host-formats",
+ "morfin-host-overlay",
+ "morfin-host-pipeline",
+ "morfin-host-shader",
+ "morfin-host-tracy",
+ "morfin-vk",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-hle"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "morfin-host-core",
+ "morfin-host-deflate",
+ "morfin-host-formats",
+ "morfin-host-game",
+ "morfin-host-gpu",
+ "morfin-host-loader",
+ "morfin-host-opus",
+ "morfin-host-overlay",
+ "morfin-host-pe",
+ "morfin-host-tracy",
+ "opus-pure",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "iced-x86",
+ "morfin-host-core",
+ "morfin-host-pe",
+ "morfin-host-tracy",
+ "morfin-loader",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "morfin-host-opus"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "morfin-host-overlay"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "image",
+]
+
+[[package]]
+name = "morfin-host-pe"
+version = "0.1.0"
+dependencies = [
+ "morfin-pe",
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "morfin-host-pipeline"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "morfin-host-core",
+ "morfin-host-tracy",
+ "tracing",
+]
+
+[[package]]
+name = "morfin-host-shader"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "morfin-host-tracy",
+ "thiserror",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-tracy"
+version = "0.1.0"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys",
+]
+
+[[package]]
+name = "morfin-host-ultrawide"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
 ]
 
 [[package]]

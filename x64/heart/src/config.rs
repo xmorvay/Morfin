@@ -181,7 +181,7 @@ pub fn shown<T: Serialize>(value: &T) -> Option<toml::Value> {
     toml::Value::try_from(value).ok().map(short_floats)
 }
 
-/// A float that is exactly an f32 as its f32's shortest decimal: an f32 setting of 0.2 reaches TOML as
+/// a float that is exactly an f32 as its f32's shortest decimal: an f32 setting of 0.2 reaches TOML as
 /// 0.20000000298023224 otherwise, which is what the file and both menus would show.
 fn short_floats(value: toml::Value) -> toml::Value {
     match value {
@@ -247,7 +247,7 @@ impl<T> Installed<T> {
             .unwrap_or_else(|| panic!("{} is read before it was installed", type_name::<T>()))
     }
 
-    /// The settings when installed; `None` before (unit tests run without them).
+    /// the settings when installed; `None` before (unit tests run without them).
     pub fn try_get(&self) -> Option<&T> {
         self.0.get()
     }
@@ -504,7 +504,7 @@ mod tests {
     fn an_f32_setting_reaches_toml_as_its_shortest_decimal() {
         assert_eq!(super::shown(&0.2f32), Some(toml::Value::Float(0.2)));
         assert_eq!(super::shown(&[0.2f32, 1.5]), Some(toml::Value::Array(vec![toml::Value::Float(0.2), toml::Value::Float(1.5)])));
-        // An f64 that no f32 holds keeps every digit.
+        // an f64 that no f32 holds keeps every digit.
         assert_eq!(super::shown(&16.667f64), Some(toml::Value::Float(16.667)));
     }
 }

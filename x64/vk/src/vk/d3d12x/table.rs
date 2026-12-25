@@ -1,4 +1,4 @@
-//! PengVIn set 0. Shared by the D3D12.X runtime and the Windows Vulkan
+//! PengVIn set 0. shared by the D3D12.X runtime and the Windows Vulkan
 //! backend so bindings, pool budgets and write rules use the same shader ABI.
 use crate::vk::{VkContext, VkError, ffi::*};
 use morfin_shader::indexed_abi::{
@@ -71,7 +71,7 @@ pub(super) fn layout_bindings(most: u32) -> Vec<(VkDescriptorSetLayoutBinding, V
         .collect()
 }
 
-/// Set 0's layout as bytes: a stage object is created against it, so the object store is named for it.
+/// set 0's layout as bytes: a stage object is created against it, so the object store is named for it.
 pub(crate) fn layout_description(most: u32) -> Vec<u8> {
     let mut out = Vec::new();
     for (b, flags) in layout_bindings(most) {
@@ -246,7 +246,7 @@ pub(super) fn bind(
     }
 }
 
-// The title reads GFX10 T# dimensions directly for palettes, depth reduction and water culling.
+// the title reads GFX10 T# dimensions directly for palettes, depth reduction and water culling.
 pub(super) fn set_extent(words: &mut [u32; 8], [width, height]: [u32; 2], base_mip: u32) {
     use morfin_shader::indexed_abi::{SDIM_1D,SDIM_1D_ARRAY};
     let last_x = width.clamp(1, 1 << 14) - 1;

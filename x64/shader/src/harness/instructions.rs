@@ -4,7 +4,7 @@ use std::cmp::Ordering::{self, Equal, Greater, Less};
 
 type FloatCompare = (&'static str, fn(Option<Ordering>) -> bool);
 
-/// The `v_cmp_*_f*` compares, by suffix, on the order of the two values, as the ISA defines them:
+/// the `v_cmp_*_f*` compares, by suffix, on the order of the two values, as the ISA defines them:
 /// `None` is unordered, a NaN on either side, so `lg` is false and every `n*` true on a NaN.
 const FLOAT_COMPARES: [FloatCompare; 16] = [
     ("lt", |o| o == Some(Less)),
@@ -118,7 +118,7 @@ fn b(value: f32) -> u32 {
 }
 
 /// `v_sin_f32` or `v_cos_f32` of `x` as a host without RADV's turns computes it
-/// (`Target::turns`): the lowering's own integer arithmetic on the CPU, rounded once. A card does
+/// (`Target::turns`): the lowering's own integer arithmetic on the CPU, rounded once. a card does
 /// the same integer operations, so it computes the same bits.
 pub fn lowered_turns(x: u32, cosine: bool) -> u32 {
     let a = f(x);
@@ -712,7 +712,7 @@ pub trait Runs {
 /// v_dot4 inputs (v2, v3, v4) with the results of the clamped and plain i8 forms, then the
 /// clamped and plain u8 forms. RX 9070 XT's own (#680 S49): the clamped results of the first
 /// three rows and the last three, which tell one saturation of the final sum from saturation
-/// after each product, and the plain i8 result of the first row. The rest follow the sum taken
+/// after each product, and the plain i8 result of the first row. the rest follow the sum taken
 /// exactly, then saturated when clamped, or wrapped.
 pub const DOT4: [(u32, u32, u32, [u32; 4]); 11] = [
     (0x7f7f_7f7f, 0x7f7f_7f7f, 0x7fff_ffff, [0x7fff_ffff, 0x8000_fc03, 0x8000_fc03, 0x8000_fc03]),
@@ -946,8 +946,8 @@ fn sweep(runs: &mut dyn Runs, row: &Row, operands: usize, compare: bool, mods: M
 
 const INLINE_CODES: [u16; 16] = [128, 129, 136, 192, 193, 200, 208, 240, 241, 242, 243, 244, 245, 246, 247, 248];
 
-/// The mixed FMAs with each inline constant in each source, read as f32 and as f16 from either
-/// op_sel half, against the interpreter. The other two sources leave the constant as the result.
+/// the mixed FMAs with each inline constant in each source, read as f32 and as f16 from either
+/// op_sel half, against the interpreter. the other two sources leave the constant as the result.
 pub fn check_mix_inline(runs: &mut dyn Runs, which: &dyn Fn(&str) -> bool) -> Vec<Outcome> {
     use Arg::{Code, V};
     const OLD: u32 = 0xdead_beef;
@@ -982,7 +982,7 @@ pub fn check_mix_inline(runs: &mut dyn Runs, which: &dyn Fn(&str) -> bool) -> Ve
                                 _ => half((x & written) >> written.trailing_zeros()).is_nan(),
                             };
                             outcome.cases += 1;
-                            // The untouched half holds whatever `Reference` kept of `OLD`.
+                            // the untouched half holds whatever `Reference` kept of `OLD`.
                             if got != want && !(nan(got) && nan(want) && got & !written == want & !written) {
                                 wrong(&mut outcome, format!("{what} gives {got:#010x}, the interpreter {want:#010x}"));
                             }
@@ -1021,7 +1021,7 @@ const PACKED: [(&str, usize, Values); 20] = [
     ("v_pk_fmac_f16", 2, Values::Halves),
 ];
 
-/// A half's bits, any NaN as any other.
+/// a half's bits, any NaN as any other.
 fn same_half(a: u32, b: u32) -> bool {
     a & 0xffff == b & 0xffff || half(a & 0xffff).is_nan() && half(b & 0xffff).is_nan()
 }

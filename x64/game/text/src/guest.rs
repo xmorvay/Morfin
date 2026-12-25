@@ -1,6 +1,6 @@
-//! Host-independent x86-64 adapter for a retail text entry.
-//! The guest uses the Win64 calling convention on every host, including Linux.
-//! Adapted from the local Morfin proxy, MIT license in the crate root.
+//! host-independent x86-64 adapter for a retail text entry.
+//! the guest uses the Win64 calling convention on every host, including Linux.
+//! adapted from the local Morfin proxy, MIT license in the crate root.
 
 use super::Dictionary;
 use std::collections::HashMap;
@@ -19,18 +19,18 @@ pub type Lookup = unsafe extern "win64" fn(u32, u32) -> *const c_void;
 struct Subtitles {
     lookup: Lookup,
     dictionary: Dictionary,
-    // The title may keep the returned address after the map grows.
+    // the title may keep the returned address after the map grows
     proxies: Mutex<HashMap<(u32, usize), Box<ProxyTextEntry>>>,
 }
 
 static SUBTITLES: OnceLock<Subtitles> = OnceLock::new();
 
-/// Publish immutable text storage before a loader installs the callback.
-/// No platform memory operations happen in this crate.
+/// publish immutable text storage before a loader installs the callback.
+/// no platform memory operations happen in this crate.
 ///
 /// # Safety
-/// The original lookup is the verified retail function. Its entries and output
-/// buffers have the layout of that build, and the image remains loaded for this run.
+/// the original lookup is the verified retail function. its entries and output
+/// buffers have the layout of that build, and the image remains loaded for this run
 pub unsafe fn prepare(dictionary: Dictionary, lookup: Lookup) -> Option<Lookup> {
     SUBTITLES
         .set(Subtitles {
@@ -46,7 +46,7 @@ unsafe extern "win64" fn find_subtitle(bank: u32, hash: u32) -> *const c_void {
     let Some(state) = SUBTITLES.get() else {
         return std::ptr::null();
     };
-    // SAFETY: the guest entry point retains the original lookup signature.
+    // SAFETY: the guest entry point retains the original lookup signature
     let original = unsafe { (state.lookup)(bank, hash) };
     if original.is_null() {
         return original;
@@ -85,7 +85,7 @@ struct ProxyTextEntry {
 }
 
 // SAFETY: `vtable` points to a static Sync table, `orig` is passed through by the title, and `tr_ptr` points into
-// `Subtitles::dictionary` which is immutable for the entire process lifetime inside `OnceLock`.
+// `Subtitles::dictionary` which is immutable for the entire process lifetime inside `OnceLock`
 unsafe impl Send for ProxyTextEntry {}
 unsafe impl Sync for ProxyTextEntry {}
 
@@ -101,7 +101,7 @@ static PROXY_VTABLE: ProxyVtable = ProxyVtable {
 };
 
 unsafe fn orig_vtable_fn(orig: *const c_void, slot: usize) -> usize {
-    // SAFETY: `orig` is a valid C++ object with a vtable pointer at offset 0.
+    // SAFETY: `orig` is a valid C++ object with a vtable pointer at offset 0
     unsafe {
         let vt = *(orig as *const *const usize);
         *vt.add(slot)
@@ -134,8 +134,8 @@ unsafe extern "win64" fn proxy_slot1_get_text(
             std::mem::transmute(orig_vtable_fn(orig, 1));
         let ok = f(orig, variant, out_buf);
         if ok != 0 && !(*this).tr_ptr.is_null() {
-            // Keep the variant and all metadata supplied by the title.
-            // Only the UTF-8 pointer in the successful output changes.
+            // keep the variant and all metadata supplied by the title.
+            // only the UTF-8 pointer in the successful output changes
             out_buf
                 .add(0x18)
                 .cast::<*const u8>()
@@ -269,13 +269,13 @@ mod tests {
     }
 
     unsafe extern "win64" fn text(_entry: *const c_void, variant: u8, out: *mut u8) -> u8 {
-        // SAFETY: the test passes 32 writable bytes to the proxy.
+        // SAFETY: the test passes 32 writable bytes to the proxy
         unsafe { out.write(variant) };
         u8::from(variant != 0)
     }
 
     unsafe extern "win64" fn id(entry: *const c_void) -> u64 {
-        // SAFETY: the mock lookup returns only static Mock objects or null.
+        // SAFETY: the mock lookup returns only static Mock objects or null
         unsafe { (*entry.cast::<Mock>()).1 }
     }
 
@@ -286,7 +286,7 @@ mod tests {
             .append("00000001\tAyır ~INPUT_AIM~\n", false)
             .unwrap();
         // SAFETY: the mock table contains the two methods exercised below,
-        // both static entries live for the process and out holds 32 bytes.
+        // both static entries live for the process and out holds 32 bytes
         unsafe {
             let callback = prepare(dictionary, original).unwrap();
             assert!(callback(0, 1).is_null());

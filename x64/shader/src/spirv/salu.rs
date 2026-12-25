@@ -25,7 +25,7 @@ impl<'a> LoweringCtx<'a> {
             _ => NULL,
         };
 
-        // Propagate or elide SALU bitwise lane-mask ops when all operands resolve to per-lane
+        // propagate or elide SALU bitwise lane-mask ops when all operands resolve to per-lane
         // booleans (`lane_bool_cache`, `EXEC`, or all-0 / all-1 constants).
         let propagated_bool = if self.lane_bool_elision_enabled()
             && self.lane_bool_pass_active
@@ -717,7 +717,7 @@ impl<'a> LoweringCtx<'a> {
                 } else {
                     at
                 };
-                // No bit set: the find is undefined, the console's answer -1.
+                // no bit set: the find is undefined, the console's answer -1.
                 let zero64 = self.b.const_u64(0);
                 let none = self.b.emit_res(OP_I_EQUAL, bool_ty, &[v, zero64]);
                 let neg1 = self.b.const_u32(u32::MAX);
@@ -1044,7 +1044,7 @@ impl<'a> LoweringCtx<'a> {
         Ok(())
     }
 
-    /// The 32-bit integer absolute value of `x`, which stays `i32::MIN` for `i32::MIN`, as `SAbs` and the card do.
+    /// the 32-bit integer absolute value of `x`, which stays `i32::MIN` for `i32::MIN`, as `SAbs` and the card do.
     pub(super) fn abs_i32(&mut self, x: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
         if !self.opts.target.abs_as_select {
@@ -1429,7 +1429,7 @@ impl<'a> LoweringCtx<'a> {
                 } else {
                     let soff = self.read_op_u32(&soffset);
                     if small_imm {
-                        // The card bounds soffset + offset against the title's V# as the console does
+                        // the card bounds soffset + offset against the title's V# as the console does
                         // (vk::instructions::scalar_buffer_loads_end_where_the_console_bounds_them).
                         let aligned = self.b.const_u32(!3);
                         let soff_dwords = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[soff, aligned]);
@@ -1453,7 +1453,7 @@ impl<'a> LoweringCtx<'a> {
                     && matches!(self.opts.stage, super::ShaderStage::Mesh | super::ShaderStage::Pixel);
                 for first in (0..usize::from(dwords)).step_by(4) {
                     let n = (usize::from(dwords) - first).min(4);
-                    // The console's scalar loads are 1, 2, 4, 8 or 16 dwords; three in one load is GFX12-only,
+                    // the console's scalar loads are 1, 2, 4, 8 or 16 dwords; three in one load is GFX12-only,
                     // and the driver's compiler makes it four on an older host, reading a dword past what was asked.
                     debug_assert!(n != 3, "a scalar buffer load of three dwords");
                     let at = base_off + 4 * first as u32;
@@ -1656,10 +1656,10 @@ impl<'a> LoweringCtx<'a> {
             let vals: Vec<u32> = (0..dwords).map(|k| self.read_sgpr(dst_code.saturating_add(k))).collect();
             self.store_words(addr_base, &vals);
         } else {
-            // Compact replay only. Resource-heap image loads address 32-byte
+            // compact replay only. resource-heap image loads address 32-byte
             // descriptors by their original index, including nonuniform indices.
-            // Translate only the virtual interval. Ordinary table loads keep
-            // their byte address. The page directory is always fully allocated.
+            // translate only the virtual interval. ordinary table loads keep
+            // their byte address. the page directory is always fully allocated.
             let addr_base = if self.opts.float_srv_only && name == "s_load_dwordx8" {
                 use super::indexed_abi::{COMPACT_VIEW_BASE, COMPACT_VIEW_COUNT, COMPACT_VIEW_TABLE};
                 let origin = self.b.const_u64(u64::from(COMPACT_VIEW_BASE));
@@ -1669,8 +1669,8 @@ impl<'a> LoweringCtx<'a> {
                 let zero = self.b.const_u64(0);
                 let offset = self.b.select(u64_ty, heap, rel, zero);
                 if self.opts.compact_feedback {
-                    // One bit per 32-byte record. The selected byte offset is
-                    // bounded by the virtual heap size. No title pointer is used.
+                    // one bit per 32-byte record. the selected byte offset is
+                    // bounded by the virtual heap size. no title pointer is used.
                     let five = self.b.const_u32(5);
                     let mask31 = self.b.const_u32(31);
                     let byte = self.b.emit_res(OP_U_CONVERT, u32_ty, &[offset]);
@@ -1696,8 +1696,8 @@ impl<'a> LoweringCtx<'a> {
                 let four = self.b.const_u64(4);
                 let entry = self.b.emit_res(OP_I_MUL, u64_ty, &[index, four]);
                 let table = self.b.const_u64(u64::from(COMPACT_VIEW_TABLE));
-                // The isolated compute harness uses absolute, fenced addresses.
-                // In the title path physical loads already rebase arena offsets.
+                // the isolated compute harness uses absolute, fenced addresses.
+                // in the title path physical loads already rebase arena offsets.
                 let origin = if self.harness.is_some() {
                     self.harness_window().map_or(zero, |(lo, _)| lo)
                 } else { zero };
@@ -1762,7 +1762,7 @@ impl<'a> LoweringCtx<'a> {
         entry
     }
 
-    /// The title's first three V# words, stride included: the card bounds a scalar load by
+    /// the title's first three V# words, stride included: the card bounds a scalar load by
     /// NUM_RECORDS strides as the console does.
     pub(crate) fn native_scalar_vsharp(&mut self, w0: u32, w1: u32, records: u32) -> u32 {
         let known = KnownModes { oob_select: Some(3), ..KnownModes::default() };

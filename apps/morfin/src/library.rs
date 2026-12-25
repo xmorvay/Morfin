@@ -1,4 +1,4 @@
-//! Game locations belong to the Windows account, never to a portable package.
+//! game locations belong to the Windows account, never to a portable package
 use anyhow::{Context, Result};
 use std::{
     env, fs,
@@ -38,11 +38,11 @@ fn folder(name: &str, user: &Path, sub: &str) -> PathBuf {
 }
 
 pub fn data_dir(user: &Path) -> PathBuf {
-    folder("LARP_DATA_DIR", user, "data")
+    folder("MORFIN_DATA_DIR", user, "data")
 }
 
 pub fn mods_dir(user: &Path) -> PathBuf {
-    folder("LARP_MODS_DIR", user, "mods")
+    folder("MORFIN_MODS_DIR", user, "mods")
 }
 
 fn location() -> Result<PathBuf> {
@@ -104,7 +104,7 @@ fn pick(file: bool) -> Result<Option<PathBuf>> {
     struct Apartment;
     impl Drop for Apartment {
         fn drop(&mut self) {
-            // SAFETY: the matching initialization succeeded on the calling thread.
+            // SAFETY: the matching initialization succeeded on the calling thread
             unsafe { CoUninitialize() };
         }
     }

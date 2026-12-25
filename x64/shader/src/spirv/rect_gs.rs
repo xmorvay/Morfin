@@ -1,6 +1,6 @@
-//! Completes the console's rectangle lists (topology 17) on a card with no such primitive: each rectangle arrives as one triangle and leaves as two; the fourth vertex is `a + b - corner`.
-//! Outputs the pixel stage reads flat or as bits (`copy_locations`) are never computed: every emitted vertex gets vertex 0's value (shortcut: follows from the triangle provoking-vertex setting, not measured on a rectangle).
-//! The algorithm is larp's `crates/larp-shader/src/emit/rect.rs` (GPL-3.0-or-later); the no-corner fourth vertex and primitive id follow Vesuvite's `rect_list.rs` (UMCEKO/vesuvite at 08f1e73).
+//! completes the console's rectangle lists (topology 17) on a card with no such primitive: each rectangle arrives as one triangle and leaves as two; the fourth vertex is `a + b - corner`.
+//! outputs the pixel stage reads flat or as bits (`copy_locations`) are never computed: every emitted vertex gets vertex 0's value (shortcut: follows from the triangle provoking-vertex setting, not measured on a rectangle).
+//! the algorithm is larp's `crates/larp-shader/src/emit/rect.rs` (GPL-3.0-or-later); the no-corner fourth vertex and primitive id follow Vesuvite's `rect_list.rs` (UMCEKO/vesuvite at 08f1e73).
 
 use std::collections::{HashMap, HashSet};
 

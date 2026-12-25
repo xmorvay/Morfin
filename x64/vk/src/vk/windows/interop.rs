@@ -1,6 +1,6 @@
-//! Import SDR planes from the Windows host without mapping a frame into CPU memory.
-//! One direct queue writes the inputs, signals 2n+1, waits on Vulkan's 2n+2,
-//! then consumes the output before the next copy. The queue order makes one
+//! import SDR planes from the Windows host without mapping a frame into CPU memory.
+//! one direct queue writes the inputs, signals 2n+1, waits on Vulkan's 2n+2,
+//! then consumes the output before the next copy. the queue order makes one
 //! reusable image set sufficient, even with multiple frames submitted ahead.
 #[path = "mesh_buffer.rs"]
 mod mesh_buffer;
@@ -62,12 +62,12 @@ pub(super) fn adapter_id(api: &VkInstanceFns, physical: VkPhysicalDevice) -> Opt
 
 struct Device {
     ctx: VkContext,
-    // Initialized only after the once cell has reached its final address.
+    // initialized only after the once cell has reached its final address.
     mesh_heap: OnceLock<super::texture_heap::TextureHeap>,
 }
-// SAFETY: no window, one process-lifetime device. The live presenter and
+// SAFETY: no window, one process-lifetime device. the live presenter and
 // isolated native draws synchronize queue access via context::SUBMIT.
-// The heap synchronizes ranges internally and never shares live images.
+// the heap synchronizes ranges internally and never shares live images.
 unsafe impl Send for Device {}
 unsafe impl Sync for Device {}
 
@@ -211,14 +211,14 @@ fn range(levels: u32, layers: u32) -> VkImageSubresourceRange {
         layerCount: layers,
     }
 }
-// The title uses multi-mip BC7 arrays for world materials. At most
+// the title uses multi-mip BC7 arrays for world materials. at most
 // 512 x 512 x 64 BC7 texels plus mips (~22 MiB), never a full-size
-// render target. The replay also checks the actual adapter allocation.
+// render target. the replay also checks the actual adapter allocation.
 pub fn shared_array_supported(width: u32, height: u32, format: u32) -> bool {
     let max = if matches!(format, 98 | 99) { 512 } else { 256 };
     (1..=max).contains(&width) && (1..=max).contains(&height)
 }
-// Keep the isolated replay bounded. Volume mips shrink along all three
+// keep the isolated replay bounded. volume mips shrink along all three
 // axes and are never interchangeable with a stack of array layers.
 pub fn shared_volume_supported(desc: Surface, depth: u32) -> bool {
     [desc.width, desc.height, depth]
@@ -229,7 +229,7 @@ pub fn shared_volume_supported(desc: Surface, depth: u32) -> bool {
             2 | 10 | 16 | 24 | 26 | 28 | 29 | 34 | 35 | 41 | 49 | 54 | 56 | 61
         )
 }
-// Match textures::view_mapping for sampled A8_UNORM. The shared D3D12
+// match textures::view_mapping for sampled A8_UNORM. the shared D3D12
 // resource retains its native byte layout for CopyTextureRegion. Vulkan
 // reads that byte as R8, exposing (0, 0, 0, R) to the pixel shader.
 pub(super) fn sampled_mapping(dxgi: u32) -> VkComponentMapping {
@@ -330,8 +330,8 @@ impl NativeImage {
         } else {
             1
         };
-        // SAFETY: one dedicated allocation per imported committed resource. Each
-        // handle is closed after import. Partially created objects drop in order.
+        // SAFETY: one dedicated allocation per imported committed resource. each
+        // handle is closed after import. partially created objects drop in order.
         unsafe {
             let mut texture: Option<ID3D12Resource> = None;
             device
@@ -521,10 +521,10 @@ impl Drop for NativeImage {
 pub use super::compose::scene::{Geometry, SceneReport, VertexLayout};
 
 pub struct SceneTexture(pub(super) NativeImage);
-// SAFETY: one owner, no window. Queue operations require exclusive access to the presenter.
+// SAFETY: one owner, no window. queue operations require exclusive access to the presenter.
 unsafe impl Send for SceneTexture {}
 impl SceneTexture {
-    /// Prepare an import for D3D12 to fill before the next Vulkan acquire.
+    /// prepare an import for D3D12 to fill before the next Vulkan acquire.
     pub fn new(device: &ID3D12Device, shape: Surface) -> Result<Self> {
         Self::prepare(device, shape, false)
     }
@@ -617,9 +617,9 @@ impl SceneTexture {
     }
 }
 
-/// Build a small procedural render target directly in shared GPU memory.
-/// The queue has finished and released ownership to EXTERNAL on return.
-/// The recording list retains this owner until its last copy has retired.
+/// build a small procedural render target directly in shared GPU memory.
+/// the queue has finished and released ownership to EXTERNAL on return.
+/// the recording list retains this owner until its last copy has retired.
 pub fn render_title(
     device: &ID3D12Device,
     packet: super::world_pipeline::DirectDraw,
@@ -639,8 +639,8 @@ pub fn render_title(
     Ok(SceneTexture(output))
 }
 
-/// The device only identifies the adapter for shared input buffers.
-/// No host render target is passed in or returned.
+/// the device only identifies the adapter for shared input buffers.
+/// no host render target is passed in or returned.
 pub fn render_geometry_frame(
     device: &ID3D12Device,
     packets: Vec<super::world_pipeline::DirectDraw>,
@@ -665,8 +665,8 @@ pub fn render_geometry_frame(
     Ok(report)
 }
 
-/// Render a captured, fully-resolved mesh after the graphics prefix fence.
-/// This does not borrow the presentation thread or the swap chain.
+/// render a captured, fully-resolved mesh after the graphics prefix fence.
+/// this does not borrow the presentation thread or the swap chain.
 pub fn render_mesh(
     device: &ID3D12Device,
     packet: super::world_pipeline::DirectDraw,
@@ -682,8 +682,8 @@ pub fn render_mesh(
     let calls = heap.driver_calls();
     let before = calls.allocated();
     let result = ctx.draw_in_heap(packet, None, None, heap).map_err(err);
-    // Preserve the full six-target working set only with budget to spare.
-    // The pool frees idle blocks, never images still owned by a draw.
+    // preserve the full six-target working set only with budget to spare.
+    // the pool frees idle blocks, never images still owned by a draw.
     for i in 0..ctx.memory_properties.memoryHeapCount {
         let cap = mesh_spare_bytes(ctx.heap_budget(i), ctx.heap_headroom(i));
         while heap.stats().empty_bytes > cap {
@@ -762,7 +762,7 @@ pub struct Presenter {
     submitted: u64,
     _admission: Admission,
 }
-// SAFETY: The process-wide admission guard ensures exclusive queue use. Only
+// SAFETY: The process-wide admission guard ensures exclusive queue use. only
 // the headless device, thread-safe COM objects and Vulkan handles are stored.
 unsafe impl Send for Presenter {}
 
@@ -890,7 +890,7 @@ impl Presenter {
     fn prepare(&mut self, device: &ID3D12Device) -> Result<()> {
         let ctx = self.ctx;
         let (d, dev) = (ctx.device, &ctx.dev);
-        // SAFETY: imported NT handle outlives the import. The dedicated pool
+        // SAFETY: imported NT handle outlives the import. the dedicated pool
         // and every referenced object last until the last Vulkan submission.
         unsafe {
             let handle = OwnedHandle(
@@ -940,7 +940,7 @@ impl Presenter {
                 (dev.create_command_pool)(d, &pool, null(), &mut self.pool),
             )?;
         }
-        // Establish GENERAL before the first external copy, so the first
+        // establish GENERAL before the first external copy, so the first
         // acquire never discards bytes produced by D3D12.
         ctx.submit_one_shot(ctx.queue, |cmd| {
             self.handoff(cmd, false, true);
@@ -1078,15 +1078,15 @@ impl Presenter {
         }
     }
 
-    /// Allocate one dedicated device-local image for a live material. Establish
+    /// allocate one dedicated device-local image for a live material. establish
     /// the external layout before the producer can write its first texel.
     pub fn scene_texture(&mut self, device: &ID3D12Device, shape: Surface) -> Result<SceneTexture> {
         SceneTexture::new(device, shape)
     }
 
     /// # Safety
-    /// The D3D12 list writing this texture must have retired and left it
-    /// in COMMON. No D3D12 users are allowed until this returns.
+    /// the D3D12 list writing this texture must have retired and left it
+    /// in COMMON. no D3D12 users are allowed until this returns.
     pub unsafe fn draw_scene(
         &mut self,
         texture: &SceneTexture,
@@ -1131,9 +1131,9 @@ impl Presenter {
     }
 
     /// # Safety
-    /// The check must wait for all outstanding D3D12 and Vulkan flights first.
+    /// the check must wait for all outstanding D3D12 and Vulkan flights first.
     pub(super) unsafe fn verify_indexed(&mut self, wide: bool, half: bool) -> Result<SceneReport> {
-        // The far quad is submitted last. Correct depth testing keeps
+        // the far quad is submitted last. correct depth testing keeps
         // the near quad's depth even when the two surfaces fully overlap.
         let mut vertices = Vec::new();
         let mut indices = Vec::new();
@@ -1159,10 +1159,10 @@ impl Presenter {
     }
 
     /// # Safety
-    /// The callback must enqueue the closed input list and then the supplied fence
-    /// signal on this same direct queue. Inputs arrive and must leave in COPY_DEST. Keep
-    /// their sources alive until execution. Consume the output on this queue in
-    /// COMMON before subsequent calls. No CPU fence wait occurs in steady state.
+    /// the callback must enqueue the closed input list and then the supplied fence
+    /// signal on this same direct queue. inputs arrive and must leave in COPY_DEST. keep
+    /// their sources alive until execution. consume the output on this queue in
+    /// COMMON before subsequent calls. no CPU fence wait occurs in steady state.
     pub unsafe fn compose(
         &mut self,
         device: &ID3D12Device,
@@ -1347,7 +1347,7 @@ impl NativeImage {
 }
 impl Drop for Presenter {
     fn drop(&mut self) {
-        // SAFETY: only on teardown or resolution changes. Output copies retain
+        // SAFETY: only on teardown or resolution changes. output copies retain
         // their own D3D12 COM references until their command lists retire.
         unsafe {
             let dev = &self.ctx.dev;

@@ -4,7 +4,7 @@ use super::fields::{Cache, Dpp, Fields, NULL, Operand, Valu};
 use super::{Encoding, Instruction};
 
 impl Instruction {
-    /// Branch targets are written `label_<byte offset>`.
+    /// branch targets are written `label_<byte offset>`.
     pub fn text(&self, wave64: bool) -> String {
         let name = self.name().unwrap_or("?");
         let ops = operands(self, name, &self.fields(wave64));
@@ -149,7 +149,7 @@ fn operands(inst: &Instruction, name: &str, fields: &Fields) -> String {
                     _ => format!("{soffset} offset:0x{:06x}", offset & 0x1F_FFFF),
                 };
                 out = match name {
-                    // The data is a counter or the wave ID; these have no address.
+                    // the data is a counter or the wave ID; these have no address.
                     "s_memtime" | "s_memrealtime" | "s_get_waveid_in_workgroup" => data.to_string(),
                     _ => format!("{data}, {base}, {off}"),
                 };
@@ -206,7 +206,7 @@ fn operands(inst: &Instruction, name: &str, fields: &Fields) -> String {
             cache,
         } => {
             if let Some(data) = data {
-                // An LDS load returns its data to LDS, so vdata is unused.
+                // an LDS load returns its data to LDS, so vdata is unused.
                 out = if *lds && name.contains("_load_") {
                     format!("{addr}, {rsrc}, {soffset}")
                 } else {
@@ -360,7 +360,7 @@ fn atc_immediate(imm: u32) -> String {
     }
 }
 
-/// Cache flags; images write `dlc` first.
+/// cache flags; images write `dlc` first.
 fn flags(out: &mut String, cache: &Cache, dlc_first: bool) {
     let dlc = (cache.dlc, " dlc");
     let (first, last) = if dlc_first {

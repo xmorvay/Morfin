@@ -119,7 +119,7 @@ impl LoweringCtx<'_> {
         self.b.load_aligned(u32_ty, ptr, 4)
     }
 
-    /// Loads `count` contiguous dwords starting at `at + 4 * first_word`.
+    /// loads `count` contiguous dwords starting at `at + 4 * first_word`.
     /// BVH node addresses from [`Self::node_address`] are 64-byte aligned, so a 16-word or
     /// 12-word node slice checks the arena bound once and loads in `uvec4` chunks.
     fn node_words(&mut self, at: u32, first_word: u64, count: usize) -> Vec<u32> {
@@ -198,7 +198,7 @@ impl LoweringCtx<'_> {
         let bvec3_ty = self.b.ty_vec(bool_ty, 3);
         let uvec4_ty = self.b.ty_uvec4();
 
-        // Load the 16-dword header (4 aligned uvec4 loads) and conditionally the 12-dword
+        // load the 16-dword header (4 aligned uvec4 loads) and conditionally the 12-dword
         // BOX32 tail (3 aligned uvec4 loads) purely in SSA, avoiding a 112-byte local array.
         let low_quads = self.node_uvec4s(at, 0, 4);
         let null_q = self.b.const_null(uvec4_ty);
@@ -302,7 +302,7 @@ impl LoweringCtx<'_> {
             let hit = ctx.b.emit_res(OP_LOGICAL_AND, bool_ty, &[hit, ahead]);
             let hit = ctx.b.emit_res(OP_LOGICAL_AND, bool_ty, &[hit, within]);
 
-            // An ordered hit has a nonnegative entry. Clear the sign of -0 so both
+            // an ordered hit has a nonnegative entry. clear the sign of -0 so both
             // zeroes tie. MISS sorts after even an infinite hit in unsigned order.
             let distance = if keys {
                 let bits = ctx.b.bitcast(u32_ty, entered);
@@ -325,7 +325,7 @@ impl LoweringCtx<'_> {
             });
             (hits.map(|pair| pair.0), hits.map(|pair| pair.1))
         } else {
-            // Transpose child words into 4-wide vectors so child `i` extracts in O(1) without stack slots.
+            // transpose child words into 4-wide vectors so child `i` extracts in O(1) without stack slots.
             let half_cols: [u32; 3] = std::array::from_fn(|h| {
                 let elems = [w[4 + h], w[7 + h], w[10 + h], w[13 + h]];
                 self.b.composite_construct(uvec4_ty, &elems)
@@ -575,7 +575,7 @@ impl LoweringCtx<'_> {
         self.b.select(u32_ty, nan, canonical, bits)
     }
 
-    // Loads only the three corners the kind names, plus the id word.
+    // loads only the three corners the kind names, plus the id word.
     fn triangle_corners_named(&mut self, at: u32, kind: u32) -> ([u32; 3], u32) {
         let u32_ty = self.b.ty_u32();
         let u64_ty = self.b.ty_u64();
@@ -584,7 +584,7 @@ impl LoweringCtx<'_> {
         let shift = self.b.emit_res(OP_I_MUL, u32_ty, &[kind, eight]);
         let mask = self.b.const_u32(0xff);
         let corners = std::array::from_fn(|j| {
-            // One byte per kind: the byte offset of corner j.
+            // one byte per kind: the byte offset of corner j.
             let table = (0..4).fold(0u32, |t, k| t | ((12 * CORNERS[k][j] as u32) << (8 * k)));
             let table = self.b.const_u32(table);
             let off = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[table, shift]);
@@ -599,7 +599,7 @@ impl LoweringCtx<'_> {
         (corners, self.node_word(at, 15))
     }
 
-    // Loads the whole node and selects the corners by kind.
+    // loads the whole node and selects the corners by kind.
     fn triangle_corners_selected(&mut self, at: u32, kind: u32) -> ([u32; 3], u32) {
         let vec3_ty = self.b.ty_vec3_f32();
         let bool_ty = self.b.ty_bool();
@@ -625,7 +625,7 @@ impl LoweringCtx<'_> {
         (corners, raw[15])
     }
 
-    // Opens a block entered only when some of u, v, w is zero; returns (entry, merge).
+    // opens a block entered only when some of u, v, w is zero; returns (entry, merge).
     fn begin_tie_break(&mut self, off_edge_v: u32) -> (u32, u32) {
         let bool_ty = self.b.ty_bool();
         let all_off = (0..3).fold(None, |all, c| {
@@ -644,7 +644,7 @@ impl LoweringCtx<'_> {
         (from, merge)
     }
 
-    // Closes the block: lanes that skipped it keep `skipped`.
+    // closes the block: lanes that skipped it keep `skipped`.
     fn end_tie_break(&mut self, (from, merge): (u32, u32), skipped: u32, ok_v: u32) -> u32 {
         let bool_ty = self.b.ty_bool();
         let bvec3_ty = self.b.ty_vec(bool_ty, 3);
@@ -743,7 +743,7 @@ impl LoweringCtx<'_> {
         let y_v = self.b.emit_res(OP_F_SUB, vec3_ty, &[y_a, y_b]);
         let x = split(self, x_v);
         let y = split(self, y_v);
-        // Lanes 0, 1, 2 compute u = cross(2, 1), v = cross(0, 2), w = cross(1, 0) in parallel.
+        // lanes 0, 1, 2 compute u = cross(2, 1), v = cross(0, 2), w = cross(1, 0) in parallel.
         let x_to = self.b.composite_construct(vec3_ty, &[x[2], x[0], x[1]]);
         let x_from = self.b.composite_construct(vec3_ty, &[x[1], x[2], x[0]]);
         let y_to = self.b.composite_construct(vec3_ty, &[y[2], y[0], y[1]]);
@@ -779,14 +779,14 @@ impl LoweringCtx<'_> {
         let off_edge_v = self
             .b
             .emit_res(OP_F_UNORD_NOT_EQUAL, bvec3_ty, &[uvw_v, zero_v3]);
-        // The tie-break only matters for a ray exactly on an edge.
+        // the tie-break only matters for a ray exactly on an edge.
         let tie_blocks = narrow.then(|| self.begin_tie_break(off_edge_v));
         let minus = self.b.const_f32(-1.0);
         let plus = self.b.const_f32(1.0);
         let dz_down = self.b.emit_res(OP_F_ORD_LESS_THAN, bool_ty, &[dz, zero_f]);
         let turn = self.b.select(f32_ty, dz_down, minus, plus);
         let turn_v = self.b.composite_construct(vec3_ty, &[turn, turn, turn]);
-        // Vectorized top-left edge tie-breaker for edges (1->2, other=0), (2->0, other=1), (0->1, other=2).
+        // vectorized top-left edge tie-breaker for edges (1->2, other=0), (2->0, other=1), (0->1, other=2).
         let along = self.b.emit_res(OP_F_SUB, vec3_ty, &[x_to, x_from]);
         let along = self.b.emit_res(OP_F_MUL, vec3_ty, &[along, turn_v]);
         let up = self.b.emit_res(OP_F_SUB, vec3_ty, &[y_to, y_from]);

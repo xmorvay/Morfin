@@ -1,4 +1,4 @@
-//! The wave plan for compute (`NV11a`): which 64-lane programs run as two plain 32-lane waves,
+//! the wave plan for compute (`NV11a`): which 64-lane programs run as two plain 32-lane waves,
 //! and those that do give the console's lanes, each module run as 32-lane subgroups against the
 //! GFX10 interpreter running whole 64-lane waves.
 
@@ -22,7 +22,7 @@ const S_ENDPGM: u32 = 0xBF81_0000;
 
 enum Item {
     I(Vec<u32>),
-    /// A SOPP branch (opcode) to a label.
+    /// a SOPP branch (opcode) to a label.
     Br(u32, &'static str),
     L(&'static str),
 }
@@ -108,7 +108,7 @@ fn apart(code: &[u8]) -> bool {
     halves_apart(&cfg, &opts)
 }
 
-/// Every lane's `v2` from the interpreter, whole 64-lane waves with every lane on.
+/// every lane's `v2` from the interpreter, whole 64-lane waves with every lane on.
 fn console(code: &[u8], threads: usize) -> Vec<u32> {
     struct Zeros;
     impl Host for Zeros {
@@ -135,7 +135,7 @@ fn console(code: &[u8], threads: usize) -> Vec<u32> {
     out
 }
 
-/// Every invocation's `v2` from the module, run as 32-lane subgroups.
+/// every invocation's `v2` from the module, run as 32-lane subgroups.
 fn host(code: &[u8], threads: usize) -> Vec<u32> {
     run(&translate(code, &options(threads as u32)), threads)
 }
@@ -146,8 +146,8 @@ fn translate(code: &[u8], opts: &ShaderOptions) -> Vec<u32> {
     compiled.words
 }
 
-/// The module's `v2` for the group's `threads`, every invocation of its whole 64-lane waves run:
-/// each lane of the group stores its word once, and the padding nothing. A padding invocation's
+/// the module's `v2` for the group's `threads`, every invocation of its whole 64-lane waves run:
+/// each lane of the group stores its word once, and the padding nothing. a padding invocation's
 /// `v0` wraps onto a lane of the group, so a store of the padding would be a second one there.
 fn run(words: &[u32], threads: usize) -> Vec<u32> {
     let whole = threads.next_multiple_of(64);
@@ -170,7 +170,7 @@ fn run(words: &[u32], threads: usize) -> Vec<u32> {
         .collect()
 }
 
-/// [`run`] given 20 s, for a loop that a wrong exec mask keeps going: `None` past that. A panic of
+/// [`run`] given 20 s, for a loop that a wrong exec mask keeps going: `None` past that. a panic of
 /// the run, the evaluator's step limit included, is the caller's.
 fn run_bounded(words: Vec<u32>, threads: usize) -> Option<Vec<u32>> {
     use std::sync::mpsc::RecvTimeoutError;
@@ -200,7 +200,7 @@ fn planned(code: &[u8], threads: usize, opts: &ShaderOptions) -> Vec<u32> {
     run(&words, threads)
 }
 
-/// An `s_cbranch_execz` on an exec nothing writes, around an arm that writes lanes only: the
+/// an `s_cbranch_execz` on an exec nothing writes, around an arm that writes lanes only: the
 /// shape the plan keeps. `vcc` (lanes past `edge`) picks the lanes the arm's result reaches.
 fn exec_diamond(edge: u32) -> Vec<u8> {
     program(vec![
@@ -221,7 +221,7 @@ fn exec_diamond(edge: u32) -> Vec<u8> {
     ])
 }
 
-/// A branch on vcc around an arm that writes lanes only (no exec write, no scalar write), which
+/// a branch on vcc around an arm that writes lanes only (no exec write, no scalar write), which
 /// the plan refuses: each half would test its own 32 bits of `vcc`.
 fn diamond(edge: u32) -> Vec<u8> {
     program(vec![
@@ -251,7 +251,7 @@ fn a_program_whose_halves_never_meet_runs_as_plain_waves_and_matches_the_console
     }
 }
 
-/// Shapes of masks the plan takes, each lane past `edge` (20, a lane of each half; 40, of the
+/// shapes of masks the plan takes, each lane past `edge` (20, a lane of each half; 40, of the
 /// high half) given `v0 + 7` and the rest 0: a saveexec and its restore with no branch on exec,
 /// lane selects from masks built by mask operations, and an exec narrowed and restored.
 #[test]
@@ -362,7 +362,7 @@ fn a_ds_instruction_on_gds_keeps_the_pairing() {
     assert!(!apart(&read(true)), "ds_read_b32 on GDS: kept paired");
 }
 
-/// A GFX12 host searches a 64-lane wave's pair of bits with one ballot search, which a planned
+/// a GFX12 host searches a 64-lane wave's pair of bits with one ballot search, which a planned
 /// wave's 32-lane subgroup would limit to the low word: a pair whose only set bit (or, for
 /// `s_ff0`, only clear bit) is bit 40 is found where the console finds it.
 #[test]
@@ -504,7 +504,7 @@ fn a_program_that_reads_the_other_half_keeps_the_pairing() {
         .filter_map(|(name, items)| apart(&program(items)).then_some(name))
         .collect();
     assert!(taken.is_empty(), "planned: {taken:?}");
-    // A barrier where a half may skip it alone.
+    // a barrier where a half may skip it alone.
     let items = vec![
         a("v_cmp_lt_u32", None, &[Arg::Lit(20), Arg::V(0)]),
         a("s_and_saveexec_b64", Some(Arg::S(8)), &[Arg::S(106)]),
@@ -517,7 +517,7 @@ fn a_program_that_reads_the_other_half_keeps_the_pairing() {
         !apart(&program(items)),
         "a barrier under a mask branch: kept paired"
     );
-    // Barriers on the two arms of a scalar branch: the waves of a group may reach different
+    // barriers on the two arms of a scalar branch: the waves of a group may reach different
     // ones, which the console counts as one barrier and `Paired` lowers cooperatively.
     let items = vec![
         a("s_cmp_eq_u32", None, &[Arg::S(0), Arg::Code(128)]),
@@ -569,7 +569,7 @@ fn no_tid() -> Item {
     a("s_mov_b32", Some(Arg::S(11)), &[Arg::Code(128)])
 }
 
-/// The SMEM instruction `op` with `sdata` and no address (`s_memtime`, `s_memrealtime`).
+/// the SMEM instruction `op` with `sdata` and no address (`s_memtime`, `s_memrealtime`).
 fn smem(op: u32, sdata: u32) -> Item {
     I(vec![
         0x3D << 26 | op << 18 | sdata << 6,
@@ -578,8 +578,8 @@ fn smem(op: u32, sdata: u32) -> Item {
 }
 
 /// ADD_TID_ENABLE adds the lane to a buffer access's index on the card's raw descriptors, with or
-/// without `idxen`: the console's lane, 0-63, where a half's is 0-31. Such an access keeps the
-/// pairing unless its descriptor is known to leave the bit off. On `Rebased` addresses (every
+/// without `idxen`: the console's lane, 0-63, where a half's is 0-31. such an access keeps the
+/// pairing unless its descriptor is known to leave the bit off. on `Rebased` addresses (every
 /// NVIDIA target) buffers take the software path, which adds no lane under `Paired` either.
 #[test]
 fn a_buffer_access_that_may_add_the_lane_keeps_the_pairing_on_raw_descriptors() {
@@ -631,8 +631,8 @@ fn a_buffer_access_that_may_add_the_lane_keeps_the_pairing_on_raw_descriptors() 
     }
 }
 
-/// A uniform `v_readfirstlane_b32` while exec holds lanes 32-63 (`s_not_b64` of a compare true in
-/// lanes 0-31): the console reads lane 32. The low half has none of its lanes on, and exec's high
+/// a uniform `v_readfirstlane_b32` while exec holds lanes 32-63 (`s_not_b64` of a compare true in
+/// lanes 0-31): the console reads lane 32. the low half has none of its lanes on, and exec's high
 /// word there (all ones) is not its lanes; it reads its own lane 0, which holds the same value.
 #[test]
 fn a_uniform_readfirstlane_in_a_half_with_no_lane_on_matches_the_console() {
@@ -649,7 +649,7 @@ fn a_uniform_readfirstlane_in_a_half_with_no_lane_on_matches_the_console() {
     assert_eq!(planned(&code, 64, &options(64)), console);
 }
 
-/// A mask copied to a ttmp pair is a mask as in an SGPR pair: after `s_mov_b64 ttmp[0:1], exec`,
+/// a mask copied to a ttmp pair is a mask as in an SGPR pair: after `s_mov_b64 ttmp[0:1], exec`,
 /// `ttmp1` is all ones on the console and 0 in a half.
 #[test]
 fn a_mask_in_a_ttmp_pair_read_as_data_is_refused_or_equal_to_the_console() {
@@ -660,7 +660,7 @@ fn a_mask_in_a_ttmp_pair_read_as_data_is_refused_or_equal_to_the_console() {
     refused_or_console("ttmp1 after s_mov_b64 ttmp[0:1], exec", code);
 }
 
-/// A mask is one pair of registers. Read or written through any other pair, a half finds one
+/// a mask is one pair of registers. read or written through any other pair, a half finds one
 /// mask's word where the console finds another's: the high word of a pair, 0 in a half, in the
 /// low word's place. `v2` is 5 in the lanes a mask holds, else 0.
 #[test]
@@ -741,7 +741,7 @@ fn a_mask_read_or_written_through_another_pair_is_refused_or_equal_to_the_consol
 }
 
 /// `m0` holds no mask: a 64-bit write to it drops the high word (`null`), and `v_movrels` reads
-/// it in place of an operand. After `s_mov_b64 m0, vcc` with `vcc` = lane 0, the console's `m0`
+/// it in place of an operand. after `s_mov_b64 m0, vcc` with `vcc` = lane 0, the console's `m0`
 /// is 1 and `v_movrels_b32 v2, v4` reads `v5` in every lane; the high half's `m0` would be 0.
 #[test]
 fn a_mask_written_to_m0_is_refused_or_equal_to_the_console() {
@@ -906,7 +906,7 @@ fn a_saveexec_or_a_scalar_in_a_skipped_arm_keeps_the_pairing() {
         !apart(&program(items)),
         "a scalar in an execz arm: kept paired"
     );
-    // A wrexec writes exec as well as its destination, here `vcc`, a mask the scalar rule allows.
+    // a wrexec writes exec as well as its destination, here `vcc`, a mask the scalar rule allows.
     let items = vec![
         a("s_andn2_wrexec_b64", Some(Arg::S(106)), &[Arg::Code(193)]),
         Br(0x08, "skip"), // s_cbranch_execz
@@ -918,7 +918,7 @@ fn a_saveexec_or_a_scalar_in_a_skipped_arm_keeps_the_pairing() {
     );
 }
 
-// The programs of the review of #1384 (HellboundGlory), as written there: each is refused, or
+// the programs of the review of #1384 (HellboundGlory), as written there: each is refused, or
 // its host lanes equal the console's.
 
 fn host_lds(code: &[u8], threads: usize) -> Vec<u32> {
@@ -1070,7 +1070,7 @@ fn exec_mask_branches_over_scalar_writes_are_refused_or_equal_to_the_console() {
     }
 }
 
-/// A loop on `s_cbranch_execnz` that turns off, by `s_andn2_b64` (44e00f2d) or `s_xor_b64`
+/// a loop on `s_cbranch_execnz` that turns off, by `s_andn2_b64` (44e00f2d) or `s_xor_b64`
 /// (2afe03f8) of a compare, each lane after its `(v0 & 7) + 1` turns.
 #[test]
 fn execnz_mask_loops_end_with_the_consoles_lanes() {
@@ -1130,7 +1130,7 @@ fn saveexec_diamonds_over_scalar_writes_are_refused_or_equal_to_the_console() {
     }
 }
 
-/// Branches on `vcc`, which each half would test by its own 32 bits (993c3c2f; the first, over a
+/// branches on `vcc`, which each half would test by its own 32 bits (993c3c2f; the first, over a
 /// scalar write, 2afe03f8).
 #[test]
 fn vcc_branches_are_refused_or_equal_to_the_console() {
@@ -1185,8 +1185,8 @@ fn refused_or_console(name: &str, code: Vec<u8>) {
     );
 }
 
-/// A loop on exec in a group of `threads`: planned or not, its module ends within
-/// [`run_bounded`]'s 20 s with the console's lanes. A refused loop runs `Paired`'s module, which
+/// a loop on exec in a group of `threads`: planned or not, its module ends within
+/// [`run_bounded`]'s 20 s with the console's lanes. a refused loop runs `Paired`'s module, which
 /// may not hang either.
 fn check_exec_loop(name: &str, code: &[u8], threads: usize) {
     let opts = options(threads as u32);
@@ -1200,7 +1200,7 @@ fn check_exec_loop(name: &str, code: &[u8], threads: usize) {
     );
 }
 
-/// A half with no lane (the padding of a group of 32, or a counted dispatch's last lanes) takes
+/// a half with no lane (the padding of a group of 32, or a counted dispatch's last lanes) takes
 /// every exec branch the other way from the console: `s_cbranch_execz` back to itself keeps it
 /// there, where the console falls through.
 #[test]
@@ -1231,7 +1231,7 @@ fn vcc_branch_arm(cmp: Item, pre: Vec<Item>, br: u32) -> Vec<u8> {
 }
 
 /// `vcc` = lanes 0-31, a mask operation over it whose SCC a branch reads (`scc0`, or `scc1`
-/// with its sense flipped), around a lane-only arm. On the console the SCC is one bit for the
+/// with its sense flipped), around a lane-only arm. on the console the SCC is one bit for the
 /// whole wave, so every lane goes the same way; split, the half whose own 32 bits are 0 goes the
 /// other way.
 #[test]
@@ -1248,7 +1248,7 @@ fn a_branch_on_the_scc_of_a_mask_op_is_refused_or_equal_to_the_console() {
     }
 }
 
-/// A saveexec, then a branch on its SCC over a scalar read after the join: on the console the
+/// a saveexec, then a branch on its SCC over a scalar read after the join: on the console the
 /// SCC says whether any of the 64 lanes is on.
 #[test]
 fn a_branch_on_the_scc_of_a_saveexec_is_refused_or_equal_to_the_console() {
@@ -1266,8 +1266,8 @@ fn a_branch_on_the_scc_of_a_saveexec_is_refused_or_equal_to_the_console() {
     refused_or_console("saveexec then scc0", code);
 }
 
-/// A saveexec reads exec besides its source. `s_and_saveexec_b64 s[8:9], -1` copies exec into
-/// s[8:9], whose high word is all ones on the console and 0 in a half. The SCC of
+/// a saveexec reads exec besides its source. `s_and_saveexec_b64 s[8:9], -1` copies exec into
+/// s[8:9], whose high word is all ones on the console and 0 in a half. the SCC of
 /// `s_andn2_saveexec_b64 s[8:9], -1` is whether `~exec` has a bit set: none for the console's 64
 /// lanes, and the high 32 for a half, whose exec has a high word of 0.
 #[test]
@@ -1298,9 +1298,9 @@ fn a_saveexec_reads_exec_besides_its_source() {
     }
 }
 
-/// A program whose only exec writes are wrexecs still runs each lane under exec: with `vcc` =
+/// a program whose only exec writes are wrexecs still runs each lane under exec: with `vcc` =
 /// lanes 0-19, `s_andn1_wrexec_b64` leaves lanes 20-63 on for a store of 5, then
-/// `s_andn2_wrexec_b64` turns on lanes 0-19 alone for the store of 0. Each lane stores once.
+/// `s_andn2_wrexec_b64` turns on lanes 0-19 alone for the store of 0. each lane stores once.
 #[test]
 fn a_program_whose_exec_writes_are_wrexecs_runs_its_lanes_under_exec() {
     let mut items = vec![
@@ -1318,7 +1318,7 @@ fn a_program_whose_exec_writes_are_wrexecs_runs_its_lanes_under_exec() {
 }
 
 /// `s_wqm_b64` of data: the lowering ballots each lane's quad of bits back into a mask, which in
-/// a half holds the low word alone. A pair whose only set bit is 40 gives the console `0xf00` in
+/// a half holds the low word alone. a pair whose only set bit is 40 gives the console `0xf00` in
 /// its high word.
 #[test]
 fn s_wqm_b64_of_data_is_refused_or_equal_to_the_console() {
@@ -1332,7 +1332,7 @@ fn s_wqm_b64_of_data_is_refused_or_equal_to_the_console() {
 }
 
 /// `v_div_fmas_f32`'s VCC is implicit (16:01 review, `wave_plan.rs:346`): its third source is an
-/// addend, and `vcc_lo` there is a mask read as data. The plan alone: the translation does not
+/// addend, and `vcc_lo` there is a mask read as data. the plan alone: the translation does not
 /// lower `v_div_fmas_*` (`Unsupported`), so there is no module to run.
 #[test]
 fn div_fmas_with_a_mask_as_its_addend_keeps_the_pairing() {
@@ -1350,7 +1350,7 @@ fn div_fmas_with_a_mask_as_its_addend_keeps_the_pairing() {
     );
 }
 
-/// A carry-in from a compare's `vcc` is the lane's own bit, under GFX10's name for the add
+/// a carry-in from a compare's `vcc` is the lane's own bit, under GFX10's name for the add
 /// (16:01 review, `wave_plan.rs:346`): planned, and the console's.
 #[test]
 fn a_carry_in_from_a_compare_is_planned_and_matches_the_console() {
@@ -1365,7 +1365,7 @@ fn a_carry_in_from_a_compare_is_planned_and_matches_the_console() {
     assert_eq!(planned(&code, 64, &options(64)), console(&code, 64));
 }
 
-/// The SCC of a mask operation read through `src_scc` (16:01 review, `wave_plan.rs:175`), by a
+/// the SCC of a mask operation read through `src_scc` (16:01 review, `wave_plan.rs:175`), by a
 /// vector and by a scalar move: with `vcc` = lanes 0-31, the console's SCC is 1 in every lane.
 #[test]
 fn src_scc_after_a_mask_op_is_refused_or_equal_to_the_console() {
@@ -1391,7 +1391,7 @@ fn src_scc_after_a_mask_op_is_refused_or_equal_to_the_console() {
     }
 }
 
-/// A lane select whose mask is two SGPRs written as data (16:01 review, `wave_plan.rs:236`): on
+/// a lane select whose mask is two SGPRs written as data (16:01 review, `wave_plan.rs:236`): on
 /// the console lanes 32-63 take the high word, -1; a 32-lane subgroup reads the low word, 0.
 #[test]
 fn lane_select_of_a_data_pair_is_refused_or_equal_to_the_console() {
@@ -1407,7 +1407,7 @@ fn lane_select_of_a_data_pair_is_refused_or_equal_to_the_console() {
     refused_or_console("cndmask of s_mov_b32 pair", code);
 }
 
-/// A compare's mask whose high word is then overwritten as data (16:01 review,
+/// a compare's mask whose high word is then overwritten as data (16:01 review,
 /// `wave_plan.rs:210`).
 #[test]
 fn a_mask_half_overwritten_as_data_is_refused_or_equal_to_the_console() {

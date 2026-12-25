@@ -1,4 +1,4 @@
-//! Optimal-tiling images only: a block holds no linear resource, so `bufferImageGranularity` never separates neighbours.
+//! optimal-tiling images only: a block holds no linear resource, so `bufferImageGranularity` never separates neighbours.
 //! [`TextureHeap::destroy`] runs only after every submission naming the image finished: its range is reused at once and keeps stale bytes.
 
 pub mod ranges;
@@ -16,7 +16,7 @@ const BUDGET_CACHE_TTL: Duration = Duration::from_millis(16);
 struct BudgetSample {
     heap: u32,
     at: Instant,
-    /// Bytes available under `budget - usage - headroom`, or `None` when the driver reports no budget.
+    /// bytes available under `budget - usage - headroom`, or `None` when the driver reports no budget.
     available: Option<u64>,
 }
 
@@ -42,7 +42,7 @@ impl Key {
     }
 }
 
-/// The Linux runtime owns one context for the process. The Windows host can tear down
+/// the Linux runtime owns one context for the process. the Windows host can tear down
 /// and reopen devices, so its heap borrows a context for the current session only.
 pub type TextureHeap = DeviceTextureHeap<'static>;
 
@@ -537,7 +537,7 @@ fn bind_into(
     bind_memory: impl FnOnce(VkImage, VkDeviceMemory, VkDeviceSize) -> VkResult,
     free: impl FnOnce(VkDeviceMemory),
 ) -> Result<HeapImage, VkError> {
-    // An image of a format the device does not offer may be made with no memory asked (the
+    // an image of a format the device does not offer may be made with no memory asked (the
     // NVIDIA driver 620.73.04 so makes A2B10G10R10_SNORM_PACK32): a range of 0 bytes is not one
     // the ranges can take and give back.
     if req.size == 0 {
@@ -550,7 +550,7 @@ fn bind_into(
     let mut memory_type = card;
     let mut spilled = false;
     let initial = if let Some(spill_type) = spill_target(card, fit, req.size, spill, fits_card) {
-        // Before spilling to host RAM, try existing card blocks of any size class so already-owned
+        // before spilling to host RAM, try existing card blocks of any size class so already-owned
         // card gaps are reused before allocating a fresh host block.
         if matches!(fit, Fit::NewBlock(_))
             && let Some((place, mem)) = pack_any_class_in(state_lock, card, req)

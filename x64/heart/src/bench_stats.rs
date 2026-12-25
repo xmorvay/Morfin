@@ -1,8 +1,8 @@
-//! Statistics shared by the benchmark export and its in-game report.
+//! statistics shared by the benchmark export and its in-game report.
 
 const HITCH_NS: f64 = 8_000_000.0;
 
-/// Averages the slowest frame times before converting to FPS over the measured segment or F3's last six seconds. MangoHud `fps_metrics` at `cfbaff3bb7cf2370f40cb7a6fdd6243fa92328c1` converts a single frame time at index `floor(p * N - 1)` from up to 10,000 live samples sorted slowest first.
+/// averages the slowest frame times before converting to FPS over the measured segment or F3's last six seconds. MangoHud `fps_metrics` at `cfbaff3bb7cf2370f40cb7a6fdd6243fa92328c1` converts a single frame time at index `floor(p * N - 1)` from up to 10,000 live samples sorted slowest first.
 pub const LOWS_DEFINITION: &str = "worst_frame_time_mean_v1";
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -42,7 +42,7 @@ impl SegmentWindow {
     }
 }
 
-/// A segment exists when it has exactly one start and one later end.
+/// a segment exists when it has exactly one start and one later end.
 pub fn segment_window(
     boundaries: impl IntoIterator<Item = SegmentBoundary>,
     segment: Segment,
@@ -74,7 +74,7 @@ pub struct FrameInterval {
     pub frame_ns: u64,
 }
 
-/// Both accepted presents must be inside the window, with adjacent IDs and increasing timestamps.
+/// both accepted presents must be inside the window, with adjacent IDs and increasing timestamps.
 pub fn frame_intervals<T>(
     presents: impl IntoIterator<Item = (Present, T)>,
     window: SegmentWindow,
@@ -98,7 +98,7 @@ pub fn frame_intervals<T>(
     })
 }
 
-/// An interval ending at `at_ns`, between two consecutive accepted presents.
+/// an interval ending at `at_ns`, between two consecutive accepted presents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FrameSample {
     pub at_ns: u64,
@@ -118,12 +118,12 @@ pub struct Summary {
     pub mean_fps: f64,
     pub low_1_percent_fps: Option<f64>,
     pub low_0_1_percent_fps: Option<f64>,
-    /// The fastest 1%: `1000 / mean` of the shortest `ceil(N / 100)` intervals (see [`fastest_fps`]).
+    /// the fastest 1%: `1000 / mean` of the shortest `ceil(N / 100)` intervals (see [`fastest_fps`]).
     pub fastest_1_percent_fps: f64,
     pub median_frame_ms: f64,
     pub p99_frame_ms: Option<f64>,
     pub p999_frame_ms: Option<f64>,
-    /// The raw shortest interval, kept for diagnosis rather than reported as a frame rate.
+    /// the raw shortest interval, kept for diagnosis rather than reported as a frame rate.
     pub min_frame_ms: f64,
     pub max_frame_ms: f64,
 }
@@ -204,7 +204,7 @@ fn hitch_threshold(sorted: &[u64]) -> f64 {
 mod frame_lows;
 pub use frame_lows::lows_from_sorted_intervals;
 
-/// The mirror of the 1% low: the shortest `ceil(N / 100)` intervals, averaged before inverting. With
+/// the mirror of the 1% low: the shortest `ceil(N / 100)` intervals, averaged before inverting. with
 /// fewer than 100 intervals `ceil(N / 100)` is one, so the single fastest interval is the window.
 fn fastest_fps(sorted: &[u64]) -> f64 {
     let fastest = sorted.len().div_ceil(100);
@@ -217,7 +217,7 @@ fn fastest_fps(sorted: &[u64]) -> f64 {
     1e9 / mean_ns
 }
 
-/// Nearest-rank quantile of the ascending intervals, from `minimum` intervals.
+/// nearest-rank quantile of the ascending intervals, from `minimum` intervals.
 fn quantile_ms(sorted: &[u64], share: f64, minimum: usize) -> Option<f64> {
     if sorted.len() < minimum {
         return None;
@@ -250,7 +250,7 @@ mod tests {
         assert!((summary.low_0_1_percent_fps.unwrap() - 8.333_333_333_333_334).abs() < 1e-12);
     }
 
-    /// The measured shape of a real export: a 26.6 ms median with four late presents immediately
+    /// the measured shape of a real export: a 26.6 ms median with four late presents immediately
     /// followed by a ~1.3 ms repeat present.
     fn export_shape_intervals() -> Vec<u64> {
         let mut frames = vec![26_600_000; 1_000];
@@ -271,7 +271,7 @@ mod tests {
     fn the_fastest_slice_averages_the_shortest_hundredth_instead_of_one_repeat_present() {
         let summary = summarize_intervals(export_shape_intervals()).unwrap();
 
-        // Ten shortest of 1,000: the four repeat presents and six ordinary frames.
+        // ten shortest of 1,000: the four repeat presents and six ordinary frames.
         assert!((summary.fastest_1_percent_fps - 60.321_2).abs() < 1e-4);
         assert!((summary.min_frame_ms - 1.242_627).abs() < 1e-12);
     }
@@ -282,7 +282,7 @@ mod tests {
             (1, 62.5),
             (99, 62.5),
             (100, 62.5),
-            // Two shortest of the 101: the 16 ms frame and the first 20 ms frame.
+            // two shortest of the 101: the 16 ms frame and the first 20 ms frame.
             (101, 55.555_555_555_555_56),
         ] {
             let mut frames = vec![20_000_000; count];

@@ -284,7 +284,7 @@ unsafe fn build_exit_shape(base: usize, w_px: f32, h_px: f32, focused: bool) -> 
     let line_to: extern "win64" fn(usize, f32, f32) =
         unsafe { std::mem::transmute(base + FN_SHAPE_LINE_TO_RVA) };
 
-    // Zero-width bridge between door frame and arrow: zero fill area, renders invisibly.
+    // zero-width bridge between door frame and arrow: zero fill area, renders invisibly
     let pt = |x: f32, y: f32| -> (f32, f32) {
         ((ox + (24.0 - x) * scale) * TWIPS_PER_PX, (oy + y * scale) * TWIPS_PER_PX)
     };

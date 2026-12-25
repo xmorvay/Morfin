@@ -1,4 +1,4 @@
-//! No 64-bit float anywhere: NVIDIA's compiler (620.85.02, Ada) refuses a pipeline where an f64-derived value
+//! no 64-bit float anywhere: NVIDIA's compiler (620.85.02, Ada) refuses a pipeline where an f64-derived value
 //! reaches an integer clamp to [-1, 1].
 
 use super::builder::SpirvBuilder as Builder;
@@ -35,7 +35,7 @@ const COS_C: [u64; 11] = [
     0x0012_a0c5_91af_8314,
     0x0001_ef6e_308d_6d1c,
 ];
-/// One, Q3.61.
+/// one, Q3.61.
 const ONE: u64 = 1 << 61;
 
 pub(crate) const TURNS_COSINE: u32 = 1;
@@ -55,7 +55,7 @@ fn parts(n: f32) -> (u32, i32) {
 }
 
 /// `X * 2^-k`, `X` non-zero, rounded to nearest even with `p` significant bits, as the value's
-/// f32 (an f16's value is one f32 holds exactly). Below the least normal exponent `emin` an f16 is
+/// f32 (an f16's value is one f32 holds exactly). below the least normal exponent `emin` an f16 is
 /// subnormal and an f32 is zero, as the card flushes it.
 fn round(x: u128, k: i32, half: bool) -> f32 {
     let (p, emin) = format(half);
@@ -99,7 +99,7 @@ fn series(m: u32, e: i32, cosine: bool, half: bool) -> f32 {
 }
 
 /// `v_sin` (`cosine` false) or `v_cos` of `angle` turns, `angle` a finite f32, or an f16's value
-/// with `half`. An f32 angle comes flushed: the card takes a subnormal angle for a zero.
+/// with `half`. an f32 angle comes flushed: the card takes a subnormal angle for a zero.
 pub(crate) fn turns_fixed(angle: f32, cosine: bool, half: bool) -> f32 {
     if !angle.is_finite() {
         return f32::NAN;
@@ -120,7 +120,7 @@ pub(crate) fn turns_fixed(angle: f32, cosine: bool, half: bool) -> f32 {
             let (m, e) = parts(0.5 - size);
             series(m, e, false, half)
         };
-        // A zero comes out positive, as the f64 lowering's did.
+        // a zero comes out positive, as the f64 lowering's did.
         if v != 0.0 && turn < 0.0 { -v } else { v }
     } else if size <= 0.125 {
         let (m, e) = parts(size);
@@ -142,10 +142,10 @@ fn ds_split(v: f64) -> (f32, f32) {
     (hi, lo)
 }
 
-/// Taylor coefficients for `cos(2*pi*s)` and `sin(2*pi*s) / s` on `s in [0, 1/8]`,
+/// taylor coefficients for `cos(2*pi*s)` and `sin(2*pi*s) / s` on `s in [0, 1/8]`,
 /// split into double-single `(hi, lo)` pairs (zero `f64`, zero `u64`, zero 128-bit integer ops).
 ///
-/// Relies on single-rounded `GLSL.std.450 Fma` (NVIDIA FFMA / AMD V_FMA_F32) and f32 RNE; stays
+/// relies on single-rounded `GLSL.std.450 Fma` (NVIDIA FFMA / AMD V_FMA_F32) and f32 RNE; stays
 /// within `<= 1 ULP` of `turns_fixed` across all normal f32 angles (363 reduced args in `(0, 1/8]`
 /// differ by 1 ULP from `turns_fixed`), and rounds `TURNS_HALF` results to exact `f16` RNE inside
 /// the helper so callers under 16-bit `RoundingModeRTZ` convert losslessly.
@@ -264,9 +264,9 @@ impl Emit<'_> {
         let other = self.b.emit_res(OP_LOGICAL_NOT, bool_ty, &[cosine]);
         let use_cos = self.b.select(bool_ty, middle, other, cosine);
 
-        // For tiny angles (< 2^-27), n^2 < 2^-54 so higher Taylor terms cannot affect f32
+        // for tiny angles (< 2^-27), n^2 < 2^-54 so higher Taylor terms cannot affect f32
         // rounding (even at double-single precision) and squaring n directly would produce
-        // subnormal intermediates in two_prod / ds_mul. Zero the squaring operand before two_prod
+        // subnormal intermediates in two_prod / ds_mul. zero the squaring operand before two_prod
         // and scale s up by 2^56 during the final product so every intermediate stays strictly
         // normal (or exact zero) across all f32 exponents.
         let tiny_cut = self.b.const_f32_bits(0x3200_0000); // 2^-27
@@ -302,7 +302,7 @@ impl Emit<'_> {
         let sin_val = self.b.select(f32_ty, small, sin_dn, sin_raw);
         let v_raw = self.b.select(f32_ty, use_cos, cos_val, sin_val);
 
-        // Flush subnormal f32 results without 0x7f80_0000 mask (f16 keeps its subnormals).
+        // flush subnormal f32 results without 0x7f80_0000 mask (f16 keeps its subnormals).
         let v_bits = self.b.bitcast(u32_ty, v_raw);
         let mag_mask = self.c(0x7fff_ffff);
         let flt_min = self.c(0x0080_0000);
@@ -312,10 +312,10 @@ impl Emit<'_> {
         let do_flush = self.b.emit_res(OP_LOGICAL_AND, bool_ty, &[v_sub, not_half]);
         let v_f32 = self.b.select(f32_ty, do_flush, fzero, v_raw);
 
-        // For `TURNS_HALF`, round the non-negative magnitude `v_raw in [0, 1]` to an exact `f16`
+        // for `TURNS_HALF`, round the non-negative magnitude `v_raw in [0, 1]` to an exact `f16`
         // RNE value in `f32` so a caller declaring 16-bit `RoundingModeRTZ` converts it losslessly:
-        // - Normal f16 (`>= 2^-14`): round mantissa bit 12 with ties-to-even in `u32`.
-        // - Subnormal f16 (`< 2^-14`): `(v_raw + 0.5) - 0.5` snaps to the exact `2^-24` f16 grid
+        // - normal f16 (`>= 2^-14`): round mantissa bit 12 with ties-to-even in `u32`.
+        // - subnormal f16 (`< 2^-14`): `(v_raw + 0.5) - 0.5` snaps to the exact `2^-24` f16 grid
         //   under f32 RNE (`NoContraction`), carrying `2^-14 - 2^-25` cleanly up to `2^-14`.
         let c13 = self.c(13);
         let one = self.c(1);
@@ -381,7 +381,7 @@ impl LoweringCtx<'_> {
         if let Some(function) = self.turns_fn {
             return function;
         }
-        // Reads no register or cached value, and `begin_helper_function` restores the entry body, so its cache stays.
+        // reads no register or cached value, and `begin_helper_function` restores the entry body, so its cache stays.
         let function = write_turns_function(&mut self.b);
         self.turns_fn = Some(function);
         function
@@ -447,7 +447,7 @@ mod tests {
         assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), wrong[..wrong.len().min(16)].join("\n"));
     }
 
-    /// Compute kernel: `data[i]` (`base + i` when `flags` has no bit 4) is the angle's f32 bits, replaced by the result; push constants `(base, flags)`, buffer at set 0 binding 0.
+    /// compute kernel: `data[i]` (`base + i` when `flags` has no bit 4) is the angle's f32 bits, replaced by the result; push constants `(base, flags)`, buffer at set 0 binding 0.
     pub(crate) fn kernel() -> Vec<u32> {
         let mut b = Builder::new(EXEC_MODEL_GL_COMPUTE, "main");
         let (u32_ty, f32_ty, bool_ty) = (b.ty_u32(), b.ty_f32(), b.ty_bool());
@@ -494,7 +494,7 @@ mod tests {
         let from_data = b.emit_res(OP_BITWISE_AND, u32_ty, &[flags, four]);
         let from_data = b.emit_res(OP_I_NOT_EQUAL, bool_ty, &[from_data, zero]);
         let bits = b.select(u32_ty, from_data, given, counted);
-        // As the lowering does: a subnormal f32 angle is a zero.
+        // as the lowering does: a subnormal f32 angle is a zero.
         let (exponent, sign) = (b.const_u32(0x7f80_0000), b.const_u32(0x8000_0000));
         let field = b.emit_res(OP_BITWISE_AND, u32_ty, &[bits, exponent]);
         let small = b.emit_res(OP_I_EQUAL, bool_ty, &[field, zero]);

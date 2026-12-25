@@ -1,4 +1,4 @@
-//! Catalog compiled from ragetools/vi-data and VISE (MIT).
+//! catalog compiled from ragetools/vi-data and VISE (MIT).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VehicleCategory {

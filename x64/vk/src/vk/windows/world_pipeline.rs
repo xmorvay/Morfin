@@ -1,5 +1,5 @@
-//! Validate real title stage pairs against the adapter's graphics compiler.
-//! The offline checker and live draw path share exactly the same pipeline builder.
+//! validate real title stage pairs against the adapter's graphics compiler.
+//! the offline checker and live draw path share exactly the same pipeline builder.
 #[path = "mesh_cache.rs"]
 pub(super) mod mesh_cache;
 #[path = "native_draw.rs"]
@@ -13,8 +13,8 @@ pub use native_draw::{
 };
 use std::{mem::zeroed, ptr::null};
 
-/// Captured pipeline state in Vulkan units. Stencil faces use VkStencilOpState
-/// field order. The live command list supplies the per-draw reference.
+/// captured pipeline state in Vulkan units. stencil faces use VkStencilOpState
+/// field order. the live command list supplies the per-draw reference.
 #[derive(Clone)]
 pub struct FixedState {
     pub wireframe: bool,
@@ -35,8 +35,8 @@ pub struct FixedState {
 }
 
 impl FixedState {
-    /// Only factors fully specified by the attachments and fragment outputs.
-    /// Constant factors and secondary source factors require additional state.
+    /// only factors fully specified by the attachments and fragment outputs.
+    /// constant factors and secondary source factors require additional state.
     pub fn self_contained_blending(&self) -> bool {
         self.attachments.iter().all(|a| {
             a.blendEnable == 0
@@ -73,7 +73,7 @@ pub struct Linker<'a> {
     features: VkPhysicalDeviceFeatures,
 }
 
-// VkPipelineRasterizationConservativeStateCreateInfoEXT. Use a static state
+// VkPipelineRasterizationConservativeStateCreateInfoEXT. use a static state
 // here so linking does not depend on extendedDynamicState3.
 #[repr(C)]
 struct ConservativeRaster {
@@ -86,7 +86,7 @@ struct ConservativeRaster {
 
 impl Drop for Linker<'_> {
     fn drop(&mut self) {
-        // SAFETY: the layout is no longer used for recording. Cached pipelines
+        // SAFETY: the layout is no longer used for recording. cached pipelines
         // are bound only with identically defined layouts on this device.
         unsafe {
             let c = self.ctx;
@@ -96,8 +96,8 @@ impl Drop for Linker<'_> {
     }
 }
 
-// The offline linker and the live shader share a per-type slot count.
-// Index zero is reserved for the cleared view.
+// the offline linker and the live shader share a per-type slot count.
+// index zero is reserved for the cleared view.
 pub const LIVE_SLOTS: u32 = morfin_shader::indexed_abi::COMPACT_IMAGES;
 
 pub(super) fn create_layout(
@@ -138,7 +138,7 @@ impl<'a> Linker<'a> {
         // SAFETY: queried properties belong to this device and the staged
         // layout and push range live across the synchronous creation calls.
         unsafe {
-            // The Windows device enables the queried core feature set.
+            // the Windows device enables the queried core feature set.
             let mut supported: VkPhysicalDeviceFeatures2 = zeroed();
             supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
             (ctx.inst.fns.get_physical_device_features2)(ctx.physical, &mut supported);
@@ -155,8 +155,8 @@ impl<'a> Linker<'a> {
         }
     }
 
-    /// Use the captured render-target formats, topology class and sample count.
-    /// Validate raster, output merger and depth/stencil state without drawing.
+    /// use the captured render-target formats, topology class and sample count.
+    /// validate raster, output merger and depth/stencil state without drawing.
     pub fn link(
         &self,
         program: &DrawProgram,
@@ -254,7 +254,7 @@ impl<'a> Linker<'a> {
         let primitive = match topology {
             1 => 0,
             2 => 1,
-            // Rectangles go through PengVIn's geometry stage. Quad index
+            // rectangles go through PengVIn's geometry stage. quad index
             // expansion belongs to the command list, not this linker.
             3 | 19 | 32 => 3,
             _ if mesh => 3,
@@ -264,7 +264,7 @@ impl<'a> Linker<'a> {
         let mut stages = Vec::new();
         let mut pipeline = VK_NULL_HANDLE;
         // SAFETY: all state pointers reference local, fully initialized objects.
-        // The caller owns only a successfully created pipeline.
+        // the caller owns only a successfully created pipeline.
         let mut build = || unsafe {
             for (kind, words) in program.stages() {
                 let stage = match kind {

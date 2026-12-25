@@ -1,4 +1,4 @@
-//! Compact sensor panel. All inputs come from the existing overlay worker.
+//! compact sensor panel. all inputs come from the existing overlay worker.
 use super::{Panel, Sample};
 use ab_glyph::{Font, FontArc, PxScale, ScaleFont, point};
 use std::{cell::RefCell, collections::HashMap};
@@ -48,7 +48,7 @@ impl Text {
         }
     }
 
-    // Cache just the on-screen glyphs. The plot and changing sensor values
+    // cache just the on-screen glyphs. the plot and changing sensor values
     // never need a second rasterization or a texture rescale.
     fn glyph(&mut self, ch: char, px: u16) -> &Glyph {
         self.cache.entry((ch, px)).or_insert_with(|| {
@@ -63,7 +63,7 @@ impl Text {
                     if a > 0. {
                         let u = x as i16 + b.x as i16;
                         let v = y as i16 + b.y as i16;
-                        // Thicken the stems without moving the tabular digits.
+                        // thicken the stems without moving the tabular digits.
                         for offset in 0..=px / 24 {
                             let value = (255. * a).round() as u8;
                             let old = mask.entry((u + offset as i16, v)).or_default();
@@ -72,7 +72,7 @@ impl Text {
                     }
                 });
             }
-            // Only rasterize the outline on a cache miss. Keep the interior
+            // only rasterize the outline on a cache miss. keep the interior
             // clear so text stays sharp even on a nearly transparent panel.
             let mut edge = HashMap::<(i16, i16), u8>::new();
             let r = (px as i16 / 25).max(1);
@@ -191,8 +191,8 @@ fn valid(ms: f32) -> bool {
     ms.is_finite() && ms > 0.
 }
 
-// Frame generation can pause during loads, HUD transitions and focus changes.
-// Use the observed rate supplied by the sampler, never the requested multiple.
+// frame generation can pause during loads, HUD transitions and focus changes.
+// use the observed rate supplied by the sampler, never the requested multiple.
 fn shown_rate(s: &Sample<'_>) -> Option<f32> {
     let (shown, _, ratio) = s.generated?;
     let base = s.fps?;
@@ -213,7 +213,7 @@ pub(super) fn draw(s: &Sample<'_>, scale: f32, opacity: u32) -> Panel {
         height,
         rgba: bg.repeat((width * height) as usize),
     };
-    // The host composites the alpha plane directly, even without a clip mask.
+    // the host composites the alpha plane directly, even without a clip mask.
     let r = 6.0 * z;
     for y in 0..r.ceil() as u32 {
         for x in 0..r.ceil() as u32 {

@@ -32,7 +32,7 @@ fn route(inst: &Instruction) -> Option<FloatModeRoute> {
             if id != HW_REG_MODE {
                 None
             } else if name == "s_setreg_b32" {
-                // The SGPR's value is not known here, so any write reaching bits 4-5 is refused.
+                // the SGPR's value is not known here, so any write reaching bits 4-5 is refused.
                 (written(at, size, u32::MAX) & KEPT != 0).then_some(FloatModeRoute::SetRegFromSgpr { offset })
             } else {
                 let value = inst.words.get(1).copied().unwrap_or(0);

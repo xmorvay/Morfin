@@ -1,7 +1,7 @@
-//! F10 and the settings chord use the game's own pause flow. Do not attach the
+//! F10 and the settings chord use the game's own pause flow. do not attach the
 //! standalone settings overlay to the input loop, including during startup.
-//! Only the title UI thread can dispatch a navigation event. GameInput can ask
-//! it to do so, but never owns a title context or a UI pointer.
+//! only the title UI thread can dispatch a navigation event. GameInput can ask
+//! it to do so, but never owns a title context or a UI pointer
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -33,7 +33,7 @@ pub fn attached(ready: bool) {
 pub fn settings(active: bool) {
     SETTINGS.store(active, Ordering::Release);
     *REQUEST.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    larp_gpu::overlay::perf::native_settings(active);
+    morfin_host_gpu::overlay::perf::native_settings(active);
 }
 
 pub fn consume_selection() -> bool {

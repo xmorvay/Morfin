@@ -522,7 +522,7 @@ pub const RAW_DESC_FLAG_MIN_LOD: u32 = 1 << 10;
 pub const RAW_DESC_FLAG_NON_UNIFORM: u32 = 1 << 11;
 pub const RAW_DESC_FLAG_GATHER_LOD: u32 = 1 << 16;
 pub const RAW_DESC_FLAG_GATHER_BIAS: u32 = 1 << 17;
-/// `uav_load`, `uav_store`, `uav_atomic`: device scope. Without it the access is coherent only
+/// `uav_load`, `uav_store`, `uav_atomic`: device scope. without it the access is coherent only
 /// within the compute unit (GFX12), and a load can miss what another wave of the dispatch stored.
 pub const RAW_DESC_FLAG_COHERENT: u32 = 1 << 18;
 pub const RAW_DESC_FLAG_SCALAR: u32 = 1 << 19;

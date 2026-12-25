@@ -1,4 +1,4 @@
-//! A GPU-only verification, independent of a game installation or a desktop.
+//! a GPU-only verification, independent of a game installation or a desktop.
 use super::interop::{Presenter, Surface};
 use std::{mem::ManuallyDrop, ptr::null_mut};
 use windows::{
@@ -89,7 +89,7 @@ fn location(res: &ID3D12Resource, surface: Option<Surface>) -> D3D12_TEXTURE_COP
 }
 
 pub fn verify() -> Result<String, String> {
-    // SAFETY: only accesses resources on the chosen adapter. All uploads and
+    // SAFETY: only accesses resources on the chosen adapter. all uploads and
     // outputs remain live through completion and readbacks are strictly bounded.
     unsafe {
         let factory: IDXGIFactory6 = CreateDXGIFactory1().map_err(err)?;
@@ -161,9 +161,9 @@ pub fn verify() -> Result<String, String> {
                     uploads.push(upload);
                 }
                 if world && sample != 2 {
-                    // A far-away camera, local triangle at z=0, translation
-                    // to z=-2 in the camera-relative TLAS. The second packet
-                    // looks away. The third frame has no TLAS at all.
+                    // a far-away camera, local triangle at z=0, translation
+                    // to z=-2 in the camera-relative TLAS. the second packet
+                    // looks away. the third frame has no TLAS at all.
                     let packet =
                         buffer(&d, super::interop::WORLD_PACKET_BYTES, true).map_err(err)?;
                     let mut ptr = null_mut();
@@ -249,7 +249,7 @@ pub fn verify() -> Result<String, String> {
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
             while done.GetCompletedValue() < count {
                 if std::time::Instant::now() >= deadline {
-                    // The driver still owns the resources. This standalone check
+                    // the driver still owns the resources. this standalone check
                     // must exit without waiting on potentially stalled queues.
                     std::mem::forget(flights);
                     std::mem::forget(presenter);
@@ -305,8 +305,8 @@ pub fn verify() -> Result<String, String> {
                 down.Map(0, None, Some(&mut ptr)).map_err(err)?;
                 let read = std::slice::from_raw_parts(ptr.cast::<[u8; 4]>(), (w * h) as usize);
                 if world && sample < 2 {
-                    // Reference for world.frag and the shared, linearly filtered
-                    // UNORM map. Adjacent texels blend before lighting and fog.
+                    // reference for world.frag and the shared, linearly filtered
+                    // UNORM map. adjacent texels blend before lighting and fog.
                     let key =
                         0.60f32 / (0.47f32.powi(2) + 0.65f32.powi(2) + 0.60f32.powi(2)).sqrt();
                     let fog = 1.0 - (-0.004f32).exp();
@@ -331,8 +331,8 @@ pub fn verify() -> Result<String, String> {
                         .collect();
                     let mut covered = 0usize;
                     for (at, pixel) in read.iter().enumerate() {
-                        // Each stripe and either blend has one dark channel.
-                        // The procedural sky has none.
+                        // each stripe and either blend has one dark channel.
+                        // the procedural sky has none.
                         if pixel[..3].iter().all(|&v| v >= 30) {
                             continue;
                         }
@@ -397,8 +397,8 @@ pub fn verify() -> Result<String, String> {
                 (3 + u32::from(world)) * w * h
             ));
         }
-        // Check real NT-handle import and image-view creation through the last
-        // 1x1 mip, including BC block tails. No title assets or window required.
+        // check real NT-handle import and image-view creation through the last
+        // 1x1 mip, including BC block tails. no title assets or window required.
         for (id, vk) in [
             (29, super::ffi::VK_FORMAT_R8G8B8A8_SRGB),
             (65, super::ffi::VK_FORMAT_R8_UNORM),
@@ -531,8 +531,8 @@ pub fn verify() -> Result<String, String> {
     }
 }
 
-/// Exercise both directions through a real, non-tightly-packed D3D12
-/// allocation. No game, desktop capture or swap chain is involved.
+/// exercise both directions through a real, non-tightly-packed D3D12
+/// allocation. no game, desktop capture or swap chain is involved.
 #[cfg(test)]
 pub(super) fn check_shared_planes(
     device: &ID3D12Device,
@@ -562,7 +562,7 @@ pub(super) fn check_shared_planes(
     }
     assert_eq!(packed, LEN as u64);
     // SAFETY: D3D12 buffers implicitly promote from COMMON for copies and
-    // decay at submission boundaries. Each list retires before changing APIs.
+    // decay at submission boundaries. each list retires before changing APIs.
     unsafe {
         let queue: ID3D12CommandQueue = device
             .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC::default())
@@ -618,7 +618,7 @@ pub(super) fn check_shared_planes(
     Ok(())
 }
 
-/// Optional real-adapter integration test. Never starts the launcher or a title.
+/// optional real-adapter integration test. never starts the launcher or a title.
 #[cfg(test)]
 #[test]
 #[ignore = "requires matching D3D12 and Vulkan adapters"]
@@ -633,7 +633,7 @@ pub(super) fn fill_frame_buffer(
     resource: &ID3D12Resource,
     bytes: &[u8],
 ) -> Result<(), String> {
-    // SAFETY: buffers decay to COMMON on completion. Keep both allocations
+    // SAFETY: buffers decay to COMMON on completion. keep both allocations
     // and all command objects alive until the direct queue reaches the fence.
     unsafe {
         let desc = resource.GetDesc();

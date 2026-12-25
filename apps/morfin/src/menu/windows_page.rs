@@ -1,4 +1,4 @@
-//! Native pause settings for the temporary Windows backend.
+//! native pause settings for the temporary Windows backend
 use super::hook::{hook_inline_n, hook_vtable_slot, read32, read64, rva_if_image};
 use super::sys;
 use std::sync::{
@@ -103,7 +103,7 @@ unsafe extern "win64" fn hk_populate_tabs(vm: usize) {
             add_tab(vm, &tab_id, title_hash, title_hash, TAB_LAYOUT_LIST);
         }
     }
-    larp_hle::morfin_shortcut::settings(true);
+    morfin_host_hle::morfin_shortcut::settings(true);
     super::theme::tint_background();
     SETTINGS_ACCEPT_APP.store(vm - SETTINGS_VM, Ordering::Release);
     super::log("Morfin SettingsVM tabs populated");
@@ -121,7 +121,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
         unsafe { *tab_id_ptr }
     };
 
-    // Hide the tab from the input poll before native code frees its rows.
+    // hide the tab from the input poll before native code frees its rows
     ACTIVE_TAB_ID.swap(0, Ordering::AcqRel);
     if let Ok(mut items_vec) = ACTIVE_TAB_ITEMS.lock() {
         items_vec.clear();
@@ -129,7 +129,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
     if let Ok(mut rows) = TAB_TITLES.lock() {
         rows.clear();
     }
-    // Before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again.
+    // before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again
     sync_totals(false);
     let zero: u32 = 0;
     orig(items, &zero);
@@ -269,7 +269,7 @@ pub fn install(base: usize, cave_cursor: &mut usize) {
         cave_cursor,
     );
 
-    // Intercepts every Restore dispatcher so PengVIn never resets the title's own settings.
+    // intercepts every Restore dispatcher so PengVIn never resets the title's own settings
     hook_inline_n(
         "SettingsVM::RestoreFocused",
         base + FN_RESTORE_FOCUSED_RVA,
@@ -320,7 +320,7 @@ pub fn install(base: usize, cave_cursor: &mut usize) {
     );
 }
 
-use larp_hle::settings::{morfin_change, morfin_options, morfin_value};
+use morfin_host_hle::settings::{morfin_change, morfin_options, morfin_value};
 use std::ffi::CString;
 
 const TABS: &[(u32, &[u8])] = &[
@@ -444,7 +444,7 @@ fn row(sid: u32) -> Option<&'static Row> {
 fn selected(sid: u32) -> Option<i32> {
     let key = row(sid)?.key;
     if key == DOT {
-        Some(i32::from(larp_gpu::overlay::sight_mode()))
+        Some(i32::from(morfin_host_gpu::overlay::sight_mode()))
     } else if key == TREE {
         Some(tree_step(crate::tree_lod::scale()))
     } else {
@@ -457,7 +457,7 @@ fn set_value(sid: u32, v: i32) {
         return;
     }
     if r.key == DOT {
-        larp_gpu::overlay::set_sight_mode(v as u8);
+        morfin_host_gpu::overlay::set_sight_mode(v as u8);
     } else if r.key == TREE {
         crate::tree_lod::set(tree_scale(v));
     } else if !morfin_change(r.key, Some(v as usize)) {
@@ -526,7 +526,7 @@ fn clear_rows() {
 }
 unsafe extern "win64" fn hk_settings_on_exit(app: usize) {
     if PENGVIN_PAGE_ACTIVE.swap(false, Ordering::AcqRel) {
-        larp_hle::morfin_shortcut::settings(false);
+        morfin_host_hle::morfin_shortcut::settings(false);
         ACTIVE_TAB_ID.store(0, Ordering::Release);
         SETTINGS_ACCEPT_APP.store(0, Ordering::Release);
         sync_totals(false);
@@ -563,7 +563,7 @@ fn restore(sid: u32) {
         && !r.locked
     {
         if r.key == DOT {
-            larp_gpu::overlay::set_sight_mode(2);
+            morfin_host_gpu::overlay::set_sight_mode(2);
         } else if r.key == TREE {
             crate::tree_lod::set(1.0);
         } else {

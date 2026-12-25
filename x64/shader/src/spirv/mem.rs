@@ -70,7 +70,7 @@ struct NativeUnaligned {
     unaligned: u32,
 }
 
-/// The card's formatted access: whether it takes this `V#`, the descriptor it reads, which components are filled, the channel count and why it misses.
+/// the card's formatted access: whether it takes this `V#`, the descriptor it reads, which components are filled, the channel count and why it misses.
 type CardFormatted = (u32, u32, [Option<u32>; 4], u32, [Option<u32>; 4]);
 
 #[derive(Clone, Copy)]
@@ -435,7 +435,7 @@ impl<'a> LoweringCtx<'a> {
                 };
 
                 if is_d16 {
-                    // Each channel narrowed to a half in integer arithmetic, the same on every
+                    // each channel narrowed to a half in integer arithmetic, the same on every
                     // driver, by the interpreter's rules (`d16_load_half`, measured on RDNA2).
                     let fmt = self.buffer_format(w3, format);
                     let entry = self.format_entry(fmt);
@@ -693,9 +693,9 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(OP_LOGICAL_AND, bool_ty, &[cond, fits])
     }
 
-    /// Evaluates `cond && within(bounds, ends[k])` for every monotonically increasing `ends[k]`
+    /// evaluates `cond && within(bounds, ends[k])` for every monotonically increasing `ends[k]`
     /// using a single `limit - byte_off` subtraction (and single `extent - start` for vertex buffers).
-    /// Every `end` in `ends` must be non-zero so `start > extent` (which clamps vertex room to `0`)
+    /// every `end` in `ends` must be non-zero so `start > extent` (which clamps vertex room to `0`)
     /// fails every check.
     fn guards(&mut self, cond: u32, bounds: Bounds, ends: &[u64]) -> Vec<u32> {
         debug_assert!(ends.iter().all(|&e| e > 0), "guards requires non-zero end offsets");
@@ -757,8 +757,8 @@ impl<'a> LoweringCtx<'a> {
             .collect()
     }
 
-    /// Whether a typed access by index goes to the card's own formatted instruction (`card_host`), and the `V#` it reads; `None` where it never does.
-    /// The card gives a missing channel the format's first, and its stores follow DST_SEL: selectors become SEL_0/SEL_1 and X, Y, Z, W (RX 9070 XT).
+    /// whether a typed access by index goes to the card's own formatted instruction (`card_host`), and the `V#` it reads; `None` where it never does.
+    /// the card gives a missing channel the format's first, and its stores follow DST_SEL: selectors become SEL_0/SEL_1 and X, Y, Z, W (RX 9070 XT).
     fn card_formatted(
         &mut self,
         v: [u32; 4],
@@ -843,8 +843,8 @@ impl<'a> LoweringCtx<'a> {
         let either = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[in3, in1]);
         let plain = self.b.emit_res(OP_I_EQUAL, bool_ty, &[either, zero]);
         and(self, 1, plain);
-        // An RX 9070 XT hangs on a typed load whose element is larger than the stride (measured:
-        // 16_UNORM, stride 1, OOB_SELECT 0). The console's GPU finds every such access out of range.
+        // an RX 9070 XT hangs on a typed load whose element is larger than the stride (measured:
+        // 16_UNORM, stride 1, OOB_SELECT 0). the console's GPU finds every such access out of range.
         let fits = self.b.emit_res(OP_U_GREATER_THAN_EQUAL, bool_ty, &[stride, bytes]);
         and(self, 2, fits);
         if let Some((low, high)) = self.harness.is_some().then(|| self.harness_window()).flatten() {
@@ -1150,7 +1150,7 @@ impl<'a> LoweringCtx<'a> {
         }
         let count = if formatted { format_comp_count(name) } else { mem_dword_count(name, dwords) as usize };
         let d16 = formatted && is_d16;
-        // The card's typed store copies data into channels the instruction does not name (the console writes 0) and takes a two-channel format's Y from the fourth value:
+        // the card's typed store copies data into channels the instruction does not name (the console writes 0) and takes a two-channel format's Y from the fourth value:
         // every typed store gives the card four values, 0 past the instruction's, and Y again as the fourth for a two-channel format (RX 9070 XT).
         let given = if formatted && is_store { 4 } else { count };
         if d16 {
@@ -1195,8 +1195,8 @@ impl<'a> LoweringCtx<'a> {
             return;
         }
 
-        // Typed buffer accesses hang with `stride > 0` and `offset + element_size > stride`, or an address that violates the format's alignment (RX 9070 XT, Mesa `ac_shader_util.c:516`).
-        // A GFX12 access by index alone takes the card's strided `V#` behind a wave-uniform test that rules both out (`strided_typed_vsharp`). Every other access, and that one where
+        // typed buffer accesses hang with `stride > 0` and `offset + element_size > stride`, or an address that violates the format's alignment (RX 9070 XT, Mesa `ac_shader_util.c:516`).
+        // a GFX12 access by index alone takes the card's strided `V#` behind a wave-uniform test that rules both out (`strided_typed_vsharp`). every other access, and that one where
         // the test fails, goes through an unstrided raw `V#` gated by `console_in_range`, the offset range and `align_ok`; unaligned sites split per channel behind a wave-uniform guard.
         let u32_ty = self.b.ty_u32();
         let u64_ty = self.b.ty_u64();
@@ -1229,7 +1229,7 @@ impl<'a> LoweringCtx<'a> {
         } else {
             self.b.emit_res(OP_I_ADD, u32_ty, &[local, soff])
         };
-        // The values a store gives the card, whichever `V#` it takes.
+        // the values a store gives the card, whichever `V#` it takes.
         let stored = is_store.then(|| {
             let vals: Vec<u32> = (0..regs).map(|r| self.read_vgpr(data_reg.saturating_add(r as u8))).collect();
             let (c2, c16) = (self.b.const_u32(2), self.b.const_u32(16));
@@ -1489,7 +1489,7 @@ impl<'a> LoweringCtx<'a> {
         }
         for (r, value) in loaded.into_iter().enumerate() {
             let reg = data_reg.saturating_add(r as u8);
-            // An odd last half leaves the register's high half as it was (measured on RDNA2).
+            // an odd last half leaves the register's high half as it was (measured on RDNA2).
             let value = if d16 && d16_hi {
                 let (held, c16) = (self.read_vgpr(reg), self.b.const_u32(16));
                 self.b.emit_res(OP_BITFIELD_INSERT, u32_ty, &[held, value, c16, c16])
@@ -1503,7 +1503,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// A typed load the console finds out of range reads 0 in every channel, where the card fills a channel the format lacks from DST_SEL.
+    /// a typed load the console finds out of range reads 0 in every channel, where the card fills a channel the format lacks from DST_SEL.
     fn clear_filled_outside(&mut self, typed: &TypedVSharp, count: usize, d16: bool, in_bounds: u32, loaded: &mut [u32]) {
         let Some(filled_mask) = typed.filled_mask else {
             return;
@@ -1527,9 +1527,9 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// The card's strided `V#` for a typed access by index at a constant `offset` in the element, and whether the console's descriptor lets the card take it (a wave-uniform test):
+    /// the card's strided `V#` for a typed access by index at a constant `offset` in the element, and whether the console's descriptor lets the card take it (a wave-uniform test):
     /// no SWIZZLE_ENABLE or ADD_TID_ENABLE, OOB_SELECT 0 or 1, a FORMAT the host has, `offset` and the element within the stride, and a base, stride and `offset` aligned to the format.
-    /// Then no access can hang the card, and OOB_SELECT 0 and 1 both reduce to the index against NUM_RECORDS: the host checks that (OOB_SELECT 1, as RADV's texel buffers).
+    /// then no access can hang the card, and OOB_SELECT 0 and 1 both reduce to the index against NUM_RECORDS: the host checks that (OOB_SELECT 1, as RADV's texel buffers).
     fn strided_typed_vsharp(&mut self, [w0, w1, num_records, w3]: [u32; 4], stride: u32, offset: u32, typed: &TypedVSharp, known: KnownModes) -> (u32, u32) {
         let u32_ty = self.b.ty_u32();
         let bool_ty = self.b.ty_bool();
@@ -1586,7 +1586,7 @@ impl<'a> LoweringCtx<'a> {
                 self.b.emit_res(OP_BITWISE_AND, u32_ty, &[w1, keep1])
             }
         };
-        // The typed `V#`'s word 3 has OOB_SELECT 3; 1 checks the index alone.
+        // the typed `V#`'s word 3 has OOB_SELECT 3; 1 checks the index alone.
         let structured = self.b.const_u32(!0x2000_0000);
         let host_w3 = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[typed.raw_w3, structured]);
         let uvec4_ty = self.b.ty_uvec4();
@@ -2147,8 +2147,8 @@ impl<'a> LoweringCtx<'a> {
         self.b.select(u32_ty, valid, value, fallback)
     }
 
-    /// A FORMAT the host lacks (0, 78-127, GFX10-only 10_11_11/11_11_10 and 10_10_10_2 SCALED) goes as a 32_UINT access with no records: nothing stored, every channel loads 0.
-    /// Word 3 never keeps ADD_TID_ENABLE: the unstrided `V#` takes the index's bytes in the offset.
+    /// a FORMAT the host lacks (0, 78-127, GFX10-only 10_11_11/11_11_10 and 10_10_10_2 SCALED) goes as a 32_UINT access with no records: nothing stored, every channel loads 0.
+    /// word 3 never keeps ADD_TID_ENABLE: the unstrided `V#` takes the index's bytes in the offset.
     pub(super) fn native_typed_vsharp(
         &mut self,
         w3: u32,
@@ -2213,7 +2213,7 @@ impl<'a> LoweringCtx<'a> {
                 self.inline_format_entry(fmt, entry_of)
             }
             None => {
-                // One constant table over the 7-bit FORMAT field: a scalar load where a compare chain took about 60 scalar instructions.
+                // one constant table over the 7-bit FORMAT field: a scalar load where a compare chain took about 60 scalar instructions.
                 let var = match self.typed_fmt_var {
                     Some(var) => var,
                     None => {
@@ -2332,7 +2332,7 @@ impl<'a> LoweringCtx<'a> {
         (sels, filled)
     }
 
-    /// The width of a buffer `V#`'s FORMAT field on the host: 7 bits on GFX10.3, 6 after.
+    /// the width of a buffer `V#`'s FORMAT field on the host: 7 bits on GFX10.3, 6 after.
     fn host_format_bits(&mut self) -> u32 {
         self.b.const_u32(if self.opts.target.gfx.gfx10() { 7 } else { 6 })
     }
@@ -2942,7 +2942,7 @@ impl<'a> LoweringCtx<'a> {
         let zero_i = self.b.const_i32(0);
         let index = self.b.bitcast(i32_ty, vindex);
         let coords = self.b.composite_construct(ivec4_ty, &[index, zero_i, zero_i, zero_i]);
-        // Device scope, as the translation's own loads and stores of title memory have: a program's
+        // device scope, as the translation's own loads and stores of title memory have: a program's
         // waves read what other waves of the same dispatch store (measured: FormulaOperation).
         let flags = self.b.const_u32(RAW_DESC_DIM_BUFFER | RAW_DESC_RET_F32 << 14 | RAW_DESC_FLAG_COHERENT);
         (flags, coords, zero_i)
@@ -2962,7 +2962,7 @@ impl<'a> LoweringCtx<'a> {
         })
     }
 
-    /// Channels the instruction does not store are 0, as the console fills them; the card takes a two-channel format's Y from the fourth value (RX 9070 XT).
+    /// channels the instruction does not store are 0, as the console fills them; the card takes a two-channel format's Y from the fourth value (RX 9070 XT).
     fn card_store(&mut self, desc: u32, vindex: u32, vals: &[u32; 4], comps: usize, format_channels: u32) {
         let f32_ty = self.b.ty_f32();
         let u32_ty = self.b.ty_u32();
@@ -3022,7 +3022,7 @@ impl<'a> LoweringCtx<'a> {
         (self.b.emit_res(OP_LOGICAL_OR, bool_ty, &[is_uint, is_sint]), is_sint)
     }
 
-    /// A `d16` formatted load channel narrowed to its half as `d16_load_half` does (RDNA2): UINT/SINT saturate, SCALED rounds to nearest even, others toward zero, NaN keeps sign and high payload bits (at least 1);
+    /// a `d16` formatted load channel narrowed to its half as `d16_load_half` does (RDNA2): UINT/SINT saturate, SCALED rounds to nearest even, others toward zero, NaN keeps sign and high payload bits (at least 1);
     /// in integer arithmetic, since GLSL leaves `packHalf2x16` rounding and NaNs to the driver.
     fn d16_load_half(&mut self, value: u32, nfmt: u32) -> u32 {
         let (u32_ty, bool_ty) = (self.b.ty_u32(), self.b.ty_bool());
@@ -3050,7 +3050,7 @@ impl<'a> LoweringCtx<'a> {
         let lead = k(self, 0x80_0000);
         let lead = self.b.select(u32_ty, has_lead, lead, c0);
         let sig = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[mant, lead]);
-        // A normal half from exponent 113 (2^-14): 13 bits go. Below, a denormal: 126 - exp bits,
+        // a normal half from exponent 113 (2^-14): 13 bits go. below, a denormal: 126 - exp bits,
         // at most 25, past which nothing of a 24-bit significand is left or rounds up.
         let c113 = k(self, 113);
         let normal = self.b.emit_res(OP_U_GREATER_THAN_EQUAL, bool_ty, &[exp, c113]);
@@ -3087,7 +3087,7 @@ impl<'a> LoweringCtx<'a> {
         let nearest = self.b.select(u32_ty, too_big, largest, nearest);
         let nearest = self.b.glsl(u32_ty, GLSL_U_MIN, &[nearest, largest]);
         let scaled = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[sign, nearest]);
-        // Infinities kept; a NaN keeps its sign and high payload bits, at least 1.
+        // infinities kept; a NaN keeps its sign and high payload bits, at least 1.
         let inf32 = k(self, 0x7f80_0000);
         let is_inf = self.b.emit_res(OP_I_EQUAL, bool_ty, &[abs, inf32]);
         let is_nan = self.b.emit_res(OP_U_GREATER_THAN, bool_ty, &[abs, inf32]);
@@ -3219,7 +3219,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(OP_BITFIELD_U_EXTRACT, u32_ty, &[entry, a, n])
     }
 
-    /// Typed float loads preserve the NaN payload and signaling bit. For packed
+    /// typed float loads preserve the NaN payload and signaling bit. for packed
     /// 10/11-bit channels, the caller has already shifted the bits into half layout.
     fn keep_typed_half_nan(&mut self, half: u32, widened: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
@@ -3241,7 +3241,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.select(u32_ty, special, raw, widened)
     }
 
-    /// What a formatted load gives out of range: zero, or one where the channel's selector is SEL_1.
+    /// what a formatted load gives out of range: zero, or one where the channel's selector is SEL_1.
     fn formatted_outside(&mut self, w3: u32, static_fmt: Option<u8>, comps: usize) -> [u32; 4] {
         let u32_ty = self.b.ty_u32();
         let bool_ty = self.b.ty_bool();
@@ -3423,7 +3423,7 @@ impl<'a> LoweringCtx<'a> {
             // a load of each size is made, the format's own at the element and every other at
             // title address 0, the arena's start: aligned for every size and never past the element
             let u64_ty = self.b.ty_u64();
-            // Rebase the whole element before splitting it into dwords.
+            // rebase the whole element before splitting it into dwords.
             let shift = self.b.const_u32(3);
             let bytes = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[bits, shift]);
             let bytes = self.b.emit_res(OP_U_CONVERT, u64_ty, &[bytes]);
@@ -3643,7 +3643,7 @@ impl<'a> LoweringCtx<'a> {
         res
     }
 
-    /// Outlined 1-component (`buffer_load_format_x` / `_d16_x`) dynamic formatted load in title
+    /// outlined 1-component (`buffer_load_format_x` / `_d16_x`) dynamic formatted load in title
     /// memory: selects the requested channel from `w3[2:0]` before loading and decoding,
     /// collapsing the 7-way multi-word switch + 4-channel decode to a 3-way single-scalar load
     /// (`8` / `16` / `32..=128`) + 1-channel decode inside a shared module helper function.
@@ -3727,11 +3727,11 @@ impl<'a> LoweringCtx<'a> {
         let w = self.b.emit_res(OP_VECTOR_EXTRACT_DYNAMIC, u32_ty, &[wvec, ci]);
         let offset = self.b.emit_res(OP_VECTOR_EXTRACT_DYNAMIC, u32_ty, &[ovec, ci]);
 
-        // Every GFX10 format packs each channel strictly inside a single 32-bit word, so a
+        // every GFX10 format packs each channel strictly inside a single 32-bit word, so a
         // 1-component load only ever needs the single byte / halfword / dword containing `offset`.
         let load_bits = self.b.select(u32_ty, need_load, bits, zero);
         let word = if self.reads_cannot_fault() {
-            // Rebase the whole element once against `bits / 8`; inactive sizes read title
+            // rebase the whole element once against `bits / 8`; inactive sizes read title
             // address 0 (aligned for every size) so the helper stays a single basic block.
             let elem_bytes32 = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[bits, c3]);
             let elem_bytes64 = self.b.emit_res(OP_U_CONVERT, u64_ty, &[elem_bytes32]);
@@ -3788,7 +3788,7 @@ impl<'a> LoweringCtx<'a> {
             self.b.branch(merge);
 
             self.b.label(l32);
-            // Rebase `elem_va` once against the full element width (`bits / 8`), matching
+            // rebase `elem_va` once against the full element width (`bits / 8`), matching
             // `load_words`'s whole-element span check, then index the selected 32-bit word.
             let elem_bytes32 = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[bits, c3]);
             let elem_bytes64 = self.b.emit_res(OP_U_CONVERT, u64_ty, &[elem_bytes32]);
@@ -3917,13 +3917,13 @@ impl<'a> LoweringCtx<'a> {
             let z = self.b.const_f32(0.0);
             let m1 = self.b.const_f32(-1.0);
             // USCALED stores as UNORM and SSCALED as SNORM: the odd number formats below 4 are signed.
-            // Measured on RDNA2 (GFX1036, 16_USCALED and 16_SSCALED) and on an RX 9070 XT.
+            // measured on RDNA2 (GFX1036, 16_USCALED and 16_SSCALED) and on an RX 9070 XT.
             let odd = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[nfmt, c1]);
             let signed_norm = self.b.emit_res(OP_I_EQUAL, bool_ty, &[odd, c1]);
             let bound = self.b.select(f32_ty, signed_norm, m1, z);
             let scale = self.b.select(f32_ty, signed_norm, smax, umax);
             let norm = self.norm_store(f, bound, scale);
-            // A narrow FLOAT channel rounds toward zero (`v_cvt_pkrtz_f16_f32`) and keeps a NaN's sign and high payload bits, at least 1 (RDNA2, RX 9070 XT);
+            // a narrow FLOAT channel rounds toward zero (`v_cvt_pkrtz_f16_f32`) and keeps a NaN's sign and high payload bits, at least 1 (RDNA2, RX 9070 XT);
             // packed 10/11-bit channels have no sign: a negative value, -0 and -Inf included, stores as 0.
             let rtz = self.half_bits_toward_zero(f);
             let nan = self.b.emit_res(OP_IS_NAN, bool_ty, &[f]);
@@ -4269,7 +4269,7 @@ impl<'a> LoweringCtx<'a> {
         Ok(())
     }
 
-    /// The words `lower_phys_load_guarded` loads, read whatever the guard says and kept where it
+    /// the words `lower_phys_load_guarded` loads, read whatever the guard says and kept where it
     /// holds: zero elsewhere, as the branches leave them.
     fn phys_load_selected(
         &mut self,
@@ -4291,7 +4291,7 @@ impl<'a> LoweringCtx<'a> {
         {
             let kept = self.guards(cond, bounds, ends);
             let whole = kept[count - 1];
-            // The ends increase by four, so a word that fits implies all earlier words fit.
+            // the ends increase by four, so a word that fits implies all earlier words fit.
             let bytes = self.b.const_u64(4 * count as u64);
             let (_, size) = self.b.arena_and_size();
             let last = self.b.emit_res(OP_I_SUB, u64_ty, &[size, bytes]);
@@ -4725,7 +4725,7 @@ impl<'a> LoweringCtx<'a> {
                 return Ok(());
             }
             "ds_bpermute_b32" | "ds_permute_b32" => {
-                // On GFX10.3 Wave64 both instructions operate independently within each 32-lane
+                // on GFX10.3 Wave64 both instructions operate independently within each 32-lane
                 // half (`other = (lane & !31) | (((addr + off16) >> 2) & 31)`), so under
                 // `Wave64::Paired` each half is already one hardware 32-lane subgroup.
                 let bool_ty = self.b.ty_bool();
@@ -4902,7 +4902,7 @@ impl<'a> LoweringCtx<'a> {
             _ => {}
         }
 
-        // Synchronize virtual Wave64 halves before LDS hazards, before any SSA value is computed, so cooperative yields never span live SSA operands.
+        // synchronize virtual Wave64 halves before LDS hazards, before any SSA value is computed, so cooperative yields never span live SSA operands.
         if self.w64.plan.needs_lds_sync {
             if name.starts_with("ds_read") {
                 if self.w64_lds_written {
@@ -5192,7 +5192,7 @@ impl LoweringCtx<'_> {
     }
 }
 
-/// Whether `opts` let a buffer access take the card's raw descriptor (`native_buffers`), the
+/// whether `opts` let a buffer access take the card's raw descriptor (`native_buffers`), the
 /// only path that adds a lane for ADD_TID_ENABLE (`with_lane_known`, or the card's own lane);
 /// the software path (`buffer_bounds`) adds none.
 pub(super) fn native_buffers_allowed(opts: &super::ShaderOptions) -> bool {
@@ -5200,7 +5200,7 @@ pub(super) fn native_buffers_allowed(opts: &super::ShaderOptions) -> bool {
         || (opts.target.gfx == HostGfx::Gfx11 && (opts.target.gfx11_native_buffers || opts.gfx1151_buffers)))
         && !opts.full_buffers
         && !opts.strip_custom_ext_for_validation
-        // The title's addresses are the card's.
+        // the title's addresses are the card's.
         && opts.target.addresses == super::Addresses::Identity
 }
 
@@ -5247,7 +5247,7 @@ fn mem_dword_count(name: &str, decoded_dwords: u8) -> u8 {
     }
 }
 
-/// The GFX11/GFX12 number of GFX10 buffer format `fmt`. 0 where the host has none: the 10_11_11 and
+/// the GFX11/GFX12 number of GFX10 buffer format `fmt`. 0 where the host has none: the 10_11_11 and
 /// 11_11_10 formats that are not FLOAT, and 10_10_10_2 USCALED and SSCALED.
 pub fn gfx11_buffer_format(fmt: u32) -> u32 {
     match fmt {

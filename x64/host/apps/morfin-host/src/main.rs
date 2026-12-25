@@ -1,0 +1,572 @@
+//! `morfin`: the command-line front end.
+//!
+//! every command reads the user's own files and writes only to stdout or to
+//! the user's cache directory (outside the repository).
+
+mod agility;
+mod census;
+mod copyback;
+mod evidence;
+mod first_person_fov;
+mod heap_events;
+mod hooks;
+mod inspect;
+mod mips;
+mod mods;
+mod pieces;
+mod rain;
+mod record_room;
+mod run;
+#[path = "../../../../../apps/morfin/src/menu/windows.rs"]
+mod morfin_pause;
+#[path = "../../../../../apps/morfin/src/tree_lod.rs"]
+mod tree_lod;
+#[path = "../../../../../x64/game/text/src/install_windows.rs"]
+mod subtitle_install;
+mod shader;
+mod subrender;
+mod shader_manifest;
+mod translate;
+mod weather;
+
+use std::path::PathBuf;
+
+use anyhow::Result;
+use clap::{Parser, Subcommand, ValueEnum};
+
+/// the process's allocator: mimalloc v3 (3.3.2), whose per-thread heaps
+/// keep the translation workers and the recording threads from queueing on
+/// the system heap's locks. only Rust's global allocator goes through
+/// mimalloc; the title's CRT `malloc`, `XMemVirtualAlloc`, D3D12 and the
+/// driver keep the system's heaps and `VirtualAlloc`.
+#[cfg(not(feature = "diagnostics"))]
+#[global_allocator]
+static HEAP: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+#[cfg(feature = "diagnostics")]
+#[global_allocator]
+static HEAP: morfin_host_gpu::Counting<mimalloc::MiMalloc> = morfin_host_gpu::Counting(mimalloc::MiMalloc);
+
+/// mimalloc commit tuning, from DarlingLucia `03ad2d8` (on the MiniXS
+/// v2.1 base): purge freed pages after 200 ms instead of v3's 1000 ms and
+/// commit page memory on demand, part of the lower commit charge of
+/// DarlingLucia's v2.1.1 low-spec preset. enum ids of `mi_option_e` in the mimalloc v3 the
+/// `mimalloc` 0.1.52 / `libmimalloc-sys` 0.1.49 crates build (their default;
+/// no `v2` feature here), checked against `c_src/mimalloc/v3/include/mimalloc.h`:
+/// `mi_option_purge_delay` = 15, `mi_option_page_commit_on_demand` = 40.
+/// recheck both when bumping `libmimalloc-sys` (v2 has no
+/// `page_commit_on_demand`; its option list ends at 38).
+#[cfg(windows)]
+const MI_OPTION_PURGE_DELAY: i32 = 15;
+#[cfg(windows)]
+const MI_OPTION_PAGE_COMMIT_ON_DEMAND: i32 = 40;
+
+#[cfg(windows)]
+unsafe extern "C" {
+    // exported by the mimalloc library the `mimalloc` crate links (without
+    // its `extended` feature the binding is not re-exported).
+    fn mi_option_set_default(option: i32, value: std::ffi::c_long);
+}
+
+/// sets mimalloc's defaults (DarlingLucia / MiniXS tuning above). defaults
+/// only: a `MIMALLOC_PURGE_DELAY` / `MIMALLOC_PAGE_COMMIT_ON_DEMAND`
+/// environment variable marks its option initialised and still wins.
+#[cfg(windows)]
+fn tune_allocator() {
+    // SAFETY: writes mimalloc's option table for valid v3 option ids only.
+    unsafe {
+        mi_option_set_default(MI_OPTION_PURGE_DELAY, 200);
+        mi_option_set_default(MI_OPTION_PAGE_COMMIT_ON_DEMAND, 1);
+    }
+}
+
+/// the build's identity (`build.rs` `build_id`), kept in the executable as
+/// `VODKA-BUILD-ID:<id>;` for the release script to check and logged at start.
+#[used]
+static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
+
+#[derive(Parser)]
+#[command(
+    name = "Morfin",
+    version,
+    about = "Morfin for Windows"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// replay a private descriptor table trace on the CPU with the title closed.
+    #[cfg(feature = "replay")]
+    ReplayTables {
+        /// complete .vkt captured with MORFIN_TABLE_REPLAY_CAPTURE.
+        capture: PathBuf,
+        /// new directory for the verification report and timing samples.
+        #[arg(long)]
+        out: PathBuf,
+        /// even number of four-slot control blocks, from 2 through 64.
+        #[arg(long, default_value_t = 12)]
+        iterations: u32,
+        /// number of worker threads across independent recorded lanes.
+        #[arg(long, default_value_t = 1)]
+        workers: usize,
+    },
+    /// replay one private HDR sharpening capture without starting the title.
+    #[cfg(feature = "replay")]
+    Replay {
+        /// a complete .vkr captured with MORFIN_REPLAY_CAPTURE.
+        capture: PathBuf,
+        /// new directory for raw samples, metadata and HLSL.
+        #[arg(long)]
+        out: PathBuf,
+        /// trusted local compute DXIL. defaults to the tiled version of the same shader.
+        #[arg(long)]
+        candidate: Option<PathBuf>,
+        /// even number of ABBA/BAAB blocks in each of A/A and A/B.
+        #[arg(long, default_value_t = 24)]
+        blocks: u32,
+    },
+    /// summarise one PE image: headers, sections, imports, TLS, build id.
+    Inspect {
+        file: PathBuf,
+        /// list every imported function.
+        #[arg(long)]
+        imports: bool,
+        /// list every exported function.
+        #[arg(long)]
+        exports: bool,
+    },
+    /// aggregate the imports of every PE image under the given paths and
+    /// show which ones our runtime covers. defaults to the game directory
+    /// (`MORFIN_GAME_DIR`).
+    Census {
+        paths: Vec<PathBuf>,
+        /// do not count host pass-through as covered.
+        #[arg(long)]
+        strict: bool,
+        /// list every missing `dll!function`, most used first.
+        #[arg(long)]
+        missing: bool,
+    },
+    /// list the `dll!export` pairs an import library describes.
+    LibExports {
+        lib: PathBuf,
+        /// list every export, not just per-DLL counts.
+        #[arg(long)]
+        list: bool,
+    },
+    /// find shader containers in files or directories (also inside engine
+    /// archives, if uncompressed) and report their layout.
+    ShaderInfo {
+        paths: Vec<PathBuf>,
+        /// print one line per container found.
+        #[arg(long)]
+        verbose: bool,
+        /// also list the decoded native instructions (implies --verbose).
+        #[arg(long)]
+        disasm: bool,
+    },
+    /// run every shader found (containers, SGD5 files) through the
+    /// translator and report what it cannot handle yet.
+    Translate {
+        paths: Vec<PathBuf>,
+        /// measure original translations without loading replacements or a device.
+        #[arg(long, requires = "profile", conflicts_with_all = ["pipelines", "list"])]
+        digests: Option<PathBuf>,
+        #[arg(long, requires = "digests", conflicts_with_all = ["pipelines", "list"])]
+        profile: Option<String>,
+        #[arg(long, hide = true, requires = "digests")]
+        promoted_only: bool,
+        #[arg(long, hide = true, requires = "digests")]
+        reverse: bool,
+        /// check emitted DXIL with dxil.dll's validator (`MORFIN_DXIL`,
+        /// else the newest Windows SDK's).
+        #[arg(long)]
+        validate: bool,
+        /// also create a host D3D12 pipeline for each emitted shader.
+        #[arg(long)]
+        pipelines: bool,
+        /// print one line per program and outcome.
+        #[arg(long)]
+        list: bool,
+        /// worker threads (default: every logical core; with --pipelines
+        /// 3/4 of them, 2 to 24, fewer on low commit headroom).
+        #[arg(long)]
+        jobs: Option<usize>,
+    },
+    /// generate and check all release translation profiles in isolated workers.
+    ShaderManifest {
+        paths: Vec<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        check: bool,
+        #[arg(long)]
+        jobs: Option<usize>,
+        /// reuse successful DXIL checks across runs in a trusted local file
+        /// (defaults to MORFIN_DXIL_VALIDATE_CACHE, otherwise this run only).
+        #[arg(long, value_name = "PATH", conflicts_with = "worker")]
+        validation_cache: Option<PathBuf>,
+        #[arg(long, hide = true)]
+        worker: Option<String>,
+        #[arg(long, hide = true, requires = "worker")]
+        validated_cache: Option<PathBuf>,
+    },
+    /// verify the embedded translation manifest and optionally compare a prior set.
+    ShaderKey {
+        #[arg(long)]
+        diff: Option<PathBuf>,
+        #[arg(long, requires = "diff")]
+        require_equal: bool,
+    },
+    /// pre-warm the gameplay disk shader cache (`MORFIN_CACHE_DIR/shaders`)
+    /// using the exact same host device limits and cache key as `vodka run`.
+    PrepareShaders {
+        paths: Vec<PathBuf>,
+        /// match the console selected for gameplay.
+        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
+        console: Console,
+        /// also warm host D3D12 pipelines for each translated shader (alias for full).
+        #[arg(long, conflicts_with = "prepare_mode")]
+        pipelines: bool,
+        /// choose offline preparation. without either flag, only translate shaders.
+        #[arg(long, value_enum)]
+        prepare_mode: Option<translate::PrepareMode>,
+        /// worker threads. pipeline checks default to 3/4 of logical CPUs,
+        /// capped at 24 (8 on AMD). low memory can reduce concurrency.
+        #[arg(long)]
+        jobs: Option<usize>,
+    },
+    /// prepare, map and bind a title executable; with --execute, run it.
+    Run {
+        exe: PathBuf,
+        /// what unimplemented imports do when called.
+        #[arg(long, value_enum, default_value_t = Unimplemented::Trap)]
+        unimplemented: Unimplemented,
+        /// disable host pass-through (everything must be implemented by us).
+        #[arg(long)]
+        strict: bool,
+        /// actually start the title. without it, stop after binding.
+        #[arg(long)]
+        execute: bool,
+        /// the console model the title sees (device type, memory).
+        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
+        console: Console,
+        /// target in MB for lowering texture and geometry category budgets,
+        /// relative to the console's streaming pool. the native total pool
+        /// stays available for required loads. the title drops levels to fit
+        /// the category targets.
+        #[arg(long, value_name = "MB")]
+        stream_budget: Option<u64>,
+        /// the budget of the card's memory the layer goes by, in MB, in
+        /// place of the system's where it is lower: for a card other
+        /// programs share, or to run as a smaller card.
+        #[arg(long, value_name = "MB")]
+        card_budget: Option<u64>,
+        /// arguments for the title, after `--` (it reads the whole command
+        /// line; a title that relaunches itself passes some).
+        #[arg(last = true)]
+        title_args: Vec<String>,
+    },
+    /// show the paths the environment gives (`MORFIN_GAME_DIR`,
+    /// `MORFIN_CACHE_DIR`, `MORFIN_DATA_DIR`) and check them.
+    Config,
+    /// configure the NVIDIA shader heap for Morfin
+    /// returns 0 on success, 1 on failure, 2 if administrator rights are
+    /// required, or 3 if no NVIDIA driver settings are available.
+    // VILauncher reports the hyphenated spelling (#668).
+    #[command(visible_alias = "nv-profile")]
+    Nvprofile,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Unimplemented {
+    Trap,
+    Zero,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Console {
+    SeriesX,
+    SeriesS,
+}
+
+// Morfin.exe opened on its own shows the launcher. The launcher starts it with
+// the run subcommand, so only an empty command line is redirected.
+fn opened_directly(first: Option<&std::ffi::OsStr>) -> bool {
+    first.is_none_or(|arg| std::path::Path::new(arg).is_dir())
+}
+
+fn main() -> Result<()> {
+    if opened_directly(std::env::args_os().nth(1).as_deref()) {
+        let launcher = std::env::current_exe()?.with_file_name("MorfinLauncher.exe");
+        if launcher.is_file() {
+            let status = std::process::Command::new(launcher)
+                .args(std::env::args_os().skip(1))
+                .status()?;
+            anyhow::ensure!(status.success(), "MorfinLauncher.exe exited with {status}");
+            return Ok(());
+        }
+    }
+    let mut args=std::env::args_os().skip(1);
+    if args.next().as_deref()==Some(std::ffi::OsStr::new("--check-world")) {
+        let dir=args.next().ok_or_else(||anyhow::anyhow!("expected a local pipelines folder"))?;
+        return morfin_host_gpu::pipeline::morfin_world::check(std::path::PathBuf::from(dir)).map_err(anyhow::Error::msg);
+    }
+    #[cfg(windows)]
+    tune_allocator();
+    morfin_host_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
+    morfin_host_core::logging::init();
+    struct LogFlushGuard;
+    impl Drop for LogFlushGuard {
+        fn drop(&mut self) {
+            morfin_host_core::logging::flush();
+        }
+    }
+    let _log_flush = LogFlushGuard;
+    // the baseline launcher inspects this marker before starting a v3 binary
+    // on older CPUs. leave custom builds targeting a lower baseline alone.
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "avx2",
+        target_feature = "bmi1",
+        target_feature = "bmi2",
+        target_feature = "f16c",
+        target_feature = "fma",
+        target_feature = "lzcnt",
+        target_feature = "movbe",
+        target_feature = "popcnt",
+        target_feature = "sse4.2",
+        target_feature = "cmpxchg16b",
+    ))]
+    std::hint::black_box("VODKA-CPU:x86-64-v3;");
+    // logs the whole marker so link-time optimisation cannot drop its text.
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        build = std::hint::black_box(BUILD_ID),
+        "Morfin build"
+    );
+    morfin_host_tracy::thread_name("morfin-main");
+    morfin_host_tracy::wait_for_profiler();
+    let cli = Cli::try_parse().unwrap_or_else(|error| {
+        morfin_host_core::logging::flush();
+        error.exit()
+    });
+    match cli.command {
+        #[cfg(feature = "replay")]
+        Command::ReplayTables { capture, out, iterations, workers } => {
+            morfin_host_gpu::tablefill::replay::run(&capture, &out, iterations, workers)
+                .map_err(anyhow::Error::msg)
+        }
+        #[cfg(feature = "replay")]
+        Command::Replay { capture, out, candidate, blocks } => {
+            morfin_host_gpu::sharpen::replay::run(&capture, &out, candidate.as_deref(), blocks)
+                .map_err(anyhow::Error::msg)
+        }
+        Command::Inspect {
+            file,
+            imports,
+            exports,
+        } => inspect::run(&file, imports, exports),
+        Command::Census {
+            paths,
+            strict,
+            missing,
+        } => census::run(paths, strict, missing),
+        Command::LibExports { lib, list } => inspect::lib_exports(&lib, list),
+        Command::ShaderInfo {
+            paths,
+            verbose,
+            disasm,
+        } => shader::run(paths, verbose || disasm, disasm),
+        Command::Translate {
+            paths,
+            digests,
+            profile,
+            promoted_only,
+            reverse,
+            validate,
+            pipelines,
+            list,
+            jobs,
+        } => {
+            if let (Some(out), Some(profile)) = (digests, profile) {
+                let options = translate::digests::CollectOptions {
+                    validated_cache: None,
+                    validate,
+                    jobs: jobs.unwrap_or_else(|| {
+                        std::thread::available_parallelism().map_or(4, usize::from)
+                    }),
+                    promoted_only,
+                    reverse,
+                };
+                return translate::digests::run(paths, &out, &profile, options);
+            }
+            // `MORFIN_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
+            // there, with the end of the title's slots that follows from it.
+            if let Some(n) = std::env::var("MORFIN_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
+                morfin_host_hle::translate_as_host(n);
+            }
+            if pipelines {
+                morfin_host_loader::report_unhandled_crashes();
+            }
+            translate::run(paths, validate, pipelines, list, jobs)
+        }
+        Command::ShaderManifest { paths, out, check, jobs, validation_cache, worker, validated_cache } => {
+            if let Some(profile) = worker {
+                anyhow::ensure!(check, "worker requires --check");
+                return shader_manifest::check_profile(
+                    &paths,
+                    &profile,
+                    jobs.unwrap_or(2),
+                    &out,
+                    validated_cache.as_deref(),
+                )
+                .map(|_| ());
+            }
+            let validation_cache = validation_cache.or_else(|| {
+                std::env::var_os("MORFIN_DXIL_VALIDATE_CACHE")
+                    .filter(|path| !path.is_empty())
+                    .map(PathBuf::from)
+            });
+            shader_manifest::run(paths, out, check, jobs, validation_cache)
+        }
+        Command::ShaderKey { diff, require_equal } => shader_manifest::key(diff, require_equal),
+        Command::PrepareShaders {
+            paths,
+            console,
+            pipelines,
+            prepare_mode,
+            jobs,
+        } => {
+            use translate::PrepareMode;
+            // include the faulting module in the launcher's current-run diagnostics.
+            morfin_host_loader::report_unhandled_crashes();
+            let mode = prepare_mode.unwrap_or(if pipelines { PrepareMode::Full } else { PrepareMode::Fast });
+            if matches!(console, Console::SeriesS) {
+                morfin_host_gpu::console::set(morfin_host_gpu::console::Console::SeriesS);
+            }
+            translate::prepare_shaders(paths, mode, jobs)
+        }
+        Command::Run {
+            exe,
+            unimplemented,
+            strict,
+            execute,
+            console,
+            stream_budget,
+            card_budget,
+            title_args,
+        } => {
+            // mods load before the title is mapped and started, as LarpCity's do.
+            if execute {
+                mods::start_ultrawide(exe.parent());
+                mods::load_mods();
+            }
+            run::run(&exe, unimplemented, strict, execute, console, stream_budget, card_budget, &title_args)
+        }
+        Command::Config => show_config(),
+        Command::Nvprofile => {
+            let status = morfin_host_hle::nvprofile::command();
+            morfin_host_core::logging::flush();
+            std::process::exit(status)
+        }
+    }
+}
+
+fn show_config() -> Result<()> {
+    let cfg = morfin_host_core::Config::load()?;
+    let game = match &cfg.game_dir {
+        Some(p) if p.exists() => format!("{}", p.display()),
+        Some(p) => format!("{}  (does not exist)", p.display()),
+        None => "(not set)".to_owned(),
+    };
+    println!("game_dir    : {game}");
+    println!("cache_dir   : {}", cfg.cache_dir.display());
+    println!("data_dir    : {}", cfg.data_dir.display());
+    for p in cfg.game_dir.iter().chain([&cfg.cache_dir, &cfg.data_dir]) {
+        if let Err(e) = morfin_host_core::ensure_outside_repo(p) {
+            println!("POLICY VIOLATION: {e}");
+        }
+    }
+    Ok(())
+}
+
+/// paths given on the command line, or the game directory (`MORFIN_GAME_DIR`).
+pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
+    if !paths.is_empty() {
+        return Ok(paths);
+    }
+    let game = morfin_host_core::Config::load()?.game_dir;
+    anyhow::ensure!(game.is_some(), "no paths given and MORFIN_GAME_DIR is not set");
+    Ok(game.into_iter().collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::error::ErrorKind;
+
+    #[test]
+    fn digest_flags_are_paired() {
+        for args in [
+            vec!["vodka", "translate", "--profile", "amd"],
+            vec!["vodka", "translate", "--promoted-only"],
+            vec!["vodka", "translate", "--reverse"],
+            vec!["vodka", "translate", "--digests", "out"],
+            vec!["vodka", "translate", "--digests", "out", "--profile", "amd", "--list"],
+            vec!["vodka", "translate", "--digests", "out", "--profile", "amd", "--pipelines"],
+            vec!["vodka", "shader-key", "--require-equal"],
+        ] {
+            assert!(Cli::try_parse_from(args).is_err());
+        }
+        let args = ["vodka", "translate", "--digests", "out", "--profile", "amd"];
+        assert!(matches!(Cli::try_parse_from(args).unwrap().command, Command::Translate {
+            promoted_only: false, reverse: false, ..
+        }));
+        let child = Cli::try_parse_from(args.into_iter().chain(["--promoted-only", "--reverse"])).unwrap();
+        assert!(matches!(child.command, Command::Translate {
+            promoted_only: true, reverse: true, validate: false, ..
+        }));
+    }
+
+    #[test]
+    fn legacy_translate_dispatch_is_unchanged() {
+        let cli = Cli::try_parse_from(["vodka", "translate", "--list", "--pipelines"]).unwrap();
+        assert!(matches!(cli.command, Command::Translate {
+            digests: None, profile: None, list: true, pipelines: true, ..
+        }));
+    }
+
+    #[test]
+    fn nvprofile_answers_to_nv_profile_too() {
+        for name in ["nvprofile", "nv-profile"] {
+            let cli = Cli::try_parse_from(["vodka", name]).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(matches!(cli.command, Command::Nvprofile), "{name}");
+            let help = Cli::try_parse_from(["vodka", name, "--help"]).err().expect("subcommand help");
+            assert_eq!(help.kind(), ErrorKind::DisplayHelp, "{name}");
+            assert!(help.to_string().contains("Morfin"), "{help}");
+        }
+        assert!(Cli::try_parse_from(["vodka", "nv_profile"]).is_err());
+    }
+
+    #[test]
+    fn nvprofile_alias_is_visible_in_help() {
+        let help = Cli::try_parse_from(["vodka", "--help"]).err().expect("top-level help");
+        assert_eq!(help.kind(), ErrorKind::DisplayHelp);
+        let text = help.to_string();
+        assert!(text.split_whitespace().any(|word| word == "nvprofile"), "{text}");
+        assert!(text.contains("nv-profile"), "{text}");
+    }
+}
+
+#[test]
+fn only_an_empty_command_line_or_a_folder_opens_the_launcher() {
+    assert!(opened_directly(None));
+    assert!(opened_directly(Some(".".as_ref())));
+    for arg in ["run", "--check-world", "--version"] {
+        assert!(!opened_directly(Some(arg.as_ref())));
+    }
+}

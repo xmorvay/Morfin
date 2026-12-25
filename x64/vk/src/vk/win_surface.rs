@@ -41,7 +41,7 @@ impl Window {
     }
 
     fn sized(visible: bool, [width, height]: [i32; 2]) -> Result<Self> {
-        // SAFETY: STATIC is a system class. This thread owns and pumps the window.
+        // SAFETY: STATIC is a system class. this thread owns and pumps the window.
         unsafe {
             let module = GetModuleHandleW(null());
             let style =
@@ -72,7 +72,7 @@ impl Window {
             if hwnd.is_null() {
                 return Err(VkError::Loader(std::io::Error::last_os_error().to_string()));
             }
-            // Resource 1 belongs to the executable. The system owns the shared icon.
+            // resource 1 belongs to the executable. the system owns the shared icon.
             let icon = LoadIconW(module, std::ptr::without_provenance(1));
             if !icon.is_null() {
                 SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icon as isize);
@@ -103,7 +103,7 @@ impl Window {
         Ok(surface)
     }
     fn pump(&self, events: &mut Vec<Input>) -> bool {
-        // SAFETY: called by the owning thread only. Defer close until the surface has been released.
+        // SAFETY: called by the owning thread only. defer close until the surface has been released.
         unsafe {
             let mut msg = std::mem::zeroed();
             while PeekMessageW(&mut msg, self.hwnd, 0, 0, PM_REMOVE) != 0 {
@@ -155,8 +155,8 @@ impl VkContext {
     }
 }
 
-/// A fixed-size Win32 presenter. Recreation on resize is left to the caller.
-/// Acquisitions and transfers complete on the host before we submit a present.
+/// a fixed-size Win32 presenter. recreation on resize is left to the caller.
+/// acquisitions and transfers complete on the host before we submit a present.
 pub struct Presenter<'a> {
     ctx: &'a VkContext,
     chain: VkSwapchainKHR,
@@ -202,7 +202,7 @@ impl<'a> Presenter<'a> {
         let acquire = dev.acquire_next_image_khr.ok_or_else(missing)?;
         let present = dev.queue_present_khr.ok_or_else(missing)?;
         let mut caps = VkSurfaceCapabilitiesKHR::default();
-        // SAFETY: this surface belongs to ctx. Queries fill only the declared lengths.
+        // SAFETY: this surface belongs to ctx. queries fill only the declared lengths.
         unsafe {
             VkError::check(
                 "vkGetPhysicalDeviceSurfaceCapabilitiesKHR",
@@ -294,7 +294,7 @@ impl<'a> Presenter<'a> {
     fn acquire_image(&self) -> Result<(u32, VkImage)> {
         let ctx = self.ctx;
         let mut index = 0;
-        // SAFETY: the acquisition fence is fresh and not reused. A successful acquisition is
+        // SAFETY: the acquisition fence is fresh and not reused. a successful acquisition is
         // waited to completion before writing to its image.
         unsafe {
             let ci = VkFenceCreateInfo {
@@ -437,8 +437,8 @@ impl<'a> Presenter<'a> {
     }
 }
 
-/// A dedicated WSI surface on the same Vulkan device as the translated
-/// programs. Only the owner thread creates, pumps and closes this window.
+/// a dedicated WSI surface on the same Vulkan device as the translated
+/// programs. only the owner thread creates, pumps and closes this window.
 struct FrameSurface<'a> {
     ctx: &'a VkContext,
     handle: VkSurfaceKHR,
@@ -518,8 +518,8 @@ impl<'a> FrameDisplay<'a> {
         self.surface.window.pump(&mut events) && !events.iter().any(|e| matches!(e, Input::Key(27)))
     }
 
-    // An unsuccessful recording discards this display, including its acquired
-    // image. The caller must not retry on the same chain after an error.
+    // an unsuccessful recording discards this display, including its acquired
+    // image. the caller must not retry on the same chain after an error.
     pub(super) fn render(
         &mut self,
         record: impl FnOnce(VkCommandBuffer) -> Result<(VkImage, [u32; 2])>,
@@ -566,7 +566,7 @@ impl<'a> FrameDisplay<'a> {
             };
             use super::barriers::cmd_transition_image;
             // SAFETY: the caller retains the sRGB source and transitions it to
-            // TRANSFER_SRC. The acquisition fence gives exclusive access to dst.
+            // TRANSFER_SRC. the acquisition fence gives exclusive access to dst.
             unsafe {
                 cmd_transition_image(
                     ctx,

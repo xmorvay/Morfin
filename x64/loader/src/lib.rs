@@ -1,4 +1,4 @@
-//! The two platform backends share image preparation and import contracts.
+//! the two platform backends share image preparation and import contracts.
 pub mod prepare;
 pub mod resolve;
 pub use prepare::{PrepareError, PreparedImage, prepare};

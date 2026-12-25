@@ -1,5 +1,5 @@
-//! Windows side of PengVIn's title graphics translation. No shader bytes are
-//! written to the Morfin installation. Keep linked programs in pipeline order.
+//! Windows side of PengVIn's title graphics translation. no shader bytes are
+//! written to the Morfin installation. keep linked programs in pipeline order.
 use super::VkContext;
 pub use linkage::InputElement;
 use morfin_shader::HwStage;
@@ -21,9 +21,9 @@ pub struct DrawProgram {
     pub(super) rectangle: Option<Vec<u32>>,
 }
 
-// Mesh material passes repeatedly translate the same linked shader pair.
-// Store pristine SPIR-V only, never draw-specific descriptors, device addresses
-// or patched sampler indices. The two feedback modes use different modules.
+// mesh material passes repeatedly translate the same linked shader pair.
+// store pristine SPIR-V only, never draw-specific descriptors, device addresses
+// or patched sampler indices. the two feedback modes use different modules.
 const CACHE_SLOTS: usize = 16;
 struct CachedMesh<T> {
     mesh: Box<[u8]>,
@@ -60,7 +60,7 @@ impl<T: Clone> MeshPrograms<T> {
                 return Ok(program);
             }
         }
-        // Compile outside the lock. A concurrent miss can publish first.
+        // compile outside the lock. a concurrent miss can publish first.
         let program = build()?;
         let mut cache = lookup();
         if !cache.iter().any(matches) {
@@ -98,8 +98,8 @@ pub(super) fn program(container: &Container<'_>, wanted: HwStage) -> Result<Nati
 #[path = "../d3d12x/stage_ids.rs"]
 mod stage_ids;
 
-/// Native selectors see the linked pixel instructions, which can depend
-/// on their mesh producer. Neither result implies target compatibility.
+/// native selectors see the linked pixel instructions, which can depend
+/// on their mesh producer. neither result implies target compatibility.
 pub fn reference_pair(mesh: &[u8], pixel: &[u8]) -> Result<[Option<&'static str>; 2], String> {
     let c = Container::parse(mesh).map_err(error)?;
     let cs = Container::parse(pixel).map_err(error)?;
@@ -161,7 +161,7 @@ fn reference_names_never_match_on_size_alone() {
     }
 }
 
-/// Report only shader ABI metadata, never title bytes or memory addresses.
+/// report only shader ABI metadata, never title bytes or memory addresses.
 pub fn requirements(bytes: &[u8], stage: &str) -> Result<String, String> {
     let wanted = match stage {
         "mesh" => HwStage::Ms,
@@ -183,9 +183,9 @@ pub fn requirements(bytes: &[u8], stage: &str) -> Result<String, String> {
 
 pub(super) fn title_options(p: &NativeProgram) -> ShaderOptions {
     let mut opts = ShaderOptions::from_native(p);
-    // The last user SGPRs hold the descriptor heaps. Graphics stages
+    // the last user SGPRs hold the descriptor heaps. graphics stages
     // default to 16 words, but s16 is live on a 15+view+sampler layout.
-    // The PS primitive mask must follow the full user range as well.
+    // the PS primitive mask must follow the full user range as well.
     if matches!(p.stage, HwStage::Ms | HwStage::Ps) {
         for r in &p.layout {
             if matches!(
@@ -199,7 +199,7 @@ pub(super) fn title_options(p: &NativeProgram) -> ShaderOptions {
         }
     }
     // d3d12x/pipeline.rs::options_for_stage sets this separately from
-    // the workgroup size. A console MS uses the merged NGG ABI, with
+    // the workgroup size. a console MS uses the merged NGG ABI, with
     // eight system SGPRs before user data and the group base in v5.
     if let native::StageIo::Ms(ms) = &p.io {
         opts.ngg_es_verts = ms.threads;
@@ -208,15 +208,15 @@ pub(super) fn title_options(p: &NativeProgram) -> ShaderOptions {
 }
 
 impl VkContext {
-    /// Build stage options from the console ABI and the actual Windows adapter.
+    /// build stage options from the console ABI and the actual Windows adapter.
     fn draw_options(&self, p: &NativeProgram) -> ShaderOptions {
         let mut opts = title_options(p);
         opts.target = self.target;
         opts.table_cbvs = spirv::HashedTableCbvs(spirv::table_cbv_resources(&p.used));
         opts
     }
-    /// Mirrors container_stages and graphics_user_layout in PengVIn's D3D12.X path.
-    /// Never substitute a generic shader for an unhandled geometry stage.
+    /// mirrors container_stages and graphics_user_layout in PengVIn's D3D12.X path.
+    /// never substitute a generic shader for an unhandled geometry stage.
     pub fn translate_draw(
         &self,
         mesh: bool,
@@ -275,8 +275,8 @@ impl VkContext {
                 target,
             )
         };
-        // Only this one fixed mesh ABI is cacheable. Each device owns its own
-        // target and cache. Experiments with a different target bypass it.
+        // only this one fixed mesh ABI is cacheable. each device owns its own
+        // target and cache. experiments with a different target bypass it.
         if mesh
             && layout.is_empty()
             && topology == 3

@@ -1,5 +1,5 @@
-//! Capture one title frame in queue submission order. Only inputs cross
-//! the API boundary. Host colour/depth attachments never enter the renderer.
+//! capture one title frame in queue submission order. only inputs cross
+//! the API boundary. host colour/depth attachments never enter the renderer
 use super::*;
 #[path = "feed.rs"]
 pub(crate) mod feed;
@@ -19,8 +19,8 @@ fn start() -> u64 {
             .unwrap_or(3754)
     })
 }
-// An optional shader prefix selects the first matching title tick in
-// the next 120 ticks. All following draws still belong to that one tick.
+// an optional shader prefix selects the first matching title tick in
+// the next 120 ticks. all following draws still belong to that one tick
 static SELECTED: AtomicU64 = AtomicU64::new(0);
 fn marker() -> Option<&'static str> {
     static KEY: OnceLock<Option<String>> = OnceLock::new();
@@ -93,8 +93,8 @@ fn reserve_for(bytes: u64, kind: Budget) -> bool {
             .clamp(64, 2048)
             << 20
     });
-    // Leave a tail for late texture mips on pages already in flight.
-    // A failed geometry allocation must not also starve unrelated SRVs.
+    // leave a tail for late texture mips on pages already in flight.
+    // a failed geometry allocation must not also starve unrelated SRVs
     let ok = charge(&CHARGED, bytes, ceiling(limit, kind));
     if !ok {
         EXHAUSTED.fetch_add(1, Relaxed);
@@ -185,8 +185,8 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
         if DONE.load(Relaxed) {
             return;
         }
-        // A worker may still be recording the selected list when the title
-        // clock advances. A reset changes its ID, even at the same address.
+        // a worker may still be recording the selected list when the title
+        // clock advances. a reset changes its ID, even at the same address
         if !in_tick && !c.continuing.contains(&key(list)) {
             return;
         }
@@ -224,9 +224,9 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
         return;
     }
     capture().tried += 1;
-    // Commands emitted by prepare_mesh only read the game's inputs. Its
+    // commands emitted by prepare_mesh only read the game's inputs. its
     // own CopyBefore/CopyAfter barriers still advance the host write epoch.
-    // Carry the cache through exactly this interval, never over a title op.
+    // carry the cache through exactly this interval, never over a title op
     let start = list.indirect_epoch();
     let result = prepare_mesh(s, list, &k, n, None);
     let end = list.indirect_epoch();
@@ -306,8 +306,8 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         tracing::warn!("Morfin: no eligible Vulkan mesh draws");
         return;
     }
-    // Every producer has retired. Evict the lookup references before the
-    // worker binds device-local pages. Packets own all surviving inputs.
+    // every producer has retired. evict the lookup references before the
+    // worker binds device-local pages. packets own all surviving inputs
     drop(data.pages);
     drop(data.images);
     let device = device.clone();
@@ -323,8 +323,8 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
     }
 }
 
-// Compare pinned host objects for identity only. Never read their pixels.
-// Preserve the observed queue order throughout each pass.
+// compare pinned host objects for identity only. never read their pixels.
+// preserve the observed queue order throughout each pass
 fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     fn fourth(p: &Probe) -> Option<u32> {
         p.packet.mesh_depth.as_ref()?.colors.get(4).copied()
@@ -346,14 +346,14 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
                                 .zip(&b.colors)
                                 .enumerate()
                                 .all(|(i, (l, r))| {
-                                    // Same four shared planes, two distinct auxiliary
-                                    // planes. Do not alias a fifth buffer by format alone.
+                                    // same four shared planes, two distinct auxiliary
+                                    // planes. do not alias a fifth buffer by format alone
                                     Arc::ptr_eq(l, r) == (i < 4 || fourth(&p) == fourth(q))
                                 })
                     })
         };
-        // Slot four switches between UNORM and RG16_FLOAT. Slot five
-        // changes identity too. Keep exactly one auxiliary pair per layout.
+        // slot four switches between UNORM and RG16_FLOAT. slot five
+        // changes identity too. keep exactly one auxiliary pair per layout
         if let Some(g) = groups.iter_mut().find(|g| {
             same(&g[0])
                 && g.iter()
@@ -391,8 +391,8 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
             "Morfin: Vulkan attachment set"
         );
     }
-    // Optional diagnostic selection. Keep each draw's own depth and
-    // never count the other group's pixels toward a selected layout.
+    // optional diagnostic selection. keep each draw's own depth and
+    // never count the other group's pixels toward a selected layout
     let aux = match std::env::var("MORFIN_VK_FRAME_SET").as_deref() {
         Ok("float") => Some(34),
         Ok("unorm") => Some(28),
@@ -501,9 +501,9 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     Ok(())
 }
 
-// Compare against the first attachment's transparent black clear value.
-// A material can write that value, so this measures nonzero pixels, not
-// fragment invocations or coverage of the completed game frame.
+// compare against the first attachment's transparent black clear value.
+// a material can write that value, so this measures nonzero pixels, not
+// fragment invocations or coverage of the completed game frame
 fn coverage(rgba: &[u8], [width, height]: [u32; 2]) -> Option<(usize, f64)> {
     let total = (width as usize).checked_mul(height as usize)?;
     if total == 0 || total.checked_mul(4)? != rgba.len() {
@@ -526,8 +526,8 @@ fn morfin_frame_coverage_checks_extent_and_counts_alpha() {
     assert_eq!(coverage(&[1, 0, 0, 0], [1, 1]), Some((1, 100.0)));
 }
 
-// Texture keys include the exact SRV, array range and mip window.
-// The recording list pins each stream owner until submission retires.
+// texture keys include the exact SRV, array range and mip window.
+// the recording list pins each stream owner until submission retires
 type TextureKey = (usize, Option<[u32; 10]>);
 struct CachedView {
     version: Option<u64>,
@@ -564,9 +564,9 @@ pub(super) fn keep_image(list: &HostList, id: TextureKey, value: SampledImage, s
         },
     );
 }
-// Keep a frame-local snapshot of the large geometry heaps. For sources
+// keep a frame-local snapshot of the large geometry heaps. for sources
 // that can change during a frame, retain the host list and write epoch.
-// Shadow IDs never repeat, even if the backing COM address gets recycled.
+// shadow IDs never repeat, even if the backing COM address gets recycled
 struct Seed {
     span: Interval,
     shadow: u64,
@@ -587,8 +587,8 @@ impl Seed {
         self.shadow == b.shadow && self.version == b.version && self.span.same_bytes(&b.span)
     }
 }
-// Only read-only SRVs may alias. The widest enclosing view is canonical,
-// breaking exact ties by slot so a subview never depends on another one.
+// only read-only SRVs may alias. the widest enclosing view is canonical,
+// breaking exact ties by slot so a subview never depends on another one
 #[derive(Debug, PartialEq)]
 struct Subview {
     slot: usize,
@@ -661,7 +661,7 @@ pub(super) fn geometry(
     let arena = (key(list), list.indirect_epoch());
     let mut seed = Vec::new();
     for s in sources.iter() {
-        // SAFETY: validate all descriptors before publishing a shared page.
+        // SAFETY: validate all descriptors before publishing a shared page
         let desc = unsafe { s.src.GetDesc() };
         if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
             || s.offset
@@ -796,9 +796,9 @@ pub(super) fn geometry(
     }
     let binding = if let Some(i) = stream {
         let source = sources.remove(i);
-        // Running out of argument space does not create a new geometry
-        // generation. Reuse the existing feed only for the same range,
-        // allocation, command list and write epoch (including GPU tiles).
+        // running out of argument space does not create a new geometry
+        // generation. reuse the existing feed only for the same range,
+        // allocation, command list and write epoch (including GPU tiles)
         let prior = seed
             .iter()
             .find(|s| s.span.slot == source.slot)
@@ -816,7 +816,7 @@ pub(super) fn geometry(
             existing
         } else {
             feed::record(device, list, &source).inspect_err(|_| {
-                // No private page was allocated. Another stream may still fit.
+                // no private page was allocated. another stream may still fit
                 CHARGED.fetch_sub(bytes, Relaxed);
             })?
         };
@@ -893,7 +893,7 @@ fn morfin_frame_shared_geometry_requires_matching_allocation_and_write_epoch() {
     assert!(source.matches(&pinned));
     source.after_read((4, 2), 10, 14);
     assert!(source.matches(&input(1, Some(((4, 2), 14)), 512)));
-    // A title command changed epoch 14 to 15 before the next capture.
+    // a title command changed epoch 14 to 15 before the next capture
     source.after_read((4, 2), 15, 19);
     assert!(!source.matches(&input(1, Some(((4, 2), 19)), 512)));
 }

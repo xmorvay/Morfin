@@ -46,7 +46,7 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
     )?;
 
     // Windows 10 assigns static TLS to the prepared DLL when its empty
-    // import table is present. The parser has already walked one descriptor
+    // import table is present. the parser has already walked one descriptor
     // per module up to the null terminator, regardless of the recorded Size.
     if let Some(at) = layout::data_directory_offset(&bytes, dir::IMPORT) {
         let rva = layout::read_u32(&bytes, at).ok_or(PrepareError::Patch("no import RVA"))?;
@@ -75,9 +75,9 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
             at as usize + layout::TLS64_ADDRESS_OF_CALLBACKS,
             0,
         )?;
-        // The field's base relocation would turn the 0 into `delta` whenever
+        // the field's base relocation would turn the 0 into `delta` whenever
         // the loader maps the copy away from its preferred base, and the loader then reads callbacks
-        // from there. Make that entry a no-op.
+        // from there. make that entry a no-op.
         if let Some(field_rva) = tls
             .directory_rva
             .checked_add(layout::TLS64_ADDRESS_OF_CALLBACKS as u32)

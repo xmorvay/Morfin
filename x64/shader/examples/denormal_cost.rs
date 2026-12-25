@@ -63,7 +63,7 @@ fn count(code: &[u8], opts: &ShaderOptions) -> Result<usize, String> {
 
 const USAGE: &str = "usage: denormal_cost [--modes] [--by-op FILE [--by-blocks] [--by-op-programs ID[,ID...]]] DUMP_DIR";
 
-/// A command line that asks for something this run would not do: say why and exit 2, before any work.
+/// a command line that asks for something this run would not do: say why and exit 2, before any work.
 fn usage_error(why: &str) -> ! {
     eprintln!("denormal_cost: {why}\n{USAGE}");
     std::process::exit(2)

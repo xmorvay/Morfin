@@ -1,4 +1,4 @@
-//! Transfer footprints for the frame path. The host copies into linear
+//! transfer footprints for the frame path. the host copies into linear
 //! buffers. Vulkan owns the tiled images, their views and their lifetimes.
 use super::mesh_buffer::MeshBuffer;
 use super::*;

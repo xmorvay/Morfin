@@ -1,4 +1,4 @@
-//! Shared Morfin splash for the two Vulkan hosts.
+//! shared Morfin splash for the two Vulkan hosts.
 pub const LOGO: &[u8] = include_bytes!("../../../ast/morfin.png");
 pub const BACKGROUND: [u8; 3] = [0x10, 0x08, 0x1a];
 
@@ -15,7 +15,7 @@ pub fn rasterise(png: &[u8], height: u32) -> Result<(u32, u32, Vec<u8>), String>
     let mut out = image::RgbaImage::from_pixel(width, height, image::Rgba([r, g, b, 255]));
     let logo =
         image::imageops::resize(&image, width, height, image::imageops::FilterType::Triangle);
-    // Integer source-over on an opaque background. Floating-point blending can
+    // integer source-over on an opaque background. floating-point blending can
     // round the output alpha down to 254, making the splash slightly translucent.
     for (dst, src) in out.pixels_mut().zip(logo.pixels()) {
         let a = u16::from(src[3]);

@@ -1,4 +1,4 @@
-//! A fixture is text. `#` starts a comment; every other line is a key and its values:
+//! a fixture is text. `#` starts a comment; every other line is a key and its values:
 //!
 //! ```text
 //! program NAME              the rest of the line
@@ -50,7 +50,7 @@ pub struct Whole {
 pub const WGP_MODE: u32 = 1 << 29;
 
 /// COMPUTE_PGM_RSRC1 for `vgprs`: VGPR blocks, float mode, DX10_CLAMP and MEM_ORDERED as the card runner sets them.
-/// WGP_MODE follows RADV (`radv_should_use_wgp_mode`, Mesa 26.3.1): only when the program has no LDS. A saved dispatch carries no console RSRC1, so this mode is not proven to be the console's.
+/// WGP_MODE follows RADV (`radv_should_use_wgp_mode`, Mesa 26.3.1): only when the program has no LDS. a saved dispatch carries no console RSRC1, so this mode is not proven to be the console's.
 pub fn rsrc1(vgprs: u16, float_mode: u8, wave64: bool, rsrc2: u32) -> u32 {
     let granule = if wave64 { 4 } else { 8 };
     let blocks = u32::from(vgprs.max(1)).div_ceil(granule) - 1;
@@ -58,7 +58,7 @@ pub fn rsrc1(vgprs: u16, float_mode: u8, wave64: bool, rsrc2: u32) -> u32 {
     blocks | u32::from(float_mode) << 12 | 1 << 21 | wgp | 1 << 30
 }
 
-/// What the interpreter leaves in the fixture's memory: every run's bytes after the dispatch, in
+/// what the interpreter leaves in the fixture's memory: every run's bytes after the dispatch, in
 /// the fixture's order, and for each byte 0 (not written), 1 (written, known) or 2 (written, but
 /// what the interpreter knows of it is a stand-in, as after an image instruction).
 pub struct Expected {
@@ -210,8 +210,8 @@ impl Whole {
         Ok(Expected { after, mask, waves: ran.waves, steps: ran.steps })
     }
 
-    /// The fixture as a job for the card runner's dispatch: `warmup` untimed dispatches and `iters` timed
-    /// ones after the first, whose memory the runner writes out. Little-endian words: the magic,
+    /// the fixture as a job for the card runner's dispatch: `warmup` untimed dispatches and `iters` timed
+    /// ones after the first, whose memory the runner writes out. little-endian words: the magic,
     /// the version, rsrc1, rsrc2, rsrc3, wave64, threads (3), groups (3), the user SGPR count and
     /// 16 user words, warmup, iters, the code's words, the runs; then the code; then each run's
     /// address and length (two 64-bit words each) and bytes.
@@ -439,7 +439,7 @@ fn global_store(offset: u8, data: u8, base: u8, imm: u16) -> [u32; 2] {
     [0xDC00_8000 | 28 << 18 | u32::from(imm & 0xFFF), u32::from(base) << 16 | u32::from(data) << 8 | u32::from(offset)]
 }
 
-/// Where the synthetic program's memory lies: in the Vulkan harness's identity space
+/// where the synthetic program's memory lies: in the Vulkan harness's identity space
 /// (4 MiB to 2^37) and above the 4 GiB amdgpu gives the card runner's own buffers first.
 pub const SYNTHETIC_TABLE: u64 = 0x10_0000_0000;
 pub const SYNTHETIC_LUT: u64 = SYNTHETIC_TABLE + PAGE as u64;

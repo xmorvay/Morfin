@@ -77,7 +77,7 @@ let programs  = native_programs(dxil)?;
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/ir-dark.svg"><img src="ast/head/ir.svg" height="25" alt="IR"></picture>
 
 ```rust
-let program    = larp_shader::spill::build(p)?;
+let program    = morfin_host_shader::spill::build(p)?;
 let structured = structure::structure(&program)?;
 ```
 
@@ -104,7 +104,7 @@ let mut shader = emit::emit(
 validator.validate(&mut shader.dxil)?;
 ```
 
-[View the shader translator](x64/host/apps/larp/src/translate.rs)
+[View the shader translator](x64/host/apps/morfin-host/src/translate.rs)
 
 <br>
 

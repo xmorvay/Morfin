@@ -1,5 +1,5 @@
-//! Indexed heaps used by mesh materials in the isolated Windows replay.
-//! Retain the shader's original byte offsets even when descriptor slots are deduplicated.
+//! indexed heaps used by mesh materials in the isolated Windows replay.
+//! retain the shader's original byte offsets even when descriptor slots are deduplicated.
 use super::{Arena, VkError, unsupported};
 use crate::vk::descriptors::SamplerDesc;
 use morfin_shader::{
@@ -39,8 +39,8 @@ impl HeapPlan {
             {
                 return Err("incompatible heap register".into());
             }
-            // A pixel stage reads the heap directly from the user SGPRs.
-            // Do not mistake an NGG mesh prologue's physical registers for PS roots.
+            // a pixel stage reads the heap directly from the user SGPRs.
+            // do not mistake an NGG mesh prologue's physical registers for PS roots.
             if p.stage == HwStage::Ps && root.root == RootType::SamplerHeap {
                 for i in decode(&p.patched_code()).map_err(|e| e.to_string())? {
                     if i.name() != Some("s_load_dwordx4") {
@@ -78,8 +78,8 @@ impl HeapPlan {
     }
 }
 
-/// An SRV table and one byte offset relative to a root constant. These
-/// entries select candidate views to copy. The translated shader independently
+/// an SRV table and one byte offset relative to a root constant. these
+/// entries select candidate views to copy. the translated shader independently
 /// loads the real index, so a missed dependency cannot select a different slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ViewRead {
@@ -126,8 +126,8 @@ impl HeapPlan {
                 }
             }
         }
-        // Follow simple constant+byte-offset chains and raw SRV loads.
-        // Unknown writes kill the previous expression. Never scan buffer contents.
+        // follow simple constant+byte-offset chains and raw SRV loads.
+        // unknown writes kill the previous expression. never scan buffer contents.
         for i in decode(&p.patched_code()).map_err(|e| e.to_string())? {
             let name = i.name().unwrap_or("");
             let mut constant = None;
@@ -191,7 +191,7 @@ impl HeapPlan {
                 let n = code as usize;
                 let end = (n + dwords as usize).min(constants.len());
                 constants[n..end].fill(None);
-                // Overwriting any of the four descriptor words invalidates it.
+                // overwriting any of the four descriptor words invalidates it.
                 buffers[n.saturating_sub(3)..end].fill(None);
                 constants[n] = constant;
                 buffers[n] = buffer;
@@ -204,19 +204,19 @@ impl HeapPlan {
 #[derive(Default)]
 pub struct MaterialHeaps {
     pub(super) samplers: Vec<SamplerDesc>,
-    // Alternate hardware LOD bias for paired experiments, in compact slot order.
+    // alternate hardware LOD bias for paired experiments, in compact slot order.
     pub(super) alternate_bias: Vec<u32>,
     handles: Vec<(u32, [u32; 4])>,
-    // Input ordinal, format and original D3D component mapping.
-    // These are typed buffers, not indexed texture heap entries.
+    // input ordinal, format and original D3D component mapping.
+    // these are typed buffers, not indexed texture heap entries.
     typed_views: Vec<(usize, u32, u32)>,
     pub(super) incomplete: bool,
     pub(super) sampler_holes: bool,
     pub feedback: bool,
     // (native 32-byte view index, replay image index)
     pub(super) images: Vec<(u32, usize)>,
-    // Confirmed resource-less SRVs. Never infer null from an index or a
-    // failed import. Their all-zero record selects the cleared typed view.
+    // confirmed resource-less SRVs. never infer null from an index or a
+    // failed import. their all-zero record selects the cleared typed view.
     explicit_nulls: BTreeSet<u32>,
 }
 
@@ -264,8 +264,8 @@ impl MaterialHeaps {
     ) -> Result<(), String> {
         self.capture_sampler_pairs(plan, count, |slot| read(slot).map(|d| (d, d.MipLODBias)))
     }
-    /// Keep two different primary/secondary splits distinct even when their
-    /// combined D3D12 bias is equal. Never change shader-visible LOD words
+    /// keep two different primary/secondary splits distinct even when their
+    /// combined D3D12 bias is equal. never change shader-visible LOD words
     /// in the middle of a draw comparison.
     pub fn capture_sampler_pairs(
         &mut self,
@@ -333,8 +333,8 @@ impl MaterialHeaps {
         }
         captured.images = std::mem::take(&mut self.images);
         captured.explicit_nulls = std::mem::take(&mut self.explicit_nulls);
-        // Dynamic heaps commonly have holes. The feedback pass reports if
-        // an instruction actually hits one. Without it remain conservative.
+        // dynamic heaps commonly have holes. the feedback pass reports if
+        // an instruction actually hits one. without it remain conservative.
         captured.sampler_holes = captured.incomplete;
         captured.incomplete = self.incomplete;
         captured.feedback = self.feedback;
@@ -405,8 +405,8 @@ impl Arena {
     }
 }
 
-// Consume the same post-bias description used by Windows, including CreateSamplerX.
-// Preserve both the hardware sampler state and shader-visible LOD words.
+// consume the same post-bias description used by Windows, including CreateSamplerX.
+// preserve both the hardware sampler state and shader-visible LOD words.
 fn convert(d: &D3D12_SAMPLER_DESC) -> Option<(SamplerDesc, [u32; 2])> {
     let filter = d.Filter.0 as u32;
     let [u, v, w] = [d.AddressU.0, d.AddressV.0, d.AddressW.0];
@@ -433,9 +433,9 @@ fn convert(d: &D3D12_SAMPLER_DESC) -> Option<(SamplerDesc, [u32; 2])> {
     };
     let lo = d.MinLOD.clamp(0., 1000.);
     let hi = d.MaxLOD.clamp(0., 1000.);
-    // Restore the common sampler fields from the validated Windows view.
-    // The host has already applied the chosen render scale and secondary
-    // bias. Passing it through unchanged avoids a second LOD adjustment.
+    // restore the common sampler fields from the validated Windows view.
+    // the host has already applied the chosen render scale and secondary
+    // bias. passing it through unchanged avoids a second LOD adjustment.
     let filter_bits = |shift: u32| ((filter >> shift) & 1) | (u32::from(aniso) << 1);
     let guest = crate::vk::draw_sampler::SamplerDesc {
         min: filter_bits(4),
@@ -714,7 +714,7 @@ mod tests {
             ],
             [13, 17, 13, 0, 0, 17]
         );
-        // Observed above the old bound. Never alias it to the low 20 bits.
+        // observed above the old bound. never alias it to the low 20 bits.
         assert_eq!(fetch(1_207_332), 17);
         assert_eq!(fetch(1_207_332 - (1 << 20)), 13);
         heaps.alias_image(127, 0);

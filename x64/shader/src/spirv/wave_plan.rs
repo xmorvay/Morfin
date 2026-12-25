@@ -1,19 +1,19 @@
-//! The wave plan for compute (#755 `NV11a`, #1260 design 4; Vesuvite `lower_wave/plan.rs`
+//! the wave plan for compute (#755 `NV11a`, #1260 design 4; Vesuvite `lower_wave/plan.rs`
 //! `plan_wave`): a 64-lane compute program in which nothing crosses the halves of a wave runs
 //! as two plain 32-lane waves on a host that has only 32-lane subgroups, instead of
 //! `Wave64::Paired`'s pairing of every wave.
 //!
-//! Each half then runs the program alone, its 64-bit masks in a 32-lane subgroup (the high
-//! word of a ballot is 0). That is the console's result for every lane where nothing reads
-//! the other half: a vector instruction only reads and writes its own lane. A wave-wide test
+//! each half then runs the program alone, its 64-bit masks in a 32-lane subgroup (the high
+//! word of a ballot is 0). that is the console's result for every lane where nothing reads
+//! the other half: a vector instruction only reads and writes its own lane. a wave-wide test
 //! of a mask is not such an instruction: the console tests all 64 bits and the whole wave
-//! takes one path, while each half tests its own 32. So the only branch on a mask the plan
+//! takes one path, while each half tests its own 32. so the only branch on a mask the plan
 //! keeps is one on an exec nothing writes, which is never zero in a half that has a lane, and
-//! goes the same way in both halves as on the console. A half with no lane (the padding of a
+//! goes the same way in both halves as on the console. a half with no lane (the padding of a
 //! group of 32 or 96 threads, or the lanes past the end of a counted dispatch) takes every such
-//! branch the other way. Such a program writes no scalar and has no barrier and no loop, so
-//! that half still reaches the end, having written nothing. A loop could hold it: an
-//! `s_cbranch_execz` back to itself does, where the console falls through. The plan is refused
+//! branch the other way. such a program writes no scalar and has no barrier and no loop, so
+//! that half still reaches the end, having written nothing. a loop could hold it: an
+//! `s_cbranch_execz` back to itself does, where the console falls through. the plan is refused
 //! where any of that does not hold:
 //!
 //! - an instruction that reads another lane or the wave's own place: `v_mbcnt`, lane reads
@@ -49,11 +49,11 @@
 //!   barriers the waves of a group may reach at different instructions, which the console
 //!   counts as one and `Wave64::Paired` lowers cooperatively.
 //!
-//! The SGPRs a mask was written to are found over the whole program, not per path, so a
+//! the SGPRs a mask was written to are found over the whole program, not per path, so a
 //! register that holds a mask in one place and data in another refuses the plan.
 //!
-//! The halves take the Native lowering, which does not enable the Vulkan memory model that
-//! `Wave64::Paired` takes for the release/acquire sync between its two subgroups. None is
+//! the halves take the Native lowering, which does not enable the Vulkan memory model that
+//! `Wave64::Paired` takes for the release/acquire sync between its two subgroups. none is
 //! needed: the plan refuses a program whose halves share LDS.
 
 use std::collections::HashSet;
@@ -71,7 +71,7 @@ const M0: u8 = 124;
 /// `src_scc`, SCC read as a source.
 const SRC_SCC: Operand = Operand::Const(253);
 
-/// Whether a 64-lane `program` runs as two plain 32-lane waves (see the module).
+/// whether a 64-lane `program` runs as two plain 32-lane waves (see the module).
 pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
     if options.stage != ShaderStage::Compute
         || !options.wave64
@@ -83,19 +83,19 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                 .into(),
         );
     }
-    // The VGPRs past the allocation are shared: lanes n and n + 32 read and write one register,
+    // the VGPRs past the allocation are shared: lanes n and n + 32 read and write one register,
     // which two separate halves cannot.
     if options.vgprs != 0 && cfg.max_vgpr > options.vgprs {
         return Some("a shared VGPR, one register for both halves".into());
     }
-    // The plan is asked only where the ray-query plan is inactive, which is the same as none.
+    // the plan is asked only where the ray-query plan is inactive, which is the same as none.
     let no_rq = super::rayquery::Plan::default();
     let uniform_rfl = super::wave64::compute_uniform_readfirstlanes(cfg, options, &no_rq);
-    // An LDS exchange between the halves, relying on the lockstep of one 64-lane wave.
+    // an LDS exchange between the halves, relying on the lockstep of one 64-lane wave.
     if super::wave64::compute_lds_hazards(cfg, true).0 {
         return Some("an LDS exchange between the halves (compute_lds_hazards)".into());
     }
-    // A branch on vcc: the console tests all 64 bits and the whole wave takes one path; split,
+    // a branch on vcc: the console tests all 64 bits and the whole wave takes one path; split,
     // each half would go by its own 32 bits, and a vcc bit says nothing about which lanes are
     // live.
     if cfg.blocks.iter().any(|b| {
@@ -103,9 +103,9 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
     }) {
         return Some("a branch on vcc (each half would test its own 32 bits)".into());
     }
-    // A branch on exec is planned only when nothing writes exec, since exec's high word stays
+    // a branch on exec is planned only when nothing writes exec, since exec's high word stays
     // as the wave started (the 32-bit exec masking is not in place), and nothing scalar is
-    // written: no SGPR, SCC or scalar store. Nor may the program loop: a half with no lane takes
+    // written: no SGPR, SCC or scalar store. nor may the program loop: a half with no lane takes
     // every branch on exec the other way from the console, and a loop could hold it.
     let exec_branch = cfg.blocks.iter().any(|b| {
         matches!(b.term, Terminator::Branch { cond_op, .. }
@@ -125,7 +125,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                 i.name().unwrap_or("")
             ));
         }
-        // Every loop has a branch back, to its own block or an earlier one.
+        // every loop has a branch back, to its own block or an earlier one.
         if (0..cfg.blocks.len()).any(|b| {
             cfg.successors(b)
                 .into_iter()
@@ -138,7 +138,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
 
     let mut masks: HashSet<u8> = MASKS.into_iter().collect();
     let mut pairs: HashSet<u8> = MASK_PAIRS.into_iter().collect();
-    // The pairs of SGPRs masks are written to, by their first register, and the SGPRs in them, to
+    // the pairs of SGPRs masks are written to, by their first register, and the SGPRs in them, to
     // a fixed point: compares and carries, and the mask operations over a mask.
     loop {
         let before = masks.len() + pairs.len();
@@ -146,7 +146,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
             let name = inst.name().unwrap_or("");
             match inst.fields(true) {
                 Fields::Valu(v) => {
-                    // A `v_cmpx` writes its destination besides exec unless that is exec or
+                    // a `v_cmpx` writes its destination besides exec unless that is exec or
                     // `null`.
                     let compare = match v.dst {
                         Some(Operand::Scalar {
@@ -175,7 +175,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
             break;
         }
     }
-    // An SGPR read as a mask where it may still hold the wave's starting data (a user SGPR): a
+    // an SGPR read as a mask where it may still hold the wave's starting data (a user SGPR): a
     // half would read the low word in place of the high one.
     let (live_in, ..) = cfg.compute_sgpr_liveness(true, |_, _, _| {});
     if live_in.first().is_some_and(|entry| {
@@ -185,7 +185,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
     }) {
         return Some("an SGPR read as a mask before a mask is written to it".into());
     }
-    // Whether a buffer access may add the lane to its index (ADD_TID_ENABLE): only on the card's
+    // whether a buffer access may add the lane to its index (ADD_TID_ENABLE): only on the card's
     // raw descriptors, and only where its descriptor's modes (`buffer_modes`) leave it possible.
     let native_buffers = super::mem::native_buffers_allowed(options);
     let modes = super::buffer_modes::analyze(cfg, options.wave64);
@@ -237,7 +237,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
         match inst.fields(true) {
             Fields::Sop { dst, src, .. } => {
                 scc_data |= src.contains(&SRC_SCC);
-                // A 64-bit select of 0 or -1 writes one mask to the whole wave, as the console
+                // a 64-bit select of 0 or -1 writes one mask to the whole wave, as the console
                 // does.
                 let uniform_mask = name == "s_cselect_b64"
                     && src.iter().all(|o| matches!(o, Operand::Const(128 | 193)));
@@ -246,7 +246,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                         mask_scc = true;
                         mask_branch = true;
                     }
-                    // Every source is a whole mask the plan knows, or 0 or -1: any other SGPR
+                    // every source is a whole mask the plan knows, or 0 or -1: any other SGPR
                     // holds 64 bits of data, which the two halves would read from their own
                     // 32-bit words, and a pair that only overlaps a mask's would read one mask's
                     // word in another's place.
@@ -257,13 +257,13 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                         ));
                     }
                 } else if implicit_exec(name) || src.iter().any(|o| reads(&masks, o)) {
-                    // A 32-bit saveexec reads and writes exec's low word as data.
+                    // a 32-bit saveexec reads and writes exec's low word as data.
                     return Some(format!(
                         "{}: a crossing or mask read (see wave_plan.rs)",
                         name
                     ));
                 }
-                // A write to a mask's SGPR writes its whole pair, as a mask: a mask operation, or
+                // a write to a mask's SGPR writes its whole pair, as a mask: a mask operation, or
                 // a select of 0 or -1.
                 if dst.is_some_and(|o| {
                     writes(&masks, &o) && !((mask_op(name) || uniform_mask) && is_mask(&pairs, &o))
@@ -289,7 +289,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                     ));
                 }
             }
-            // A memory instruction's SGPRs are data: a descriptor, an offset or a base.
+            // a memory instruction's SGPRs are data: a descriptor, an offset or a base.
             Fields::Buffer { rsrc, soffset, .. } => {
                 if [rsrc, soffset].iter().any(|o| reads(&masks, o)) {
                     return Some(format!(
@@ -298,8 +298,8 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                     ));
                 }
                 scc_data |= soffset == SRC_SCC;
-                // On the card's raw descriptors ADD_TID_ENABLE adds the lane to the index, with or
-                // without `idxen`: the console's lane is 0-63, a half's 0-31. The software path
+                // on the card's raw descriptors ADD_TID_ENABLE adds the lane to the index, with or
+                // without `idxen`: the console's lane is 0-63, a half's 0-31. the software path
                 // adds no lane, under `Paired` either.
                 let known = modes.get(&inst.offset).copied().unwrap_or_default();
                 if native_buffers
@@ -336,7 +336,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
                 }
             }
             Fields::Valu(v) => {
-                // The broadcasts and the wave shifts and rotates cross rows. A row mask numbers the
+                // the broadcasts and the wave shifts and rotates cross rows. a row mask numbers the
                 // wave's four rows of 16 lanes; a half's lanes are its own rows 0 and 1, which are
                 // the console's 2 and 3 in the high half.
                 if let Some(Dpp::Row { ctrl, row_mask, .. }) = v.dpp
@@ -373,7 +373,7 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
             _ => {}
         }
     }
-    // A mask is one pair, read and written whole. Two pairs that share an SGPR leave one mask's
+    // a mask is one pair, read and written whole. two pairs that share an SGPR leave one mask's
     // word in the other's place, where a half would read its own word (a compare into `null` puts
     // its high word in exec_lo). `m0` holds no mask: its high word would be `null`, and
     // instructions read `m0` in place of an operand (`v_movrels`).
@@ -389,15 +389,15 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
     if mask_scc && scc_data {
         return Some("an SCC of a mask operation read as data".into());
     }
-    // The SCC of a mask operation says whether all 64 bits are 0; each half would test its own
-    // 32. Found over the whole program, like `scc_data`.
+    // the SCC of a mask operation says whether all 64 bits are 0; each half would test its own
+    // 32. found over the whole program, like `scc_data`.
     if mask_scc && scc_branch {
         return Some("a branch on SCC where a mask operation sets it".into());
     }
     if barrier && mask_branch {
         return Some("a barrier in a program that branches on a mask".into());
     }
-    // Barriers the waves of a group may reach at different instructions: the console counts them
+    // barriers the waves of a group may reach at different instructions: the console counts them
     // as one barrier, but SPIR-V's must be reached in uniform control flow, so `Wave64::Paired`
     // lowers them cooperatively (`has_nonuniform_barrier`).
     if barrier && super::wave64::has_nonuniform_barrier(cfg) {
@@ -406,12 +406,12 @@ pub(crate) fn refusal(cfg: &Cfg, options: &ShaderOptions) -> Option<String> {
     None
 }
 
-/// Whether a 64-lane `program` runs as two plain 32-lane waves (see the module).
+/// whether a 64-lane `program` runs as two plain 32-lane waves (see the module).
 pub(crate) fn halves_apart(cfg: &Cfg, options: &ShaderOptions) -> bool {
     refusal(cfg, options).is_none()
 }
 
-/// An instruction that writes exec: a scalar destination of exec, a saveexec or wrexec (which
+/// an instruction that writes exec: a scalar destination of exec, a saveexec or wrexec (which
 /// write exec too), or a compare that writes it.
 fn writes_exec(inst: &crate::gfx10::Instruction) -> bool {
     let name = inst.name().unwrap_or("");
@@ -429,7 +429,7 @@ fn writes_exec(inst: &crate::gfx10::Instruction) -> bool {
         )
 }
 
-/// An instruction that writes a scalar a skipped path would leave behind: an SGPR other than the
+/// an instruction that writes a scalar a skipped path would leave behind: an SGPR other than the
 /// masks, SCC (a scalar compare), or a scalar store.
 fn writes_scalar(inst: &crate::gfx10::Instruction) -> bool {
     let name = inst.name().unwrap_or("");
@@ -449,7 +449,7 @@ fn writes_scalar(inst: &crate::gfx10::Instruction) -> bool {
     }
 }
 
-/// The 64-bit mask operations: what they compute in one lane depends on that lane's bits only.
+/// the 64-bit mask operations: what they compute in one lane depends on that lane's bits only.
 fn mask_op(name: &str) -> bool {
     let Some(base) = name.strip_suffix("_b64") else {
         return false;
@@ -470,12 +470,12 @@ fn mask_op(name: &str) -> bool {
         || base.ends_with("_wrexec")
 }
 
-/// A saveexec or a wrexec: besides its operands, it reads and writes EXEC.
+/// a saveexec or a wrexec: besides its operands, it reads and writes EXEC.
 fn implicit_exec(name: &str) -> bool {
     name.contains("_saveexec_") || name.contains("_wrexec_")
 }
 
-/// A vector instruction whose last source is a lane mask it reads its own bit of (GFX10's
+/// a vector instruction whose last source is a lane mask it reads its own bit of (GFX10's
 /// names). `v_div_fmas_*` reads VCC too, but VCC is not among its sources.
 fn lane_select(name: &str) -> bool {
     matches!(
@@ -485,7 +485,7 @@ fn lane_select(name: &str) -> bool {
 }
 
 /// `s_wqm_b64` is lowered through each lane's bit of its source and a ballot, which in a half
-/// sees 32 of the 64 bits. The console reads the clock once for the wave; each half would read
+/// sees 32 of the 64 bits. the console reads the clock once for the wave; each half would read
 /// it on its own.
 fn crosses_by_name(name: &str) -> bool {
     name.starts_with("v_mbcnt")
@@ -522,7 +522,7 @@ fn reads(masks: &HashSet<u8>, o: &Operand) -> bool {
     }
 }
 
-/// Whether `o` is a whole mask the plan knows: a pair a mask is written to, from its first SGPR,
+/// whether `o` is a whole mask the plan knows: a pair a mask is written to, from its first SGPR,
 /// or 0 or -1.
 fn is_mask(pairs: &HashSet<u8>, o: &Operand) -> bool {
     match *o {
@@ -532,12 +532,12 @@ fn is_mask(pairs: &HashSet<u8>, o: &Operand) -> bool {
     }
 }
 
-/// Whether a destination `o` is, or overlaps, an SGPR that holds a mask.
+/// whether a destination `o` is, or overlaps, an SGPR that holds a mask.
 fn writes(masks: &HashSet<u8>, o: &Operand) -> bool {
     matches!(*o, Operand::Scalar { .. }) && reads(masks, o)
 }
 
-/// Adds a mask's destination `o`: its first register to `pairs`, and its scalar registers but
+/// adds a mask's destination `o`: its first register to `pairs`, and its scalar registers but
 /// `null` to `masks`.
 fn add_pair(pairs: &mut HashSet<u8>, masks: &mut HashSet<u8>, o: Operand) {
     if let Operand::Scalar { code, dwords } = o {

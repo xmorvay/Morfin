@@ -1,4 +1,4 @@
-//! One ordered Vulkan geometry pass. Inputs may come from a title capture,
+//! one ordered Vulkan geometry pass. inputs may come from a title capture,
 //! but never include a pre-rendered color, depth, or stencil plane.
 use super::*;
 use crate::vk::win_surface::FrameDisplay;
@@ -37,9 +37,9 @@ impl Command {
             );
             (dev.cmd_set_viewport)(cmd, 0, 1, &self.viewport);
             (dev.cmd_set_scissor)(cmd, 0, 1, &self.scissor);
-            // Every participating Linker uses the same 256-byte range for
-            // all stages. The first draw of each command buffer initializes
-            // it, even on a pipeline cache hit. No state crosses a submit.
+            // every participating Linker uses the same 256-byte range for
+            // all stages. the first draw of each command buffer initializes
+            // it, even on a pipeline cache hit. no state crosses a submit.
             let span = match previous {
                 None => Some((0, 63)),
                 Some((_, words)) => draw_words::push_diff_range(words, 256, &self.push, 256),
@@ -83,8 +83,8 @@ pub(super) struct Recording<'a> {
     pub(super) geometry: Option<frame_geometry::Address>,
 }
 
-/// The output is the first material attachment, before lighting/postprocessing.
-/// A diagnostic copy is optional and never used as the presentation source.
+/// the output is the first material attachment, before lighting/postprocessing.
+/// a diagnostic copy is optional and never used as the presentation source.
 pub struct FrameReport {
     pub size: [u32; 2],
     pub commands: usize,
@@ -192,8 +192,8 @@ impl<'a> Targets<'a> {
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
             )?);
         }
-        // Both layouts keep the same material, depth and stencil planes.
-        // The last two slots are private to each layout. The final one
+        // both layouts keep the same material, depth and stencil planes.
+        // the last two slots are private to each layout. the final one
         // is RGBA8 in both layouts but not the same image.
         let primary = draws[0].mesh_depth.as_ref().unwrap().colors[4];
         let alternate = if let Some(fmt) = draws
@@ -258,7 +258,7 @@ impl<'a> Targets<'a> {
                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                 )
             };
-            // LOAD follows a STORE in this command buffer. Order all writes,
+            // LOAD follows a STORE in this command buffer. order all writes,
             // including depth and stencil, across rendering boundaries.
             unsafe {
                 cmd_transition_image(
@@ -332,7 +332,7 @@ impl<'a> Targets<'a> {
                 ..unsafe { zeroed() }
             };
             // SAFETY: attachments and leases are owned outside submit_one_shot.
-            // They are released only after the single submission fence has retired.
+            // they are released only after the single submission fence has retired.
             unsafe {
                 (ctx.dev.cmd_begin_rendering)(cmd, &info);
                 let mut previous = None;
@@ -345,7 +345,7 @@ impl<'a> Targets<'a> {
         }
         // SAFETY: the shared material attachment has been stored by the last group.
         unsafe {
-            // These immutable snapshots retire on the Vulkan fence. No
+            // these immutable snapshots retire on the Vulkan fence. no
             // subsequent D3D12 consumer needs ownership or a return copy.
             let image = self.colors[0].0;
             cmd_transition_image(
@@ -425,13 +425,13 @@ impl VkContext {
         let heap = DeviceTextureHeap::new(self);
         let targets = Targets::new(self, &heap, &draws, read)?;
         let mut draws = draws;
-        // Resolve shader-relative offsets while the host ranges are pinned.
-        // Only the packed parameters and SPIR-V survive into recording.
+        // resolve shader-relative offsets while the host ranges are pinned.
+        // only the packed parameters and SPIR-V survive into recording.
         let prepared: Vec<_> = draws
             .iter()
             .map(|draw| {
                 let (arena, program) = prepare(draw)?;
-                // Validate the private window before the sparse upload. A large
+                // validate the private window before the sparse upload. a large
                 // table must not invalidate unrelated packets in the same pass.
                 if let Some(source) = draw.mesh_depth.as_ref().and_then(|m| m.resident.as_ref())
                     && source.limits(self, arena.bytes.len()).is_none()
@@ -463,7 +463,7 @@ impl VkContext {
                 recording.geometry = geometry.addresses[index];
                 let program = std::cell::Cell::new(Some(program));
                 // sequence validates the complete packet before emitting its
-                // first command. Device failures always abort the submission.
+                // first command. device failures always abort the submission.
                 match self.sequence(
                     d,
                     vec![],

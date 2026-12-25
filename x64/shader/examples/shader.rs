@@ -1301,7 +1301,7 @@ fn main() {
     }
 }
 
-/// How the dump's programs get their image descriptors, and what the translation of a T# does not follow.
+/// how the dump's programs get their image descriptors, and what the translation of a T# does not follow.
 fn tsharp(dump: &Path) {
     let mut seen = BTreeSet::new();
     let (mut images, mut direct) = (0u64, 0u64);
