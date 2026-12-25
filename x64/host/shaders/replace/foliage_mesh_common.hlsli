@@ -810,10 +810,12 @@ void main(
     out vertices MeshVert verts[128],
     out indices  uint3    tris[128])
 {
-    uint tabA      = ud[2].x;
-    uint tabB      = ud[2].y;
-    uint tabC      = ud[2].z;
-    uint packedCmd = ud[3].y;
+    // NVIDIA drivers can return stale root constants for a row known at compile time; groupId.y is always 0.
+    uint3 tables   = ud[2u + groupId.y].xyz;
+    uint tabA      = tables.x;
+    uint tabB      = tables.y;
+    uint tabC      = tables.z;
+    uint packedCmd = ud[3u + groupId.y].y;
 
     uint gid       = groupId.x;
     uint packShift = packedCmd >> 29;
@@ -840,6 +842,11 @@ void main(
         meshletSlot = baseMeshlet + subV;
     }
 
+#if FOLIAGE_SKINNED
+    bool packedList = (packedCmd & 0x08000000u) != 0u;
+#else
+    bool packedList = (packedCmd & 0x18000000u) == 0x18000000u;
+#endif
     uint totalPacked = 0u;
     uint subMeshlet;
     uint instSlot;
@@ -887,7 +894,8 @@ void main(
         }
     }
 
-    if (indirectEntry >= 0)
+    // NVIDIA drivers can lose the -1 of a draw without a list, so the list bit is tested again.
+    if ((packedCmd & 0x10000000u) != 0u && indirectEntry >= 0)
     {
         subMeshlet = asuint(indirectEntry) & 65535u;
         instSlot   = asuint(indirectEntry) >> 16;
@@ -927,7 +935,13 @@ void main(
 
     if (packShift != 0u)
     {
-        uint packCount = min(baseMeshlet + (1u << packShift), totalPacked) - baseMeshlet;
+        if (!packedList)
+        {
+            RawBuf objects = open_raw(tabA, 2848u);
+            uint   object  = propBuf.buf.Load(propBuf.base + 20u);
+            totalPacked = objects.buf.Load(safe_addr(objects.base, object * 48u + 40u));
+        }
+        uint packCount = totalPacked > baseMeshlet ? min(1u << packShift, totalPacked - baseMeshlet) : 0u;
         totalVerts   = packCount * mVertCount;
         totalPrims   = packCount * mPrimCount;
         localV       = tid - subV * mVertCount;
@@ -935,24 +949,16 @@ void main(
         primVertBase = subP * mVertCount;
     }
 
-    // Group-uniform mesh output counts (zero barrier when packShift == 0)
-    uint outV = totalVerts;
-    uint outP = totalPrims;
-    if (packShift != 0u)
-    {
-        if (tid == 0u)
-            gs_meshCounts = uint2(totalVerts, totalPrims);
-        GroupMemoryBarrierWithGroupSync();
-        outV = gs_meshCounts.x;
-        outP = gs_meshCounts.y;
-    }
-
-    bool invalid = (outV == 0u) || (outP == 0u) || (outV > 128u) || (outP > 128u);
-    uint finalV  = invalid ? 0u : outV;
-    uint finalP  = invalid ? 0u : outP;
-    SetMeshOutputCounts(finalV, finalP);
-    if (invalid)
-        return;
+    // Group-uniform mesh output counts
+    if (tid == 0u)
+        gs_meshCounts = uint2(totalVerts, totalPrims);
+    GroupMemoryBarrierWithGroupSync();
+    uint outV = gs_meshCounts.x;
+    uint outP = gs_meshCounts.y;
+    uint live = min(min(outV, outP), 1u);
+    outV = min(outV, 128u) * live;
+    outP = min(outP, 128u) * live;
+    SetMeshOutputCounts(outV, outP);
 
     // Emit triangle indices immediately so primitive registers die before vertex/wind work
     if (tid < outP)
@@ -962,8 +968,7 @@ void main(
         {
             uint triWord = meshletBuf.buf.Load(safe_addr(meshletBuf.base, primSectionBase + ((localP + primListIdx) << 2)));
             uint3 idx = uint3(triWord & 127u, (triWord >> 7) & 127u, (triWord >> 14) & 127u) + primVertBase;
-            if (idx.x < outV && idx.y < outV && idx.z < outV)
-                tri = idx;
+            tri = min(idx, outV - 1u);
         }
         tris[tid] = tri;
     }
