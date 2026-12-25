@@ -9,6 +9,22 @@ use std::{
     process::Command,
 };
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Renderer {
+    Vulkan,
+    #[default]
+    Dx12,
+}
+
+impl Renderer {
+    pub fn from_name(name: Option<&str>) -> Self {
+        match name {
+            Some("vulkan") => Self::Vulkan,
+            _ => Self::Dx12,
+        }
+    }
+}
+
 fn default(cmd: &mut Command, name: &str, value: impl AsRef<OsStr>) {
     if env::var_os(name).is_none() {
         cmd.env(name, value);
@@ -37,28 +53,6 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
     }
 }
 
-pub fn check_world(pipelines: &Path) -> Result<()> {
-    let host = env::current_exe()?.with_file_name("Morfin.exe");
-    let status = Command::new(host)
-        .arg("--check-world")
-        .arg(std::path::absolute(pipelines)?)
-        .status()
-        .context("Morfin.exe başlatılamadı")?;
-    ensure!(
-        status.success(),
-        "Vulkan grafik hattı kontrolü tamamlanamadı ({status})"
-    );
-    Ok(())
-}
-
-pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Result<()> {
-    run_inner(folder, play, compose, world, None)
-}
-
-pub fn preview_frame(folder: &Path, frame: u64) -> Result<()> {
-    run_inner(folder, true, false, None, Some(frame))
-}
-
 // The Series X preset also changes texture streaming, shadows, lighting
 // and water simulation. Keep output size independent of that preset.
 fn console_profile(requested: Option<&str>, d3d12: bool) -> &'static str {
@@ -85,47 +79,35 @@ fn output_size<'a>(
     }
 }
 
-fn run_inner(
-    folder: &Path,
-    play: bool,
-    compose: bool,
-    world: Option<&str>,
-    frame: Option<u64>,
-) -> Result<()> {
+pub fn command(folder: &Path, mode: Renderer, mods: bool) -> Result<Command> {
     let folder = std::path::absolute(folder)?;
     morfin_loader::windows::check_folder(&folder)?;
     let exe = env::current_exe()?;
-    let bin = exe.parent().context("MorfinLauncher.exe dizini")?;
+    let bin = exe.parent().context("Missing launcher folder")?;
     let host = bin.join("Morfin.exe");
     ensure!(
         host.is_file(),
-        "Morfin.exe eksik. Windows paketini cargo xtask build ile derleyin."
+        "Install the full package to restore Morfin.exe."
     );
-    let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
-        .join("Morfin")
-        .join("Windows");
-    let d3d12 = !compose && world.is_none() && frame.is_none();
+    let local = crate::library::user_dir()?;
+    let d3d12 = mode == Renderer::Dx12;
     let settings = crate::first_run::settings_path(&local, Some(&folder));
-    let profile = crate::first_run::profile(bin, &settings, play && d3d12)?;
+    let profile = crate::first_run::profile(bin, &settings, d3d12)?;
     let console = console_profile(profile.value("display.console_profile"), d3d12);
     let mut cmd = Command::new(host);
-    if env::var_os("LARP_RESOLUTION").is_none() {
-        if let Some(size) = output_size(profile.value("display.resolution"), console, d3d12)? {
-            cmd.env("LARP_RESOLUTION", size);
-        }
+    if env::var_os("LARP_RESOLUTION").is_none()
+        && let Some(size) = output_size(profile.value("display.resolution"), console, d3d12)?
+    {
+        cmd.env("LARP_RESOLUTION", size);
     }
     cmd.current_dir(bin)
         .arg("run")
         .arg(folder.join(morfin_loader::windows::EXECUTABLE))
-        .args(["--console", console])
+        .args(["--console", console, "--execute"])
         .env("LARP_GAME_DIR", &folder);
-    if let Some(frame) = frame {
-        configure_frame(&mut cmd, frame);
-    } else {
-        configure_renderer(&mut cmd, compose, world);
-    }
-    if play {
-        cmd.arg("--execute");
+    configure_renderer(&mut cmd, mode);
+    if !mods {
+        cmd.env("LARP_NO_MODS", "1");
     }
     for (name, sub) in [
         ("LARP_DATA_DIR", "data"),
@@ -164,10 +146,7 @@ fn run_inner(
     if let Some(level @ ("fewer" | "fewest")) = profile.value("display.small_objects") {
         default(&mut cmd, "MORFIN_SMALL_OBJECTS", level);
     }
-    if frame.is_none()
-        && world.is_none()
-        && profile.value("display.load_ray_tracing") == Some("false")
-    {
+    if d3d12 && profile.value("display.load_ray_tracing") == Some("false") {
         default(&mut cmd, "LARP_RT", "off");
     }
     if profile.value("title.turkish_subtitles") == Some("false") {
@@ -183,32 +162,24 @@ fn run_inner(
         let dst = local.join("bindings-trq.ini");
         if src.is_file() {
             fs::create_dir_all(&local)?;
-            crate::bindings::sync(&src, &dst).context("TR-Q tuşları güncellenemedi")?;
+            crate::bindings::sync(&src, &dst).context("Could not update the TR-Q key bindings")?;
             cmd.env("LARP_MNK_BINDINGS", dst);
         }
     }
-    let status = crate::console::run(&mut cmd).context("Morfin.exe başlatılamadı")?;
-    ensure!(status.success(), "Windows D3D12 oturumu {status}");
-    Ok(())
+    Ok(cmd)
 }
 
-fn configure_renderer(cmd: &mut Command, compose: bool, world: Option<&str>) {
-    cmd.env("MORFIN_VK_COMPOSE", if compose { "1" } else { "0" });
-    // Do not let an inherited world mode override an explicit renderer switch.
-    cmd.env_remove("MORFIN_VK_WORLD");
-    if let Some(mode) = world.filter(|_| compose) {
-        cmd.env("MORFIN_VK_WORLD", mode).env("LARP_RT", "hardware");
-    }
-}
-
-fn configure_frame(cmd: &mut Command, frame: u64) {
-    configure_renderer(cmd, false, None);
-    cmd.env("MORFIN_VK_WORLD", "frame")
-        .env("MORFIN_VK_FRAME", frame.to_string())
-        .env("MORFIN_MESH_HANDOFF", "0")
-        .env("MORFIN_NATIVE_COMPARE", "0")
-        .env("MORFIN_COLOR_PROBE", "0")
-        .env("LARP_RT", "hardware");
+fn configure_renderer(cmd: &mut Command, mode: Renderer) {
+    // Do not let an inherited world mode override the selected renderer.
+    match mode {
+        Renderer::Dx12 => cmd
+            .env("MORFIN_VK_COMPOSE", "0")
+            .env_remove("MORFIN_VK_WORLD"),
+        Renderer::Vulkan => cmd
+            .env("MORFIN_VK_COMPOSE", "1")
+            .env("MORFIN_VK_WORLD", "native")
+            .env("LARP_RT", "hardware"),
+    };
 }
 
 #[cfg(test)]
@@ -224,10 +195,9 @@ mod tests {
             for dx in [false, true] {
                 let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, dx);
-                for (key, expected) in [
-                    ("LARP_SL_BUFFERS", "3"),
-                    ("LARP_PRESENT_MAX_INFLIGHT", "2"),
-                ] {
+                for (key, expected) in
+                    [("LARP_SL_BUFFERS", "3"), ("LARP_PRESENT_MAX_INFLIGHT", "2")]
+                {
                     let set = dx && value == "2" && env::var_os(key).is_none();
                     assert_eq!(
                         cmd.get_envs().find(|(k, _)| *k == key),
@@ -323,34 +293,14 @@ mod tests {
     }
 
     #[test]
-    fn frame_preview_disables_composition_and_handoff() {
-        let mut cmd = Command::new("Morfin.exe");
-        cmd.env("MORFIN_MESH_HANDOFF", "1")
-            .env("MORFIN_NATIVE_COMPARE", "1");
-        configure_frame(&mut cmd, 3754);
-        for (key, value) in [
-            ("MORFIN_VK_WORLD", "frame"),
-            ("MORFIN_VK_FRAME", "3754"),
-            ("MORFIN_MESH_HANDOFF", "0"),
-            ("MORFIN_NATIVE_COMPARE", "0"),
-            ("MORFIN_VK_COMPOSE", "0"),
-        ] {
-            assert!(
-                cmd.get_envs()
-                    .any(|(k, v)| k == key && v == Some(OsStr::new(value)))
-            );
-        }
-    }
-    #[test]
-    fn command_switches_clear_inherited_modes() {
+    fn renderer_choice_clears_inherited_modes() {
         for (mode, compose, world) in [
-            (crate::Renderer::Vulkan, "1", Some("native")),
-            (crate::Renderer::Dx12, "0", None),
+            (Renderer::Vulkan, "1", Some("native")),
+            (Renderer::Dx12, "0", None),
         ] {
             let mut cmd = Command::new("Morfin.exe");
             cmd.env("MORFIN_VK_WORLD", "split");
-            let (enabled, wanted) = mode.params();
-            configure_renderer(&mut cmd, enabled, wanted);
+            configure_renderer(&mut cmd, mode);
             let var = |key: &str| {
                 cmd.get_envs()
                     .find(|(name, _)| *name == key)
@@ -358,6 +308,14 @@ mod tests {
             };
             assert_eq!(var("MORFIN_VK_COMPOSE"), Some(Some(compose)));
             assert_eq!(var("MORFIN_VK_WORLD"), Some(world));
+        }
+    }
+
+    #[test]
+    fn unknown_renderer_names_use_direct3d() {
+        assert_eq!(Renderer::from_name(Some("vulkan")), Renderer::Vulkan);
+        for name in [None, Some("dx12"), Some("metal")] {
+            assert_eq!(Renderer::from_name(name), Renderer::Dx12);
         }
     }
 }

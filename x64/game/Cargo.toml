@@ -10,9 +10,6 @@ publish.workspace = true
 [dependencies]
 morfin-pe.workspace = true
 
-[target.'cfg(not(windows))'.dependencies]
-rico.workspace = true
-
 [dev-dependencies]
 morfin-heart.workspace = true
 blake3.workspace = true

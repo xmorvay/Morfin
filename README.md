@@ -40,13 +40,7 @@ Start Morfin with `MorfinLauncher.exe`
 Choose the folder containing `MicrosoftGame.config` and select **Play**<br>
 Press **Esc → Morfin** for graphics and controls
 
-**Command line**
-
-```powershell
-.\Morfin.exe "D:\Games\GTAVI"
-.\Morfin.exe --dx12 "D:\Games\GTAVI"
-.\Morfin.exe --vulkan "D:\Games\GTAVI"
-```
+Everything is set in the launcher, including Series S or Series X, the output resolution, upscaling, frame generation and mods
 
 New DirectX 12 installs use the [Morfin Series S profile](config/series-s.toml) at 1080p with high resolution textures and 1.25× tree distance
 
@@ -54,7 +48,7 @@ Frame generation runs at 2× on supported hardware with a 120 FPS cap
 
 Existing settings stay in place
 
-The experimental Vulkan mode uses DirectX 12 to draw the scene and Vulkan to compose the final frame
+The experimental Vulkan mode is under **Settings → General → Renderer**. It uses DirectX 12 to draw the scene and Vulkan to compose the final frame
 
 <br>
 

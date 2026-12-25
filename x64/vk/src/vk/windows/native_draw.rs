@@ -13,9 +13,9 @@ mod color_probe;
 mod material_heap;
 
 // Reuse the original PengVIn pixel ordering for masked 2x2 quads.
-#[path = "../../../../gpu/src/d3d12x/list/draw_words.rs"]
+#[path = "../d3d12x/draw_words.rs"]
 mod draw_words;
-#[path = "../../../../gpu/src/d3d12x/sample_mask.rs"]
+#[path = "../d3d12x/sample_mask.rs"]
 #[allow(dead_code)]
 mod sample_mask;
 use super::{FixedState, LIVE_SLOTS, Linker};

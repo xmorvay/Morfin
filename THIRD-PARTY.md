@@ -8,12 +8,9 @@ This Windows source tree retains upstream notices and the components used by Mor
 
 The Turkish dictionary and native subtitle adapter incorporate work by the
 gta6-tr-yama contributors, copyright 2026, under the [MIT license](x64/game/text/tr/LICENSE).
-The launcher uses [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald)
-and [Mona Sans](https://github.com/google/fonts/tree/main/ofl/monasans).
-Both are distributed under the SIL Open Font License 1.1. See
-[Oswald OFL](ast/fonts/oswald/OFL.txt) and [Mona Sans OFL](ast/fonts/monasans/OFL.txt)
-or the copies in the Windows package under `licenses`. The other UI components retain
-Inter from the original GUI distribution.
+The launcher interface in `x64/gui`, with its artwork, animations and translation, comes from the PengVIn launcher
+at d3d6687 (GPL-3.0-or-later). Names and the wordmark were changed for Morfin on 2026-12-25.
+It embeds Inter and JetBrains Mono.
 
 The in-game credit uses fixed lettering set in Anthropic Serif Display Regular.
 The package includes only the rendered lettering.
@@ -56,55 +53,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Kerosene
-
-`mods/kerosene/upstream/` is Kerosene 0.12.0-alpha
-(<https://github.com/ACDevkit/Kerosene>, tag `v0.12.0-alpha`, commit
-`b7ab6d319d63040d505060cc14e0655363188218`), MIT, copyright (c) 2026 ACDevkit
-and the Kerosene contributors; its licence is
-`mods/kerosene/upstream/LICENSE`. Its `include/` and `sdk/` are the tag's,
-and so is `data/` but for the line of each locale that names the menu's pad
-buttons; 28 files of its `src/` carry the Linux changes listed in
-`mods/kerosene/README.md` (*Linux changes to Kerosene's sources*).
-`mods/kerosene/compat/include/windows.h` follows the declarations of
-Kerosene's `tests/sim/shim/windows.h` (MIT).
-
-Kerosene's own third-party notes are kept unchanged in
-`mods/kerosene/upstream/release/THIRD-PARTY.txt`, as its README asks of
-rebuilds. They carry their own terms, among them:
-
-- CC BY 4.0 attribution for ScriptHook VI's GTA VI NativeDB (native names) and
-  for the GTA VI Landmarks Data by GTADB.ORG and contributors
-  (<https://map.gtadb.org>), the positions in `data/locations.txt`.
-- The attribution notice of Z-ROX (GPL-3.0-or-later), which Body Shape
-  (`src/bodyshape.cpp`) builds on through the Modmee Character Editor. Its
-  additional term under GPL-3.0 section 7(b) asks every work that takes its
-  code, tables, addresses or texts to keep the notice and to credit "KLVS and
-  Z-ROX" in its documentation and credits. PengVIn credits KLVS and Z-ROX here;
-  the notice, as Kerosene keeps it:
-
-  > Z-ROX (this menu, its features, its loader and settings window, and the
-  > tables and addresses worked out for it) is by KLVS and the Z-ROX
-  > contributors. It is built on an upstream open framework, whose own
-  > copyright and licence notices stay in place. Licence: GPL-3.0-or-later.
-  > Additional term (GPL-3.0 section 7(b): preservation of author
-  > attributions): every copy, port, translation, adaptation or other work that
-  > takes code, tables, addresses or texts from this source must keep this
-  > notice and must visibly credit "KLVS and Z-ROX" in its documentation and in
-  > its about/credits text. No exceptions.
-
-`mods/kerosene/upstream/sdk/vicehook/` is ViceHook's plug-in SDK (`inc/main.h`,
-`nativecaller.h`, `natives.h`, `types.h`, `ViceHook.def`) as Kerosene carries
-it. ViceHook's code is MIT, copyright (c) 2026 Ethan Aldrich (the text above,
-and `LICENSE` beside it); `inc/natives.h` is generated from ScriptHook VI's
-NativeDB and is CC BY 4.0 (its `NOTICE.md`; see *Native database* below).
-
-`mods/kerosene/upstream/data/pricedown/` holds PNG images of letters and their
-`metrics.txt`. Kerosene's repository says its `tools/make_pricedown_glyphs.py`
-rendered them from an installed copy of the Pricedown font (`Pricedown
-Bl.otf`). It gives no licence for the font or for the images other than the
-repository's MIT licence, so their licence status is unclear.
 
 ## Native database
 
@@ -603,56 +551,10 @@ Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 ## Inter and JetBrains Mono
 
-`pengvin gui` embeds the Inter typeface (<https://github.com/rsms/inter>, release 4.1) and JetBrains Mono
+The launcher embeds the Inter typeface (<https://github.com/rsms/inter>, release 4.1) and JetBrains Mono
 (<https://github.com/JetBrains/JetBrainsMono>, release 2.304), both under the SIL Open Font License 1.1. Their
 licence texts are next to the fonts, in `ast/fonts/inter/OFL.txt` and
 `ast/fonts/jetbrains-mono/OFL.txt`.
-`morfin-win32` reuses `ast/fonts/inter/Inter-SemiBold.ttf` and
-`ast/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf` for its
-DirectWrite slice.
-
-## SDL game controller mappings
-
-`config/gamecontrollerdb.txt` is the Linux lines of the community SDL game controller database
-(<https://github.com/mdqinc/SDL_GameControllerDB>, `gamecontrollerdb.txt`, zlib), read by
-`x64/hle/src/modules/gameinput/sdl_map.rs` for pads on hid-generic. Its licence is at the head of the file.
-
-Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
-
-`x64/hle/src/modules/gameinput/sdl_map.rs` also carries the vendor and product ids SDL's controller list
-(`src/joystick/controller_list.h`, <https://github.com/libsdl-org/SDL>, zlib) types as PlayStation controllers, for
-those pads' prompts; its numbering of a Linux pad's buttons, hats and axes follows SDL's
-`src/joystick/linux/SDL_sysjoystick.c`.
-
-Copyright (C) Valve Corporation
-
-## Spotify Radio
-
-`mods/spotify-radio/` contains the native Linux Spotify Radio adapter and backend
-from LARP-SpotifyRadio source commit `21629736fa5b02dc9c4e001efc9fedbe14d8e981`
-(GPL-3.0-or-later; its license is
-`mods/spotify-radio/LICENSE`). Alex Guale Muñoz created the original Spotify Radio
-project: <https://github.com/alexguale0508/LARP-SpotifyRadio>. Its Spotify artwork
-is retained from that project. The mod is not affiliated with Spotify.
-
-The shared spatial processing and personal-radio headers are used by the original
-project as well. Personal-radio selection, portable power and volume are adapted
-from SardineCat's LARP-SpotifyRadio v1.2.0-alpha.18, commit
-`c94d4b6fcbe603bfa12edc2f04ced49cbbb7c095`; the attribution remains in `shared/PersonalRadio.h`.
-
-`vendor/morfin-mod/src/` preserves the four legacy SDK files from PengVIn commit
-`4ed43c452ed2ca686fdfc320ee54261291de18fc` (branch `feat/mod-hle-gpu-wiring`),
-GPL-3.0-or-later. Verify them with `sha256sum -c SHA256SUMS` in that directory's
-parent. Only its Cargo package name was changed to `spotify-radio-legacy-sdk`
-to distinguish it from the current workspace SDK; source checksums and license
-are retained. The adapter loads through PengVIn's existing ABI 2.5 compatibility layer.
-
-## VISE Bridge SDK
-
-`mods/vise-bridge/sdk/` vendors the public VISE ABI 1.7 C/C++ headers (`include/vise.h`,
-`include/vise.hpp`, `include/vise_game.hpp`, `include/vise_natives.hpp`, `include/vise_story.hpp`)
-and clean-room compatibility headers (`compat/shvi/*`, `compat/vicehook/*`, `compat/vise_compat.hpp`)
-from VISE (<https://github.com/letilav0/VISE>, MIT license).
 
 ## Fluxer
 

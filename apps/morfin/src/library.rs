@@ -6,26 +6,47 @@ use std::{
     os::windows::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
 };
-use windows::Win32::{
-    Foundation::ERROR_CANCELLED,
-    System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-        CoTaskMemFree, CoUninitialize,
-    },
-    UI::{
-        Input::KeyboardAndMouse::GetActiveWindow,
-        Shell::{
-            FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
-            IFileOpenDialog, SIGDN_FILESYSPATH,
+use windows::{
+    Win32::{
+        Foundation::ERROR_CANCELLED,
+        System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoTaskMemFree, CoUninitialize,
+        },
+        UI::{
+            Input::KeyboardAndMouse::GetActiveWindow,
+            Shell::{
+                Common::COMDLG_FILTERSPEC, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM,
+                FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
+                SIGDN_FILESYSPATH,
+            },
         },
     },
+    core::w,
 };
 
-fn location() -> Result<PathBuf> {
+pub fn user_dir() -> Result<PathBuf> {
     Ok(
         PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
-            .join("Morfin/Windows/game.path"),
+            .join("Morfin")
+            .join("Windows"),
     )
+}
+
+fn folder(name: &str, user: &Path, sub: &str) -> PathBuf {
+    env::var_os(name).map_or_else(|| user.join(sub), PathBuf::from)
+}
+
+pub fn data_dir(user: &Path) -> PathBuf {
+    folder("LARP_DATA_DIR", user, "data")
+}
+
+pub fn mods_dir(user: &Path) -> PathBuf {
+    folder("LARP_MODS_DIR", user, "mods")
+}
+
+fn location() -> Result<PathBuf> {
+    Ok(user_dir()?.join("game.path"))
 }
 
 pub fn current() -> Option<PathBuf> {
@@ -61,7 +82,25 @@ fn store(file: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn choose() -> Result<Option<PathBuf>> {
+/// Remember a game folder once its build has been verified.
+pub fn select(path: &Path) -> Result<()> {
+    morfin_loader::windows::check_folder(path)?;
+    store(&location()?, path)
+}
+
+pub fn choose() -> Result<bool> {
+    let Some(path) = pick(false)? else {
+        return Ok(false);
+    };
+    select(&path)?;
+    Ok(true)
+}
+
+pub fn choose_mod() -> Result<Option<PathBuf>> {
+    pick(true)
+}
+
+fn pick(file: bool) -> Result<Option<PathBuf>> {
     struct Apartment;
     impl Drop for Apartment {
         fn drop(&mut self) {
@@ -71,15 +110,23 @@ pub fn choose() -> Result<Option<PathBuf>> {
     }
     // SAFETY: the modal picker and all COM objects stay on the window thread.
     // The shell owns the PIDL. GetDisplayName returns a caller-owned UTF-16 string.
-    let path = unsafe {
+    unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let _apartment = Apartment;
         let picker: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-        picker.SetOptions(
-            picker.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
-        )?;
-        picker.SetTitle(windows::core::w!("Select the game folder"))?;
+        let options = picker.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+        if file {
+            picker.SetFileTypes(&[COMDLG_FILTERSPEC {
+                pszName: w!("Mods"),
+                pszSpec: w!("*.dll;*.asi"),
+            }])?;
+            picker.SetTitle(w!("Select a mod"))?;
+            picker.SetOptions(options | FOS_FILEMUSTEXIST)?;
+        } else {
+            picker.SetTitle(w!("Select the game folder"))?;
+            picker.SetOptions(options | FOS_PICKFOLDERS)?;
+        }
         if let Err(err) = picker.Show(Some(GetActiveWindow())) {
             if err.code() == ERROR_CANCELLED.to_hresult() {
                 return Ok(None);
@@ -89,11 +136,8 @@ pub fn choose() -> Result<Option<PathBuf>> {
         let name = picker.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
         let path = PathBuf::from(std::ffi::OsString::from_wide(name.as_wide()));
         CoTaskMemFree(Some(name.0.cast()));
-        path
-    };
-    morfin_loader::windows::check_folder(&path)?;
-    store(&location()?, &path)?;
-    Ok(Some(path))
+        Ok(Some(path))
+    }
 }
 
 #[cfg(test)]

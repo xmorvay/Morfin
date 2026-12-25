@@ -3,8 +3,6 @@
 
 use std::collections::VecDeque;
 
-#[cfg(not(windows))]
-use morfin_heart::bench_stats::lows_from_sorted_intervals;
 #[cfg(windows)]
 use super::frame_lows::lows_from_sorted_intervals;
 
@@ -160,8 +158,6 @@ fn ceiling_for(ms: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(not(windows))]
-    use morfin_heart::bench_stats::summarize_intervals;
 
     use super::*;
 
@@ -193,23 +189,6 @@ mod tests {
         assert_eq!((t.p50_ms.round(), t.max_ms.round()), (10.0, 200.0));
     }
 
-    #[test]
-    #[cfg(not(windows))]
-    fn f3_and_benchmark_lows_include_stalls_beyond_the_percentile_rank() {
-        for (slowest_ms, expected_low) in [(40, 25.0), (200, 8.333_333), (4_100, 0.483_091_8)] {
-            let mut durations = [5; 200];
-            durations[0] = 40;
-            durations[100] = slowest_ms;
-
-            let times = at(&durations).times();
-            let report = summarize_intervals(durations.map(|ms| ms * MS)).unwrap();
-
-            // MangoHud picks the second-slowest frame (40 ms) in every case.
-            assert_eq!(1000.0 / times.p99_ms, 25.0, "{slowest_ms} ms");
-            assert_eq!(times.low_fps, expected_low, "{slowest_ms} ms");
-            assert_eq!(times.low_fps, report.low_1_percent_fps.unwrap() as f32);
-        }
-    }
 
     #[test]
     fn the_lows_average_their_whole_tail() {

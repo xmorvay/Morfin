@@ -4,6 +4,8 @@ fn main() {
     if env::var("TARGET").as_deref() != Ok("x86_64-pc-windows-msvc") {
         return;
     }
+    // The generated window constructor needs more than the default 1 MB stack.
+    println!("cargo:rustc-link-arg-bin=morfin_launcher=/STACK:33554432");
     println!("cargo:rerun-if-changed=../../ast/morfin.ico");
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
     println!("cargo:rerun-if-env-changed=RC");
@@ -33,7 +35,10 @@ fn main() {
         .status()
     {
         Ok(status) if status.success() => {
-            println!("cargo:rustc-link-arg-bin=morfin_launcher={}", resource.display())
+            println!(
+                "cargo:rustc-link-arg-bin=morfin_launcher={}",
+                resource.display()
+            )
         }
         other => println!("cargo:warning=Cannot embed the Windows icon ({other:?})"),
     }

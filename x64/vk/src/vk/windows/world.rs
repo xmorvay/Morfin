@@ -95,7 +95,7 @@ pub(super) fn program(container: &Container<'_>, wanted: HwStage) -> Result<Nati
         .ok_or_else(|| format!("missing {wanted:?} stage"))
 }
 
-#[path = "../../../../gpu/src/d3d12x/native/stage_ids.rs"]
+#[path = "../d3d12x/stage_ids.rs"]
 mod stage_ids;
 
 /// Native selectors see the linked pixel instructions, which can depend

@@ -134,19 +134,24 @@ fn summarize(line: &str) -> Option<Line> {
     None
 }
 
-fn emit(out: &mut impl Write, record: Line) -> io::Result<()> {
-    let (tag, color, msg) = match record {
-        Line::Ok(msg) => (" OK ", "38;2;39;157;101", msg),
-        Line::Warn(msg) => ("WARN", "93", msg),
-        Line::Error(msg) => ("FAIL", "91", msg),
-    };
+pub fn local_time() -> SYSTEMTIME {
     let mut time = SYSTEMTIME::default();
     // SAFETY: GetLocalTime fills this local SYSTEMTIME synchronously.
     unsafe {
         GetLocalTime(&mut time);
     }
+    time
+}
+
+fn emit(out: &mut impl Write, record: Line) -> io::Result<()> {
+    let (tag, msg) = match record {
+        Line::Ok(msg) => (" OK ", msg),
+        Line::Warn(msg) => ("WARN", msg),
+        Line::Error(msg) => ("FAIL", msg),
+    };
+    let time = local_time();
     let line = format!(
-        "\x1b[97m[\x1b[0m{:02}:{:02}:{:02}\x1b[97m]\x1b[0m \x1b[{color}m[{tag}]\x1b[0m {msg}\n",
+        "[{:02}:{:02}:{:02}] [{tag}] {msg}\n",
         time.wHour, time.wMinute, time.wSecond
     );
     out.write_all(line.as_bytes())
@@ -186,28 +191,20 @@ fn relay(input: impl Read, mut output: impl Write) {
     }
 }
 
-// Launcher windows can inherit a non-interactive parent's TERM and NO_COLOR.
-// Check each destination separately so a redirected stream stays plain even
-// when the other one is a terminal.
-fn output<S: anstream::stream::RawStream>(raw: S) -> anstream::AutoStream<S> {
-    if raw.is_terminal() && std::env::var("MORFIN_COLOR").as_deref() != Ok("never") {
-        anstream::AutoStream::always(raw)
-    } else {
-        anstream::AutoStream::never(raw)
-    }
-}
-
-pub fn run(cmd: &mut Command) -> io::Result<ExitStatus> {
-    if std::env::var("MORFIN_VERBOSE").as_deref() == Ok("1") {
-        return cmd.status();
-    }
+pub fn capture(
+    cmd: &mut Command,
+    started: impl FnOnce(u32),
+    out: impl Write + Send,
+    err: impl Write + Send,
+) -> io::Result<ExitStatus> {
     let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    started(child.id());
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
     // Drain both streams concurrently so a long driver message cannot block startup.
     std::thread::scope(|scope| {
-        scope.spawn(move || relay(stdout, output(io::stdout())));
-        scope.spawn(move || relay(stderr, output(io::stderr())));
+        scope.spawn(move || relay(stdout, out));
+        scope.spawn(move || relay(stderr, err));
         child.wait()
     })
 }
@@ -236,23 +233,12 @@ mod tests {
         let mut out = Vec::new();
         relay(inputs.join("\r\n").as_bytes(), &mut out);
         let text = String::from_utf8(out).unwrap();
-        assert_eq!(
-            text.matches("\x1b[38;2;39;157;101m[ OK ]").count(),
-            inputs.len()
-        );
+        assert_eq!(text.matches("[ OK ]").count(), inputs.len());
         assert!(text.contains("Vulkan selected") && text.contains("DirectX 12 scene"));
         assert!(text.contains("NVIDIA signature verified  ·  sl.common.dll"));
         assert!(
             !text.contains("0x12345678") && !text.contains("Example") && !text.contains("b99f876b")
         );
-        let mut plain = Vec::new();
-        relay(inputs.join("\n").as_bytes(), output(&mut plain));
-        assert!(!plain.contains(&27));
-        assert_eq!(
-            String::from_utf8_lossy(&plain).matches("[ OK ]").count(),
-            inputs.len()
-        );
-        println!("{}", String::from_utf8(plain).unwrap());
     }
     #[test]
     fn failure_and_unverified_messages_never_get_success_badges() {

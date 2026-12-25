@@ -14,18 +14,6 @@ morfin-probe.workspace = true
 tracing.workspace = true
 morfin-shader.workspace = true
 
-[target.'cfg(not(windows))'.dependencies]
-serde.workspace = true
-smallvec.workspace = true
-zlib-rs.workspace = true
-blake3.workspace = true
-libc.workspace = true
-morfin-heart.workspace = true
-morfin-formats.workspace = true
-morfin-linux.workspace = true
-morfin-loader.workspace = true
-morfin-win32.workspace = true
-
 [target.'cfg(windows)'.dependencies]
 ab_glyph.workspace = true
 windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_Threading"] }
@@ -36,9 +24,6 @@ libdeflater.workspace = true
 libc.workspace = true
 morfin-pe.workspace = true
 tempfile.workspace = true
-
-[features]
-diagnostics = ["morfin-linux/diagnostics"]
 
 [lints]
 workspace = true

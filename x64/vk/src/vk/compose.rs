@@ -1,8 +1,6 @@
 use super::VkError;
 use super::context::VkContext;
 use super::ffi::*;
-#[cfg(not(windows))]
-use super::image::NativeImage;
 #[cfg(windows)]
 use super::interop::NativeImage;
 use morfin_probe::Mutex;
@@ -12,8 +10,6 @@ pub mod grade;
 mod hdr;
 mod layers;
 pub(crate) use grade::Grade;
-#[cfg(not(windows))]
-pub(crate) use layers::Over;
 
 /// What a plane's values are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,8 +239,6 @@ fn spot_on(plane: &Shape, canvas: (f32, f32)) -> [f32; 4] {
 }
 
 fn keep_shapes() -> bool {
-    #[cfg(not(windows))]
-    return morfin_loader::resolution::listed_wide().is_some();
     #[cfg(windows)]
     false
 }
@@ -387,8 +381,6 @@ impl Grid {
             allocationSize: reqs.size,
             memoryTypeIndex: kind,
         };
-        #[cfg(not(windows))]
-        crate::footprint::site(crate::footprint::Site::ComposeGrid);
         VkError::check("vkAllocateMemory(compose grid)", unsafe {
             (ctx.dev.allocate_memory)(ctx.device, &alloc, std::ptr::null(), &mut this.memory)
         })?;
@@ -581,14 +573,11 @@ impl Composer {
         let push = ctx
             .dev
             .cmd_push_descriptor_set_khr;
-        #[cfg(not(windows))]
-        let push = push.filter(|_| ctx.extensions.push_descriptor);
         if push.is_none() {
             return Err(VkError::Unsupported("VK_KHR_push_descriptor".into()));
         }
         let mut properties: VkPhysicalDeviceProperties = unsafe { std::mem::zeroed() };
-        #[cfg(not(windows))]
-        unsafe { (ctx.inst.get_physical_device_properties)(ctx.physical_device, &mut properties) };
+;
         #[cfg(windows)]
         unsafe { (ctx.inst.fns.get_physical_device_properties)(ctx.physical, &mut properties) };
         let mut this = Self {
@@ -941,8 +930,6 @@ impl Composer {
                 &mut pipeline,
             )
         })?;
-        #[cfg(not(windows))]
-        super::probe::ours("the frame composed for the window", true, pipeline, true);
         Ok(pipeline)
     }
 
@@ -964,8 +951,6 @@ impl Composer {
             height: g.extent.height.max(want.height),
         });
         if grids.held.is_some() {
-            #[cfg(not(windows))]
-            let _ = self.ctx.graphics_queue().wait_idle(self.ctx);
             #[cfg(windows)]
             unsafe { (self.ctx.dev.queue_wait_idle)(self.ctx.queue) };
             grids.held = None;
@@ -2570,141 +2555,5 @@ pub(crate) fn fragment_spirv(
     s.finish()
 }
 
-#[cfg(all(test, not(windows)))]
-#[path = "compose_tests.rs"]
-mod tests;
 
 
-#[cfg(all(test, not(windows)))]
-mod results_tests {
-    use super::*;
-    use crate::vk::harness::{Runner, SAMPLED};
-    use crate::vk::image::NativeImageDesc;
-    use std::sync::Arc;
-
-    #[test]
-    fn performance_hud_blends_only_inside_its_output_rectangle() {
-        let ctx = VkContext::global().unwrap();
-        let runner = Runner::new(ctx).unwrap();
-        let overlay = runner.texture(NativeImageDesc::tex2d(28, 1, 1, 1), &[20, 40, 80, 128]).unwrap();
-        let clock = crate::frame::CompositionClock::for_queue(ctx, ctx.graphics_queue().family()).unwrap();
-        let mut query = clock.allocate_present(ctx).unwrap();
-        clock.reset(Arc::get_mut(&mut query).unwrap(), 1);
-        let actual = graphics_swatch(|composer, cmd, image, attachment, extent, general| {
-            let source = (SAMPLED, VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-            let sampled = (VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-            let cleared = (general, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            let drawn = (VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                COLOR_ATTACHMENT_READ | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-            composer.barrier(cmd, None, &[transition(overlay.image, source, sampled), transition(image, cleared, drawn)]);
-            composer.begin(cmd, attachment, extent, ATTACHMENT_LOAD_OP_LOAD);
-            composer.draw_perf_hud(cmd, 0, extent, PerfHud {
-                plane: Plane { image: &overlay, space: Space::Srgb, source: None, placement: Some([0.25, 0.25, 0.75, 0.75]), key: None },
-                query: Some(query.pool),
-            });
-            unsafe { (ctx.dev.cmd_end_rendering)(cmd) };
-            composer.barrier(cmd, None, &[transition(image, drawn,
-                (general, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT))]);
-        });
-        for (i, pixel) in actual.as_chunks::<4>().0.iter().enumerate() {
-            if [5, 6, 9, 10].contains(&i) {
-                let expected = [120u8, 102, 105, 255];
-                assert!(pixel.iter().zip(expected).all(|(&seen, want)| seen.abs_diff(want) <= 1), "{pixel:?}");
-            } else {
-                assert_eq!(*pixel, [200, 125, 50, 255]);
-            }
-        }
-        let mut stamps = [0u64; 2];
-        let read = unsafe {
-            (ctx.dev.get_query_pool_results)(ctx.device, query.pool, 2, 2, size_of_val(&stamps),
-                stamps.as_mut_ptr().cast(), size_of::<u64>() as u64, VK_QUERY_RESULT_64_BIT)
-        };
-        assert_eq!(read, VK_SUCCESS);
-    }
-
-    fn graphics_swatch(
-        draw: impl FnOnce(&Composer, VkCommandBuffer, VkImage, VkImageView, VkExtent2D, VkImageLayout),
-    ) -> Vec<u8> {
-        let ctx = VkContext::global().unwrap();
-        let composer = Composer::new(ctx, VK_FORMAT_R8G8B8A8_UNORM, Output::Sdr).unwrap();
-        let extent = VkExtent2D {
-            width: 4,
-            height: 4,
-        };
-        let desc = NativeImageDesc::render_target(28, extent.width, extent.height);
-        let image = NativeImage::create(ctx, desc).unwrap();
-        let range = VkImageSubresourceRange {
-            aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
-            baseMipLevel: 0,
-            levelCount: 1,
-            baseArrayLayer: 0,
-            layerCount: 1,
-        };
-        let attachment = image
-            .create_custom_view(
-                VK_IMAGE_VIEW_TYPE_2D,
-                composer.format(),
-                VkComponentMapping::default(),
-                range,
-            )
-            .unwrap();
-        let bytes = u64::from(extent.width * extent.height * 4);
-        let readback = ctx.create_buffer(
-            bytes,
-            VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-            false,
-        ).unwrap();
-
-        ctx.submit_one_shot(ctx.graphics_queue(), |cmd| {
-            let general = (
-                VK_IMAGE_LAYOUT_GENERAL,
-                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
-                VK_ACCESS_2_TRANSFER_WRITE_BIT,
-            );
-            composer.barrier(cmd, None, &[transition(
-                image.image,
-                (VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE),
-                general,
-            )]);
-            unsafe {
-                (ctx.dev.cmd_clear_color_image)(
-                    cmd, image.image, general.0, &[200.0 / 255.0, 125.0 / 255.0, 50.0 / 255.0, 1.0], 1, &range,
-                );
-            }
-            draw(&composer, cmd, image.image, attachment, extent, general.0);
-            let region = VkBufferImageCopy2 {
-                sType: VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
-                pNext: std::ptr::null(),
-                bufferOffset: 0,
-                bufferRowLength: 0,
-                bufferImageHeight: 0,
-                imageSubresource: VkImageSubresourceLayers {
-                    aspectMask: range.aspectMask,
-                    mipLevel: 0,
-                    baseArrayLayer: 0,
-                    layerCount: 1,
-                },
-                imageOffset: VkOffset3D { x: 0, y: 0, z: 0 },
-                imageExtent: VkExtent3D { width: extent.width, height: extent.height, depth: 1 },
-            };
-            let copy = VkCopyImageToBufferInfo2 {
-                sType: VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2,
-                pNext: std::ptr::null(),
-                srcImage: image.image,
-                srcImageLayout: general.0,
-                dstBuffer: readback.buffer,
-                regionCount: 1,
-                pRegions: &region,
-            };
-            unsafe { (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &copy) };
-            Ok(())
-        })
-        .unwrap();
-
-        let actual = unsafe { std::slice::from_raw_parts(readback.mapped, bytes as usize) }.to_vec();
-        ctx.destroy_buffer_alloc(readback);
-        unsafe { (ctx.dev.destroy_image_view)(ctx.device, attachment, std::ptr::null()) };
-        actual
-    }
-}

@@ -38,25 +38,25 @@ fn definitions() -> impl Iterator<Item = &'static catalog::Setting> {
     catalog::SETTINGS.iter()
 }
 
-pub(crate) fn valid_output_size(size: &str) -> bool {
+pub(crate) fn output_sizes() -> impl Iterator<Item = &'static str> {
     definitions()
-        .find(|def| def.key == "resolution")
-        .is_some_and(|def| def.choices.iter().any(|choice| choice.text == size))
+        .filter(|def| def.key == "resolution")
+        .flat_map(|def| def.choices.iter().map(|choice| choice.text))
+}
+
+pub(crate) fn valid_output_size(size: &str) -> bool {
+    output_sizes().any(|choice| choice == size)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     General,
     Graphics,
+    Detail,
     Display,
     Controls,
 }
-pub const TABS: [(Tab, &str); 4] = [
-    (Tab::General, "General"),
-    (Tab::Graphics, "Graphics"),
-    (Tab::Display, "Display"),
-    (Tab::Controls, "Controls"),
-];
+pub const TABS: [Tab; 4] = [Tab::Graphics, Tab::Detail, Tab::Display, Tab::Controls];
 
 const GRAPHICS: &[(&str, &str)] = &[
     ("upscaler", "Upscaler"),
@@ -73,6 +73,100 @@ const DISPLAY: &[(&str, &str)] = &[
     ("hdr", "HDR10"),
     ("motion_blur", "Motion blur"),
     ("first_person", "First-person camera"),
+    ("gamma", "Gamma"),
+    ("frame_warp", "Frame Warp"),
+    ("first_person_fov", "First-person field of view"),
+    ("hdr_peak_brightness", "Peak brightness"),
+    ("hdr_paper_white", "Menu and HUD brightness"),
+    ("ray_reconstruction", "Ray Reconstruction"),
+    ("neural_rendering", "Neural rendering"),
+    ("taa", "Anti-aliasing"),
+    ("motion_blur_scale", "Motion blur strength"),
+    ("motion_blur_limit", "Motion blur limit"),
+    ("vignette", "Vignette"),
+    ("depth_of_field", "Depth of field"),
+    ("heat_haze", "Heat haze"),
+    ("panel_scale", "Performance overlay size"),
+    ("frame_warp_reach", "Frame Warp reach"),
+    ("hdr_black_level", "Black level"),
+    ("hdr_brightness", "HDR brightness"),
+    ("upscaler_sharpener", "Sharpening filter"),
+    ("neural_rendering_scale", "Neural rendering resolution"),
+    ("aim_vignette", "Aim and speed vignette"),
+    ("dark_edges", "Dark screen edges"),
+    ("draw_scale", "Draw distance"),
+    ("crowd_density", "Crowd density"),
+    ("traffic_density", "Traffic density"),
+    ("rain_fix", "Rain fix"),
+    ("perf_alerts", "Performance alerts"),
+    ("left_stick_sensitivity", "Left stick sensitivity"),
+    ("left_stick_curve", "Left stick curve"),
+    ("right_stick_sensitivity", "Right stick sensitivity"),
+    ("right_stick_curve", "Right stick curve"),
+];
+const DETAIL: &[(&str, &str)] = &[
+    ("global_illumination_quality", "Global illumination"),
+    ("reflection_quality", "Reflections"),
+    ("directional_shadow_quality", "Sun shadows"),
+    ("local_shadow_quality", "Local light shadows"),
+    ("shadow_grass_shadows", "Grass shadows"),
+    ("volumetrics_lighting_quality", "Volumetric lighting"),
+    ("texture_streaming_quality", "Texture streaming"),
+    ("vehicle_max_texture_quality", "Vehicle textures"),
+    ("lod_scale", "Object detail distance"),
+    ("grass_lod", "Grass detail distance"),
+    ("tree_quality", "Trees"),
+    ("terrain_quality", "Terrain"),
+    ("tessellation", "Tessellation"),
+    ("hair_simulation_quality", "Hair simulation"),
+    ("water_simulation_quality", "Water simulation"),
+    ("bvh_quality", "Ray tracing geometry"),
+    ("lighting_quality", "Lighting quality"),
+    ("mirror_quality", "Mirror quality"),
+    ("subsurface_scatter_quality", "Skin quality"),
+    ("alpha_transmission", "Alpha transmission quality"),
+    (
+        "volumetrics_raymarch_resolution_unclamped",
+        "Full resolution volumetrics",
+    ),
+    ("timecycle_quality", "Time of day quality"),
+    ("directional_screen_space_shadow_quality", "Contact shadows"),
+    ("shadow_alpha_shadow_quality", "Transparency shadow quality"),
+    ("shadow_alpha_tinted_shadows", "Tinted shadows"),
+    ("shadow_long_shadows", "Long shadows"),
+    ("shadow_particle_shadows", "Particle shadows"),
+    ("shadow_soft_shadows", "Soft shadows"),
+    ("world_height_shadow_quality", "World height shadows"),
+    ("rt_directional_shadows", "Ray traced sun shadows"),
+    ("rt_local_shadows", "Ray traced local shadows"),
+    ("rt_lod_light_shadows", "Ray traced distant light shadows"),
+    ("rt_dynamic_shadows", "Ray traced dynamic shadows"),
+    ("texture_quality", "Texture quality"),
+    ("max_tex_upgrades_per_frame", "Texture upgrades per frame"),
+    ("manual_mip_bias", "Texture mip bias"),
+    ("weapon_max_texture_quality", "Weapon texture quality"),
+    ("pom_quality", "Parallax occlusion quality"),
+    ("decal_quality", "Decal quality"),
+    ("tree_tessellation_enabled", "Tree tessellation"),
+    ("imposter_quality", "Imposter quality"),
+    ("deepsurface_quality", "Deformable surface quality"),
+    ("vehicle_lod_bias", "Vehicle detail distance"),
+    ("vehicle_hd_count", "Detailed vehicles"),
+    ("decoration_resolution_shift", "Decoration resolution shift"),
+    ("hair_gpu_memory_budget", "Hair memory budget"),
+    ("fur_display_quality", "Fur quality"),
+    ("particle_quality", "Particle quality"),
+    ("particle_lighting_quality", "Particle lighting quality"),
+    ("damage_models_enabled", "Damage models"),
+    ("water_lighting_quality", "Water lighting quality"),
+    ("water_reflection_res_x", "Water reflection width"),
+    ("water_reflection_res_y", "Water reflection height"),
+    ("water_reflection_ssr", "Water screen space reflections"),
+    ("water_surface_wave_sim_quality", "Water surface waves"),
+    ("water_tessellation_quality", "Water tessellation"),
+    ("ssro_sample_count", "Ssro samples"),
+    ("vrs_enabled", "Variable rate shading"),
+    ("transfer_queues_enabled", "Transfer queues"),
 ];
 // Same steps as the mouse and keyboard menu in the Windows host.
 const CONTROLS: &[(&str, &str, &[&str])] = &[
@@ -103,18 +197,30 @@ const CONTROLS: &[(&str, &str, &[&str])] = &[
 const STOCK: &str = include_str!("../../../config/bindings-trq.ini");
 
 pub struct Row {
-    key: &'static str,
+    pub key: &'static str,
     pub label: &'static str,
     choices: Vec<&'static str>,
-    index: Option<usize>,
+    pub index: Option<usize>,
+    pub default: Option<usize>,
     pub locked: bool,
 }
 impl Row {
     pub fn value(&self) -> String {
-        let Some(i) = self.index else {
-            return "Custom".into();
-        };
-        let raw = self.choices[i];
+        self.index
+            .map_or_else(|| "Custom".into(), |i| self.name(self.choices[i]))
+    }
+
+    pub fn labels(&self) -> impl Iterator<Item = String> {
+        self.choices.iter().map(|raw| self.name(raw))
+    }
+
+    pub fn about(&self) -> &'static str {
+        definitions()
+            .find(|def| def.key == self.key)
+            .map_or("", |def| def.about)
+    }
+
+    fn name(&self, raw: &str) -> String {
         match (self.key, raw) {
             ("upscaler", "off") => "TAAU".into(),
             (_, "dlss" | "fsr") => raw.to_ascii_uppercase(),
@@ -193,7 +299,8 @@ impl Options {
             return Ok(Self::default());
         }
         let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("Missing LOCALAPPDATA")?)
-            .join("Morfin/Windows");
+            .join("Morfin")
+            .join("Windows");
         let exe = env::current_exe()?;
         let bin = exe.parent().context("Missing launcher folder")?;
         let path = if tab == Tab::Controls {
@@ -228,23 +335,28 @@ impl Options {
                         let raw = binding(text, key)
                             .or_else(|| binding(STOCK, key))
                             .unwrap_or("");
-                        let index = choices.iter().position(|&v| v.eq_ignore_ascii_case(raw)
-                    || matches!((v.parse::<f32>(),raw.parse::<f32>()),(Ok(a),Ok(b)) if a==b));
+                        let find = |raw: &str| {
+                            choices.iter().position(|&v| {
+                                v.eq_ignore_ascii_case(raw)
+                                    || matches!((v.parse::<f32>(), raw.parse::<f32>()), (Ok(a), Ok(b)) if a == b)
+                            })
+                        };
                         Row {
                             key,
                             label,
                             choices: choices.to_vec(),
-                            index,
+                            index: find(raw),
+                            default: binding(STOCK, key).and_then(find),
                             locked: false,
                         }
                     })
                     .collect(),
-                Tab::Graphics | Tab::Display => {
+                Tab::Graphics | Tab::Detail | Tab::Display => {
                     let doc = file::File::parse(text);
-                    let list = if tab == Tab::Display {
-                        DISPLAY
-                    } else {
-                        GRAPHICS
+                    let list = match tab {
+                        Tab::Detail => DETAIL,
+                        Tab::Display => DISPLAY,
+                        _ => GRAPHICS,
                     };
                     list.iter()
                         .map(|&(key, label)| {
@@ -279,6 +391,7 @@ impl Options {
                                 label,
                                 choices,
                                 index: Some(index),
+                                default: Some(0),
                                 locked,
                             }
                         })
@@ -294,20 +407,19 @@ impl Options {
         })
     }
 
-    pub fn adjust(&mut self, row: usize, delta: isize) -> Result<()> {
+    pub fn set(&mut self, row: usize, index: usize) -> Result<()> {
         let item = self.rows.get_mut(row).context("No such option")?;
         ensure!(!item.locked, "Controlled by environment");
         let path = self.path.as_deref().context("Preview only")?;
-        let index = match item.index {
-            Some(i) => (i as isize + delta).rem_euclid(item.choices.len() as isize) as usize,
-            None => 0,
-        };
-        let value = item.choices[index];
+        let value = *item.choices.get(index).context("No such choice")?;
         let next = if self.controls {
             edit_binding(self.original.as_deref().unwrap_or(STOCK), item.key, value)
         } else {
             let mut doc = file::File::parse(self.original.as_deref().unwrap_or(self.initial));
-            doc.set(item.key, value, catalog::Page::Picture);
+            let page = definitions()
+                .find(|def| def.key == item.key)
+                .map_or(catalog::Page::Picture, |def| def.page);
+            doc.set(item.key, value, page);
             doc.text()
         };
         let parent = path.parent().context("Missing settings directory")?;
@@ -337,6 +449,16 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Options {
+        fn adjust(&mut self, row: usize, delta: isize) -> Result<()> {
+            let item = &self.rows[row];
+            let index = item.index.map_or(0, |i| {
+                (i as isize + delta).rem_euclid(item.choices.len() as isize) as usize
+            });
+            self.set(row, index)
+        }
+    }
 
     #[test]
     fn starter_values_match_the_detail_preset_and_allow_other_gpus() {
@@ -451,13 +573,17 @@ mod tests {
     fn every_graphics_and_display_choice_round_trips() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("settings.ini");
-        for tab in [Tab::Graphics, Tab::Display] {
+        for (tab, count, page) in [
+            (Tab::Graphics, 6, catalog::Page::Picture),
+            (Tab::Detail, DETAIL.len(), catalog::Page::Untested),
+            (Tab::Display, DISPLAY.len(), catalog::Page::Picture),
+        ] {
             let mut opts = Options::load(tab, Some(path.clone()))?;
-            assert_eq!(opts.rows.len(), 6);
+            assert_eq!(opts.rows.len(), count);
             for i in 0..opts.rows.len() {
                 opts.rows[i].locked = false;
                 let def = definitions().find(|d| d.key == opts.rows[i].key).unwrap();
-                assert!(!def.at_launch() && def.page == catalog::Page::Picture);
+                assert!(!def.at_launch() && def.page == page);
                 for _ in 0..opts.rows[i].choices.len() {
                     opts.adjust(i, 1)?;
                     let loaded = Options::load(tab, Some(path.clone()))?;

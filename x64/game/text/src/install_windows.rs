@@ -23,8 +23,6 @@ pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     use larp_loader::call_site;
     use morfin_text::guest::{self, CALL_BYTES, CALL_RVA, LOOKUP_BYTES, LOOKUP_RVA};
     use morfin_game::hooks::Image;
-    #[cfg(not(windows))]
-    use morfin_loader::detour::{DetourError, call_site};
 
     let Some(dir) = morfin_text::resolve_dir(
         std::env::current_exe().ok().as_deref(),
@@ -61,12 +59,6 @@ pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     match unsafe { call_site(image.base + CALL_RVA, &CALL_BYTES, callback as usize) } {
         Ok(()) if log => tracing::info!(entries, files, "subtitles: native Turkish text loaded"),
         Ok(()) => {}
-        #[cfg(not(windows))]
-        Err(DetourError::Write(_, error)) if error.written || !error.left.is_empty() => {
-            anyhow::bail!(
-                "subtitles: the failed write changed the title or its protections: {error}"
-            );
-        }
         Err(error) => tracing::warn!(%error, "subtitles: keeping original text"),
     }
     Ok(())

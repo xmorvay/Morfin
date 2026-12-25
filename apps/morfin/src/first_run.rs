@@ -45,18 +45,42 @@ fn seed(path: &Path, text: &str) -> Result<()> {
     }
 }
 
-pub fn profile(bin: &Path, settings: &Path, dx12: bool) -> Result<Profile> {
-    let custom = bin.join("config.toml");
+// Existing installations without a portable override keep their original
+// display defaults. The INI editor preserves comments across edits.
+fn uses_starter(bin: &Path, settings: &Path, dx12: bool) -> Result<bool> {
     if !eligible(bin, settings, dx12)? {
-        return Profile::load(custom);
+        return Ok(false);
+    }
+    match fs::read_to_string(settings) {
+        Ok(saved) => Ok(saved.trim_start_matches('\u{feff}').lines().next() == Some(HEADER)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(true),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// The profile the next launch would use, without creating any files.
+pub fn preview(bin: &Path, settings: &Path) -> Result<Profile> {
+    if uses_starter(bin, settings, true)? {
+        return Profile::parse(DISPLAY);
+    }
+    Profile::load(bin.join("config.toml"))
+}
+
+/// The text a new config.toml starts from. Creating that file ends the first
+/// run, so the matching settings.ini has to exist before it does.
+pub fn portable_text(bin: &Path, settings: &Path) -> Result<&'static str> {
+    if !uses_starter(bin, settings, true)? {
+        return Ok("");
+    }
+    profile(bin, settings, true)?;
+    Ok(DISPLAY)
+}
+
+pub fn profile(bin: &Path, settings: &Path, dx12: bool) -> Result<Profile> {
+    if !uses_starter(bin, settings, dx12)? {
+        return Profile::load(bin.join("config.toml"));
     }
     seed(settings, starter_ini())?;
-    // Existing installations without a portable override keep their original
-    // display defaults. The INI editor preserves comments across edits.
-    let saved = fs::read_to_string(settings)?;
-    if saved.trim_start_matches('\u{feff}').lines().next() != Some(HEADER) {
-        return Profile::load(custom);
-    }
     if let Err(e) = seed(&bin.join("colour.toml"), COLOUR) {
         eprintln!("Using the built in SDR colours because colour.toml could not be created: {e}");
     }

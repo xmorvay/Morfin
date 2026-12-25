@@ -60,7 +60,10 @@ mod tests {
     fn tree_distance_accepts_numbers_and_legacy_strings() {
         for (raw, expected) in [("2", 2.0), ("1.25", 1.25), ("'1.5'", 1.5)] {
             let doc = format!("[display]\ntree_lod_distance = {raw}");
-            assert_eq!(Profile(doc.parse().unwrap()).tree_distance(), Some(expected));
+            assert_eq!(
+                Profile(doc.parse().unwrap()).tree_distance(),
+                Some(expected)
+            );
         }
     }
 

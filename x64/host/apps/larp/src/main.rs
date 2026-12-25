@@ -293,21 +293,14 @@ enum Console {
     SeriesS,
 }
 
-// Preserve the public launcher commands when opening Morfin.exe directly.
-// Internal subcommands such as run and --check-world must stay in this process.
-fn launcher_request(first: Option<&std::ffi::OsStr>) -> bool {
-    let Some(arg) = first else { return true };
-    let name = arg.to_string_lossy();
-    matches!(name.as_ref(),
-        "--dx12" | "--vulkan" | "--preview" | "--check" | "--check-compose"
-        | "--check-game" | "--bind-game" | "--vk-frame" | "--help" | "--play"
-        | "--play-compose" | "--play-native" | "--play-world" | "--play-split"
-    ) || name.starts_with("--snapshot")
-        || (!name.starts_with('-') && name != "run" && std::path::Path::new(arg).is_dir())
+// Morfin.exe opened on its own shows the launcher. The launcher starts it with
+// the run subcommand, so only an empty command line is redirected.
+fn opened_directly(first: Option<&std::ffi::OsStr>) -> bool {
+    first.is_none_or(|arg| std::path::Path::new(arg).is_dir())
 }
 
 fn main() -> Result<()> {
-    if launcher_request(std::env::args_os().nth(1).as_deref()) {
+    if opened_directly(std::env::args_os().nth(1).as_deref()) {
         let launcher = std::env::current_exe()?.with_file_name("MorfinLauncher.exe");
         if launcher.is_file() {
             let status = std::process::Command::new(launcher)
@@ -570,12 +563,10 @@ mod tests {
 }
 
 #[test]
-fn public_entry_point_does_not_forward_runtime_commands() {
-    assert!(launcher_request(None));
-    for arg in ["--dx12", "--vulkan", "--check-game", "--bind-game", "."] {
-        assert!(launcher_request(Some(arg.as_ref())));
-    }
+fn only_an_empty_command_line_or_a_folder_opens_the_launcher() {
+    assert!(opened_directly(None));
+    assert!(opened_directly(Some(".".as_ref())));
     for arg in ["run", "--check-world", "--version"] {
-        assert!(!launcher_request(Some(arg.as_ref())));
+        assert!(!opened_directly(Some(arg.as_ref())));
     }
 }

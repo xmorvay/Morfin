@@ -25,8 +25,6 @@ pub(super) struct HdrTransfer {
 
 impl HdrTransfer {
     pub(super) fn new(s: &mut Spirv, glsl: u32, float: u32, vec3: u32) -> Self {
-        #[cfg(not(windows))]
-        let ui_white = super::super::hdr_settings::settings().ui_white;
         // Windows only routes SDR planes. Keep PQ helper constants valid for pipeline creation.
         #[cfg(windows)]
         let ui_white = 203.0;

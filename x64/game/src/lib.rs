@@ -1,16 +1,9 @@
-#[cfg(not(windows))]
-pub use rico::prompts;
 pub mod hooks;
 pub mod pager;
 pub mod visibility;
 
 pub const RETAIL_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 
-#[cfg(not(windows))]
-pub const RETAIL_KEY_PROMPTS: prompts::HookOffsets = prompts::HookOffsets {
-    movie_address_builder: prompts::PointerOffset(0x62f_3388),
-    string_assign: prompts::CodeOffset(0xeb_ba60),
-};
 
 #[derive(Debug, Clone, Copy)]
 pub struct KnownBuild {

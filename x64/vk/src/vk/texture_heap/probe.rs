@@ -19,17 +19,7 @@ impl Rng {
         self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
-    #[cfg(not(windows))]
-    pub(super) fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
 
-    #[cfg(not(windows))]
-    pub(super) fn shuffle<T>(&mut self, items: &mut [T]) {
-        for i in (1..items.len()).rev() {
-            items.swap(i, self.below(i as u64 + 1) as usize);
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -216,8 +206,6 @@ fn verify_resident(ctx: &VkContext, images: &[Resident], seed: u64) -> Result<()
             }
             #[cfg(windows)]
             let queue = ctx.queue;
-            #[cfg(not(windows))]
-            let queue = ctx.graphics_queue();
             ctx.submit_one_shot(queue, |cmd| {
                 for (image, regions) in &copies {
                     cmd_transition_image(

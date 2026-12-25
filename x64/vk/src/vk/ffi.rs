@@ -3244,11 +3244,6 @@ pub struct VulkanLibrary {
 unsafe impl Send for VulkanLibrary {}
 unsafe impl Sync for VulkanLibrary {}
 
-#[cfg(not(windows))]
-unsafe extern "C" {
-    fn dlopen(filename: *const c_char, flags: i32) -> *mut c_void;
-    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-}
 
 impl VulkanLibrary {
     #[cfg(windows)]
@@ -3272,28 +3267,6 @@ impl VulkanLibrary {
         Ok(Self { _handle: lib._handle, get_instance_proc_addr: lib.get_instance_proc_addr })
     }
 
-    #[cfg(not(windows))]
-    pub fn load() -> Result<Self, String> {
-
-        {
-            const RTLD_NOW: i32 = 2;
-            const RTLD_LOCAL: i32 = 0;
-            let handle = unsafe { dlopen(c"libvulkan.so.1".as_ptr(), RTLD_NOW | RTLD_LOCAL) };
-            if handle.is_null() {
-                return Err("failed to load libvulkan.so.1".into());
-            }
-            let sym = unsafe { dlsym(handle, c"vkGetInstanceProcAddr".as_ptr()) };
-            if sym.is_null() {
-                return Err("libvulkan.so.1 has no vkGetInstanceProcAddr".into());
-            }
-            let get_instance_proc_addr: PFN_vkGetInstanceProcAddr =
-                unsafe { std::mem::transmute_copy(&sym) };
-            Ok(Self {
-                _handle: handle,
-                get_instance_proc_addr,
-            })
-        }
-    }
 
     /// # Safety
     /// `T` must be a `extern "system" fn` pointer type matching the exact C signature of `name`.
@@ -3329,31 +3302,14 @@ unsafe extern "system" fn counted_device_proc_addr(device: VkDevice, name: *cons
     // SAFETY: a C string the caller passes.
     let text = unsafe { CStr::from_ptr(name) }.to_string_lossy();
     let shown = format!("vk.{}", text.strip_prefix("vk").unwrap_or(&text));
-    #[cfg(not(windows))]
-    static UNSTAMPED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     // SAFETY: as above, with a name only PengVIn's RADV knows.
-    #[cfg(not(windows))]
-    let unstamped = *UNSTAMPED.get_or_init(|| unsafe { real(device, c"vkCmdBeginStampsPENGVIN".as_ptr()) }.is_none());
     #[cfg(windows)]
     let found = found as usize;
-    #[cfg(not(windows))]
-    let found = if unstamped { crate::vk::probe::stamping(&text, found as usize) } else { found as usize };
     let wrapped = morfin_probe::wrap(morfin_probe::Boundary::Vulkan, &shown, found);
     // SAFETY: the driver's function or a thunk that calls it with the same arguments.
     Some(unsafe { std::mem::transmute::<usize, PFN_vkVoidFunction>(wrapped) })
 }
 
-#[cfg(not(windows))]
-pub(crate) fn driver_proc_addr(device: VkDevice, name: &CStr) -> Option<PFN_vkVoidFunction> {
-    let real = DEVICE_PROC_ADDR.load(std::sync::atomic::Ordering::Acquire);
-    if real == 0 {
-        return None;
-    }
-    // SAFETY: stored by `probed_device_proc_addr` from the driver's `vkGetDeviceProcAddr`.
-    let real: PFN_vkGetDeviceProcAddr = unsafe { std::mem::transmute(real) };
-    // SAFETY: a C string, as `vkGetDeviceProcAddr` takes it.
-    unsafe { real(device, name.as_ptr()) }
-}
 
 fn probed_device_proc_addr(real: PFN_vkGetDeviceProcAddr) -> PFN_vkGetDeviceProcAddr {
     if !morfin_probe::attached() {
@@ -3741,8 +3697,6 @@ impl VkDeviceFns {
             set_hdr_metadata_ext: opt!(c"vkSetHdrMetadataEXT"),
             anti_lag_update_amd: opt!(c"vkAntiLagUpdateAMD"),
         };
-        #[cfg(not(windows))]
-        crate::footprint::intercept(&mut loaded);
         Ok(loaded)
     }
 }

@@ -156,8 +156,6 @@ impl Grade {
             if cfg!(test) {
                 return Self::new(Asked::DEFAULT);
             }
-            #[cfg(not(windows))]
-            let path = morfin_heart::paths::config_home().join("colour.toml");
             #[cfg(windows)]
             let path = std::env::current_exe().ok()?.with_file_name("colour.toml");
             let asked = match std::fs::read_to_string(&path) {

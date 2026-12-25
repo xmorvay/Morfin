@@ -247,8 +247,6 @@ impl<'ctx> DeviceTextureHeap<'ctx> {
                     req.memoryTypeBits
                 ))
             })?;
-        #[cfg(not(windows))]
-        let pool = &ctx.host().pool;
         #[cfg(windows)]
         let pool = &ctx.pool;
         let spill = pool.spill_types.select(req.memoryTypeBits);
@@ -297,8 +295,6 @@ impl<'ctx> DeviceTextureHeap<'ctx> {
             memoryTypeIndex: memory_type,
         };
         let mut memory = VK_NULL_HANDLE;
-        #[cfg(not(windows))]
-        crate::footprint::site(crate::footprint::Site::TextureHeap);
         let res =
             unsafe { (ctx.dev.allocate_memory)(ctx.device, &info, std::ptr::null(), &mut memory) };
         VkError::check(op, res)?;
@@ -706,5 +702,3 @@ fn spill_target(
     (!fits_card(need)).then_some(spill_type)
 }
 
-#[cfg(all(test, not(windows)))]
-mod tests;

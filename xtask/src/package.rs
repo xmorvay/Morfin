@@ -69,24 +69,16 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
         ("THIRD-PARTY.md".into(), "licenses/THIRD-PARTY.txt".into()),
         ("x64/host/LICENSE".into(), "licenses/Vodka-LICENSE".into()),
         (
-            "ast/fonts/monasans/OFL.txt".into(),
-            "licenses/MonaSans-OFL.txt".into(),
-        ),
-        (
-            "ast/fonts/oswald/OFL.txt".into(),
-            "licenses/Oswald-OFL.txt".into(),
-        ),
-        (
             "ast/fonts/inter/OFL.txt".into(),
             "licenses/Inter-OFL.txt".into(),
         ),
         (
-            "ast/fonts/archivo-tr/OFL.txt".into(),
-            "licenses/Archivo-OFL.txt".into(),
+            "ast/fonts/jetbrains-mono/OFL.txt".into(),
+            "licenses/JetBrainsMono-OFL.txt".into(),
         ),
         (
-            "ast/fonts/unispace/NOTICE.txt".into(),
-            "licenses/Unispace-NOTICE.txt".into(),
+            "ast/fonts/archivo-tr/OFL.txt".into(),
+            "licenses/Archivo-OFL.txt".into(),
         ),
     ]);
     let mut shaders = 0;

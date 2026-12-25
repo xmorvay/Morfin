@@ -25,9 +25,6 @@ The bindings below describe the optional RICO profile (key_binds = "built-in").
 
 RICO (Responsive Input Controls Overhaul) - keyboard and mouse bindings, RDR2-style
 
-On by default with pengvin run (input.keyboard_mouse = false in config.toml turns RICO off and keeps host keys, buttons, wheel and look from the title).
-Change them in config/key-binds.rdr2.txt (ACTION = Key), or input.key_binds = "<file>" in config.toml for another file;
-restart the game after editing. Mouse tuning: config/mouse-tune.txt (read again while playing).
 A controller works alongside: prompts and bindings follow the device used last.
 
 Each key does only what is listed for it: the game picks the right one by situation
@@ -90,4 +87,3 @@ MENUS (also)
 HOTWIRING A CAR
   Mouse             Right side: turns the wire around the dial (move it in a circle)
   W (tap)           Left side: each tap turns the wire further around; it slides back when you stop
-                    (tap speed: minigame_tap_step / minigame_tap_fall in config/mouse-tune.txt)

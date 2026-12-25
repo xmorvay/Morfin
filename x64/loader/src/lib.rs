@@ -6,6 +6,3 @@ pub use resolve::{ImportResolver, Provenance, Resolution};
 
 #[cfg(windows)]
 pub mod windows;
-
-#[cfg(not(windows))]
-include!("linux.rs");
