@@ -127,6 +127,11 @@ fn times_init(state: &AtomicU8, on: &OnceLock<bool>) -> bool {
     })
 }
 
+/// how many kinds the report lists: the number in `MORFIN_CARD_TIMES` when it is more than 1, else forty.
+fn listed() -> usize {
+    std::env::var("MORFIN_CARD_TIMES").ok().and_then(|value| value.trim().parse().ok()).filter(|&n| n > 1).unwrap_or(40)
+}
+
 /// whether lists take timestamps at all in this run.
 #[inline(always)]
 fn on() -> bool {
@@ -963,7 +968,7 @@ pub(crate) fn report() {
     }
     all.sort_by(|a, b| b.0.total_cmp(&a.0));
     let heaviest: Vec<String> =
-        all.iter().take(40).map(|(ms, n, longest, name)| format!("{name} {ms:.3} ({n:.1}, {longest:.3})")).collect();
+        all.iter().take(listed()).map(|(ms, n, longest, name)| format!("{name} {ms:.3} ({n:.1}, {longest:.3})")).collect();
     let mut last_stage: Vec<(String, f64)> = last_stage.into_iter().collect();
     last_stage.sort_by(|a, b| b.1.total_cmp(&a.1));
     let draws: Vec<String> = last_stage.iter().take(30).map(|(name, ms)| format!("{name} {ms:.3}")).collect();
