@@ -6,7 +6,9 @@
 //! holds that arm, for pictures. with `check` every draw a trial changes is drawn twice more
 //! before it, with the package's code and the trial's, on the same data and writing nothing:
 //! the pixels each covers are counted, and draws where they differ are reported. `self` counts
-//! the package's code twice, which has to differ nowhere.
+//! the package's code twice, which has to differ nowhere. with a `patched.txt` in the folder
+//! its files are the translator's own output with changes to the code only, and keep the
+//! translation's bindings.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};

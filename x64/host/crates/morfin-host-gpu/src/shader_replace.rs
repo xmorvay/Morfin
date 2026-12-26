@@ -191,6 +191,8 @@ const PROMOTIONS: &[(&str, [&str; 4])] = &[
 /// a usable file of the folder.
 struct File {
     path: PathBuf,
+    /// a changed copy of the translation, for a trial: it keeps the translation's bindings.
+    patched: bool,
     /// the container, its digest set if the file's did not match.
     bytes: Vec<u8>,
     /// whether the file's digest was wrong (zero: compiled without
@@ -421,7 +423,18 @@ thread_local! {
 pub(crate) struct Trial(Replacements);
 
 pub(crate) fn trial(dir: &Path) -> Result<Trial, String> {
-    read_except(dir, false, |_| false).map(Trial)
+    if !dir.join("patched.txt").is_file() {
+        return read_except(dir, false, |_| false).map(Trial);
+    }
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{} cannot be read: {e}", dir.display()))?;
+    let paths = entries.flatten().map(|entry| entry.path()).filter(|path| path.extension().is_some_and(|e| e == "dxil"));
+    let mut files = HashMap::new();
+    for path in paths {
+        let (key, mut file) = load_file(&path, false)?;
+        file.patched = true;
+        files.insert(key, file);
+    }
+    Ok(Trial(Replacements { files, shadow_od: OnceLock::new() }))
 }
 
 impl Trial {
@@ -1217,6 +1230,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
         bytes[4..20].copy_from_slice(&digest);
     }
     let file = File {
+        patched: false,
         path: path.to_owned(),
         bytes,
         digest_set,
@@ -1397,6 +1411,10 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
 /// declares added to the interface. the file's path when it did.
 pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
     let file = file(hash, stage)?;
+    if file.patched {
+        host.dxil = file.bytes.clone();
+        return Some(&file.path);
+    }
     let mut with = match with_views(host, &file.views) {
         Ok(with) => with,
         Err(why) => {
@@ -1565,7 +1583,12 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
 
 /// whether the folder has a usable replacement for program `hash` of `stage`.
 pub fn has(hash: &str, stage: &str) -> bool {
-    file(hash, stage).is_some()
+    // a patched translation fits only the bindings the program is translated with outside the trial.
+    file(hash, stage).is_some_and(|f| !f.patched || TRIAL.replace(None).is_some_and(|trial| {
+        let has = file(hash, stage).is_some();
+        TRIAL.set(Some(trial));
+        has
+    }))
 }
 
 /// program `hash` of `stage` does not translate: said if the folder has a
@@ -1854,6 +1877,7 @@ mod tests {
 
     fn test_file(byte: u8) -> File {
         File {
+            patched: false,
             path: std::env::temp_dir()
                 .join(format!("missing-shadow-{}", std::process::id()))
                 .join("191ecaed66eea3b1.compute.dxil"),
@@ -2098,6 +2122,7 @@ mod tests {
         let promoted_key = (ReplacementHash(0x2dc3_64df_5d32_78b8), "compute");
         let plain_key = (ReplacementHash(0x1111_2222_3333_4444), "compute");
         let make_file = |name: &str, cbvs: Vec<(u8, u8, u32)>, tuavs: Vec<(u8, u8, u32, u8)>| super::File {
+            patched: false,
             path: std::path::PathBuf::from(name),
             bytes: vec![1],
             digest_set: false,
