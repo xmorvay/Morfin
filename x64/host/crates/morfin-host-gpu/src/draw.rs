@@ -9553,6 +9553,7 @@ impl State {
                 } else {
                     morfin_draw::before_draw(self, list, morfin_draw::Call::Mesh(x))
                 };
+                crate::cardzones::sent_as("direct mesh groups", x.next_power_of_two(), false);
                 unsafe { list.list7.DispatchMesh(x, 1, 1) };
                 if let Some(probe) = probe { let _ = morfin_draw::finish(list, probe); }
             }
@@ -13868,6 +13869,12 @@ impl State {
             }
             self.sent.forget(true, param);
         } else {
+            let what = match kind {
+                MESH => "indirect mesh records",
+                DISPATCH => "indirect dispatch records",
+                _ => "indirect vertex records",
+            };
+            crate::cardzones::sent_as(what, max, counter.is_some());
             unsafe {
                 list.list.ExecuteIndirect(
                     signature,

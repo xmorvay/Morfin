@@ -90,6 +90,8 @@ use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use windows::Win32::Graphics::Direct3D12::{
+    D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_QUERY_DATA_PIPELINE_STATISTICS1, D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS1,
+    D3D12_QUERY_TYPE_PIPELINE_STATISTICS1,
     D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_READBACK, D3D12_QUERY_HEAP_DESC,
     D3D12_QUERY_HEAP_TYPE_TIMESTAMP, D3D12_QUERY_TYPE_TIMESTAMP, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_BUFFER,
     D3D12_RESOURCE_STATE_COPY_DEST, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, ID3D12GraphicsCommandList, ID3D12QueryHeap,
@@ -126,6 +128,16 @@ fn times_init(state: &AtomicU8, on: &OnceLock<bool>) -> bool {
         enabled
     })
 }
+
+/// whether what each stretch of draws gave the card is counted too (`MORFIN_CARD_WORK=1`, with
+/// `MORFIN_CARD_TIMES`): mesh groups, triangles made, sent to the rasterizer and left by its
+/// clipping, and pixel shader runs.
+fn work() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| times() && std::env::var("MORFIN_CARD_WORK").is_ok_and(|value| value == "1"))
+}
+
+type Statistics = D3D12_QUERY_DATA_PIPELINE_STATISTICS1;
 
 /// how many kinds the report lists: the number in `MORFIN_CARD_TIMES` when it is more than 1, else forty.
 fn listed() -> usize {
@@ -190,6 +202,8 @@ struct Stamps {
     at: *const u64,
     /// the heap's timestamps: the bytes of half of `back`, over 8.
     count: u32,
+    /// with [`work`]: a query for each stretch and where they are read.
+    work: Option<(ID3D12QueryHeap, ID3D12Resource, *const Statistics)>,
 }
 
 /// a place in a list where its work became another kind.
@@ -212,6 +226,22 @@ struct Marks {
     /// the close measured its read-back ([`PROBE_EVERY`]): one more
     /// timestamp is behind those, taken after a read-back.
     probed: bool,
+    /// the queries of [`work`] ended in this recording, and whether another is open.
+    works: u32,
+    working: bool,
+}
+
+impl Marks {
+    fn work_ends(&mut self, list: &ID3D12GraphicsCommandList) {
+        if !std::mem::take(&mut self.working) {
+            return;
+        }
+        if let Some((heap, ..)) = self.stamps.as_ref().and_then(|s| s.work.as_ref()) {
+            // SAFETY: an open list, in which this query was begun.
+            unsafe { list.EndQuery(heap, D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, self.works) };
+            self.works += 1;
+        }
+    }
 }
 
 // SAFETY: the pointer is into a mapped buffer the struct owns.
@@ -239,6 +269,7 @@ impl OnList {
         let mut m = self.marks();
         m.marks.clear();
         (m.on, m.closed, m.probed) = (false, 0, false);
+        (m.works, m.working) = (0, false);
     }
 }
 
@@ -275,7 +306,39 @@ fn stamps(count: u32) -> Option<Stamps> {
         back.as_ref()?.Map(0, None, Some(&mut at)).ok()?;
     }
     crate::hostmem::committed(crate::hostmem::Pool::Diagnostics, &readback, back.as_ref()?);
-    Some(Stamps { heap: heap?, back: back?, at: at.cast(), count })
+    let work = if work() { statistics(device, count) } else { None };
+    Some(Stamps { heap: heap?, back: back?, at: at.cast(), count, work })
+}
+
+fn statistics(
+    device: &windows::Win32::Graphics::Direct3D12::ID3D12Device,
+    count: u32,
+) -> Option<(ID3D12QueryHeap, ID3D12Resource, *const Statistics)> {
+    let mut heap: Option<ID3D12QueryHeap> = None;
+    let mut back: Option<ID3D12Resource> = None;
+    let readback = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_READBACK, ..Default::default() };
+    let desc = D3D12_RESOURCE_DESC {
+        Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+        Width: u64::from(count) * size_of::<Statistics>() as u64,
+        Height: 1,
+        DepthOrArraySize: 1,
+        MipLevels: 1,
+        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+        Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+        ..Default::default()
+    };
+    let mut at = std::ptr::null_mut();
+    // SAFETY: plain object creation; a read-back buffer may stay mapped.
+    unsafe {
+        let kind = D3D12_QUERY_HEAP_TYPE_PIPELINE_STATISTICS1;
+        device.CreateQueryHeap(&D3D12_QUERY_HEAP_DESC { Type: kind, Count: count, NodeMask: 0 }, &mut heap).ok()?;
+        device
+            .CreateCommittedResource(&readback, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, None, &mut back)
+            .ok()?;
+        back.as_ref()?.Map(0, None, Some(&mut at)).ok()?;
+    }
+    crate::hostmem::committed(crate::hostmem::Pool::Diagnostics, &readback, back.as_ref()?);
+    Some((heap?, back?, at.cast()))
 }
 
 /// before work of kind `what` (not 0) is recorded into `list`: a mark
@@ -332,7 +395,20 @@ fn marked(
         // SAFETY: an open list and its own heap.
         unsafe { list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, at) };
     }
+    m.work_ends(list);
+    if name.starts_with(DRAWS)
+        && let Some((heap, ..)) = m.stamps.as_ref().and_then(|s| s.work.as_ref()).filter(|_| direct(list))
+    {
+        // SAFETY: an open list and its own heap, with no query of it open.
+        unsafe { list.BeginQuery(heap, D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, m.works) };
+        m.working = true;
+    }
     m.marks.push(Mark { scope, name });
+}
+
+fn direct(list: &ID3D12GraphicsCommandList) -> bool {
+    // SAFETY: a plain question of a live list.
+    unsafe { list.GetType() == D3D12_COMMAND_LIST_TYPE_DIRECT }
 }
 
 /// at the close of `list`, behind everything recorded into it: the last
@@ -351,6 +427,8 @@ fn close_on(list: &ID3D12GraphicsCommandList, zones: &OnList) {
     if !m.on || count == 0 {
         return;
     }
+    m.work_ends(list);
+    let works = m.works;
     let Some(stamps) = &m.stamps else {
         return;
     };
@@ -361,6 +439,9 @@ fn close_on(list: &ID3D12GraphicsCommandList, zones: &OnList) {
     // SAFETY: an open list, its own heap and read-back buffer.
     unsafe {
         list.EndQuery(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, count);
+        if let Some((heap, back, _)) = stamps.work.as_ref().filter(|_| works > 0) {
+            list.ResolveQueryData(heap, D3D12_QUERY_TYPE_PIPELINE_STATISTICS1, 0, works, back, 0);
+        }
         if probed {
             let half = u64::from(stamps.count) * 8;
             list.ResolveQueryData(&stamps.heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, count + 1, &stamps.back, half);
@@ -691,6 +772,10 @@ fn landed_on(queue: usize, zones: &OnList, sent: Sending) {
     let t = unsafe { std::slice::from_raw_parts(stamps.at, m.closed + usize::from(m.probed)) };
     if times() {
         sum(queue, &m.marks, t);
+        if let Some((.., at)) = stamps.work.as_ref().filter(|_| queue == crate::queues::GRAPHICS) {
+            // SAFETY: the mapped buffer the list's run copied a query for each draws' mark into.
+            did(&m.marks, unsafe { std::slice::from_raw_parts(*at, m.works as usize) });
+        }
         // the list's end: its close, or behind the read-back a close that
         // measured it took first, so that the time to the next list holds
         // one read-back as any list's does.
@@ -757,6 +842,57 @@ fn sum(queue: usize, marks: &[Mark], t: &[u64]) {
         s.ticks += ticks;
         s.longest = s.longest.max(ticks);
     }
+}
+
+/// mesh groups, triangles made, in the rasterizer and out of its clipping, pixel shader runs.
+static WORK: Mutex<Option<std::collections::HashMap<String, [u64; 5]>>> = Mutex::new(None);
+
+fn did(marks: &[Mark], work: &[Statistics]) {
+    let mut sums = WORK.lock().unwrap_or_else(|e| e.into_inner());
+    let sums = sums.get_or_insert_with(Default::default);
+    for (mark, w) in marks.iter().filter(|mark| mark.name.starts_with(DRAWS)).zip(work) {
+        let sum = sums.entry(mark.name.as_ref().to_owned()).or_default();
+        let made = w.MSPrimitives + w.IAPrimitives;
+        for (sum, n) in sum.iter_mut().zip([w.MSInvocations, made, w.CInvocations, w.CPrimitives, w.PSInvocations]) {
+            *sum += n;
+        }
+    }
+}
+
+/// how the title's draws come: calls and the records they may run, by what they are.
+static SENT_AS: Mutex<Option<std::collections::HashMap<(&'static str, u32, bool), u64>>> = Mutex::new(None);
+
+pub(crate) fn sent_as(what: &'static str, most: u32, counted: bool) {
+    if work() {
+        let mut sent = SENT_AS.lock().unwrap_or_else(|e| e.into_inner());
+        *sent.get_or_insert_with(Default::default).entry((what, most, counted)).or_default() += 1;
+    }
+}
+
+fn report_work(frames: f64) {
+    let mut sent: Vec<_> = SENT_AS.lock().unwrap_or_else(|e| e.into_inner()).take().into_iter().flatten().collect();
+    sent.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let sent: Vec<String> = sent
+        .iter()
+        .map(|((what, most, counted), n)| {
+            format!("{what} most {most}{} {:.1}", if *counted { " counted" } else { "" }, *n as f64 / frames)
+        })
+        .collect();
+    tracing::info!("how the draws came (MORFIN_CARD_WORK), calls a frame: {}", sent.join("; "));
+    let Some(sums) = WORK.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return;
+    };
+    let mut sums: Vec<_> = sums.into_iter().collect();
+    sums.sort_by_key(|(_, n)| std::cmp::Reverse(n[1]));
+    let text: Vec<String> = sums
+        .iter()
+        .map(|(name, n)| format!("{name} {}", n.map(|n| format!("{:.0}", n as f64 / frames)).join(" ")))
+        .collect();
+    tracing::info!(
+        "what the draws gave the card (MORFIN_CARD_WORK), per frame: mesh shader runs, triangles made, in the \
+         rasterizer, out of its clipping, pixel shader runs: {}",
+        text.join("; ")
+    );
 }
 
 /// the name of the time on a queue between its lists ([`between`]).
@@ -986,6 +1122,7 @@ pub(crate) fn report() {
         last_stage.len(),
         draws.join("; ")
     );
+    report_work(frames);
     crate::framewaits::report(frames);
     crate::tablefill::report(frames);
     crate::descriptor::stage::ways::report(frames);
