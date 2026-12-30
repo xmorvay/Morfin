@@ -467,6 +467,30 @@ mod tests {
     }
 
     #[test]
+    fn rva_mapping_excludes_padding_and_zero_fill() {
+        let mut image = ImageInfo::parse(&synthetic_image(&[])).unwrap();
+        // The fixture has 0x200 bytes on disk starting at file offset 0x200.
+        for (virtual_size, backed) in [(0x180, 0x180), (0x300, 0x200), (0, 0x200)] {
+            image.sections[0].virtual_size = virtual_size;
+            assert_eq!(image.rva_to_file_offset(0xfff), None);
+            assert_eq!(image.rva_to_file_offset(0x1000), Some(0x200));
+            assert_eq!(
+                image.rva_to_file_offset(0x1000 + backed - 1),
+                Some(0x200 + backed - 1)
+            );
+            assert_eq!(image.rva_to_file_offset(0x1000 + backed), None);
+        }
+    }
+
+    #[test]
+    fn rva_mapping_never_wraps_large_file_offsets() {
+        let mut image = ImageInfo::parse(&synthetic_image(&[])).unwrap();
+        image.sections[0].file_offset = u32::MAX - 1;
+        assert_eq!(image.rva_to_file_offset(0x1001), Some(u32::MAX));
+        assert_eq!(image.rva_to_file_offset(0x1002), None);
+    }
+
+    #[test]
     fn export_names_preserve_shared_ordinals_and_skip_empty_slots() {
         let mut body = [0u8; 0x100];
         let mut put32 = |at: usize, v: u32| body[at..at + 4].copy_from_slice(&v.to_le_bytes());
