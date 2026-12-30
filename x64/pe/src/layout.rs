@@ -72,8 +72,15 @@ pub fn data_directory_offset(data: &[u8], index: usize) -> Option<usize> {
     if index >= count {
         return None;
     }
-    opt.checked_add(OPT_DATA_DIRECTORY)?
-        .checked_add(index.checked_mul(DATA_DIRECTORY_SIZE)?)
+    // SizeOfOptionalHeader sits immediately before the two-byte Characteristics.
+    let size = u16::from_le_bytes(data.get(opt - 4..opt - 2)?.try_into().ok()?);
+    let relative = OPT_DATA_DIRECTORY.checked_add(index.checked_mul(DATA_DIRECTORY_SIZE)?)?;
+    if relative.checked_add(DATA_DIRECTORY_SIZE)? > usize::from(size) {
+        return None;
+    }
+    let start = opt.checked_add(relative)?;
+    data.get(start..start.checked_add(DATA_DIRECTORY_SIZE)?)?;
+    Some(start)
 }
 
 pub fn read_u32(data: &[u8], at: usize) -> Option<u32> {
@@ -84,4 +91,34 @@ pub fn read_u32(data: &[u8], at: usize) -> Option<u32> {
 pub fn read_u64(data: &[u8], at: usize) -> Option<u64> {
     let end = at.checked_add(8)?;
     Some(u64::from_le_bytes(data.get(at..end)?.try_into().ok()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directory_must_fit_both_the_file_and_optional_header() {
+        let opt = 0x40 + NT_SIGNATURE_SIZE + FILE_HEADER_SIZE;
+        let size = OPT_DATA_DIRECTORY + 2 * DATA_DIRECTORY_SIZE;
+        let mut data = vec![0u8; opt + size];
+        data[DOS_E_LFANEW..DOS_E_LFANEW + 4].copy_from_slice(&0x40u32.to_le_bytes());
+        data[opt - 4..opt - 2].copy_from_slice(&(size as u16).to_le_bytes());
+        data[opt + OPT_NUMBER_OF_RVA_AND_SIZES..opt + OPT_DATA_DIRECTORY]
+            .copy_from_slice(&2u32.to_le_bytes());
+
+        assert_eq!(
+            data_directory_offset(&data, 1),
+            Some(opt + size - DATA_DIRECTORY_SIZE)
+        );
+        assert_eq!(data_directory_offset(&data, 2), None);
+        assert_eq!(data_directory_offset(&data[..data.len() - 1], 1), None);
+
+        data[opt - 4..opt - 2].copy_from_slice(&(size as u16 - 1).to_le_bytes());
+        assert_eq!(data_directory_offset(&data, 1), None);
+        assert_eq!(
+            data_directory_offset(&data, 0),
+            Some(opt + OPT_DATA_DIRECTORY)
+        );
+    }
 }
